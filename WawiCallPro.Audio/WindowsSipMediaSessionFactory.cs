@@ -93,6 +93,7 @@ public sealed class WindowsSipMediaSessionFactory(ISipRtpPcmBridgeFactory bridge
         public ISipConversationAudio ConversationAudio => this;
         public ConversationAudioSnapshot GetAudio() => audio.GetAudio();
         public void SetPlaybackVolume(int percent) => audio.SetPlaybackVolume(percent);
+        public void SetMicrophoneVolume(int percent) => audio.SetMicrophoneVolume(percent);
         public void SetMicrophoneMuted(bool muted) => audio.SetMicrophoneMuted(muted);
 
         public async Task PlayDtmfFeedbackAsync(char digit, CancellationToken token)

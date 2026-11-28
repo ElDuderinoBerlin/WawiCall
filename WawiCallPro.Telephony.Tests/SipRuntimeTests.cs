@@ -830,6 +830,7 @@ public sealed partial class SipRuntimeTests
         internal ConcurrentQueue<char> Digits { get; } = new();
         public ConversationAudioSnapshot GetAudio() => new(100, false, 0, 0);
         public void SetPlaybackVolume(int percent) { }
+        public void SetMicrophoneVolume(int percent) { }
         public void SetMicrophoneMuted(bool muted) { }
         public Task PlayDtmfFeedbackAsync(char digit, CancellationToken token)
         {

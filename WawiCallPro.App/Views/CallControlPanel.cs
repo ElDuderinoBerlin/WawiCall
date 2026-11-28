@@ -23,6 +23,8 @@ public partial class CallControlPanel : XtraUserControl
     private Task? _stopTask;
     private bool _busy;
     private bool _disposed;
+    private bool _arrangingControls;
+    private readonly SimpleButton[] _dtmfButtons = [];
 
     public CallControlPanel() : this(null) { }
 
@@ -30,12 +32,15 @@ public partial class CallControlPanel : XtraUserControl
     {
         InitializeComponent();
         _confirmRecordingConsent = confirmRecordingConsent ?? ConfirmRecordingConsent;
+        _dtmfButtons = [dtmfOne, dtmfTwo, dtmfThree, dtmfFour, dtmfFive, dtmfSix,
+            dtmfSeven, dtmfEight, dtmfNine, dtmfStar, dtmfZero, dtmfHash];
         UiButtonSizing.Attach(this);
+        UiButtonSizing.Apply(answerButton, endButton, holdButton, recordingButton, muteMicrophone);
+        UiButtonSizing.Apply(_dtmfButtons);
         _operation = new(this, statusLabel);
         _recordingOperation = new(this, recordingStatus);
         _dtmfOperation = new(message => dtmfStatus.Text = message, this, showWaiting: false);
         _audioOperation = new(this, statusLabel);
-        dtmfKeypad.DigitPressed += DtmfDigit_Pressed;
         UpdateButtons();
     }
 
@@ -85,63 +90,85 @@ public partial class CallControlPanel : XtraUserControl
             _dtmfQueue.Clear();
             dtmfStatus.Text = "";
         }
-        dtmfKeypad.Enabled = CanSendDtmf;
+        foreach (var digit in _dtmfButtons) digit.Enabled = CanSendDtmf;
         UpdateRecording();
         UpdateAudio();
     }
 
-    private void Actions_Layout(object? sender, LayoutEventArgs e)
+    private void Layout_Controls(object? sender, LayoutEventArgs e)
     {
-        if (!IsHandleCreated || _disposed) return;
-        // Reserve the longest action caption so the keypad and slider stay in place as the call changes state.
-        var textWidth = TextRenderer.MeasureText("Aufnahme abbrechen", recordingButton.Font).Width;
-        var width = Math.Max(textWidth + recordingButton.Padding.Horizontal, recordingButton.MinimumSize.Width)
-            + recordingButton.Margin.Horizontal;
+        if (!IsHandleCreated || _disposed || _arrangingControls || _dtmfButtons.Length == 0) return;
+        const int keysPerRow = 3;
+        const int audioColumns = 6;
+        const int rowsAboveKeypad = 6;
         var margin = endButton.Margin;
         var meterMargin = new Padding(margin.Left, LogicalToDeviceUnits(2), margin.Right, LogicalToDeviceUnits(2));
-        var sliderHeight = endButton.Height;
-        if (actions.ColumnStyles[0].SizeType == SizeType.Absolute && actions.ColumnStyles[0].Width == width
-            && volumeLabel.Margin == margin && conversationVolume.Margin == margin && conversationVolume.Height == sliderHeight
-            && microphoneLabel.Margin == meterMargin && playbackLabel.Margin == meterMargin
-            && microphonePeak.Margin == meterMargin && playbackPeak.Margin == meterMargin) return;
-        actions.SuspendLayout();
-        try
-        {
-            foreach (ColumnStyle column in actions.ColumnStyles)
-            {
-                column.SizeType = SizeType.Absolute;
-                column.Width = width;
-            }
-            volumeLabel.Margin = conversationVolume.Margin = margin;
-            microphoneLabel.Margin = playbackLabel.Margin = microphonePeak.Margin = playbackPeak.Margin = meterMargin;
-            conversationVolume.Height = sliderHeight;
-        }
-        finally { actions.ResumeLayout(true); }
-    }
-
-    private void Layout_Keypad(object? sender, LayoutEventArgs e)
-    {
-        if (!IsHandleCreated || _disposed) return;
+        var keyWidth = dtmfOne.MinimumSize.Width + margin.Horizontal;
+        var actionTextWidth = TextRenderer.MeasureText("Aufnahme abbrechen", recordingButton.Font).Width;
+        var coveredWidth = Math.Max(actionTextWidth + recordingButton.Padding.Horizontal, recordingButton.MinimumSize.Width)
+            + margin.Horizontal;
+        var audioSlot = Math.Max(keyWidth, (coveredWidth + keysPerRow - 1) / keysPerRow);
         var gap = LogicalToDeviceUnits(12);
-        var availableWidth = layout.ClientSize.Width - layout.Padding.Horizontal;
-        var sideBySide = actions.GetPreferredSize(Size.Empty).Width + gap + dtmfKeypad.GetPreferredSize(Size.Empty).Width <= availableWidth;
-        var cell = sideBySide ? new TableLayoutPanelCellPosition(1, 0) : new TableLayoutPanelCellPosition(0, 1);
-        var margin = sideBySide ? new Padding(gap, Math.Max(0, answerButton.Margin.Top - dtmfKeypad.KeyTopInset), 0, 0)
-            : new Padding(Math.Max(0, answerButton.Margin.Left - dtmfKeypad.KeyTopInset), gap, 0, 0);
-        if (layout.GetCellPosition(dtmfKeypad).Equals(cell) && dtmfKeypad.Margin == margin) return;
+        var available = layout.ClientSize.Width - layout.Padding.Horizontal;
+        var sideBySide = audioColumns * audioSlot + keysPerRow * keyWidth + gap <= available;
+        var keyColumn = sideBySide ? audioColumns : 0;
+        var keyRow = sideBySide ? 0 : rowsAboveKeypad;
+
+        _arrangingControls = true;
         layout.SuspendLayout();
         try
         {
-            layout.SetCellPosition(dtmfKeypad, cell);
-            dtmfKeypad.Margin = margin;
+            for (var column = 0; column < audioColumns + keysPerRow; column++)
+            {
+                var width = column < audioColumns ? audioSlot :
+                    sideBySide ? keyWidth + (column == audioColumns ? gap : 0) : 0;
+                var style = layout.ColumnStyles[column];
+                if (style.SizeType != SizeType.Absolute) style.SizeType = SizeType.Absolute;
+                if (style.Width != width) style.Width = width;
+            }
+            for (var index = 0; index < _dtmfButtons.Length; index++)
+            {
+                var button = _dtmfButtons[index];
+                var cell = new TableLayoutPanelCellPosition(keyColumn + index % keysPerRow, keyRow + index / keysPerRow);
+                if (!layout.GetCellPosition(button).Equals(cell)) layout.SetCellPosition(button, cell);
+                var inset = sideBySide && index % keysPerRow == 0
+                    ? new Padding(margin.Left + gap, margin.Top, margin.Right, margin.Bottom) : margin;
+                if (button.Margin != inset) button.Margin = inset;
+                var anchor = sideBySide ? AnchorStyles.Left | AnchorStyles.Right : AnchorStyles.Left;
+                if (button.Dock != DockStyle.None) button.Dock = DockStyle.None;
+                if (button.Anchor != anchor) button.Anchor = anchor;
+            }
+            if (volumeLabel.Margin != meterMargin) volumeLabel.Margin = meterMargin;
+            if (microphoneLabel.Margin != meterMargin) microphoneLabel.Margin = meterMargin;
+            if (microphonePeak.Margin != meterMargin) microphonePeak.Margin = meterMargin;
+            if (playbackPeak.Margin != meterMargin) playbackPeak.Margin = meterMargin;
+            if (conversationVolume.Margin != meterMargin) conversationVolume.Margin = meterMargin;
+            if (microphoneVolume.Margin != meterMargin) microphoneVolume.Margin = meterMargin;
+            if (conversationVolume.Height != endButton.Height) conversationVolume.Height = endButton.Height;
+            if (microphoneVolume.Height != endButton.Height) microphoneVolume.Height = endButton.Height;
         }
-        finally { layout.ResumeLayout(true); }
+        finally
+        {
+            try { layout.ResumeLayout(true); }
+            finally { _arrangingControls = false; }
+        }
     }
 
     private bool CanSendDtmf => !_disposed && _stopTask is null && !_lifetime.IsCancellationRequested
         && _telephony is not null && _call?.State == CallState.Connected;
 
-    private async void DtmfDigit_Pressed(char digit) => await SendDtmfAsync(digit);
+    private async void DtmfButton_Click(object? sender, EventArgs e)
+    {
+        if (sender is SimpleButton { Text.Length: 1 } button) await SendDtmfAsync(button.Text[0]);
+    }
+
+    private async void DtmfButton_KeyPress(object? sender, KeyPressEventArgs e)
+    {
+        var digit = char.ToUpperInvariant(e.KeyChar);
+        if (!"0123456789*#ABCD".Contains(digit)) return;
+        e.Handled = true;
+        await SendDtmfAsync(digit);
+    }
 
     internal Task SendDtmfAsync(char digit)
     {

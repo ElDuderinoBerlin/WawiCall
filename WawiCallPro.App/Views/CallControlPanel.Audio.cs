@@ -7,6 +7,7 @@ public partial class CallControlPanel
 {
     private bool _refreshingAudio;
     private int? _pendingVolume;
+    private int? _pendingMicrophoneVolume;
 
     private bool CanControlAudio => !_disposed && _stopTask is null && !_lifetime.IsCancellationRequested
         && _call?.State is CallState.Connected or CallState.Held && _telephony is IConversationAudioService;
@@ -19,7 +20,7 @@ public partial class CallControlPanel
         var canControlAudio = CanControlAudio;
         audioTimer.Enabled = canControlAudio && Visible;
         var audio = canControlAudio ? ((IConversationAudioService)_telephony!).GetAudio(_call!.Id) : null;
-        conversationVolume.Enabled = audio is not null;
+        conversationVolume.Enabled = microphoneVolume.Enabled = audio is not null;
         if (audio is null || _call?.State != CallState.Connected)
         {
             microphonePeak.Clear();
@@ -41,7 +42,11 @@ public partial class CallControlPanel
         _refreshingAudio = true;
         try
         {
-            if (!_audioOperation.IsRunning) conversationVolume.Value = audio.PlaybackVolumePercent;
+            if (!_audioOperation.IsRunning)
+            {
+                conversationVolume.Value = audio.PlaybackVolumePercent;
+                microphoneVolume.Value = audio.MicrophoneVolumePercent;
+            }
             var text = audio.MicrophoneMuted ? "Stumm aufheben" : "Stummschalten";
             var description = audio.MicrophoneMuted ? "Mikrofon einschalten" : "Mikrofon stummschalten";
             muteMicrophone.ToolTip = muteMicrophone.AccessibleName = description;
@@ -64,6 +69,13 @@ public partial class CallControlPanel
         if (!_audioOperation.IsRunning) await ApplyAudioAsync(null);
     }
 
+    private async void MicrophoneVolume_EditValueChanged(object? sender, EventArgs e)
+    {
+        if (_refreshingAudio || !CanControlAudio) return;
+        _pendingMicrophoneVolume = Math.Clamp(microphoneVolume.Value, 0, 100);
+        if (!_audioOperation.IsRunning) await ApplyAudioAsync(null);
+    }
+
     private async void MuteMicrophone_Click(object? sender, EventArgs e)
     {
         if (!CanControlAudio || _audioOperation.IsRunning) return;
@@ -79,14 +91,19 @@ public partial class CallControlPanel
         {
             muteMicrophone.Enabled = false;
             if (muted is { } value) await audio.SetMicrophoneMutedAsync(callId, value, token);
-            while (CanControlAudio && _call?.Id == callId && _pendingVolume is { } volume)
+            while (CanControlAudio && _call?.Id == callId && (_pendingVolume.HasValue || _pendingMicrophoneVolume.HasValue))
             {
+                var playback = _pendingVolume;
+                var microphone = _pendingMicrophoneVolume;
                 _pendingVolume = null;
-                await audio.SetPlaybackVolumeAsync(callId, volume, token);
+                _pendingMicrophoneVolume = null;
+                if (playback is { } volume) await audio.SetPlaybackVolumeAsync(callId, volume, token);
+                if (microphone is { } strength) await audio.SetMicrophoneVolumeAsync(callId, strength, token);
             }
             if (!_disposed && !_lifetime.IsCancellationRequested) ShowStatus();
         });
         _pendingVolume = null;
+        _pendingMicrophoneVolume = null;
         UpdateAudio();
     }
 }

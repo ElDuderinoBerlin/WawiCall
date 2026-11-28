@@ -26,9 +26,10 @@ public sealed partial class SipRuntimeTests
         Assert.IsTrue(await calling.WaitAsync(TimeSpan.FromSeconds(5)));
         await Assert.ThrowsAsync<TelephonyException>(() => fixture.Runtime.SetPlaybackVolumeAsync(Guid.NewGuid(), 70));
         await fixture.Runtime.SetPlaybackVolumeAsync(id, 70);
+        await fixture.Runtime.SetMicrophoneVolumeAsync(id, 55);
         await fixture.Runtime.HoldAsync(id);
         await fixture.Runtime.SetMicrophoneMutedAsync(id, true);
-        Assert.AreEqual(new ConversationAudioSnapshot(70, true, 0, 0), fixture.Runtime.GetAudio(id));
+        Assert.AreEqual(new ConversationAudioSnapshot(70, true, 0, 0) { MicrophoneVolumePercent = 55 }, fixture.Runtime.GetAudio(id));
         await fixture.Runtime.ResumeAsync(id);
         await fixture.Runtime.HangUpAsync(id);
         Assert.IsNull(fixture.Runtime.GetAudio(id));
@@ -48,6 +49,7 @@ public sealed partial class SipRuntimeTests
         private ConversationAudioSnapshot _state = new(100, false, 0, 0);
         public ConversationAudioSnapshot GetAudio() => _state;
         public void SetPlaybackVolume(int percent) => _state = _state with { PlaybackVolumePercent = percent };
+        public void SetMicrophoneVolume(int percent) => _state = _state with { MicrophoneVolumePercent = percent };
         public void SetMicrophoneMuted(bool muted) => _state = _state with { MicrophoneMuted = muted };
     }
 }

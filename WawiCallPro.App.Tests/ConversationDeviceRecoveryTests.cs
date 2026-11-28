@@ -279,13 +279,17 @@ public sealed class ConversationDeviceRecoveryTests
         Assert.AreEqual(0.65F, hardware.Current("speaker-a")!.Volume);
 
         audio.SetPlaybackVolume(35);
+        audio.SetMicrophoneVolume(55);
+        audio.RefreshDevices();
+        Assert.AreEqual(55, audio.GetAudio().MicrophoneVolumePercent);
+        Assert.AreEqual(0.55F, hardware.Current("mic-a")!.Volume);
         hardware.MarkMissing("mic-a");
         hardware.MarkMissing("speaker-a");
         audio.RefreshDevices();
         hardware.MarkAvailable("mic-a");
         hardware.MarkAvailable("speaker-a");
         audio.RefreshDevices();
-        Assert.AreEqual(0.25F, hardware.Current("mic-a")!.Volume);
+        Assert.AreEqual(0.55F, hardware.Current("mic-a")!.Volume);
         Assert.AreEqual(0.35F, hardware.Current("speaker-a")!.Volume);
     }
 

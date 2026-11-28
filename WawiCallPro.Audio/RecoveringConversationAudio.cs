@@ -20,6 +20,7 @@ internal sealed class RecoveringConversationAudio : IAudioSource, IAudioSink, IS
     private int _playbackVolumePercent;
     private int _configuredPlaybackVolumePercent;
     private int _microphoneVolumePercent;
+    private int _configuredMicrophoneVolumePercent;
     private bool _microphoneMuted;
     private readonly ConversationPcmPeaks _peaks;
     private readonly IConversationPcmSubscription _peakSubscription;
@@ -41,7 +42,7 @@ internal sealed class RecoveringConversationAudio : IAudioSource, IAudioSink, IS
         _encoder = encoder;
         _log = log;
         _playbackVolumePercent = _configuredPlaybackVolumePercent = settings.PlaybackVolumePercent;
-        _microphoneVolumePercent = settings.MicrophoneVolumePercent;
+        _microphoneVolumePercent = _configuredMicrophoneVolumePercent = settings.MicrophoneVolumePercent;
         _microphoneMuted = settings.MicrophoneMuted;
         _peaks = new(clock);
         _peakSubscription = encoder.Subscribe(_peaks);
@@ -99,6 +100,7 @@ internal sealed class RecoveringConversationAudio : IAudioSource, IAudioSink, IS
         var playbackActive = !Volatile.Read(ref _playbackPaused) && Volatile.Read(ref _playback) is not null;
         return new(volume, muted, captureActive ? _peaks.MicrophonePercent : 0, playbackActive ? _peaks.PlaybackPercent(volume) : 0)
         {
+            MicrophoneVolumePercent = Volatile.Read(ref _microphoneVolumePercent),
             MicrophoneSpectrum = captureActive ? _peaks.MicrophoneSpectrum : AudioSpectrum.Silence,
             PlaybackSpectrum = playbackActive ? _peaks.PlaybackSpectrum(volume) : AudioSpectrum.Silence
         };
@@ -132,6 +134,22 @@ internal sealed class RecoveringConversationAudio : IAudioSource, IAudioSink, IS
             if (_stopping.IsCancellationRequested || _microphoneMuted == muted) return;
             Volatile.Write(ref _microphoneMuted, muted);
             if (muted) ReplaceCapture(null);
+        }
+    }
+
+    public void SetMicrophoneVolume(int percent)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(percent, 0);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(percent, 100);
+        lock (_commands)
+        {
+            if (_stopping.IsCancellationRequested) return;
+            Volatile.Write(ref _microphoneVolumePercent, percent);
+            if (!_capturePaused && _capture is { } input)
+            {
+                try { input.Device.SetVolume(percent / 100F); }
+                catch { ReplaceCapture(null); }
+            }
         }
     }
 
@@ -232,14 +250,10 @@ internal sealed class RecoveringConversationAudio : IAudioSource, IAudioSink, IS
                 _configuredPlaybackVolumePercent = playbackVolume;
                 SetPlaybackVolume(playbackVolume);
             }
-            if (preferred.MicrophoneVolumePercent is { } microphoneVolume && microphoneVolume != _microphoneVolumePercent)
+            if (preferred.MicrophoneVolumePercent is { } microphoneVolume && microphoneVolume != _configuredMicrophoneVolumePercent)
             {
-                _microphoneVolumePercent = microphoneVolume;
-                if (!_capturePaused && _capture is { } input)
-                {
-                    try { input.Device.SetVolume(microphoneVolume / 100F); }
-                    catch { ReplaceCapture(null); }
-                }
+                _configuredMicrophoneVolumePercent = microphoneVolume;
+                SetMicrophoneVolume(microphoneVolume);
             }
             if (_captureStarted && !_microphoneMuted && _sendFormat is { } send && !send.IsEmpty()) RefreshCapture(preferred.CaptureId, send);
             if (_playbackStarted && _receiveFormat is { } receive && !receive.IsEmpty()) RefreshPlayback(preferred.PlaybackId, receive);

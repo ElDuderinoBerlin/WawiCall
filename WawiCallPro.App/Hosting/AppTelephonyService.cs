@@ -95,6 +95,9 @@ internal sealed class AppTelephonyService(ITelephonyService backend, ITelephonyC
     public Task SetMicrophoneMutedAsync(Guid callId, bool muted, CancellationToken cancellationToken = default) =>
         backend is IConversationAudioService audio ? audio.SetMicrophoneMutedAsync(callId, muted, cancellationToken)
             : throw new TelephonyException("AudioUnavailable");
+    public Task SetMicrophoneVolumeAsync(Guid callId, int percent, CancellationToken cancellationToken = default) =>
+        backend is IConversationAudioService audio ? audio.SetMicrophoneVolumeAsync(callId, percent, cancellationToken)
+            : throw new TelephonyException("AudioUnavailable");
 
     public async Task ConnectAsync(CancellationToken cancellationToken = default)
     {

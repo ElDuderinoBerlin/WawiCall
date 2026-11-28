@@ -26,6 +26,13 @@ public sealed partial class SipTelephonyService : IConversationAudioService
     public Task SetMicrophoneMutedAsync(Guid callId, bool muted, CancellationToken cancellationToken = default) =>
         ChangeAudioAsync(callId, audio => audio.SetMicrophoneMuted(muted), cancellationToken);
 
+    public Task SetMicrophoneVolumeAsync(Guid callId, int percent, CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(percent, 0);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(percent, 100);
+        return ChangeAudioAsync(callId, audio => audio.SetMicrophoneVolume(percent), cancellationToken);
+    }
+
     private Task ChangeAudioAsync(Guid callId, Action<ISipConversationAudio> change, CancellationToken token) =>
         CommandAsync(callId, agent => Task.Run(() =>
         {

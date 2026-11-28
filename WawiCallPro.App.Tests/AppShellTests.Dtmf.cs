@@ -87,7 +87,7 @@ public sealed partial class AppShellTests
         var panel = Field<CallControlPanel>(dialog, "callControls");
         panel.Bind(service, call);
         dialog.Show();
-        var keypad = Field<DialKeypad>(panel, "dtmfKeypad");
+        var keypad = Field<SimpleButton>(panel, "dtmfOne");
         Assert.IsTrue(keypad.Visible);
         Assert.IsFalse(keypad.Enabled);
         panel.Observe(call with { State = CallState.Connected, Revision = 2 });
@@ -117,6 +117,15 @@ public sealed partial class AppShellTests
         Assert.HasCount(4, service.Commands);
         Assert.IsTrue(keypad.Visible);
         Assert.IsFalse(keypad.Enabled);
+        panel.Observe(call with { State = CallState.Connected, Revision = 4 });
+        var clicked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        service.Execute = (command, _) =>
+        {
+            if (command == "Dtmf:#") clicked.TrySetResult();
+            return Task.CompletedTask;
+        };
+        Field<SimpleButton>(panel, "dtmfHash").PerformClick();
+        await clicked.Task.WaitAsync(TimeSpan.FromSeconds(2));
         await panel.StopAsync();
     });
 

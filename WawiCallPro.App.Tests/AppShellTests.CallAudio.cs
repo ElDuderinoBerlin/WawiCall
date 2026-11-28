@@ -108,25 +108,36 @@ public sealed partial class AppShellTests
                     var hold = Field<SimpleButton>(controls, "holdButton");
                     var record = Field<SimpleButton>(controls, "recordingButton");
                     var slider = Field<TrackBarControl>(controls, "conversationVolume");
+                    var microphoneSlider = Field<TrackBarControl>(controls, "microphoneVolume");
                     var label = Field<LabelControl>(controls, "volumeLabel");
+                    var microphoneLabel = Field<LabelControl>(controls, "microphoneLabel");
                     var muteButton = Field<SimpleButton>(controls, "muteMicrophone");
-                    var keypad = Field<DialKeypad>(controls, "dtmfKeypad");
+                    var keypad = Field<SimpleButton>(controls, "dtmfOne");
+                    var table = Field<TableLayoutPanel>(controls, "layout");
                     var microphone = Field<Quantarix.DevExpressExtensions.Controls.AudioLevelMeter>(controls, "microphonePeak");
                     var playback = Field<Quantarix.DevExpressExtensions.Controls.AudioLevelMeter>(controls, "playbackPeak");
-                    Assert.AreSame(answer.Parent, slider.Parent);
+                    Assert.AreSame(table, answer.Parent);
+                    Assert.AreSame(table, slider.Parent);
+                    Assert.AreSame(table, keypad.Parent);
+                    Assert.IsFalse(table.Controls.OfType<TableLayoutPanel>().Any());
                     Assert.AreEqual(answer.Size, end.Size);
                     Assert.AreEqual(answer.Size, record.Size);
                     Assert.AreEqual(answer.Top, end.Top);
                     Assert.AreEqual(hold.Top, record.Top);
                     Assert.AreEqual(answer.Left, hold.Left);
                     Assert.AreEqual(answer.Left, label.Left);
-                    Assert.AreEqual(answer.Left, muteButton.Left);
+                    Assert.AreEqual(end.Left, muteButton.Left);
                     Assert.AreEqual(end.Left, record.Left);
-                    Assert.AreEqual(end.Left, slider.Left);
+                    Assert.AreEqual(answer.Left, slider.Left);
+                    Assert.AreEqual(end.Left, microphoneSlider.Left);
+                    Assert.AreEqual(slider.Top, microphoneSlider.Top);
+                    Assert.AreEqual(label.Top, microphoneLabel.Top);
+                    Assert.AreEqual(microphoneSlider.Left, microphoneLabel.Left);
                     Assert.AreEqual(end.Width, slider.Width);
-                    Assert.AreEqual(answer.Left, microphone.Left);
+                    Assert.AreEqual(microphoneSlider.Left, microphone.Left);
                     Assert.AreEqual(slider.Left, playback.Left);
                     Assert.AreEqual(microphone.Top, playback.Top);
+                    Assert.IsGreaterThan(slider.Bottom, playback.Top);
                     Assert.AreEqual(slider.Width, microphone.Width);
                     Assert.AreEqual(slider.Width, playback.Width);
                     Assert.IsTrue(microphone.Visible && playback.Visible);
@@ -137,31 +148,37 @@ public sealed partial class AppShellTests
                 }
 
                 var volume = Field<TrackBarControl>(panel, "conversationVolume");
+                var microphoneVolume = Field<TrackBarControl>(detailsPanel, "microphoneVolume");
                 var mute = Field<SimpleButton>(detailsPanel, "muteMicrophone");
                 Assert.AreEqual(75, volume.Value);
+                Assert.AreEqual(80, microphoneVolume.Value);
                 volume.Value = 40;
+                microphoneVolume.Value = 55;
                 mute.PerformClick();
                 panel.Observe(call);
-                Assert.AreEqual(new(40, true, 0, 65), service.Audio);
+                Assert.AreEqual(new ConversationAudioSnapshot(40, true, 0, 65) { MicrophoneVolumePercent = 55 }, service.Audio);
+                Assert.AreEqual(55, Field<TrackBarControl>(panel, "microphoneVolume").Value);
                 Assert.AreEqual("Stumm aufheben", Field<SimpleButton>(panel, "muteMicrophone").Text);
 
                 var prefix = $"{typeof(MainForm).Assembly.GetName().Name}-{fontSize:0}-{scale:0.0}";
                 using (var callerImage = UiAudit.Capture(dialog)) callerImage.Save(Path.Combine(output, prefix + "-caller.png"));
                 using (var detailsImage = UiAudit.Capture(detailsHost)) detailsImage.Save(Path.Combine(output, prefix + "-details.png"));
 
-                var keypadBounds = Field<DialKeypad>(panel, "dtmfKeypad").Bounds;
-                var actionBounds = Field<TableLayoutPanel>(panel, "actions").Bounds;
+                var firstKey = Field<SimpleButton>(panel, "dtmfOne");
+                var keypadBounds = firstKey.Bounds;
+                var actionBounds = Field<SimpleButton>(panel, "answerButton").Bounds;
                 panel.Observe(call with { State = CallState.Held, Revision = call.Revision + 1 });
-                Assert.IsFalse(Field<DialKeypad>(panel, "dtmfKeypad").Enabled);
-                Assert.AreEqual(keypadBounds, Field<DialKeypad>(panel, "dtmfKeypad").Bounds, $"{width}/{fontSize}/{scale}");
-                Assert.AreEqual(actionBounds, Field<TableLayoutPanel>(panel, "actions").Bounds);
+                Assert.IsFalse(firstKey.Enabled);
+                Assert.AreEqual(keypadBounds, firstKey.Bounds, $"{width}/{fontSize}/{scale}");
+                Assert.AreEqual(actionBounds, Field<SimpleButton>(panel, "answerButton").Bounds);
                 panel.Observe(call with { State = CallState.Ended, Revision = call.Revision + 2 });
-                Assert.IsTrue(Field<DialKeypad>(panel, "dtmfKeypad").Visible);
+                Assert.IsTrue(firstKey.Visible);
                 Assert.IsTrue(Field<Quantarix.DevExpressExtensions.Controls.AudioLevelMeter>(panel, "playbackPeak").Visible);
                 Assert.AreEqual(0, Field<Quantarix.DevExpressExtensions.Controls.AudioLevelMeter>(panel, "playbackPeak").Position);
                 Assert.IsFalse(volume.Enabled);
+                Assert.IsFalse(Field<TrackBarControl>(panel, "microphoneVolume").Enabled);
                 Assert.IsFalse(Field<System.Windows.Forms.Timer>(panel, "audioTimer").Enabled);
-                Assert.AreEqual(keypadBounds, Field<DialKeypad>(panel, "dtmfKeypad").Bounds);
+                Assert.AreEqual(keypadBounds, firstKey.Bounds);
                 await detailsPanel.StopAsync();
                 await dialog.StopAsync();
             }
@@ -176,12 +193,14 @@ public sealed partial class AppShellTests
 
     private sealed class CallAudioDouble(CallSnapshot call) : ITelephonyService, IConversationAudioService
     {
-        internal ConversationAudioSnapshot Audio { get; set; } = new(75, false, 43, 65);
+        internal ConversationAudioSnapshot Audio { get; set; } = new(75, false, 43, 65) { MicrophoneVolumePercent = 80 };
         public ConversationAudioSnapshot? GetAudio(Guid callId) => callId == call.Id ? Audio : null;
         public Task SetPlaybackVolumeAsync(Guid callId, int percent, CancellationToken token)
         { Assert.AreEqual(call.Id, callId); Audio = Audio with { PlaybackVolumePercent = percent }; return Task.CompletedTask; }
         public Task SetMicrophoneMutedAsync(Guid callId, bool muted, CancellationToken token)
         { Assert.AreEqual(call.Id, callId); Audio = Audio with { MicrophoneMuted = muted, MicrophonePeakPercent = muted ? 0 : 43 }; return Task.CompletedTask; }
+        public Task SetMicrophoneVolumeAsync(Guid callId, int percent, CancellationToken token)
+        { Assert.AreEqual(call.Id, callId); Audio = Audio with { MicrophoneVolumePercent = percent }; return Task.CompletedTask; }
         public RegistrationSnapshot Registration { get; } = new(RegistrationState.Registered, DateTimeOffset.UtcNow);
         public ImmutableArray<CallSnapshot> GetCalls() => [call];
         public event EventHandler<RegistrationChangedEventArgs>? RegistrationChanged { add { } remove { } }
