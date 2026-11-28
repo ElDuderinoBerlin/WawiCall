@@ -61,7 +61,7 @@ und das Löschen zentraler Repository-Dateien. Diese Änderungen vor allen weite
     Die Blobs im Repository waren bereits normalisiert (`git add --renormalize` ohne Änderung). 753 Arbeitskopien
     sind entsprechend `.editorconfig`/`.gitattributes` auf CRLF bzw. bei `eol=lf` auf LF umgestellt.
     Solution-Build Debug/Pro: 0 Fehler, 0 Warnungen.
-- ⬜ **R-02 · Hoch · Sicherheit/Regel** – [`WawiCallPro.App/appsettings.json`](../WawiCallPro.App/appsettings.json)
+- ✅ **R-02 · Hoch · Sicherheit/Regel** – [`WawiCallPro.App/appsettings.json`](../WawiCallPro.App/appsettings.json)
   enthält im Arbeitsbaum `LexwareApi.ClientKey = "{C6778DBF-…}"` im Klartext (HEAD: `""`). Laut AGENTS.md
   wird `LexwareApiClientKeyPro` ausschließlich durch die Debug-Pro-Buildaktion **verschlüsselt** in die
   *Ausgabe*-appsettings übernommen; die Quellvorlage bleibt leer und Velopack-/Release-Ausgaben dürfen keinen Key
@@ -70,6 +70,12 @@ und das Löschen zentraler Repository-Dateien. Diese Änderungen vor allen weite
   → ClientKey in der Quelle auf `""` zurücksetzen; das Entfernen der Druckabschnitte nur als eigenen,
   begründeten Commit übernehmen, falls gewollt. Prüfen, ob eine Buildaktion die Quelldatei statt der
   Ausgabedatei beschrieben hat (`scripts/initialize-appsettings.ps1`, Targets in `Directory.Build.targets`).
+  - ✅ Erledigt 28.11.2026: Der Klartextwert war in `93ccede` committet. Die Vorlage enthält wieder `"ClientKey": ""`.
+    Weil `scripts/initialize-appsettings.ps1` nur einen leeren Key provisioniert, hatte der Klartextwert die
+    Verschlüsselung in der Ausgabe verhindert. Nach dem Debug/Pro-Build steht in der Ausgabe ein frisch
+    verschlüsselter Wert, der zum `LexwareApiClientKeyPro` aus `Solution.props` entschlüsselt (geprüft).
+    Die Abschnitte `PrintDialog` und `PrintForms` bleiben entfernt, da sie im Code nicht verwendet werden (LxTranslate-Rest).
+    Tests: `ApplicationSettingsFilesTests`, `TemplateSettingsTests` (9/9), `ClientKeyExitTests`, `VelopackStartupTests` (5/5).
 - ⬜ **R-03 · Mittel · Build** – [`Solution.props`](../Solution.props) Zeile 11: Standard-`LexwareProductLine`
   wurde von `FinOffice` auf `Pro` umgestellt, der Kommentar in Zeile 10 nennt weiter „Standard ist FinOffice“.
   → Entscheidung bewusst treffen (AGENTS.md: Builds standardmäßig Pro) und Kommentar anpassen; Batch- und
