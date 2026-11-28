@@ -78,7 +78,13 @@ public sealed class ProApiSession(IProInstallationSource installations, IProApiC
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (ObjectDisposedException) { throw; }
         catch (ProAdapterException) { throw; }
-        catch { throw new ProAdapterException(ProFailure.ApiUnavailable); }
+        catch (Exception error)
+        {
+            // The upstream client can throw after the guard has classified the response, or with a JsonException
+            // for a missing required field. Both are response failures, not an unreachable API.
+            throw new ProAdapterException(_connection?.Failure
+                ?? (error is System.Text.Json.JsonException ? ProFailure.InvalidResponse : ProFailure.ApiUnavailable));
+        }
         finally { _gate.Release(); }
     }
 

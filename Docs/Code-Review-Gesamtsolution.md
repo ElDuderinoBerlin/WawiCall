@@ -132,7 +132,7 @@ gegen HEAD und gegen jeden einzelnen Arbeitsbaum-Commit, vor allem die Paketupda
   (`deps.json`, `dependency-patches/CSCore-Wasapi.bundle`) geändert. Beide Aufnahme-Tests betreffen fragmentierte
   Quellblöcke der Aufnahmequelle. → Ursache gegen HEAD eingrenzen, dann den
   Produktfehler beheben, nicht die Erwartung.
-- ⬜ **T-03 · Hoch · Fehlerklassifikation Pro-API** – `WawiCallPro.Plugins.Lexware.Pro.Tests/ProAdapterTests.cs:259`
+- ✅ **T-03 · Hoch · Fehlerklassifikation Pro-API** – `WawiCallPro.Plugins.Lexware.Pro.Tests/ProAdapterTests.cs:259`
   (`MalformedPartialOrInconsistentResultsNeverBecomeEmptySuccess`, `IncompletePartyResponsesNeverBecomeSuccessfulEmptySnapshots`):
   Fehlerhafte oder unvollständige GraphQL-Antworten liefern `ApiUnavailable` statt `InvalidResponse`. Das
   Sicherheitsziel bleibt erhalten, denn es entsteht kein leerer Erfolg. Die Diagnose lenkt den Benutzer aber auf
@@ -146,6 +146,9 @@ gegen HEAD und gegen jeden einzelnen Arbeitsbaum-Commit, vor allem die Paketupda
   liefert, hängt vom Stand von `Quantarix.Lexware.APIService` bzw. System.Text.Json ab.
   → Im pauschalen `catch` zuerst `_connection?.Failure` übernehmen (`?? ApiUnavailable`). Danach
   ProAdapterTests erneut ausführen.
+  - ✅ Erledigt 28.11.2026: Das pauschale `catch` übernimmt jetzt `_connection.Failure` des Guards und bildet
+    eine `JsonException` des Upstream-Deserializers (fehlendes `[JsonRequired]`-Feld) auf `InvalidResponse` ab.
+    Nur sonstige Ausnahmen bleiben `ApiUnavailable`. `WawiCallPro.Plugins.Lexware.Pro.Tests` 85/85, App-Build Debug/Pro ohne Warnungen.
 
 ## Phase 2 – Datenbank und Migrationen
 
