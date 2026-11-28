@@ -108,12 +108,16 @@ Ausführung: `dotnet test <Projekt> -c Debug --no-build` auf dem Arbeitsbaum (Pr
 Ob T-02/T-03 schon auf HEAD `94d43d8` fehlschlagen, ist noch offen. Erst nach der Trennung aus Phase 0
 gegen HEAD und gegen jeden einzelnen Arbeitsbaum-Commit, vor allem die Paketupdates aus R-05, abgleichen.
 
-- ⬜ **T-01 · Mittel · veraltete Erwartung** – `WawiCallPro.Office.Tests/MailCacheTests.cs:30,56`
+- ✅ **T-01 · Mittel · veraltete Erwartung** – `WawiCallPro.Office.Tests/MailCacheTests.cs:30,56`
   (`SqliteCacheIncludesProtectedAttachmentBlobsAndWorksWithoutTheProvider`,
   `ExistingVersionThirteenCacheUpgradesContactSchemaWithoutReplacingMailOrBlobs`) erwarten
   `MAX(version) = 14`, tatsächlich 15. Ursache: `Migration015RecordingFormats` (Commit `ccd3d53`, 23.11.2026)
   wurde ohne Anpassung dieser Tests ergänzt. Der Fehler bestand also schon vor dem Arbeitsbaum.
   → Erwartung aus der höchsten registrierten Migration ableiten statt eine Zahl fest einzutragen.
+  - ✅ Erledigt 28.11.2026: Beide Tests vergleichen jetzt mit `LatestVersion` des SQLite-Migrationskatalogs.
+    Der Upgrade-Test setzt den Cache vollständig auf Schema 13 zurück (`version>=14`), weil das Entfernen
+    nur von Version 14 seit Migration 15 eine Lücke im Versionsverlauf erzeugt. Er prüft, dass Version 14 wieder
+    angewendet ist. `WawiCallPro.Office.Tests` 77/77 bestanden.
 - ⬜ **T-02 · Hoch · Aufnahme/Diagnose** – `WawiCallPro.Console.Tests`:
   `FragmentedSourceBlockRetainsOnePcmWindowWithoutInventingPacketSequenceNumbers` (`packetCount > 1` falsch),
   `AFragmentedSourceBlockIsRecordedAsOneContinuousPcmWindow` (`Codec.Encodes` erwartet 1, tatsächlich 25),
