@@ -42,6 +42,7 @@ partial class FrmStartupSplashScreen
         splashArtwork.Dock = System.Windows.Forms.DockStyle.Fill;
         splashArtwork.BackColor = System.Drawing.Color.Transparent;
         splashArtwork.SvgImage = (DevExpress.Utils.Svg.SvgImage)resources.GetObject("splashArtwork.SvgImage");
+        splashArtwork.SvgImageColorizationMode = DevExpress.Utils.SvgImageColorizationMode.None;
         splashArtwork.SizeMode = DevExpress.XtraEditors.SvgImageSizeMode.Zoom;
         splashArtwork.Margin = new System.Windows.Forms.Padding(8, 8, 24, 8);
         splashArtwork.TabStop = false;
