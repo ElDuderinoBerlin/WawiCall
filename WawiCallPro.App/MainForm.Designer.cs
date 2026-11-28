@@ -53,6 +53,7 @@ partial class MainForm
         audioRibbon.Name = "audioRibbon";
         audioToolsGroup = new DevExpress.XtraBars.Ribbon.RibbonPageGroup();
         audioConvertItem = new DevExpress.XtraBars.BarButtonItem();
+        audioMixItem = new DevExpress.XtraBars.BarButtonItem();
         recordingInventoryItem = new DevExpress.XtraBars.BarButtonItem();
         announcementsItem = new DevExpress.XtraBars.BarButtonItem();
         mailActionsGroup = new DevExpress.XtraBars.Ribbon.RibbonPageGroup();
@@ -157,6 +158,12 @@ partial class MainForm
         audioConvertItem.ItemClick += AudioConvert_Click;
         ribbon.Items.Add(audioConvertItem);
         audioToolsGroup.ItemLinks.Add(audioConvertItem);
+        audioMixItem.Caption = "Audiodateien mischen";
+        audioMixItem.Hint = "WAV-, MP3- und WMA-Dateien gleichzeitig abmischen und das Ergebnis als WAV, MP3 oder WMA speichern.";
+        audioMixItem.RibbonStyle = DevExpress.XtraBars.Ribbon.RibbonItemStyles.Large;
+        audioMixItem.ItemClick += AudioMix_Click;
+        ribbon.Items.Add(audioMixItem);
+        audioToolsGroup.ItemLinks.Add(audioMixItem);
         recordingInventoryItem.Caption = "Aufnahmebestand prüfen";
         recordingInventoryItem.Hint = "Dateien im Aufnahmeordner mit dem lokalen Datenbankkatalog abgleichen.";
         recordingInventoryItem.RibbonStyle = DevExpress.XtraBars.Ribbon.RibbonItemStyles.Large;
@@ -541,6 +548,7 @@ partial class MainForm
     private DevExpress.XtraBars.Ribbon.RibbonPage audioRibbon;
     private DevExpress.XtraBars.Ribbon.RibbonPageGroup audioToolsGroup;
     private DevExpress.XtraBars.BarButtonItem audioConvertItem;
+    private DevExpress.XtraBars.BarButtonItem audioMixItem;
     private DevExpress.XtraBars.BarButtonItem recordingInventoryItem;
     private DevExpress.XtraBars.BarButtonItem announcementsItem;
     private DevExpress.XtraBars.Ribbon.RibbonPageGroup mailActionsGroup;

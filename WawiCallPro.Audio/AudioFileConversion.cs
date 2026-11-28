@@ -7,6 +7,7 @@ using SIPSorcery.Media;
 using WawiCallPro.Database.Contracts;
 using WawiCallPro.Interfaces.Audio;
 using WawiCallPro.Utilities.Configuration;
+using WawiCallPro.Utilities.Persistence;
 
 namespace WawiCallPro.Audio;
 
@@ -20,12 +21,19 @@ public interface IAudioFileConversion
 {
     Task ConvertAsync(string source, string destination, AudioWaveOptions options, IProgress<int>? progress, CancellationToken token);
     Task PreviewAsync(string path, CancellationToken token);
+    Task MixAsync(IReadOnlyList<string> sources, string destination, CancellationToken token) =>
+        throw new NotSupportedException();
 }
 
 public sealed class AudioFileConversionException(string message) : Exception(message);
 
 public sealed class AudioFileConversion(IHistoryRecordingOutput output, ConfigurationStore settings) : IAudioFileConversion
 {
+    private readonly IRecordingFormatConverters _encoders = new RecordingFormatConverters(new WavToMp3Converter(new MediaFoundationMp3Backend()));
+
+    public AudioFileConversion(IHistoryRecordingOutput output, ConfigurationStore settings, IRecordingFormatConverters encoders)
+        : this(output, settings) => _encoders = encoders;
+
     public const int ALawSampleRate = 8000;
     private const int ALawHeaderSize = 58;
 
@@ -72,6 +80,9 @@ public sealed class AudioFileConversion(IHistoryRecordingOutput output, Configur
         }, token).ConfigureAwait(false);
     }
 
+    public Task MixAsync(IReadOnlyList<string> sources, string destination, CancellationToken token) =>
+        WavMixer.MixFilesAsync(sources, destination, _encoders, token);
+
     internal static IWaveSource Open(Stream stream, string path, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
@@ -95,7 +106,7 @@ public sealed class AudioFileConversion(IHistoryRecordingOutput output, Configur
         return RecordingFormatConverters.OpenPlayback(stream, format, token);
     }
 
-    private static void WriteWave(IWaveSource source, string destination, bool alaw, IProgress<int>? progress, CancellationToken token)
+    internal static void WriteWave(IWaveSource source, string destination, bool alaw, IProgress<int>? progress, CancellationToken token)
     {
         var folder = Path.GetDirectoryName(destination)!;
         var temporary = Path.Combine(folder, ".wawi-audio-" + Guid.NewGuid().ToString("N") + ".tmp");

@@ -3,27 +3,33 @@ using CSCore;
 namespace WawiCallPro.Audio;
 
 /// <summary>Mixes aligned samples using the legacy SimpleMixer's additive playback path.</summary>
-internal sealed class SimpleMixer(ISampleSource first, ISampleSource second) : ISampleSource
+internal sealed class SimpleMixer(IReadOnlyList<ISampleSource> sources) : ISampleSource
 {
     private float[] _mix = [];
     private bool _disposed;
 
+    internal SimpleMixer(ISampleSource first, ISampleSource second) : this([first, second]) { }
+
     internal bool DisposeBaseSources { get; init; } = true;
-    public WaveFormat WaveFormat => first.WaveFormat;
+    public WaveFormat WaveFormat => sources[0].WaveFormat;
     public bool CanSeek => false;
     public long Position { get => 0; set => throw new NotSupportedException(); }
-    public long Length => Math.Max(first.Length, second.Length);
+    public long Length => sources.Max(source => source.Length);
 
     public int Read(float[] buffer, int offset, int count)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (_mix.Length < count) _mix = new float[count];
 
-        var firstCount = first.Read(buffer, offset, count);
-        var secondCount = second.Read(_mix, 0, count);
-        for (var index = 0; index < secondCount; index++)
-            buffer[offset + index] = index < firstCount ? buffer[offset + index] + _mix[index] : _mix[index];
-        return Math.Max(firstCount, secondCount);
+        var stored = 0;
+        foreach (var source in sources)
+        {
+            var read = source.Read(_mix, 0, count);
+            for (var index = 0; index < read; index++)
+                buffer[offset + index] = index < stored ? buffer[offset + index] + _mix[index] : _mix[index];
+            stored = Math.Max(stored, read);
+        }
+        return stored;
     }
 
     public void Dispose()
@@ -31,7 +37,6 @@ internal sealed class SimpleMixer(ISampleSource first, ISampleSource second) : I
         if (_disposed) return;
         _disposed = true;
         if (!DisposeBaseSources) return;
-        try { first.Dispose(); }
-        finally { second.Dispose(); }
+        foreach (var source in sources) source.Dispose();
     }
 }

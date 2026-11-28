@@ -7,7 +7,7 @@ namespace WawiCallPro.Audio;
 
 // WAV path from WawiCallPro_old/TestCSCoreRecording/WavMixer and SimpleMixer.
 // The recording worker supplies verified, time-aligned sources and owns publication.
-internal static class WavMixer
+internal static partial class WavMixer
 {
     internal static long WriteMono(IWaveSource sent, IWaveSource received, Stream output, CancellationToken token)
     {
