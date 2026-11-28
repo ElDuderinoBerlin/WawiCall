@@ -45,7 +45,7 @@ offizielle DevExpress-Dokumentation (dxdocs, WinForms 26.1).
 Der aktuelle nicht committete Stand mischt Paketupdates, Code-Cleanup, eine Designer-Neuserialisierung
 und das Löschen zentraler Repository-Dateien. Diese Änderungen vor allen weiteren Arbeiten trennen.
 
-- ⬜ **R-01 · Hoch · Repository** – `.gitignore`, `.editorconfig` und `.gitattributes` sind gelöscht und
+- ✅ **R-01 · Hoch · Repository** – `.gitignore`, `.editorconfig` und `.gitattributes` sind gelöscht und
   zusätzlich aus dem Solution-Ordner „Solution Files“ entfernt (`WawiCallProSolution.sln`, Diff −3 Zeilen).
   Folgen: `bin/`, `obj/`, `.idea/`, `.artifacts/` erscheinen als untracked und können versehentlich committet
   werden; `appsettings.Local.json`, `*.snk`, `*.pfx` und `connection.local.json` sind nicht mehr ausgeschlossen
@@ -53,6 +53,14 @@ und das Löschen zentraler Repository-Dateien. Diese Änderungen vor allen weite
   vor (Git-Warnung „LF will be replaced by CRLF“ u. a. bei `Program.cs`, `AppApplicationContext.cs`, `LexwarePlugin.cs`).
   → `git checkout HEAD -- .gitignore .editorconfig .gitattributes`, die Solution-Einträge wiederherstellen und
   die Zeilenenden der betroffenen Dateien normalisieren. Klären, welches Werkzeug die Dateien entfernt hat.
+  - ✅ Erledigt 28.11.2026: Die Löschung war in `93ccede` („Projekt bereinigen“) committet. Alle drei Dateien
+    sind aus `93ccede^` wiederhergestellt und wieder unter „Solution Files“ eingetragen. Die Ignore-Zeilen für
+    `src/CSCore`, `src/NAudio` und `src/libphonenumber-csharp` sind entfallen, weil diese Ordner seit
+    `fe16006` Submodule sind. 59 inzwischen eingecheckte, wieder ignorierte Dateien (`.artifacts/`, `.idea/`,
+    `WawiCallProSolution.sln.DotSettings.user`) sind aus dem Index genommen und liegen weiter auf der Platte.
+    Die Blobs im Repository waren bereits normalisiert (`git add --renormalize` ohne Änderung). 753 Arbeitskopien
+    sind entsprechend `.editorconfig`/`.gitattributes` auf CRLF bzw. bei `eol=lf` auf LF umgestellt.
+    Solution-Build Debug/Pro: 0 Fehler, 0 Warnungen.
 - ⬜ **R-02 · Hoch · Sicherheit/Regel** – [`WawiCallPro.App/appsettings.json`](../WawiCallPro.App/appsettings.json)
   enthält im Arbeitsbaum `LexwareApi.ClientKey = "{C6778DBF-…}"` im Klartext (HEAD: `""`). Laut AGENTS.md
   wird `LexwareApiClientKeyPro` ausschließlich durch die Debug-Pro-Buildaktion **verschlüsselt** in die
