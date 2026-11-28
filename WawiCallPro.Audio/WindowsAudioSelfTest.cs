@@ -4,7 +4,6 @@ using CSCore;
 using CSCore.Codecs.RAW;
 using CSCore.CoreAudioAPI;
 using CSCore.SoundIn;
-using CSCore.SoundOut;
 using CSCore.Streams;
 using SIPSorcery.Media;
 using SIPSorceryMedia.Abstractions;
@@ -157,19 +156,17 @@ internal sealed class WindowsAudioSelfTest(TimeProvider clock) : IAudioSelfTest
         var bufferFrames = format.SampleRate * Math.Max(60, Math.Max(inputBuffer, outputBuffer)) / 1000;
         using var input = new SoundInSource(capture, bufferFrames * format.BlockAlign) { FillWithZeros = true };
         using var source = new MonitorVolumeSource(input.ToSampleSource(), volume).ToWaveSource(16);
-        using var output = new WasapiOut(outputBuffer == 0, AudioClientShareMode.Shared, outputBuffer == 0 ? 100 : outputBuffer)
-            { Device = speakers };
+        using var output = new WaveSourcePlayer(source, speakers, outputBuffer);
         var stopped = new TaskCompletionSource<Exception?>(TaskCreationOptions.RunContinuationsAsynchronously);
         capture.Stopped += (_, e) => stopped.TrySetResult(e.Exception);
-        output.Stopped += (_, e) => stopped.TrySetResult(e.Exception);
-        output.Initialize(source);
         token.ThrowIfCancellationRequested();
         capture.Start();
         try
         {
             token.ThrowIfCancellationRequested();
             output.Play();
-            var failure = await stopped.Task.WaitAsync(token).ConfigureAwait(false);
+            var completed = await Task.WhenAny(stopped.Task, output.Completion).WaitAsync(token).ConfigureAwait(false);
+            var failure = completed == stopped.Task ? stopped.Task.Result : output.Completion.Exception?.InnerException;
             throw new InvalidOperationException("The microphone monitor stopped.", failure);
         }
         finally
@@ -191,15 +188,9 @@ internal sealed class WindowsAudioSelfTest(TimeProvider clock) : IAudioSelfTest
         using var device = Resolve(enumerator, WindowsAudioDeviceNames.ResolveId(settings.PlaybackDeviceId, settings.PlaybackDeviceName, DataFlow.Render), DataFlow.Render);
         var buffer = settings.PlaybackBufferMilliseconds;
         using var source = OpenPcm(sample?.Samples ?? CreateTone(), sample?.SampleRate ?? 16000);
-        using var output = new WasapiOut(buffer == 0, AudioClientShareMode.Shared, buffer == 0 ? 100 : buffer) { Device = device };
-        var stopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        output.Stopped += (_, e) =>
-        {
-            if (e.Exception is { } error) stopped.TrySetException(error);
-            else stopped.TrySetResult();
-        };
-        output.Initialize(source);
-        var info = Describe(device, output.OutputFormat, output.BufferDuration!.Value);
+        using var output = new WaveSourcePlayer(source, device, buffer);
+        var stopped = output.Completion;
+        var info = Describe(device, output.OutputFormat, output.BufferDuration);
         opened.Report(info);
         var appliedVolume = volume.Percent;
         output.Volume = appliedVolume / 100f;
@@ -207,7 +198,7 @@ internal sealed class WindowsAudioSelfTest(TimeProvider clock) : IAudioSelfTest
         output.Play();
         try
         {
-            while (!stopped.Task.IsCompleted)
+            while (!stopped.IsCompleted)
             {
                 token.ThrowIfCancellationRequested();
                 var current = volume.Percent;
@@ -216,9 +207,9 @@ internal sealed class WindowsAudioSelfTest(TimeProvider clock) : IAudioSelfTest
                     appliedVolume = current;
                     output.Volume = current / 100f;
                 }
-                Task.WhenAny(stopped.Task, Task.Delay(TimeSpan.FromMilliseconds(40), clock, token)).GetAwaiter().GetResult();
+                Task.WhenAny(stopped, Task.Delay(TimeSpan.FromMilliseconds(40), clock, token)).GetAwaiter().GetResult();
             }
-            stopped.Task.GetAwaiter().GetResult();
+            stopped.GetAwaiter().GetResult();
             return info;
         }
         finally { output.Stop(); }

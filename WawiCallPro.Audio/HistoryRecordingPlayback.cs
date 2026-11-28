@@ -1,7 +1,6 @@
 using System.Runtime.InteropServices;
 using CSCore;
 using CSCore.CoreAudioAPI;
-using CSCore.SoundOut;
 using WawiCallPro.Database.Contracts;
 using WawiCallPro.Database.Repositories;
 using WawiCallPro.Interfaces.Telephony;
@@ -163,25 +162,21 @@ internal sealed class WasapiHistoryRecordingOutput : IHistoryRecordingOutput
     private static bool PlaySegment(MMDevice device, IWaveSource source, int volume, AudioPlaybackVolume? liveVolume,
         HistoryPlaybackTransport? transport, CancellationToken token, int bufferMs)
     {
-        using var output = new WasapiOut(bufferMs == 0, AudioClientShareMode.Shared, bufferMs == 0 ? 100 : bufferMs) { Device = device };
-        var stopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        output.Stopped += (_, args) =>
-        {
-            if (args.Exception is { } error) stopped.TrySetException(error);
-            else stopped.TrySetResult();
-        };
-        try { output.Initialize(source); }
+        WaveSourcePlayer player;
+        try { player = new WaveSourcePlayer(source, device, bufferMs); }
         catch (CoreAudioAPIException error) when (error.ErrorCode == DeviceInvalidated)
         {
             throw new PlaybackDeviceActivationException(error);
         }
+        using var output = player;
+        var stopped = output.Completion;
         output.Volume = (liveVolume?.Percent ?? volume) / 100F;
         token.ThrowIfCancellationRequested();
         output.Play();
         try
         {
             while ((transport is not null || liveVolume is not null)
-                && !stopped.Task.IsCompleted && transport?.SeekPending != true)
+                && !stopped.IsCompleted && transport?.SeekPending != true)
             {
                 token.ThrowIfCancellationRequested();
                 if (transport is not null)
@@ -190,16 +185,16 @@ internal sealed class WasapiHistoryRecordingOutput : IHistoryRecordingOutput
                     else output.Resume();
                 }
                 if (liveVolume is not null) output.Volume = liveVolume.Percent / 100F;
-                Task.WhenAny(stopped.Task, Task.Delay(40, token)).GetAwaiter().GetResult();
+                Task.WhenAny(stopped, Task.Delay(40, token)).GetAwaiter().GetResult();
             }
             if (transport?.SeekPending != true)
             {
-                stopped.Task.WaitAsync(token).GetAwaiter().GetResult();
+                stopped.WaitAsync(token).GetAwaiter().GetResult();
                 return transport?.SeekPending != true;
             }
         }
         finally { output.Stop(); }
-        stopped.Task.WaitAsync(token).GetAwaiter().GetResult();
+        stopped.WaitAsync(token).GetAwaiter().GetResult();
         return false;
     }
 
