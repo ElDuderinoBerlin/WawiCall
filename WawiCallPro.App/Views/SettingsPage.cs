@@ -230,14 +230,17 @@ public partial class SettingsPage : XtraUserControl
             "settings-wawi" => wawiTab, "settings-hotkeys" => hotkeysTab,
             "settings-sip" or "settings-sip-advanced" => sipTab,
             "settings-database" => databaseTab, "settings-audio" or "settings-audio-levels" => audioTab,
-            "settings-phone-cache" or "settings-cache-sources" or "settings-phone-matching" or "number-diagnostics" => cacheTab,
+            "settings-phone-cache" or "settings-cache-sources" or "number-diagnostics" => cacheTab,
+            "settings-phone-matching" or "settings-auto-answer" => phoneHandlingTab,
             "settings-mail" => mailTab, _ => generalTab
         };
         if (id.StartsWith("settings-sip", StringComparison.Ordinal))
             sipPages.SelectedTabPage = id == "settings-sip-advanced" ? sipAdvanced : sipStandard;
         if (id is "settings-audio" or "settings-audio-levels") audioPages.SelectedTabPage = id == "settings-audio-levels" ? audioLevelsTab : audioDevicesTab;
-        if (id is "settings-phone-cache" or "settings-cache-sources" or "settings-phone-matching" or "number-diagnostics")
-            cachePages.SelectedTabPage = id == "number-diagnostics" ? diagnosticsTab : id == "settings-phone-matching" ? matchingTab : cacheSourcesTab;
+        if (id is "settings-phone-cache" or "settings-cache-sources" or "number-diagnostics")
+            cachePages.SelectedTabPage = id == "number-diagnostics" ? diagnosticsTab : cacheSourcesTab;
+        if (id is "settings-phone-matching" or "settings-auto-answer")
+            phoneHandlingPages.SelectedTabPage = id == "settings-phone-matching" ? matchingTab : autoAnswerTab;
     }
     internal void SelectMailTab() => tabs.SelectedTabPage = mailTab;
     internal DevExpress.XtraTab.XtraTabControl SettingsTabs => tabs;
@@ -298,6 +301,7 @@ public partial class SettingsPage : XtraUserControl
         state?.AttachTabs(audioPages, "Settings.Audio");
         state?.AttachTabs(speechProviderPages, "Settings.Audio.Cloud");
         state?.AttachTabs(cachePages, "Settings.PhoneCache");
+        state?.AttachTabs(phoneHandlingPages, "Settings.PhoneHandling");
         pluginPage.ConfigureLayoutPersistence(state);
         functionPluginsPage.ConfigureLayoutPersistence(state);
         numberDiagnosticsPage.ConfigureLayoutPersistence(state);
@@ -317,6 +321,7 @@ public partial class SettingsPage : XtraUserControl
         if (page == audioTab && audioPages.SelectedTabPage == speechCloudTab)
             _state?.SaveTab("Settings.Audio.Cloud", speechProviderPages.SelectedTabPage?.Name);
         if (page == cacheTab) _state?.SaveTab("Settings.PhoneCache", cachePages.SelectedTabPage?.Name);
+        if (page == phoneHandlingTab) _state?.SaveTab("Settings.PhoneHandling", phoneHandlingPages.SelectedTabPage?.Name);
     }
 
     internal void Apply(ConfigurationSnapshot snapshot)
@@ -336,6 +341,9 @@ public partial class SettingsPage : XtraUserControl
         showWindowHotkeyEdit.Hotkey = ParseHotkey(options.User.ShowWindowHotkey);
         dialHotkeyEdit.Hotkey = ParseHotkey(options.User.DialHotkey);
         ApplySipProfiles(options);
+        autoAnswerRings.Value = options.IncomingCalls.RingsBeforeAnswer;
+        autoAnswerRegion.Text = options.IncomingCalls.DefaultRegion;
+        autoAnswerPatterns.Text = string.Join(Environment.NewLine, options.IncomingCalls.CallerPatterns);
         ApplyDatabase(options.Database);
         micVolumeSlider.Value = options.Devices.MicrophoneVolumePercent;
         playVolumeSlider.Value = options.Devices.PlaybackVolumePercent;
@@ -390,6 +398,13 @@ public partial class SettingsPage : XtraUserControl
                     VoiceId = StandardAnnouncementVoice
                 } },
             RecordingOutput = output,
+            IncomingCalls = new IncomingCallSettings
+            {
+                RingsBeforeAnswer = decimal.ToInt32(autoAnswerRings.Value),
+                DefaultRegion = autoAnswerRegion.Text.Trim().ToUpperInvariant(),
+                CallerPatterns = autoAnswerPatterns.Text.Split(['\r', '\n'],
+                    StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Distinct(StringComparer.Ordinal).ToImmutableArray()
+            },
             RecordingStorage = ReadRecordingStorage(old.RecordingStorage),
             AutomaticMp3 = new(),
             Companies = ReadCompanySettings(old),

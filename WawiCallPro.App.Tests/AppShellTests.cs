@@ -2310,8 +2310,7 @@ public sealed partial class AppShellTests
             form.PrepareForBackgroundRun(); form.Show(); Application.DoEvents();
             var page = Field<SettingsPage>(form, "settingsPage"); await page.ReloadAsync();
             await InvokeActionAsync(page, "LoadCompanies_Click");
-            form.SettingsTabs.SelectedTabPage = Field<XtraTabPage>(page, "cacheTab");
-            Field<XtraTabControl>(page, "cachePages").SelectedTabPage = Field<XtraTabPage>(page, "matchingTab");
+            page.SelectAutomationTab("settings-phone-matching");
             var companyEdit = Field<LookUpEdit>(page, "matchingCompaniesEdit");
             var enabled = Field<CheckEdit>(page, "matchingEnabledEdit");
             var width = Field<SpinEdit>(page, "matchingWidthEdit");
@@ -2357,8 +2356,7 @@ public sealed partial class AppShellTests
                 form.PrepareForBackgroundRun(); form.MinimumSize = Size.Empty; form.ClientSize = new Size(760, 700);
                 form.Show(); Application.DoEvents();
                 var page = Field<SettingsPage>(form, "settingsPage"); await page.ReloadAsync();
-                form.SettingsTabs.SelectedTabPage = Field<XtraTabPage>(page, "cacheTab");
-                Field<XtraTabControl>(page, "cachePages").SelectedTabPage = Field<XtraTabPage>(page, "matchingTab");
+                page.SelectAutomationTab("settings-phone-matching");
                 void Capture(string state)
                 {
                     form.PerformLayout(); Application.DoEvents(); CheckTableBounds(form);

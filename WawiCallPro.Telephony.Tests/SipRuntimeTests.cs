@@ -566,7 +566,12 @@ public sealed partial class SipRuntimeTests
                 _unavailableAudio ? new UnavailableSipMediaSessionFactory() : Media, Persistence,
                 new CallStateSessionFactory(), TimeProvider.System, NullLogger<SipTelephonyService>.Instance,
                 new ProtectedSipCallOutbox(new ApplicationPaths(new ConfigurationLocation(_root)), protector, new("test", "Pro")),
-                new OriginProvider(Persistence), _configuration, _ringtone);
+                new OriginProvider(Persistence), _configuration, _ringtone, new WawiCallPro.Core.PhoneNumbers.LibPhoneNumberParser());
+        }
+        internal async Task SetIncomingCallsAsync(IncomingCallSettings rule)
+        {
+            var saved = await _settings.LoadAsync();
+            await _settings.SaveAsync(saved.Options with { IncomingCalls = rule }, saved);
         }
         internal async Task SetAutomaticRecordingAsync(bool enabled)
         {

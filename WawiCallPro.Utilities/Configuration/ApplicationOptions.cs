@@ -30,6 +30,7 @@ public sealed record ApplicationOptions
     public Guid? ActiveSipProfileId { get; init; }
     public UserSettings User { get; init; } = new();
     public AudioDeviceSettings Devices { get; init; } = new();
+    public IncomingCallSettings IncomingCalls { get; init; } = new();
     public AutomaticMp3Settings AutomaticMp3 { get; init; } = new();
     public RecordingOutputSettings? RecordingOutput { get; init; }
     public RecordingStorageSettings RecordingStorage { get; init; } = new();

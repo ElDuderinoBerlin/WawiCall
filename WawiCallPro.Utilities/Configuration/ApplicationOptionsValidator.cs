@@ -34,6 +34,15 @@ public sealed class ApplicationOptionsValidator(ISecretProtector secrets)
             issues.Add(new("user.activePluginId", "Die Plugin-Kennung ist ungültig."));
         ValidateErp(options.Erp, issues, options.ProductClientKeyAvailable || options.ProductClientKeyEdit is not null);
         ValidateDevices(options.Devices, issues);
+        if (options.IncomingCalls is not { } incoming || !IsValidRegion(incoming.DefaultRegion)
+            || incoming.RingsBeforeAnswer is < 0 or > IncomingCallSettings.MaximumRings
+            || incoming.CallerPatterns.IsDefault || incoming.CallerPatterns.Length > IncomingCallSettings.MaximumPatterns
+            || incoming.CallerPatterns.Any(pattern => !IncomingCallSettings.IsValidPattern(pattern))
+            || incoming.RingsBeforeAnswer > 0 && incoming.CallerPatterns.IsEmpty)
+            issues.Add(new("incomingCalls", "Für die Autoabnahme 0 bis 20 Klingelzyklen, eine gültige Region und bis zu 32 Rufnummernmuster im internationalen Format angeben. Bei aktiver Autoabnahme ist mindestens ein Muster erforderlich."));
+        else if (incoming.RingsBeforeAnswer > 0 && options.SipAccount is { Connection: { } connection }
+            && incoming.RingsBeforeAnswer * IncomingCallSettings.SecondsPerRing >= connection.RingTimeoutSeconds)
+            issues.Add(new("incomingCalls.ringsBeforeAnswer", "Die Autoabnahme muss vor Ablauf der maximalen Klingeldauer des aktiven SIP-Kontos liegen."));
         if (options.RecordingOutput is { } output &&
             (!Enum.IsDefined(output.Format) || (output.Format == Database.Contracts.RecordingArtifactFormat.Wave) != (output.SinceUtc is null) ||
              output.SinceUtc is { Offset: var offset } && offset != TimeSpan.Zero))

@@ -172,7 +172,7 @@ Landes-/Ortsvorwahl ist ebenfalls kein ausreichender Firmenstamm.
 
 ### Einstellung StartWidth und positiver Stammnummern-Match
 
-Unter **Einstellungen → Telefon-Cache → Stammnummernabgleich** werden die Firmenregeln
+Unter **Einstellungen → Rufnummernbehandlung → Stammnummernabgleich** werden die Firmenregeln
 über einen durchsuchbaren Mandanten-Lookup mit ausschließlich sichtbarem Firmennamen geladen.
 „Mandanten laden“ liest den Berechtigungskatalog; noch nicht im Cache registrierte Firmen
 erhalten beim Laden einen konkreten Hinweis auf die Cacheaktualisierung. „Regel laden“ übernimmt

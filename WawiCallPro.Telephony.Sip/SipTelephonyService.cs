@@ -7,6 +7,7 @@ using SIPSorcery.SIP;
 using SIPSorcery.SIP.App;
 using WawiCallPro.Interfaces.Companies;
 using WawiCallPro.Interfaces.History;
+using WawiCallPro.Interfaces.PhoneNumbers;
 using WawiCallPro.Interfaces.Telephony;
 using WawiCallPro.Utilities.Configuration;
 using WawiCallPro.Utilities.Security;
@@ -24,6 +25,7 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
     private readonly ISipAccountLeaseFactory _leases;
     private readonly ISipMediaSessionFactory _media;
     private readonly IIncomingRingtone? _ringtone;
+    private readonly IPhoneNumberParser? _phoneNumbers;
     private readonly ISipCallPersistence _persistence;
     private readonly ISipCallOutbox _outbox;
     private readonly ICallOriginProvider _origins;
@@ -82,6 +84,14 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
         _eventLoop = ConsumeAsync();
         _retryLoop = RetryPersistenceAsync();
     }
+
+    public SipTelephonyService(ConfigurationStore settings, ISecretProtector secrets, ISipTransportFactory transports,
+        ISipAccountLeaseFactory leases, ISipMediaSessionFactory media, ISipCallPersistence persistence,
+        ICallStateSessionFactory states, TimeProvider clock, ILogger<SipTelephonyService> log,
+        ISipCallOutbox outbox, ICallOriginProvider origins, ApplicationConfigurationService configuration,
+        IIncomingRingtone? ringtone, IPhoneNumberParser phoneNumbers)
+        : this(settings, secrets, transports, leases, media, persistence, states, clock, log, outbox, origins, configuration, ringtone)
+        => _phoneNumbers = phoneNumbers;
 
     public RegistrationSnapshot Registration { get { lock (_gate) return _registration; } }
     public string? LastFailureCode => Volatile.Read(ref _storageUnavailable) != 0 ? "CallStorageUnavailable" : Volatile.Read(ref _failure);
@@ -504,6 +514,8 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
         await EnqueueAsync(() => ChangeAsync(agent, CallState.Ringing)).ConfigureAwait(false);
         // AcceptCall has already sent the provisional responses and owns the transaction.
         if (agent.Stopping.IsCancellationRequested) return;
+        if (SipCallerIdentity.IsRegisteredPeer(request.RemoteSIPEndPoint, Volatile.Read(ref _registeredPeer)))
+            Track(() => TryAutoAnswerAsync(agent));
         Track(async () =>
         {
             try { await Task.Delay(TimeSpan.FromSeconds(_account!.Connection.RingTimeoutSeconds), agent.Stopping.Token).ConfigureAwait(false); }

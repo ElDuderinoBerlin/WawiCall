@@ -52,6 +52,25 @@ große Schrift-/DPI-Kombination die Monitorarbeitsfläche überschreitet, wird d
 scrollbar. Textbuttons bleiben über die zentrale Größenhilfe kompakt. Nachweise und verbleibende echte
 Telefonie-/Geräteabnahme stehen in [Phase 8](Neuaufbau-Plan.md#phase-8--app-und-erstes-vollständiges-kernprodukt-).
 
+## Rufnummernbehandlung und Autoabnahme
+
+Unter **Einstellungen → Rufnummernbehandlung** liegen die Autoabnahme und der mandantenbezogene
+Stammnummernabgleich. Die Anzahl der Stammnummernziffern bezieht sich auf den Anschluss nach
+der Ortsvorwahl. [Stammnummernabgleich](Telefonnummern-Cache.md#einstellung-startwidth-und-positiver-stammnummern-match)
+
+Die Autoabnahme ist bei **0 Klingelzyklen** aus. Ein Zyklus entspricht drei Sekunden ab Beginn
+des Klingelns am Arbeitsplatz. Die Wartezeit muss unter der maximalen Klingeldauer des aktiven
+SIP-Kontos liegen und läuft unabhängig von der Länge der gewählten Klingeldatei.
+
+Pro Zeile kommt ein internationales Muster ins Feld **Rufnummernmuster**. Für eine einzelne
+Ziffer steht `?`, für null oder mehr Ziffern `*`. Das Muster `+493012345??` trifft genau auf zwei
+weitere Ziffern zu. libphonenumber wandelt die angezeigte Anrufernummer vor dem Vergleich in E.164
+um. Für nationale Schreibweisen nutzt der Parser die eingestellte Standardregion, etwa `DE`.
+
+Die App nimmt nur passende, weiterhin klingelnde Anrufe vom registrierten SIP-Proxy an und
+öffnet dabei das Gespräch mit den eingestellten Audiogeräten. Die Rufnummer dient als Filter.
+Sie ist kein Identitätsnachweis.
+
 ## Was die Demos tatsächlich einstellen
 
 | Einstellung | PlaySounds | RecordIncomingCall |
