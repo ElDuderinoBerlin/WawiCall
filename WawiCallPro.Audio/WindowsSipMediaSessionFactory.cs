@@ -106,7 +106,7 @@ public sealed class WindowsSipMediaSessionFactory(ISipRtpPcmBridgeFactory bridge
                 using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, playback.Changed);
                 await Task.Run(() =>
                 {
-                    using var tone = DtmfFeedback.CreateTone(digit);
+                    using var tone = DtmfToneGenerator.CreateTone(digit);
                     feedbackOutput.Play(tone, new AudioDeviceSettings
                     {
                         PlaybackDeviceId = playback.DeviceId,

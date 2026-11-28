@@ -21,7 +21,7 @@ public sealed partial class AppShellTests
             PhoneKey.Star, PhoneKey.Hash, PhoneKey.A, PhoneKey.B, PhoneKey.C, PhoneKey.D };
         for (var index = 0; index < keys.Length; index++)
         {
-            using var tone = DtmfFeedback.CreateTone(keys[index]);
+            using var tone = DtmfToneGenerator.CreateTone(keys[index]);
             Assert.AreEqual(expected[index], tone.DtmfTones().Single().DtmfTone.Key);
         }
     }
