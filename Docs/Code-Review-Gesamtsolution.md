@@ -33,7 +33,7 @@ offizielle DevExpress-Dokumentation (dxdocs, WinForms 26.1).
 | `dotnet build WawiCallProSolution.sln -c Debug` (Pro, Arbeitsbaum) | ✅ erfolgreich, 0 Fehler, 0 Warnungen |
 | Tests (Debug, Pro, `--no-build`): Core, Telephony, Interfaces, Utilities, Database | ✅ bestanden |
 | Tests: Automation | ✅ bestanden |
-| Tests: Office (2), Console (3), Plugins.Lexware.Pro (4 Fälle) | ❌ **9 Fehlschläge**, siehe Phase 1 (T-01 bis T-03) |
+| Tests: Office (2), Console (3), Plugins.Lexware.Pro (4 Fälle) | ❌ **9 Fehlschläge**, siehe Phase 1 (T-01 bis T-03) – ✅ behoben 28.11.2026 |
 | App.Tests (GUI-nah) | bewusst nicht gestartet (keine sichtbaren Tests ohne Absprache) |
 | FinOffice-Build/-Tests | nicht ausgeführt (nur auf ausdrücklichen Auftrag) |
 | Datenbank-Provider gegen echte Engines | nicht ausgeführt, siehe R-05/R-07 |
@@ -102,7 +102,7 @@ und das Löschen zentraler Repository-Dateien. Diese Änderungen vor allen weite
   Strg/Alt/Umschalt). → Inhaltlich unkritisch; getrennt von R-01 bis R-05 committen. Migrationen sind nur
   um Leerzeilen ergänzt (kein Schemaeffekt), trotzdem nicht mit Schemaänderungen vermischen.
 
-## Phase 1 – Rote Tests beheben
+## Phase 1 – Rote Tests beheben ✅
 
 Ausführung: `dotnet test <Projekt> -c Debug --no-build` auf dem Arbeitsbaum (Pro, net11.0).
 Ob T-02/T-03 schon auf HEAD `94d43d8` fehlschlagen, ist noch offen. Erst nach der Trennung aus Phase 0
