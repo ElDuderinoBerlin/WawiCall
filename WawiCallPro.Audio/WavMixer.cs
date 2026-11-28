@@ -13,7 +13,7 @@ internal static class WavMixer
     {
         using var sentSamples = sent.ToSampleSource();
         using var receivedSamples = received.ToSampleSource();
-        var mixer = new SimpleMixer(sentSamples, receivedSamples);
+        using var mixer = new SimpleMixer(sentSamples, receivedSamples) { DisposeBaseSources = false };
         using var writer = new WaveWriter(output, sent.WaveFormat);
         var samples = new float[1024];
         var pcm = new byte[samples.Length * sizeof(short)];
@@ -21,7 +21,7 @@ internal static class WavMixer
         while (true)
         {
             token.ThrowIfCancellationRequested();
-            var count = mixer.Read(samples);
+            var count = mixer.Read(samples, 0, samples.Length);
             if (count == 0) return clipped;
             for (var i = 0; i < count; i++)
             {
@@ -31,26 +31,6 @@ internal static class WavMixer
                 BinaryPrimitives.WriteInt16LittleEndian(pcm.AsSpan(i * sizeof(short)), (short)Math.Clamp(sample, short.MinValue, short.MaxValue));
             }
             writer.Write(pcm, 0, count * sizeof(short));
-        }
-    }
-
-    private sealed class SimpleMixer(ISampleSource sent, ISampleSource received)
-    {
-        private readonly ISampleSource[] _sources = [sent, received];
-        private readonly float[] _input = new float[1024];
-
-        // The original mixer adds corresponding samples, keeping the extent of the longest input.
-        internal int Read(float[] buffer)
-        {
-            var stored = 0;
-            foreach (var source in _sources)
-            {
-                var read = source.Read(_input, 0, buffer.Length);
-                for (var i = 0; i < read; i++)
-                    buffer[i] = i < stored ? buffer[i] + _input[i] : _input[i];
-                stored = Math.Max(stored, read);
-            }
-            return stored;
         }
     }
 }

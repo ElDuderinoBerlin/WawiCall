@@ -35,30 +35,4 @@ internal static class DtmfToneGenerator
         }
         return new RawDataReader(new MemoryStream(pcm, writable: false), format);
     }
-
-    private sealed class SimpleMixer(ISampleSource low, ISampleSource high) : ISampleSource
-    {
-        private float[] _mix = [];
-
-        public WaveFormat WaveFormat => low.WaveFormat;
-        public bool CanSeek => false;
-        public long Position { get => 0; set => throw new NotSupportedException(); }
-        public long Length => 0;
-
-        public int Read(float[] buffer, int offset, int count)
-        {
-            if (_mix.Length < count) _mix = new float[count];
-            var lowCount = low.Read(buffer, offset, count);
-            var highCount = high.Read(_mix, 0, count);
-            for (var index = 0; index < highCount; index++)
-                buffer[offset + index] = index < lowCount ? buffer[offset + index] + _mix[index] : _mix[index];
-            return Math.Max(lowCount, highCount);
-        }
-
-        public void Dispose()
-        {
-            low.Dispose();
-            high.Dispose();
-        }
-    }
 }
