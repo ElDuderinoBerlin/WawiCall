@@ -386,6 +386,9 @@ in die Datenbank. P-Asserted-Identity wird nur vom registrierten Proxy übernomm
   - ✅ (d) Tests ergänzt (fremde Quelle, Kennungslänge, Quarantäne). Nachweis: Debug/Pro, App und Console ohne
     Warnungen, `WawiCallPro.Telephony.Tests` 91/91 und `WawiCallPro.Utilities.Tests` 455/455 bestanden.
     Offen bleibt nur die Sichtprüfung der neuen Zeile im SIP-Expertenraster (GUI-Test nur nach Absprache).
+    Nutzerangabe vom 28.11.2026: Die FRITZ!Box ist korrekt konfiguriert, eingehende Anrufe kommen vom
+    registrierten Endpunkt. Die Standardeinstellung (Option aus) genügt, die Expertenoption bleibt nur für
+    abweichend signalisierende Anlagen nötig.
 - ⬜ **TS-02 · Mittel · Gespräch bleibt nach eigenem Auflegen „verbunden“ (plausibel)** – `HangUpAsync`
   (Z. 299–316) berechnet den Endegrund aus dem Stand **vor** der Einreihung. Nimmt die Gegenstelle einen
   ausgehenden Anruf gleichzeitig mit dem Auflegen an, verarbeitet die Ereignisschleife zuerst `Connected`.
