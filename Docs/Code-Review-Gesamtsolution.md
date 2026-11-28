@@ -747,7 +747,7 @@ gezielt auf, mit Präfixprüfung vor `DeleteSubKeyTree`. Hardware- und Audiotest
 (`Assert.Inconclusive` ohne Umgebungsvariable), DPAPI-Tests sind auf Windows beschränkt. Es gibt keine
 Zugriffe auf echte Profile unter `%LocalAppData%`.
 
-- ⬜ **TE-01 · Mittel · Rote Tests bleiben unbemerkt** – `MailCacheTests` ist seit `ccd3d53` (23.11.2026)
+- ✅ **TE-01 · Mittel · Rote Tests bleiben unbemerkt** – `MailCacheTests` ist seit `ccd3d53` (23.11.2026)
   rot (T-01), `DiagnosticLogTests` seit `230af10` (27.11.2026, CN-01), dazu kommen T-02 und T-03. Der
   vorhandene Workflow [`.github/workflows/debug.yml`](../.github/workflows/debug.yml) läuft nur bei Pushes auf
   `main` (Feature-Branches wie `feature/mail-connectors` werden nicht geprüft) und ruft nur
@@ -758,6 +758,12 @@ Zugriffe auf echte Profile unter `%LocalAppData%`.
   `scripts/test-headless.ps1` bereitstellen. 102 Stellen mit
   `Task.Delay`/`Thread.Sleep` auf mögliche Zeitabhängigkeit (Flakiness) prüfen und, wo möglich, auf
   `TimeProvider` umstellen.
+  - ✅ Erledigt 28.11.2026: Neues Skript [`scripts/test-headless.ps1`](../scripts/test-headless.ps1) führt alle
+    fensterlosen Testprojekte der gewählten Produktlinie in Debug aus und schlägt fehl, sobald ein Projekt rot
+    ist (Logs unter `.artifacts/tests`). `debug.yml` ruft es nach dem Build mit `-NoBuild` auf und läuft zusätzlich
+    bei `pull_request`. Das Skript ist unter „Scripts“ in der Solution eingetragen und in `Docs/Build.md`
+    beschrieben. Lokaler Nachweis Pro: 10 Projekte, 1 632 Tests bestanden. FinOffice prüft nur die CI-Matrix.
+    Der Punkt `Task.Delay`/`Thread.Sleep` auf `TimeProvider` umstellen bleibt als Verbesserung offen (kein roter Test).
 - ⬜ **AP-06 · Niedrig · Einstellungsdialog verwirft Änderungen ohne Rückfrage** – „Abbrechen“ und das
   Fenster-X schließen `FrmSettings` über `Settings_FormClosing`
   ([`FrmSettings.cs:110–124`](../WawiCallPro.App/Views/FrmSettings.cs)) und `SettingsPage.StopAsync`

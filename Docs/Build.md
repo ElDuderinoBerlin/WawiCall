@@ -122,6 +122,19 @@ Die Ergebnisse bleiben in den regulären Projektverzeichnissen `bin/Debug/Pro` u
 visuell betrachtet werden. Die 150%-Layoutskalierung ist eine Simulation; eine echte spätere High-DPI-Abnahme
 wird dadurch nicht ersetzt. Unveränderte Ansichten müssen nicht nach jedem reinen Build erneut gerendert werden.
 
+### Fensterlose Tests
+
+`scripts/test-headless.ps1` führt alle Testprojekte ohne Fenster in Debug für die gewählte Produktlinie aus.
+Dazu gehören Core, Interfaces, Telephony, Utilities, Database, Office, Automation, Console,
+StripDxLicenseInformation und der Lexware-Adapter der Produktlinie. `WawiCallPro.App.Tests` erzeugt Formulare
+und bleibt ein separat abgesprochener GUI-Lauf. Logs liegen unter `.artifacts/tests`, und schon ein einziges
+rotes Projekt lässt das Skript fehlschlagen. Der CI-Workflow `.github/workflows/debug.yml` ruft es nach
+`build-debug.ps1` mit `-NoBuild` auf, auch für Pull Requests.
+
+```powershell
+.\scripts\test-headless.ps1 -ProductLine Pro
+```
+
 ### App direkt für einen Ansichtstest starten
 
 `--automation-docs --automation-open <Ansicht>` öffnet die gewählte Ansicht wie in LxTranslate.

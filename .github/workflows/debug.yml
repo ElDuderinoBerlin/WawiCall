@@ -3,6 +3,7 @@ name: Debug builds
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -28,3 +29,7 @@ jobs:
         env:
           LEXWARE_PRODUCT_LINE: ${{ matrix.product-line }}
         run: ./scripts/build-debug.ps1 -ProductLine $env:LEXWARE_PRODUCT_LINE -RequireCleanDependencies
+      - name: Run window-free tests
+        env:
+          LEXWARE_PRODUCT_LINE: ${{ matrix.product-line }}
+        run: ./scripts/test-headless.ps1 -ProductLine $env:LEXWARE_PRODUCT_LINE -NoBuild
