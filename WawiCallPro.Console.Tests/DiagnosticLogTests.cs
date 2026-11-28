@@ -65,6 +65,9 @@ public sealed class DiagnosticLogTests
     [DataRow("{not-json}")]
     [DataRow("{\"message\":\"private-sentinel\"}")]
     [DataRow("{\"TimestampUtc\":null,\"TimestampUtc\":null}")]
+    [DataRow("{\"TimestampUtc\":\"2026-11-28T00:00:00+00:00\",\"Sequence\":1,\"RunId\":\"6f1c2a52-6a1c-4f43-9b0b-2a1d6b0c7e11\",\"ProcessId\":1,\"Level\":\"Error\",\"Event\":\"HostFailed\",\"EventId\":1,\"ExceptionType\":null}")]
+    [DataRow("{\"TimestampUtc\":\"2026-11-28T00:00:00+00:00\",\"Sequence\":0,\"RunId\":\"6f1c2a52-6a1c-4f43-9b0b-2a1d6b0c7e11\",\"ProcessId\":1,\"Level\":\"Error\",\"Event\":\"HostFailed\",\"EventId\":1,\"ExceptionType\":null,\"Details\":null}")]
+    [DataRow("{\"TimestampUtc\":\"2026-11-28T00:00:00+00:00\",\"Sequence\":1,\"RunId\":\"6f1c2a52-6a1c-4f43-9b0b-2a1d6b0c7e11\",\"ProcessId\":1,\"Level\":\"Error\",\"Event\":\"HostFailed\",\"EventId\":1,\"ExceptionType\":null,\"Details\":42}")]
     public void InvalidRecordsFailWithAFixedMessageWithoutEchoingRawData(string invalid)
     {
         var paths = new ApplicationPaths(new ConfigurationLocation(_root));

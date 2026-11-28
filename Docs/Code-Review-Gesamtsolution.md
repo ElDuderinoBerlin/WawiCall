@@ -122,7 +122,7 @@ gegen HEAD und gegen jeden einzelnen Arbeitsbaum-Commit, vor allem die Paketupda
   `FragmentedSourceBlockRetainsOnePcmWindowWithoutInventingPacketSequenceNumbers` (`packetCount > 1` falsch),
   `AFragmentedSourceBlockIsRecordedAsOneContinuousPcmWindow` (`Codec.Encodes` erwartet 1, tatsächlich 25),
   beide in `SentRtpPcmTests*.cs`, sowie `DiagnosticLogTests.ReaderSharesFilesWithActiveWritersAndReturnsAllCompletedRecords`.
-  Für den Log-Test ist die Ursache geklärt: Das Log-Schema wurde in `230af10` erweitert, der Leser nicht (siehe **CN-01**).
+  Für den Log-Test ist die Ursache geklärt: Das Log-Schema wurde in `230af10` erweitert, der Leser nicht (siehe **CN-01**). Der Log-Test ist mit CN-01 behoben; offen sind noch die beiden `SentRtpPcmTests`.
   Betroffen ist die gesendete RTP/PCM-Aufnahme, also die fachlich kritische Gesprächsaufzeichnung.
   Im Arbeitsbaum geändert: `PcmObservingAudioEncoder` (`object` → `Lock`, alle Zugriffe nur über `lock`,
   semantisch gleich) und `ConversationWaveMixer` (`using` → `await using`); `RtpPcmRecordingFeed` und
@@ -671,7 +671,7 @@ Gut gelöst: Zugangsdaten werden nur interaktiv und verdeckt erfasst, niemals ü
 Die N/P/G/Q-Navigation passt sich der Terminalgröße an, und umgeleitete Ausgaben werden vollständig ohne
 Tastaturabfragen geschrieben (AGENTS.md-konform). Leere Tabellen sind abgefangen.
 
-- ⬜ **CN-01 · Mittel · Console kann aktuelle Betriebsprotokolle nicht mehr lesen** –
+- ✅ **CN-01 · Mittel · Console kann aktuelle Betriebsprotokolle nicht mehr lesen** –
   [`DiagnosticLogReader.Parse`](../WawiCallPro.Console/Diagnostics/DiagnosticLogReader.cs) (Z. 51–53)
   verlangt **genau** sieben Eigenschaften (`TimestampUtc, RunId, ProcessId, Level, Event, EventId,
   ExceptionType`). `SafeFileLoggerProvider` schreibt seit `230af10` („Show exact file-backed diagnostics…“,
@@ -687,6 +687,9 @@ Tastaturabfragen geschrieben (AGENTS.md-konform). Leere Tabellen sind abgefangen
 erzeugt und entsorgt, Registrierungen sind begrenzt (32 Sitzungen, 1024 Nutzer), Fehlertexte fest.
 `WawiCallPro.PhoneMenu` enthält derzeit keinen Code, nur eine Projektreferenz.
 
+  - ✅ Erledigt 28.11.2026: `DiagnosticLogReader` akzeptiert das aktuelle Schema (`Sequence` > 0 und `Details`
+    als Zeichenkette oder `null`) und weiterhin das alte Schema mit sieben Feldern. Unvollständige oder falsch
+    typisierte neue Zeilen werden mit fester Meldung abgelehnt (drei zusätzliche DataRows). `DiagnosticLogTests` 9/9.
 - ⬜ **KL-01 · Mittel · Test- und Beispielplugins werden mit ausgeliefert** – `WawiCallPro.App.csproj`
   (Z. 28–30) referenziert `Plugins.JtlWawi` (nur lokale Beispieldaten „JTL-Wawi – Beispielkunde“),
   `Functions.DummyStatus` und `Functions.DummyClock`. `GetWawiPluginDeploymentFiles`

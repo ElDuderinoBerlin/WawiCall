@@ -49,8 +49,13 @@ internal static class DiagnosticLogReader
         var root = json.RootElement;
         var properties = root.EnumerateObject().ToArray();
         string[] expected = ["TimestampUtc", "RunId", "ProcessId", "Level", "Event", "EventId", "ExceptionType"];
-        if (properties.Length != expected.Length || properties.Select(property => property.Name).Distinct().Count() != expected.Length
+        // Current records also carry the run sequence and optional file-backed details; older logs stay readable.
+        var current = root.TryGetProperty("Sequence", out var sequence);
+        var count = expected.Length + (current ? 2 : 0);
+        if (properties.Length != count || properties.Select(property => property.Name).Distinct().Count() != count
             || expected.Any(name => !root.TryGetProperty(name, out _))) throw InvalidLog();
+        if (current && (!root.TryGetProperty("Details", out var details) || sequence.GetInt64() <= 0
+            || details.ValueKind is not (JsonValueKind.Null or JsonValueKind.String))) throw InvalidLog();
         var timestamp = root.GetProperty("TimestampUtc").GetDateTimeOffset();
         var run = root.GetProperty("RunId").GetGuid();
         var process = root.GetProperty("ProcessId").GetInt32();
