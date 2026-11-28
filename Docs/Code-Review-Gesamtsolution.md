@@ -118,7 +118,7 @@ gegen HEAD und gegen jeden einzelnen Arbeitsbaum-Commit, vor allem die Paketupda
     Der Upgrade-Test setzt den Cache vollständig auf Schema 13 zurück (`version>=14`), weil das Entfernen
     nur von Version 14 seit Migration 15 eine Lücke im Versionsverlauf erzeugt. Er prüft, dass Version 14 wieder
     angewendet ist. `WawiCallPro.Office.Tests` 77/77 bestanden.
-- ⬜ **T-02 · Hoch · Aufnahme/Diagnose** – `WawiCallPro.Console.Tests`:
+- ✅ **T-02 · Hoch · Aufnahme/Diagnose** – `WawiCallPro.Console.Tests`:
   `FragmentedSourceBlockRetainsOnePcmWindowWithoutInventingPacketSequenceNumbers` (`packetCount > 1` falsch),
   `AFragmentedSourceBlockIsRecordedAsOneContinuousPcmWindow` (`Codec.Encodes` erwartet 1, tatsächlich 25),
   beide in `SentRtpPcmTests*.cs`, sowie `DiagnosticLogTests.ReaderSharesFilesWithActiveWritersAndReturnsAllCompletedRecords`.
@@ -132,6 +132,13 @@ gegen HEAD und gegen jeden einzelnen Arbeitsbaum-Commit, vor allem die Paketupda
   (`deps.json`, `dependency-patches/CSCore-Wasapi.bundle`) geändert. Beide Aufnahme-Tests betreffen fragmentierte
   Quellblöcke der Aufnahmequelle. → Ursache gegen HEAD eingrenzen, dann den
   Produktfehler beheben, nicht die Erwartung.
+  - ✅ Erledigt 28.11.2026: Für die beiden Aufnahme-Tests liegt kein Produktfehler vor. Commit `905a911` in
+    `SIPSorceryMedia.Windows.CSCore` („Send complete G.722 packets from the WASAPI microphone“) zerlegt G.722 bewusst
+    vor dem Kodieren in 20-ms-Pakete. Die G722-Zeilen erwarteten noch einen einzigen Kodiervorgang mit
+    SIPSorcery-Fragmentierung. Der Fragmentierungstest läuft jetzt nur noch für PCMA, der Aufnahmetest erwartet
+    für G.722 einen Kodiervorgang je 20 ms, und `G722SourceBlockIsSentAsWhole20MsPacketsWithContiguousPcmWindows`
+    prüft Paketgröße, RTP-Zeitstempel (+160) und lückenloses PCM. Der Log-Test ist über CN-01 behoben.
+    `WawiCallPro.Console.Tests` 413/413.
 - ✅ **T-03 · Hoch · Fehlerklassifikation Pro-API** – `WawiCallPro.Plugins.Lexware.Pro.Tests/ProAdapterTests.cs:259`
   (`MalformedPartialOrInconsistentResultsNeverBecomeEmptySuccess`, `IncompletePartyResponsesNeverBecomeSuccessfulEmptySnapshots`):
   Fehlerhafte oder unvollständige GraphQL-Antworten liefern `ApiUnavailable` statt `InvalidResponse`. Das

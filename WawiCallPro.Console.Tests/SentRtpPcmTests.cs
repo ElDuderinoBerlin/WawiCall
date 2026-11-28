@@ -104,9 +104,9 @@ public sealed partial class SentRtpPcmTests
         Assert.IsFalse(subscription.Completion.IsCompleted); Assert.IsNull(fixture.Tap.LastFailure);
     }
 
+    // G.722 capture is packetized into 20 ms packets by the endpoint; see the dedicated G.722 test below.
     [TestMethod]
     [DataRow(SDPWellKnownMediaFormatsEnum.PCMA)]
-    [DataRow(SDPWellKnownMediaFormatsEnum.G722)]
     public async Task FragmentedSourceBlockRetainsOnePcmWindowWithoutInventingPacketSequenceNumbers(SDPWellKnownMediaFormatsEnum codec)
     {
         await using var fixture = new Fixture(codec); await fixture.Connect(); var observer = new Observer();
@@ -120,6 +120,28 @@ public sealed partial class SentRtpPcmTests
         Assert.AreEqual(timestamp, packets[0].Header.Timestamp); CollectionAssert.AreEqual(input, frame.Samples);
         CollectionAssert.AreEqual(fixture.Codec.LastPayload, packets.SelectMany(packet => packet.Payload).ToArray());
         Assert.AreEqual(1, fixture.Codec.Encodes);
+    }
+
+    [TestMethod]
+    public async Task G722SourceBlockIsSentAsWhole20MsPacketsWithContiguousPcmWindows()
+    {
+        await using var fixture = new Fixture(SDPWellKnownMediaFormatsEnum.G722); await fixture.Connect(); var observer = new Observer();
+        await using var subscription = fixture.Tap.Subscribe(observer);
+        var input = Samples(fixture.Format.ClockRate / 2, 0); var timestamp = fixture.Media.AudioStream.LocalTrack.Timestamp;
+        fixture.Capture(input);
+        var packetSamples = fixture.Format.ClockRate / 50;
+        var packets = await fixture.Packets(input.Length / packetSamples);
+        var frames = observer.Frames.ToArray();
+        Assert.AreEqual(input.Length / packetSamples, fixture.Codec.Encodes);
+        Assert.HasCount(fixture.Codec.Encodes, frames);
+        for (var index = 0; index < frames.Length; index++)
+        {
+            // 16 kHz PCM, 8 kHz RTP clock: each 20 ms packet advances the timestamp by 160 units.
+            Assert.AreEqual(unchecked(timestamp + (uint)(index * 160)), frames[index].Position.Timestamp);
+            Assert.AreEqual(160u, frames[index].Position.DurationRtpUnits);
+            Assert.AreEqual(frames[index].Position.Timestamp, packets[index].Header.Timestamp);
+        }
+        CollectionAssert.AreEqual(input, frames.SelectMany(frame => frame.Samples).ToArray());
     }
 
     [TestMethod]

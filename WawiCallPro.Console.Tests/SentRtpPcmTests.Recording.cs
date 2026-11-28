@@ -75,7 +75,9 @@ public sealed partial class SentRtpPcmTests
         var input = Samples(fixture.Format.ClockRate / 2, 0); fixture.Capture(input);
         await binding.DisposeAsync(); await session.StopAsync(TimeSpan.FromMilliseconds(500)); var pcm = files.Read(fixture.Format.ClockRate, input.Length);
         for (var frame = 0; frame < input.Length; frame++) { Assert.AreEqual(input[frame], pcm[frame * 2]); Assert.AreEqual((short)0, pcm[frame * 2 + 1]); }
-        Assert.AreEqual(1, fixture.Codec.Encodes); Assert.AreEqual(TimeSpan.FromMilliseconds(500), binding.LastWindowEnd);
+        // PCMA encodes the whole block once; the endpoint sends G.722 as complete 20 ms packets.
+        var encodes = codec == SDPWellKnownMediaFormatsEnum.G722 ? input.Length / (fixture.Format.ClockRate / 50) : 1;
+        Assert.AreEqual(encodes, fixture.Codec.Encodes); Assert.AreEqual(TimeSpan.FromMilliseconds(500), binding.LastWindowEnd);
     }
 
     [TestMethod]
