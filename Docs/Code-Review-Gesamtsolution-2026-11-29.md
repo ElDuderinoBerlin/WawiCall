@@ -407,7 +407,11 @@ gegen HEAD und gegen jeden einzelnen Arbeitsbaum-Commit, vor allem die Paketupda
 
 ## Phase 7 – Abschluss
 
-- ⬜ Alle fensterlosen Testprojekte nach den Fixes erneut ausführen und grün nachweisen (inkl. T-01 bis T-03).
+- ✅ Debug/Pro: 1 663 Tests in den zehn fensterlosen Projekten der Pro-Matrix bestanden,
+  einschließlich T-01 bis T-03. Zusätzlich bestanden 21 Tests im separaten Projekt `OutlookImport.Tests`.
+  Der Skriptaufruf meldete lokal `MSTest.Sdk` als fehlend. Der Nachweis stammt aus direkten
+  `dotnet test --project … -c Debug -p:LexwareProductLine=Pro --no-build`-Aufrufen nach dem Build.
+  Die Projektlogs der Pro-Matrix liegen unter `.artifacts/tests/Phase7-*.log`.
 - ✅ `WawiCallProSolution.sln` in Debug/Pro, Any CPU, gebaut. Ergebnis: 0 Warnungen, 0 Fehler.
 - ⬜ Arbeitsbaum ohne Fremdreste (`git status` nur mit beabsichtigten Änderungen), Plan vollständig abgehakt.
 
