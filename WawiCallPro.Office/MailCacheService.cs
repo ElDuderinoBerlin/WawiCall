@@ -82,7 +82,10 @@ public sealed class MailCacheService(ConfigurationStore settings, ApplicationPat
             foreach (var account in selected)
             {
                 await VerifyRebuildScopeAsync(policy, selected, cancellationToken);
-                var importer = new MailImportService(accounts, new RetentionConnectors(connectors, policy.Days), new RetentionRepository(store.Messages, policy.Days), encryption);
+                var importer = new MailImportService(accounts, new RetentionConnectors(connectors, policy.Days), new RetentionRepository(store.Messages, policy.Days), encryption)
+                {
+                    RequireCompleteSnapshot = true
+                };
                 await importer.SynchronizeAsync(account.Id, progress, cancellationToken);
                 await store.PruneAsync(Cutoff(policy), cancellationToken);
                 await FillAttachments(store, account, policy, cancellationToken);

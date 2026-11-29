@@ -880,6 +880,15 @@ Aufbewahrung nach Empfangsdatum fest (Vorgabe 30 Tage). Die normalen Speichern-/
 übernehmen diese beiden Präferenzen; Verbindung und Import übernehmen sie ebenfalls zusammen mit dem
 Kontostand, ohne ungespeicherte Änderungen anderer Einstellungstabs zu verwerfen.
 
+Bei mehrseitigen Mailordnern gilt **Max. Nachrichten** pro Ordner und Importlauf. Die
+letzte abgerufene Seite wird vollständig gespeichert und kann das Kontingent überschreiten.
+Weitere ausgewählte Ordner werden im selben Lauf bearbeitet. Der nächste Abruf setzt
+pausierte Ordner am gespeicherten Seitenzeiger fort. Ein laufender vollständiger Abgleich
+entfernt ungesehene Nachrichten erst mit der letzten Seite. Bereits gespeicherte Nachrichten
+bleiben auch oberhalb des Importkontingents durchsuchbar, bis zur separaten Grenze von
+100 000 geprüften Nachrichten pro Abfrage. **Cache neu erstellen** behält den aktiven
+Cache bei, wenn der vollständige Neuaufbau das konfigurierte Limit überschreitet.
+
 Im Ribbon **Mails → Postfach** stehen **Nachrichten abrufen** und **Konten und Cache** bereit;
 die zweite Aktion öffnet unmittelbar den Tab **Office / Mail**. Unter **Lokaler Cache** liegt
 **Cache neu erstellen**, bei ausgeschaltetem Cache deaktiviert. **Vorgang abbrechen** beendet den

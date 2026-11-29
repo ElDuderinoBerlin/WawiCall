@@ -816,17 +816,19 @@ URLs sind gegen Host, UserInfo, Fragment und Länge abgesichert (`MailHttp`), Ab
   und die gezielte Aktualisierung einer Nachricht im zweiten Synchronisationslauf.
   Nachweis Pro Debug: 83 Office-Tests erfolgreich, darunter sechs neue Testfälle.
 
-- ⬜ **OF-04 · Mittel · Ein Ordner oberhalb des Importlimits bleibt auf derselben Seite stehen** –
-  [`MailImportService.SynchronizeAsync`](../WawiCallPro.Office/MailImportService.cs#L35-L93)
-  lädt die bisher kumulierte Anzahl aus dem gespeicherten Seitenzeiger. Überschreitet die
-  nächste Seite `MaximumMessages`, wird sie vor `ApplyAsync` verworfen. Ein erneuter Start
-  mit unveränderten Einstellungen lädt somit denselben Seitenzeiger und hat kein neues
-  Kontingent. Bei stabiler Seitenfolge bleiben auch spätere Ordner des Kontos unverarbeitet.
-  → Die fachliche Bedeutung des Limits festlegen: festes Bestandslimit mit eindeutigem
-  Handlungsbedarf und begrenzter Auswahl oder bewusstes Kontingent je Synchronisationslauf.
-  Abnahme mit zwei Seiten oberhalb des Limits, erneutem Start und einem zweiten Ordner.
-  Bei einer Teilaufnahme keine Bestandsbereinigung auf Grundlage eines unvollständigen
-  Snapshots auslösen.
+- ✅ **OF-04 · Mittel · Mehrseitige Ordner setzen den Import beim nächsten Lauf fort** –
+  `MaximumMessages` begrenzt den regulären Import pro Ordner und Lauf. Der Import speichert
+  die letzte abgerufene Seite vollständig mit ihrem Cursor und bearbeitet danach weitere Ordner.
+  Bestehende Cursor bleiben verwendbar. Der Cache bereinigt beim vollständigen Abgleich ungesehene
+  Nachrichten erst mit der letzten Seite. Beim expliziten Neuaufbau bleibt der aktive Cache bei
+  Überschreitung des Limits erhalten. Die Offline-Suche hat eine eigene Obergrenze von 100 000
+  geprüften Nachrichten. [Beschreibung des SQLite-Mailcaches](Architektur.md#optionaler-lokaler-sqlite-mailcache-18112026)
+  - Pro Debug, Any CPU, mit 0 Warnungen und 0 Fehlern gebaut. Alle 88 Office-Tests bestanden.
+    Neue Regressionstests belegen das Überschreiten des Kontingents an einer Seitengrenze, den
+    Wiederanlauf mit unveränderten Einstellungen, den Import des zweiten Ordners, die Bereinigung
+    erst nach der letzten Seite und den Erhalt des aktiven Caches beim abgelehnten Neuaufbau.
+    [Importtest](../WawiCallPro.Office.Tests/MailImportServiceTests.cs)
+    [Neuaufbautest](../WawiCallPro.Office.Tests/MailCacheTests.cs)
 
 - ⬜ **OF-05 · Mittel · Laufende Synchronisierung blockiert Offline-Ansichten** –
   [`MailCacheService`](../WawiCallPro.Office/MailCacheService.cs#L24-L62) benutzt für das
@@ -1042,7 +1044,7 @@ Commit erstellen und den Punkt nach Fix und Prüfung auf ✅ setzen.
 | 4 | ✅ DB-01, ✅ DB-02 | Geteilte Sperren und Transaktionswiederholung in Pro Debug geprüft |
 | 5 | ✅ AP-01, ✅ R-16 | Zentrale UI-Absicherung und lokale Behandlung erwartbarer Fehler geprüft |
 | 6 | ✅ AU-01, ✅ TS-02, ✅ TS-03 | Echtzeitpfad entkoppeln, Wettlauf beim Auflegen beheben und Aufnahmestart aus der SIP-Ereignisschleife lösen |
-| 7 | OF-04, OF-05, UT-05 | Importlimit, Offline-Zugriffe und Konvertierungsdiagnose verbessern |
+| 7 | ✅ OF-04, OF-05, UT-05 | Importlimit korrigiert, Offline-Zugriffe und Konvertierungsdiagnose offen |
 | 8 | AP-02, AU-02, OF-01, LX-01, UT-01 | Rechts- und Datenschutzhinweise sowie Schutz von Zugangsdaten |
 | 9 | KL-01, TL-01, AP-03 | Auslieferungsumfang, Lizenzattribute und Test-Hooks |
 | 10 | übrige Mittel/Niedrig | Nach Projekt bündeln, je Punkt ein Commit |

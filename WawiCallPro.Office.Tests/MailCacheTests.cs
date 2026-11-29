@@ -93,6 +93,24 @@ public sealed partial class MailCacheTests
         Assert.IsNull(fixture.Provider.Checkpoints.Last()); Assert.AreEqual(1, (await fixture.Cache.GetMessagesAsync(fixture.Folder, "")).Length);
     }
     [TestMethod]
+    public async Task RebuildOverTheLimitKeepsTheActiveCache()
+    {
+        await using var fixture = await Fixture.Create();
+        await fixture.Cache.SynchronizeAsync(fixture.Account.Id);
+        var settings = await fixture.Settings.LoadAsync();
+        await fixture.Settings.SaveAsync(settings.Options with { MailAccounts = [fixture.Account with { MaximumMessages = 1 }] }, settings);
+        var replacement = fixture.Message with { Content = fixture.Message.Content with { Key = fixture.Message.Content.Key with { Id = "replacement" } } };
+        fixture.Provider.ChangePage = page => page is null
+            ? new([replacement], [], "second-page", null)
+            : new([fixture.Message], [], null, "new-checkpoint");
+
+        var error = await Assert.ThrowsExactlyAsync<MailException>(() => fixture.Cache.RebuildAsync());
+        Assert.AreEqual(MailFailure.LimitExceeded, error.Failure);
+        var messages = await fixture.Cache.GetMessagesAsync(fixture.Folder, "");
+        Assert.AreEqual(fixture.Message.Content.Key, messages.Single().Key);
+    }
+
+    [TestMethod]
     public async Task FailedAndCancelledRebuildsKeepThePreviousCacheAndSuccessfulRebuildReplacesIt()
     {
         await using var fixture = await Fixture.Create(); await fixture.Cache.SynchronizeAsync(fixture.Account.Id);
@@ -274,6 +292,7 @@ public sealed partial class MailCacheTests
     {
         internal MailEnvelope Message = message; internal bool Offline; internal int ChangeCalls; internal List<string?> Checkpoints = [];
         internal Func<CancellationToken, Task>? BeforeChange, BeforeAttachment, BeforeList, BeforeRead;
+        internal Func<string?, MailChangePage>? ChangePage;
         internal int AttachmentCalls;
         internal byte[]? LastAttachment;
         internal bool AttachmentUnavailable, EmptyChanges;
@@ -284,7 +303,13 @@ public sealed partial class MailCacheTests
         { Online(); if (BeforeList is not null) await BeforeList(cancellationToken); return [new MailListItem(Message.Content.Key, new(Provider, id.ToString("N"), folderId), Message.Content.From, Message.Content.Subject, Message.Content.Date, "", false, 1)]; }
         public async Task<MailEnvelope?> GetMessageAsync(string messageId, CancellationToken cancellationToken = default) { Online(); if (BeforeRead is not null) await BeforeRead(cancellationToken); return Message; }
         public async Task<MailChangePage> GetChangesAsync(string folderId, string? checkpoint, string? nextPage, CancellationToken cancellationToken = default)
-        { Online(); if (BeforeChange is not null) await BeforeChange(cancellationToken); ChangeCalls++; Checkpoints.Add(checkpoint); return new(EmptyChanges ? [] : [Message], [], null, "checkpoint") { FullSnapshot = checkpoint is null }; }
+        {
+            Online();
+            if (BeforeChange is not null) await BeforeChange(cancellationToken);
+            ChangeCalls++;
+            Checkpoints.Add(checkpoint);
+            return ChangePage?.Invoke(nextPage) ?? new(EmptyChanges ? [] : [Message], [], null, "checkpoint") { FullSnapshot = checkpoint is null };
+        }
         public async Task<byte[]> GetAttachmentAsync(string messageId, string attachmentId, CancellationToken cancellationToken = default)
         { Online(); AttachmentCalls++; if (BeforeAttachment is not null) await BeforeAttachment(cancellationToken); if (AttachmentUnavailable) throw new MailException(MailFailure.ProviderUnavailable); return LastAttachment = [1, 2, 3, 4]; }
     }

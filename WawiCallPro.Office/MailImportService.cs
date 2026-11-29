@@ -22,6 +22,8 @@ public sealed class MailImportService(MailAccounts accounts, IMailConnectorFacto
 {
     private readonly ConcurrentDictionary<Guid, SemaphoreSlim> _gates = new();
     private static readonly JsonSerializerOptions Json = new() { MaxDepth = 32, AllowDuplicateProperties = false };
+    internal bool RequireCompleteSnapshot { get; init; }
+
     public async Task SynchronizeAsync(Guid accountId, IProgress<MailSyncProgress>? progress = null, CancellationToken cancellationToken = default)
     {
         var gate = _gates.GetOrAdd(accountId, _ => new(1)); await gate.WaitAsync(cancellationToken);
@@ -38,10 +40,12 @@ public sealed class MailImportService(MailAccounts accounts, IMailConnectorFacto
                 string? checkpoint = state?.Checkpoint is { } encrypted ? encryption.Unprotect(encrypted, purpose + ":checkpoint") : null;
                 var continuation = state?.NextPage is { } next ? JsonSerializer.Deserialize<Continuation>(encryption.Unprotect(next, purpose + ":page"), Json) : null;
                 var page = continuation?.Cursor; var count = continuation?.Count ?? 0;
-                if (count < 0 || count > account.MaximumMessages || page is "") throw new MailException(MailFailure.Configuration);
+                if (count < 0 || page is "") throw new MailException(MailFailure.Configuration);
                 var snapshot = page is not null ? state!.Snapshot : checkpoint is null;
                 var generation = page is not null ? state!.Generation : Guid.NewGuid();
                 var resets = 0; var seen = new HashSet<string>(StringComparer.Ordinal);
+                if (page is not null) seen.Add(page);
+                var runCount = 0;
                 do
                 {
                     cancellationToken.ThrowIfCancellationRequested();
@@ -80,7 +84,8 @@ public sealed class MailImportService(MailAccounts accounts, IMailConnectorFacto
                             encryption.Protect(serialized, MessagePurpose(account.Id, stable)), hidden, addresses, hidden ? [] : scope);
                     }
                     count = checked(count + records.Count);
-                    if (count > account.MaximumMessages) throw new MailException(MailFailure.LimitExceeded);
+                    runCount += records.Count;
+                    if (RequireCompleteSnapshot && count > account.MaximumMessages) throw new MailException(MailFailure.LimitExceeded);
                     var checkpointNext = changes.Checkpoint ?? checkpoint;
                     var pageHash = MailIdentity.Hash(JsonSerializer.Serialize(new { generation, snapshot, changes.NextPage, checkpointNext,
                         Messages = records.Values.Select(item => new { item.StableHash, item.SourceHash, item.RevisionHash, item.Hidden, item.FolderHashes }), changes.RemovedIds }, Json));
@@ -91,8 +96,11 @@ public sealed class MailImportService(MailAccounts accounts, IMailConnectorFacto
                     await MailAccountScope.VerifyAsync(accounts, account, cancellationToken);
                     state = await repository.ApplyAsync(write, cancellationToken); page = changes.NextPage; checkpoint = checkpointNext;
                     confirmed += records.Count; progress?.Report(new(completed, account.FolderIds.Length, confirmed));
+                    // The provider cursor advances by whole pages. Pause only after the page is committed.
+                    if (!RequireCompleteSnapshot && page is not null && runCount >= account.MaximumMessages) break;
                 } while (page is not null || resets > 0 && checkpoint is null);
-                completed++; progress?.Report(new(completed, account.FolderIds.Length, confirmed));
+                if (page is null) completed++;
+                progress?.Report(new(completed, account.FolderIds.Length, confirmed));
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
@@ -129,6 +137,8 @@ public sealed class MailImportService(MailAccounts accounts, IMailConnectorFacto
 /// <summary>Offline mail browser; customer snapshots are additionally restricted by company and exact email addresses.</summary>
 public sealed class ImportedMailViewSource(MailAccounts accounts, IMailImportRepository repository, ProtectedMailData encryption) : IMailViewSource
 {
+    private const int MaximumScannedMessages = 100000;
+
     public IMailViewSource ForParty(Party party) => new PartySource(this, party);
     public Task<MailFolderCatalog> GetFoldersAsync(CancellationToken cancellationToken = default) => Folders(null, cancellationToken);
     private async Task<MailFolderCatalog> Folders(Party? party, CancellationToken token)
@@ -161,7 +171,7 @@ public sealed class ImportedMailViewSource(MailAccounts accounts, IMailImportRep
                 foreach (var record in page.Items)
                 {
                     if (!seen.Add(record.Id)) continue;
-                    if (seen.Count > account.MaximumMessages) throw new MailException(MailFailure.LimitExceeded);
+                    if (seen.Count > MaximumScannedMessages) throw new MailException(MailFailure.LimitExceeded);
                     var envelope = MailImportService.Decode(record, account, encryption); var content = envelope.Content;
                     if (account.ImportDays != 0 && content.Date < DateTimeOffset.UtcNow.AddDays(-account.ImportDays)) continue;
                     if (search.Length > 0 && !string.Join("\n", content.Subject, content.From, content.To, content.Cc, content.Text, content.Html).Contains(search, StringComparison.CurrentCultureIgnoreCase)) continue;

@@ -118,6 +118,54 @@ public sealed class MailImportServiceTests
     }
 
     [TestMethod]
+    public async Task ImportPausesAfterAWholePageAndResumesWithoutRemovingUnseenMail()
+    {
+        await using var fixture = await Fixture.Create();
+        var settings = await fixture.Store.LoadAsync();
+        var account = fixture.Account with { FolderIds = ["inbox", "archive"], MaximumMessages = 2 };
+        await fixture.Store.SaveAsync(settings.Options with { MailAccounts = [account] }, settings);
+        var archive = fixture.Folder with { Id = "archive" };
+        MailEnvelope Message(string id) => fixture.Message(id, "customer@example.test");
+        var archived = Message("archived") with { FolderIds = ["archive"] };
+        fixture.Connector.Changes = (folder, _, _, _) => Task.FromResult(folder == archive.Id
+            ? new MailChangePage([archived], [], null, "archive-initial")
+            : new MailChangePage([Message("old")], [], null, "inbox-initial"));
+        await fixture.Sync.SynchronizeAsync(account.Id);
+
+        List<(string Folder, string? Checkpoint, string? Page)> requests = [];
+        fixture.Connector.Changes = (folder, checkpoint, page, _) =>
+        {
+            requests.Add((folder, checkpoint, page));
+            return Task.FromResult((folder, checkpoint, page) switch
+            {
+                ("inbox", "inbox-initial", null) => new MailChangePage([], [], null, null, true),
+                ("inbox", null, null) => new MailChangePage([Message("one")], [], "page-2", null),
+                ("inbox", null, "page-2") => new MailChangePage([Message("two"), Message("three")], [], "page-3", null),
+                ("inbox", null, "page-3") => new MailChangePage([Message("four")], [], null, "inbox-final"),
+                ("archive", "archive-initial", null) => new MailChangePage([archived], [], null, "archive-next"),
+                ("archive", "archive-next", null) => new MailChangePage([], [], null, "archive-final"),
+                _ => throw new AssertFailedException("Unexpected mail cursor.")
+            });
+        };
+        await fixture.Sync.SynchronizeAsync(account.Id);
+        CollectionAssert.AreEqual(new (string, string?, string?)[] {
+            ("inbox", "inbox-initial", null), ("inbox", null, null), ("inbox", null, "page-2"), ("archive", "archive-initial", null)
+        }, requests.ToArray());
+        CollectionAssert.AreEquivalent(new[] { "old", "one", "two", "three" },
+            (await fixture.Source.GetMessagesAsync(fixture.Folder, "")).Select(item => item.Key.Id).ToArray());
+
+        requests.Clear();
+        await fixture.Sync.SynchronizeAsync(account.Id);
+        CollectionAssert.AreEqual(new (string, string?, string?)[] {
+            ("inbox", null, "page-3"), ("archive", "archive-next", null)
+        }, requests.ToArray());
+        CollectionAssert.AreEquivalent(new[] { "one", "two", "three", "four" },
+            (await fixture.Source.GetMessagesAsync(fixture.Folder, "")).Select(item => item.Key.Id).ToArray());
+        Assert.AreEqual("archived", (await fixture.Source.GetMessagesAsync(archive, "")).Single().Key.Id);
+        Assert.IsTrue((await fixture.Repository.GetStableAsync(account.Id, MailIdentity.Hash("old")))!.Hidden);
+    }
+
+    [TestMethod]
     public async Task DisableAndMailboxRebindingBlockStoredContentAndMalformedPagesDoNotAdvanceState()
     {
         await using var fixture = await Fixture.Create();
