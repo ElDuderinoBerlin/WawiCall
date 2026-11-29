@@ -515,7 +515,7 @@ keine Payloads oder Gerätedetails im Log, klare Besitzregeln beim Dispose.
   Katalogabruf und Abbruch eines wartenden Aufrufs. Die Prüfungen verwendeten Testdaten ohne
   echte Cloud-Abrufe. [Katalogtests](../WawiCallPro.App.Tests/CloudAnnouncementSpeechTests.cs)
 
-## B2 – WawiCallPro.Telephony.Sip / WawiCallPro.Telephony ✅ gelesen (20 Dateien, Stand 27.11.2026)
+## B2 – WawiCallPro.Telephony.Sip / WawiCallPro.Telephony ✅ abgeschlossen (TS-01 bis TS-06)
 
 Gut gelöst: Die Zustandsmaschine bildet dieselben Regeln ab wie die CHECK-Constraints der Datenbank.
 Die geordnete Warteschlange schreibt jede Beobachtung zuerst als DPAPI-geschütztes Journal und erst danach
@@ -556,7 +556,9 @@ in die Datenbank. P-Asserted-Identity wird nur vom registrierten Proxy übernomm
     `PermanentlyRejectedCallIsQuarantinedAndLaterCallsAreStillPersisted`.
   - ✅ (d) Tests ergänzt (fremde Quelle, Kennungslänge, Quarantäne). Nachweis: Debug/Pro, App und Console ohne
     Warnungen, `WawiCallPro.Telephony.Tests` 91/91 und `WawiCallPro.Utilities.Tests` 455/455 bestanden.
-    Offen bleibt nur die Sichtprüfung der neuen Zeile im SIP-Expertenraster (GUI-Test nur nach Absprache).
+    Die Sichtprüfung der Zeile „Anrufe von abweichender Adresse“ bestand im Hintergrund-Renderlauf
+    mit den Skins Basic und Office 2019 Black jeweils bei 10 und 16 pt. Beschriftung und Standardwert
+    waren in allen vier Renderings vollständig sichtbar. Der Dialog wurde ohne Aktivierung gerendert.
     Nutzerangabe vom 28.11.2026: Die FRITZ!Box ist korrekt konfiguriert, eingehende Anrufe kommen vom
     registrierten Endpunkt. Die Standardeinstellung (Option aus) genügt, die Expertenoption bleibt nur für
     abweichend signalisierende Anlagen nötig.
