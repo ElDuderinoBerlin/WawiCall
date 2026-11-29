@@ -270,12 +270,16 @@ gegen HEAD und gegen jeden einzelnen Arbeitsbaum-Commit, vor allem die Paketupda
     zu `CheckFailed`, auch wenn die jeweils andere Edition gefunden wurde. Der PCFK-Fix `73b7b7d` ist in
     `deps.json` gepinnt. Pro Debug: App und Konsole ohne Warnungen und Fehler, 16 isolierte Prüfungen
     einschließlich `IOException` und `UnauthorizedAccessException` in beiden Richtungen sowie zwei App-Tests bestanden.
-- ⬜ **R-11 · Niedrig · Temporäre Mail-Anhänge** –
+- ✅ **R-11 · Niedrig · Temporäre Mail-Anhänge** –
   [`OutlookDesktopConnector.cs:115–125`](../WawiCallPro.Office/OutlookDesktopConnector.cs) speichert Anhänge
   kurzzeitig unter `%TEMP%\wcp-mail-<guid>`. Im `finally` kann `File.Delete`/`Directory.Delete` werfen; dann
   bleibt die Datei mit personenbezogenen Daten liegen **und** die ursprüngliche Ausnahme wird verdeckt.
   → Löschen im `finally` einzeln absichern (Fehler nur protokollieren), optional Aufräumen alter
   `wcp-mail-*`-Ordner beim Start.
+  - Datei und temporärer Ordner werden unabhängig voneinander entfernt. Bei einer Dateisperre bleibt
+    der ursprüngliche Fehler erhalten und das Log enthält genau eine Warnung ohne Pfad oder Maildaten.
+    Pro Debug: App und Konsole ohne Warnungen und Fehler, alle 86 Office-Tests einschließlich der
+    Prüfung mit einer tatsächlich gesperrten Windows-Datei bestanden.
 - ⬜ **R-12 · Info · Geheimnisse** – SIP-, Azure-/Google-TTS- und Mail-Geheimnisse laufen über
   `ISecretProtector`/DPAPI `CurrentUser` mit Zweck-Entropie (`WindowsUserSecretProtector`, `ProtectedMailBlob`);
   MSAL- und Google-Tokencaches werden über `MailTokenStore` geschützt; `AnswerCredentials.ToString()` maskiert.

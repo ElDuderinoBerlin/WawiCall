@@ -4,6 +4,7 @@ using System.Runtime.Versioning;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
 using MMS.Office.Outlook;
 using WawiCallPro.Interfaces.Office;
 using WawiCallPro.Utilities.Configuration;
@@ -14,6 +15,7 @@ namespace WawiCallPro.Office;
 [SupportedOSPlatform("windows")]
 public sealed class OutlookDesktopConnector(MailAccountSettings account) : IMailConnector
 {
+    internal ILogger? AttachmentLogger { get; init; }
     public Guid AccountId => account.Id;
     public string Provider => "outlook";
     private MailFolderKey FolderKey(string store, string entry) => new(Provider, account.Id.ToString("N"), Encode(store, entry));
@@ -112,8 +114,8 @@ public sealed class OutlookDesktopConnector(MailAccountSettings account) : IMail
         var id = Decode(messageId); var parts = attachmentId.Split(':');
         if (parts.Length != 2 || !int.TryParse(parts[0], out var index) || index < 1) throw new MailException(MailFailure.InvalidResponse);
         object? item = null; object? attachments = null; object? attachment = null;
-        var directory = Path.Combine(Path.GetTempPath(), "wcp-mail-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(directory);
-        var file = Path.Combine(directory, "attachment.bin");
+        using var temporary = new TemporaryOutlookAttachment(AttachmentLogger);
+        var file = temporary.FilePath;
         try
         {
             item = session.GetItemFromID(id.Entry, id.Store); attachments = ((dynamic)item).Attachments; attachment = ((dynamic)attachments).Item(index);
@@ -123,7 +125,7 @@ public sealed class OutlookDesktopConnector(MailAccountSettings account) : IMail
             if (new FileInfo(file).Length > MailLimits.AttachmentBytes) throw new MailException(MailFailure.LimitExceeded);
             return File.ReadAllBytes(file);
         }
-        finally { Release(attachment); Release(attachments); Release(item); if (File.Exists(file)) File.Delete(file); Directory.Delete(directory); }
+        finally { Release(attachment); Release(attachments); Release(item); }
     }, cancellationToken);
 
     private MailEnvelope Materialize(dynamic item, string store)

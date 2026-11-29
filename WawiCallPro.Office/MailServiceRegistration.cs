@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using WawiCallPro.Interfaces.Office;
 
 namespace WawiCallPro.Office;
@@ -11,7 +12,10 @@ public static class MailServiceRegistration
         services.AddSingleton<IMailAuthentication, MailAuthentication>();
         services.AddSingleton(_ => MailProviderHttpClient.Create());
         services.AddSingleton(provider => new MailHttp(provider.GetRequiredService<MailProviderHttpClient>(), provider.GetRequiredService<IMailAuthentication>()));
-        services.AddSingleton<IMailConnectorFactory, MailConnectorFactory>();
+        services.AddSingleton<IMailConnectorFactory>(provider => new MailConnectorFactory(provider.GetRequiredService<MailHttp>())
+        {
+            OutlookLogger = OperatingSystem.IsWindows() ? provider.GetService<ILogger<OutlookDesktopConnector>>() : null
+        });
         services.AddSingleton<MailAccounts>();
         services.AddSingleton<DirectMailViewSource>();
         services.AddSingleton<IMailBlobProtector, ProtectedMailBlob>();

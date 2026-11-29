@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
 using WawiCallPro.Interfaces.Office;
 using WawiCallPro.Utilities.Configuration;
 using WawiCallPro.Utilities.Security;
@@ -9,13 +10,14 @@ namespace WawiCallPro.Office;
 public interface IMailConnectorFactory { IMailConnector Create(MailAccountSettings account); }
 public sealed class MailConnectorFactory(MailHttp http) : IMailConnectorFactory
 {
+    internal ILogger? OutlookLogger { get; init; }
     public IMailConnector Create(MailAccountSettings account)
     {
         IMailConnector connector = account.Provider switch
         {
             MailProviderKind.Microsoft365 => new GraphMailConnector(account, http),
             MailProviderKind.Gmail => new GmailConnector(account, http),
-            MailProviderKind.OutlookDesktop when OperatingSystem.IsWindows() => new OutlookDesktopConnector(account),
+            MailProviderKind.OutlookDesktop when OperatingSystem.IsWindows() => new OutlookDesktopConnector(account) { AttachmentLogger = OutlookLogger },
             _ => throw new MailException(MailFailure.NotSupported)
         };
         return new GuardedConnector(connector);

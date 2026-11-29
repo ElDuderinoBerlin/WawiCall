@@ -5,6 +5,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="WawiCallPro.Office.Tests" />
     <ProjectReference Include="..\WawiCallPro.Interfaces\WawiCallPro.Interfaces.csproj" />
     <ProjectReference Include="..\WawiCallPro.Utilities\WawiCallPro.Utilities.csproj" />
     <PackageReference Include="Microsoft.Identity.Client" Version="4.92.0" />
