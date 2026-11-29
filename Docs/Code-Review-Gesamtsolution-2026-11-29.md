@@ -96,7 +96,7 @@ und die jeweiligen Folgearbeiten fest.
   [`Solution.props`](../Solution.props) entspricht dem Pro-Standard. Der gemeinsame Resolver für
   Batch und Velopack liefert Pro. Die editionsspezifischen Wrapper übergeben ihre Produktlinie
   explizit. App und Konsole bauten in Pro Debug mit 0 Warnungen und 0 Fehlern.
-- ⬜ **R-04 · Mittel · Designer-DPI** –
+- ✅ **R-04 · Mittel · Designer-DPI** –
   [`LexwareSettingsPage.Designer.cs`](../WawiCallPro.Plugins.Lexware.Pro/LexwareSettingsPage.Designer.cs) wurde vom
   Designer neu serialisiert: `AutoScaleDimensions` 7F×15F → **9F×19F**, neue `Margin = 4`, `Size (0, 266)`,
   Kindgrößen `(1, 58)`/`(1, 208)`, `RowStyle()` statt `AutoSize`. Das ist die in AGENTS.md beschriebene
@@ -104,6 +104,10 @@ und die jeweiligen Folgearbeiten fest.
   Leere `RowStyle()` entspricht zwar `SizeType.AutoSize`, die Skalierungsbasis ändert sich aber für die gesamte View.
   → Datei auf HEAD zurücksetzen oder in einer Designer-Sitzung mit 96 DPI/Standard-Schrift neu speichern; danach
   Einstellungsdialog-Tab „Lexware“ gezielt visuell prüfen (`LX_UI_AUDIT_SURFACES=FrmSettings`).
+  - ✅ Die Designerfassung mit 7F×15F ist wiederhergestellt. Pro Debug baut warnungsfrei.
+    Der isolierte Lexware-Dialogtest prüfte Basic und Office 2019 Black mit kleiner und großer
+    Schrift, 900 Pixel Dialogbreite und simulierter 150-%-Skalierung. Die gerenderten Ansichten
+    zeigen bündige Eingabefelder und erreichbare Schaltflächen.
 - ⬜ **R-05 · Mittel · Abhängigkeiten** – Paketupdates im Arbeitsbaum: `Microsoft.Extensions.*`,
   `Microsoft.Data.Sqlite`, `System.Security.Cryptography.Pkcs` 10.0.14 → 11.0.0, `Npgsql` 10.0.3 → 11.0.0,
   **`MySqlConnector` 2.6.2 → 3.0.0 (Major)**, `Microsoft.Data.SqlClient` 7.1.1 → 7.1.2, `Dapper` 2.1.89 → 2.1.100,
