@@ -1,4 +1,5 @@
 #if LX_PRO
+using System.Collections.Immutable;
 using System.ComponentModel;
 using System.Reflection;
 using System.Drawing.Imaging;
@@ -6,6 +7,8 @@ using DevExpress.LookAndFeel;
 using DevExpress.XtraEditors;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Win32;
+using WawiCallPro.Interfaces.Companies;
 using WawiCallPro.App.Hosting;
 using WawiCallPro.App.Views;
 using WawiCallPro.Interfaces.Plugins;
@@ -55,15 +58,24 @@ public sealed partial class AppShellTests
         };
         plugin.ConnectionSettingsTitle = provider.ConnectionSettingsTitle;
         var oldSkin = UserLookAndFeel.Default.ActiveSkinName;
+        var oldPalette = UserLookAndFeel.Default.ActiveSvgPaletteName;
+        using var appearance = Registry.CurrentUser.OpenSubKey(@"Software\WawiCallPro\Pro\App\v1");
+        var preferredSkin = appearance?.GetValue("Skin") as string ?? oldSkin;
+        var preferredPalette = appearance?.GetValue("Palette") as string ?? oldPalette;
         var oldFont = WindowsFormsSettings.DefaultFont;
         var oldAppearance = DevExpress.Utils.AppearanceObject.DefaultFont;
         var firstEditor = true;
         try
         {
-            foreach (var skin in new[] { "Basic", "Office 2019 Black" })
-            foreach (var fontSize in new[] { 9F, 16F })
+            foreach (var (skin, palette, fontSize, scale) in new[]
             {
-                UserLookAndFeel.Default.SetSkinStyle(skin);
+                ("Basic", "", 9F, 1F), ("Basic", "", 16F, 1F),
+                ("Office 2019 Black", "", 9F, 1F), ("Office 2019 Black", "", 16F, 1F),
+                (preferredSkin, preferredPalette, 9F, 1.25F), (preferredSkin, preferredPalette, 9F, 1.5F)
+            })
+            {
+                if (string.IsNullOrEmpty(palette)) UserLookAndFeel.Default.SetSkinStyle(skin);
+                else UserLookAndFeel.Default.SetSkinStyle(skin, palette);
                 using var font = new Font("Segoe UI", fontSize);
                 WindowsFormsSettings.DefaultFont = DevExpress.Utils.AppearanceObject.DefaultFont = font;
                 using var form = new FrmSettings(workspace);
@@ -73,7 +85,7 @@ public sealed partial class AppShellTests
                 Assert.AreEqual("Lexware", page.SettingsTabs.SelectedTabPage.Text);
                 var exported = Field<Control?>(page, "_pluginSettingsControl"); Assert.IsNotNull(exported);
                 Assert.AreEqual("LexwareSettingsPage", exported.GetType().Name);
-                Assert.IsNotNull(Field<PluginCompanySettingsPage>(exported, "companyPage"));
+                var companies = Field<PluginCompanySettingsPage>(exported, "companyPage");
                 var editor = Field<Control>(exported, "connectionPage");
                 var output = Path.Combine(RenderOutput(), "pro-connection-editor"); Directory.CreateDirectory(output);
                 Assert.IsTrue(typeof(XtraUserControl).IsAssignableFrom(editor.GetType()), "Default-context DevExpress type identity must be preserved.");
@@ -164,12 +176,36 @@ public sealed partial class AppShellTests
                     System.Text.Json.JsonSerializer.Serialize(new { FontSize = fontSize, DeviceDpi = editor.DeviceDpi,
                         EditorSize = editor.Size, DialogSize = form.ClientSize, PasswordMasked = Field<TextEdit>(editor, "passwordEdit").Properties.UseSystemPasswordChar,
                         ClientKeyMasked = Field<TextEdit>(editor, "clientKeyEdit").Properties.UseSystemPasswordChar, SharedHostUiTypes = true }));
-                if (skin == "Basic" && fontSize == 9F)
+                if (scale != 1F)
                 {
-                    form.Scale(new SizeF(1.5F, 1.5F)); form.PerformLayout(); Application.DoEvents(); CheckTableBounds(editor);
-                    CheckLexwareEditorAlignment(exported, editor);
-                    using var scaledPicture = WawiCallPro.App.Diagnostics.UiAudit.Capture(form);
-                    scaledPicture.Save(Path.Combine(output, "dialog-scale150.png"), ImageFormat.Png);
+                    form.Scale(new SizeF(scale, scale));
+                    form.ClientSize = new Size(900, 740);
+                    var source = (TestDirectory)workspace.Directory;
+                    var percent = (int)(scale * 100);
+                    var companyEdit = FindCompanyEdit(exported);
+                    try
+                    {
+                        source.ReadCatalog = _ => Task.FromResult(ImmutableArray<Company>.Empty);
+                        await companies.LoadAsync();
+                        Assert.IsFalse(companyEdit.Enabled);
+                        SaveScaledPicture("empty");
+                    }
+                    finally { source.ReadCatalog = null; }
+                    await companies.LoadAsync();
+                    Assert.IsTrue(companyEdit.Enabled);
+                    SelectCompanies(companyEdit, (await source.GetCompaniesAsync()).Take(1));
+                    SaveScaledPicture("filled");
+                    SelectCompanies(companyEdit, []);
+
+                    void SaveScaledPicture(string state)
+                    {
+                        form.PerformLayout();
+                        Application.DoEvents();
+                        CheckTableBounds(editor);
+                        CheckLexwareEditorAlignment(exported, editor);
+                        using var picture = WawiCallPro.App.Diagnostics.UiAudit.Capture(form);
+                        picture.Save(Path.Combine(output, $"dialog-scale{percent}-{state}.png"), ImageFormat.Png);
+                    }
                 }
                 await page.SaveAndOfferRestartAsync(() => false, CancellationToken.None);
                 Assert.AreEqual("", Field<TextEdit>(editor, "passwordEdit").Text);
@@ -184,7 +220,8 @@ public sealed partial class AppShellTests
         {
             WindowsFormsSettings.DefaultFont = oldFont;
             DevExpress.Utils.AppearanceObject.DefaultFont = oldAppearance;
-            UserLookAndFeel.Default.SetSkinStyle(oldSkin);
+            if (string.IsNullOrEmpty(oldPalette)) UserLookAndFeel.Default.SetSkinStyle(oldSkin);
+            else UserLookAndFeel.Default.SetSkinStyle(oldSkin, oldPalette);
         }
     }, configure: services =>
     {

@@ -381,7 +381,7 @@ gegen HEAD und gegen jeden einzelnen Arbeitsbaum-Commit, vor allem die Paketupda
   getesteten Eigenschaften geprüft. Der Bildvergleich zeigt die Ansicht mit geschlossenem Popup.
   [DevExpress-Dokumentation zur Popup-Höhe](https://docs.devexpress.com/WindowsForms/DevExpress.XtraEditors.Repository.RepositoryItemLookUpEdit.UseDropDownRowsAsMaxCount)
 
-## Phase 6 – Tests und Nachweise
+## Phase 6 – Tests und Nachweise ✅
 
 - ✅ **R-21 · Mittel · Engine-Nachweis** – `scripts/test-database-providers.ps1 -LexwareProductLine Pro`
   bestand für R-05 und erneut nach R-07 auf isolierten Instanzen. Geprüft wurden SQLite 3.53.4,
@@ -397,8 +397,13 @@ gegen HEAD und gegen jeden einzelnen Arbeitsbaum-Commit, vor allem die Paketupda
     und verdeckt den ursprünglichen Fehler nicht. Reguläres Aufräumen ist ebenfalls geprüft.
   - `AnnouncementSettingsLoadPreviewAndSaveTheSelectedVoice` (1): WinForms verarbeitet eine Nachricht,
     während die Auflösung des Cloud-TTS-Anbieters noch aussteht.
-- ⬜ **R-23 · Info · GUI-Nachweis** – Nur für R-04 erforderlich: Einstellungsdialog, Tab „Lexware“, mit
-  leeren/gefüllten Daten, kleiner Fenstergröße, 125 %/150 % DPI und aktivem Skin. Vor dem Start absprechen.
+- ✅ **R-23 · Info · GUI-Nachweis** – Der isolierte Pro-Debug-Test rendert gezielt „Einstellungen → Lexware“
+  bei simulierter 125-%- und 150-%-Skalierung mit leerem und gefülltem Mandantenkatalog. Der gespeicherte
+  Skin „The Bezier“ mit Palette „Twenty Gold“ wurde für beide Skalierungen verwendet. Der Test fordert
+  900 × 740 Pixel Inhaltsgröße an. Bei 150 % greift die Mindestbreite von 1020 Pixeln.
+  Die vier Bilder zeigen bündige Eingabefelder, lesbare Beschriftungen und sichtbare Aktionen.
+  Der Test lief im Hintergrund ohne Änderung der Windows-DPI. Pro-Debug-Build ohne Warnungen und Fehler.
+  Nachweise unter `.artifacts/app-shell/settings-ui/pro-connection-editor/dialog-scale{125,150}-{empty,filled}.png`.
 
 ## Phase 7 – Abschluss
 
