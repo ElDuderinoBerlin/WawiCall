@@ -345,22 +345,18 @@ Insgesamt sehr defensiv gebaut: begrenzte Warteschlangen, atomare Veröffentlich
 (`CreateNew` mit anschließendem `Move` ohne Überschreiben), Prüfung auf Reparse-Points im Aufnahmepfad,
 keine Payloads oder Gerätedetails im Log, klare Besitzregeln beim Dispose.
 
-- ⬜ **AU-01 · Mittel · Echtzeitpfad blockiert** – In
-  [`RecoveringConversationAudio.cs`](../WawiCallPro.Audio/RecoveringConversationAudio.cs) nutzen der
-  RTP-Empfang (`GotEncodedMediaFrame`, Z. 175–197) und der sekündliche Geräte-Monitor (`RefreshDevices`,
-  Z. 224–247) denselben Lock `_commands`. Unter diesem Lock laufen synchron:
-  - je Gerät `Resolve` mit neuem `MMDeviceEnumerator` und gegebenenfalls `EnumAudioEndpoints`
-    ([`WindowsAudioDeviceNames.ResolveId`](../WawiCallPro.Audio/WindowsAudioDeviceNames.cs), Z. 40–62),
-  - das Öffnen eines WASAPI-Endpunkts (`ConversationAudioHardware.Open`, Z. 42–63),
-  - `PauseAudio/ResumeAudio().GetAwaiter().GetResult()` (Z. 146, 163, 268, 272, 284).
-
-  `GotEncodedMediaFrame` öffnet bei einem Formatwechsel selbst ein Ausgabegerät (Z. 187). Folge: Der
-  SIPSorcery-Empfangsthread wartet jede Sekunde auf COM-Enumerationen. Lässt sich ein Gerät nicht öffnen,
-  wiederholt der Monitor den Öffnungsversuch jede Sekunde, und jedes Mal stockt der Empfang. Das ist eine
-  plausible Ursache für Jitter und Aussetzer.
-  → Auflösen und Öffnen außerhalb des Locks durchführen und nur das Ergebnis mit Generationsprüfung unter
-  dem Lock tauschen. Formatwechsel im Empfangspfad nur vormerken und vom Monitor-Thread umsetzen lassen.
-  Für den Ablauf „Gerät fehlt oder lässt sich nicht öffnen“ einen Test mit verzögertem Test-Double ergänzen.
+- ✅ **AU-01 · Mittel · RTP-Empfang von der Geräteverwaltung entkoppelt** –
+  [`RecoveringConversationAudio`](../WawiCallPro.Audio/RecoveringConversationAudio.cs)
+  verwendet im Empfangspfad keinen Gerätebefehls-Lock. Auflösung, Öffnen und
+  Freigabe der Endpunkte laufen außerhalb der kurzen Ausgabesperre. Ein
+  Codecwechsel weckt den Geräteworker. Ein inzwischen überholter Endpunkt wird
+  freigegeben. Wenn das passende Ausgabegerät noch fehlt, dekodiert der
+  Empfangspfad weiterhin für die RTP-Aufnahme.
+  Pro Debug: Build mit 0 Warnungen und 0 Fehlern. 53 Tests bestanden, darunter
+  Wiedergabe über den bisherigen Endpunkt während eines blockierten Öffnens,
+  fortgesetzte PCM-Beobachtung mit RTP-Metadaten, Verwerfen einer überholten
+  Ausgabe und Wechsel auf die neue. Zwei hardwareabhängige WASAPI-Tests waren opt-in
+  und wurden übersprungen.
 - ⬜ **AU-02 · Niedrig · Datenschutz bei der Loopback-Aufnahme** – Mit
   `RecordingReceiveSource.PlaybackLoopback` zeichnet
   [`CscorePlaybackCaptureFactory`](../WawiCallPro.Audio/CscorePlaybackCaptureFactory.cs) (Z. 56–60,
@@ -917,7 +913,7 @@ Commit erstellen und den Punkt nach Fix und Prüfung auf ✅ setzen.
 | 3 | ✅ CI-02, ✅ CI-03 | Adapter-Pin und Bootstrap mit wechselnden Pins geprüft |
 | 4 | ✅ DB-01, ✅ DB-02 | Geteilte Sperren und Transaktionswiederholung in Pro Debug geprüft |
 | 5 | ✅ AP-01, ✅ R-16 | Zentrale UI-Absicherung und lokale Behandlung erwartbarer Fehler geprüft |
-| 6 | AU-01, TS-02, TS-03 | Echtzeitpfad entkoppeln, Wettlauf beim Auflegen beheben und Aufnahmestart aus der SIP-Ereignisschleife lösen |
+| 6 | ✅ AU-01, TS-02, TS-03 | Echtzeitpfad entkoppeln, Wettlauf beim Auflegen beheben und Aufnahmestart aus der SIP-Ereignisschleife lösen |
 | 7 | OF-04, OF-05, UT-05 | Importlimit, Offline-Zugriffe und Konvertierungsdiagnose verbessern |
 | 8 | AP-02, AU-02, OF-01, LX-01, UT-01 | Rechts- und Datenschutzhinweise sowie Schutz von Zugangsdaten |
 | 9 | KL-01, TL-01, AP-03 | Auslieferungsumfang, Lizenzattribute und Test-Hooks |

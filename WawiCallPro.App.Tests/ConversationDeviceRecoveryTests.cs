@@ -308,10 +308,68 @@ public sealed class ConversationDeviceRecoveryTests
         var payload = new AudioEncoder().EncodeAudio(Enumerable.Repeat((short)16000, 320).ToArray(), actualFormat);
 
         audio.GotEncodedMediaFrame(new(0, actualFormat, 20, payload));
+        audio.RefreshDevices();
+        audio.GotEncodedMediaFrame(new(0, actualFormat, 20, payload));
 
         var current = hardware.Current("speaker-a")!;
         Assert.IsTrue(initial.Closed);
         Assert.AreEqual(1, current.Received);
+    }
+
+    [TestMethod]
+    public async Task ReceiveKeepsPlayingAndObservingRtpWhileTheReplacementIsOpening()
+    {
+        var hardware = new Hardware();
+        var selection = new ConversationDeviceSelection(null, "speaker-a");
+        await using var encoder = new PcmObservingAudioEncoder(new AudioEncoder());
+        var probe = new PcmProbe();
+        await using var subscription = encoder.Subscribe(probe);
+        await using var audio = new RecoveringConversationAudio(hardware, () => selection, encoder,
+            new(), true, TimeProvider.System, NullLogger.Instance);
+        audio.SetAudioSinkFormat(Pcmu);
+        await audio.StartAudioSink();
+        audio.RefreshDevices();
+        var initial = hardware.Current("speaker-a")!;
+
+        var opening = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var release = new ManualResetEventSlim();
+        hardware.Opening = (id, format) =>
+        {
+            if (id != "speaker-b" || !format.Equals(Pcmu)) return;
+            opening.TrySetResult();
+            if (!release.Wait(TimeSpan.FromSeconds(8))) throw new TimeoutException();
+        };
+        selection = new(null, "speaker-b");
+        var switching = Task.Run(audio.RefreshDevices);
+        using var codec = new AudioEncoder();
+        var pcmu = codec.EncodeAudio(new short[160], Pcmu);
+        var g722 = new AudioFormat(SDPWellKnownMediaFormatsEnum.G722);
+        var g722Payload = codec.EncodeAudio(new short[320], g722);
+        try
+        {
+            await opening.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await Task.Run(() =>
+            {
+                encoder.DeliverReceivedFrame(new(1, 1, 0, 8000), new(0, Pcmu, 20, pcmu), audio);
+                encoder.DeliverReceivedFrame(new(1, 2, 160, 8000), new(0, g722, 20, g722Payload), audio);
+            }).WaitAsync(TimeSpan.FromSeconds(2));
+            Assert.IsFalse(switching.IsCompleted);
+            Assert.AreEqual(1, initial.Received);
+            Assert.AreEqual(2, probe.Received);
+        }
+        finally
+        {
+            release.Set();
+            await switching;
+        }
+
+        audio.RefreshDevices();
+        var current = hardware.Current("speaker-b")!;
+        Assert.IsTrue(hardware.Devices.Single(device => device.Id == "speaker-b" && device.Format.Equals(Pcmu)).Closed);
+        Assert.AreEqual(g722, current.Format);
+        encoder.DeliverReceivedFrame(new(1, 3, 320, 8000), new(0, g722, 20, g722Payload), audio);
+        Assert.AreEqual(1, current.Received);
+        Assert.AreEqual(3, probe.Received);
     }
 
     [TestMethod]
@@ -401,6 +459,7 @@ public sealed class ConversationDeviceRecoveryTests
     private sealed class Hardware : IConversationAudioHardware
     {
         internal bool FailOpen;
+        internal Action<string, AudioFormat>? Opening;
         internal readonly ConcurrentQueue<Device> Devices = new();
         private readonly ConcurrentDictionary<string, bool> _missing = new(StringComparer.Ordinal);
         internal Device? Current(string id) => Devices.LastOrDefault(device => device.Id == id);
@@ -410,6 +469,7 @@ public sealed class ConversationDeviceRecoveryTests
             preferred is not null && !_missing.ContainsKey(preferred) ? preferred : null;
         public IConversationAudioDevice Open(string id, ConversationAudioDirection direction, PcmObservingAudioEncoder encoder, AudioFormat format)
         {
+            Opening?.Invoke(id, format);
             if (FailOpen) throw new InvalidOperationException("Synthetic unavailable device");
             var device = new Device(id, encoder, format) { Running = direction == ConversationAudioDirection.Playback };
             Devices.Enqueue(device);
@@ -430,6 +490,7 @@ public sealed class ConversationDeviceRecoveryTests
     private sealed class Device(string id, PcmObservingAudioEncoder encoder, AudioFormat format) : IConversationAudioDevice, IAudioSource, IAudioSink
     {
         internal string Id => id;
+        internal AudioFormat Format => format;
         internal volatile bool Running;
         internal volatile bool Closed;
         internal int Received;

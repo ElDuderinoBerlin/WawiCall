@@ -1,4 +1,5 @@
 using System.Net;
+using System.Threading.Channels;
 using Microsoft.Extensions.Logging;
 using SIPSorceryMedia.Abstractions;
 using WawiCallPro.Interfaces.Audio;
@@ -25,6 +26,8 @@ internal sealed class RecoveringConversationAudio : IAudioSource, IAudioSink, IS
     private readonly ConversationPcmPeaks _peaks;
     private readonly IConversationPcmSubscription _peakSubscription;
     private readonly CancellationTokenSource _stopping = new();
+    private readonly Channel<byte> _refreshRequests = Channel.CreateBounded<byte>(new BoundedChannelOptions(1)
+        { SingleReader = true, FullMode = BoundedChannelFullMode.DropWrite });
     private readonly Task _worker;
     private List<AudioFormat> _formats;
     private bool _captureStarted, _capturePaused, _captureUnavailable;
@@ -62,23 +65,23 @@ internal sealed class RecoveringConversationAudio : IAudioSource, IAudioSink, IS
     public bool IsAudioSourcePaused() { lock (_commands) return _capturePaused; }
     public List<AudioFormat> GetAudioSourceFormats() { lock (_commands) return [.. _formats]; }
     public List<AudioFormat> GetAudioSinkFormats() => GetAudioSourceFormats();
-    public void RestrictFormats(Func<AudioFormat, bool> filter) { lock (_commands) _formats = _formats.Where(filter).ToList(); }
+    public void RestrictFormats(Func<AudioFormat, bool> filter) { lock (_commands) Volatile.Write(ref _formats, _formats.Where(filter).ToList()); }
 
     internal void SetCodecOrder(string order)
     {
         var codecs = order.Split(',', StringSplitOptions.TrimEntries)
             .Select(Enum.Parse<AudioCodecsEnum>);
         lock (_commands)
-            _formats = codecs.SelectMany(codec => _formats.Where(format => format.Codec == codec)).ToList();
+            Volatile.Write(ref _formats, codecs.SelectMany(codec => _formats.Where(format => format.Codec == codec)).ToList());
     }
 
     public void ExternalAudioSourceRawSample(AudioSamplingRatesEnum samplingRate, uint durationMilliseconds, short[] sample) =>
         throw new NotSupportedException();
 
     public void SetAudioSourceFormat(AudioFormat audioFormat) { lock (_commands) _sendFormat = audioFormat; }
-    public void SetAudioSinkFormat(AudioFormat audioFormat) { lock (_commands) _receiveFormat = audioFormat; }
+    public void SetAudioSinkFormat(AudioFormat audioFormat) { lock (_render) _receiveFormat = audioFormat; }
     public Task StartAudio() { lock (_commands) _captureStarted = true; return Task.CompletedTask; }
-    public Task StartAudioSink() { lock (_commands) _playbackStarted = true; return Task.CompletedTask; }
+    public Task StartAudioSink() { lock (_commands) Volatile.Write(ref _playbackStarted, true); return Task.CompletedTask; }
 
     internal void EnableNegotiatedAudio(AudioFormat format)
     {
@@ -86,9 +89,9 @@ internal sealed class RecoveringConversationAudio : IAudioSource, IAudioSink, IS
         lock (_commands)
         {
             _sendFormat ??= format;
-            _receiveFormat ??= format;
+            lock (_render) _receiveFormat ??= format;
             _captureStarted = true;
-            _playbackStarted = true;
+            Volatile.Write(ref _playbackStarted, true);
         }
     }
 
@@ -114,15 +117,12 @@ internal sealed class RecoveringConversationAudio : IAudioSource, IAudioSink, IS
         {
             if (_stopping.IsCancellationRequested) return;
             OpenDevice? failed = null;
-            lock (_render)
+            if (_playback is { } output)
             {
-                if (_playback is { } output)
-                {
-                    try { output.Device.SetVolume(percent / 100F); }
-                    catch { failed = output; }
-                }
-                Volatile.Write(ref _playbackVolumePercent, percent);
+                try { output.Device.SetVolume(percent / 100F); }
+                catch { failed = output; }
             }
+            Volatile.Write(ref _playbackVolumePercent, percent);
             if (failed is not null) ReplacePlayback(null);
         }
     }
@@ -194,30 +194,27 @@ internal sealed class RecoveringConversationAudio : IAudioSource, IAudioSink, IS
     {
         var format = frame.AudioFormat;
         if (format.IsEmpty()) return;
-        lock (_commands)
+        lock (_render)
         {
             // The SDP selection starts playback provisionally. SIPSorcery supplies the actual received format per frame.
-            if (_playbackStarted && !_stopping.IsCancellationRequested && !format.Equals(_receiveFormat) &&
-                _formats.Any(candidate => candidate.Codec == format.Codec && candidate.ClockRate == format.ClockRate &&
+            if (Volatile.Read(ref _playbackStarted) && !_stopping.IsCancellationRequested && !format.Equals(_receiveFormat) &&
+                Volatile.Read(ref _formats).Any(candidate => candidate.Codec == format.Codec && candidate.ClockRate == format.ClockRate &&
                     candidate.RtpClockRate == format.RtpClockRate && candidate.ChannelCount == format.ChannelCount))
             {
                 _receiveFormat = format;
-                RefreshPlayback(_selection().PlaybackId, format);
+                _refreshRequests.Writer.TryWrite(0);
             }
-            lock (_render)
-            {
-                if (!_playbackPaused && _playback is { } current && current.Format.Equals(format))
-                    current.Device.Sink.GotEncodedMediaFrame(frame);
-                else
-                    _encoder.DecodeAudio(frame.EncodedAudio, format);
-            }
+            if (!_playbackPaused && _playback is { } current && current.Format.Equals(format))
+                current.Device.Sink.GotEncodedMediaFrame(frame);
+            else
+                _encoder.DecodeAudio(frame.EncodedAudio, format);
         }
     }
 
     public void GotAudioRtp(IPEndPoint remoteEndPoint, uint ssrc, uint seqnum, uint timestamp, int payloadID, bool marker, byte[] payload)
     {
         AudioFormat? format;
-        lock (_commands) format = _receiveFormat;
+        lock (_render) format = _receiveFormat;
         if (format is { } negotiated && negotiated.FormatID == payloadID)
             GotEncodedMediaFrame(new EncodedAudioFrame(0, negotiated, 0, payload));
     }
@@ -235,7 +232,28 @@ internal sealed class RecoveringConversationAudio : IAudioSource, IAudioSink, IS
     private async Task MonitorAsync(TimeProvider clock, CancellationToken token)
     {
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1), clock);
-        try { while (await timer.WaitForNextTickAsync(token).ConfigureAwait(false)) RefreshDevices(); }
+        try
+        {
+            var tick = timer.WaitForNextTickAsync(token).AsTask();
+            var request = _refreshRequests.Reader.WaitToReadAsync(token).AsTask();
+            while (true)
+            {
+                await Task.WhenAny(tick, request).ConfigureAwait(false);
+                token.ThrowIfCancellationRequested();
+                if (tick.IsCompleted)
+                {
+                    if (!await tick.ConfigureAwait(false)) return;
+                    tick = timer.WaitForNextTickAsync(token).AsTask();
+                }
+                if (request.IsCompleted)
+                {
+                    if (!await request.ConfigureAwait(false)) return;
+                    _refreshRequests.Reader.TryRead(out _);
+                    request = _refreshRequests.Reader.WaitToReadAsync(token).AsTask();
+                }
+                RefreshDevices();
+            }
+        }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
     }
 
@@ -256,7 +274,9 @@ internal sealed class RecoveringConversationAudio : IAudioSource, IAudioSink, IS
                 SetMicrophoneVolume(microphoneVolume);
             }
             if (_captureStarted && !_microphoneMuted && _sendFormat is { } send && !send.IsEmpty()) RefreshCapture(preferred.CaptureId, send);
-            if (_playbackStarted && _receiveFormat is { } receive && !receive.IsEmpty()) RefreshPlayback(preferred.PlaybackId, receive);
+            AudioFormat? receive;
+            lock (_render) receive = _receiveFormat;
+            if (_playbackStarted && receive is { } format && !format.IsEmpty()) RefreshPlayback(preferred.PlaybackId, format);
         }
     }
 
@@ -307,7 +327,7 @@ internal sealed class RecoveringConversationAudio : IAudioSource, IAudioSink, IS
     {
         var selection = _selection();
         var id = Resolve(preferred, preferred == selection.PlaybackId ? selection.PlaybackName : null, ConversationAudioDirection.Playback);
-        if (!Healthy(_playback, id, format, ConversationAudioDirection.Playback)) ReplacePlayback(null);
+        if (!Healthy(_playback, id, format, ConversationAudioDirection.Playback) && !ReplacePlayback(null, format)) return;
         if (_playback is { } current && current.Id == id)
         {
             ReportAvailability(ref _playbackUnavailable, true, "Gesprächsausgabe");
@@ -322,7 +342,7 @@ internal sealed class RecoveringConversationAudio : IAudioSource, IAudioSink, IS
                 candidate = new(id, format, _hardware.Open(id, ConversationAudioDirection.Playback, _encoder, format));
                 candidate.Device.SetVolume(_playbackVolumePercent / 100F);
                 if (!candidate.Device.Running) throw new InvalidOperationException("The output did not start.");
-                ReplacePlayback(candidate);
+                if (!ReplacePlayback(candidate, format)) { Release(candidate); return; }
                 ReportAvailability(ref _playbackUnavailable, true, "Gesprächsausgabe");
                 return;
             }
@@ -372,12 +392,13 @@ internal sealed class RecoveringConversationAudio : IAudioSource, IAudioSink, IS
         }
     }
 
-    private void ReplacePlayback(OpenDevice? next)
+    private bool ReplacePlayback(OpenDevice? next, AudioFormat? expected = null)
     {
         OpenDevice? previous;
         CancellationTokenSource? changed;
         lock (_render)
         {
+            if (expected is { } format && !format.Equals(_receiveFormat)) return false;
             previous = _playback;
             changed = _playbackChanged;
             _playback = next;
@@ -391,6 +412,7 @@ internal sealed class RecoveringConversationAudio : IAudioSource, IAudioSink, IS
         }
         Release(previous);
         _peaks.ResetPlayback();
+        return true;
     }
 
     private void Release(OpenDevice? device)
@@ -416,7 +438,7 @@ internal sealed class RecoveringConversationAudio : IAudioSource, IAudioSink, IS
 
     public Task CloseAudioSink()
     {
-        lock (_commands) { _playbackStarted = false; ReplacePlayback(null); }
+        lock (_commands) { Volatile.Write(ref _playbackStarted, false); ReplacePlayback(null); }
         return Task.CompletedTask;
     }
 
