@@ -199,7 +199,7 @@ gegen HEAD und gegen jeden einzelnen Arbeitsbaum-Commit, vor allem die Paketupda
     eine `JsonException` des Upstream-Deserializers (fehlendes `[JsonRequired]`-Feld) auf `InvalidResponse` ab.
     Nur sonstige Ausnahmen bleiben `ApiUnavailable`. `WawiCallPro.Plugins.Lexware.Pro.Tests` 85/85, App-Build Debug/Pro ohne Warnungen.
 
-## Phase 2 – Datenbank und Migrationen
+## Phase 2 – Datenbank und Migrationen ✅
 
 - ✅ **R-07 · Mittel · Regel „Dapper für alle Zugriffe“** – Direkte ADO.NET-Command-Ausführung entgegen
   AGENTS.md („einschließlich Infrastruktur- und Metadatenabfragen … keine direkte ADO.NET-Command-Ausführung“):
@@ -405,7 +405,7 @@ gegen HEAD und gegen jeden einzelnen Arbeitsbaum-Commit, vor allem die Paketupda
   Der Test lief im Hintergrund ohne Änderung der Windows-DPI. Pro-Debug-Build ohne Warnungen und Fehler.
   Nachweise unter `.artifacts/app-shell/settings-ui/pro-connection-editor/dialog-scale{125,150}-{empty,filled}.png`.
 
-## Phase 7 – Abschluss
+## Phase 7 – Abschluss ✅
 
 - ✅ Debug/Pro: 1 663 Tests in den zehn fensterlosen Projekten der Pro-Matrix bestanden,
   einschließlich T-01 bis T-03. Zusätzlich bestanden 21 Tests im separaten Projekt `OutlookImport.Tests`.
@@ -413,7 +413,9 @@ gegen HEAD und gegen jeden einzelnen Arbeitsbaum-Commit, vor allem die Paketupda
   `dotnet test --project … -c Debug -p:LexwareProductLine=Pro --no-build`-Aufrufen nach dem Build.
   Die Projektlogs der Pro-Matrix liegen unter `.artifacts/tests/Phase7-*.log`.
 - ✅ `WawiCallProSolution.sln` in Debug/Pro, Any CPU, gebaut. Ergebnis: 0 Warnungen, 0 Fehler.
-- ⬜ Arbeitsbaum ohne Fremdreste (`git status` nur mit beabsichtigten Änderungen), Plan vollständig abgehakt.
+- ✅ `git status --porcelain` und der Git-Index waren vor der Abschlussdokumentation leer.
+  Die Checkliste der Phasen 0 bis 7 ist vollständig abgehakt. Die offenen Befunde aus Teil B
+  bleiben in Teil C für die weitere Abarbeitung priorisiert.
 
 ## Ausdrücklich geprüft und unauffällig
 
@@ -1034,7 +1036,7 @@ Commit erstellen und den Punkt nach Fix und Prüfung auf ✅ setzen.
 
 | Rang | Punkt | Kurzbeschreibung |
 |---|---|---|
-| 1 | CI-01 | Runner-Zuweisung für Pull Requests prüfen und isolieren |
+| 1 | ✅ CI-01 | Runner-Zuweisung für Pull Requests geprüft und isoliert |
 | 2 | ✅ OF-03 | Bestehende Trennung der Nachrichtenidentität mit Regressionstests bestätigt |
 | 3 | ✅ CI-02, ✅ CI-03 | Adapter-Pin und Bootstrap mit wechselnden Pins geprüft |
 | 4 | ✅ DB-01, ✅ DB-02 | Geteilte Sperren und Transaktionswiederholung in Pro Debug geprüft |
