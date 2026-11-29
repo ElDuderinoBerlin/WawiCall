@@ -5,6 +5,8 @@ using System.Drawing.Imaging;
 using DevExpress.LookAndFeel;
 using DevExpress.XtraEditors;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using WawiCallPro.App.Hosting;
 using WawiCallPro.App.Views;
 using WawiCallPro.Interfaces.Plugins;
 using WawiCallPro.Plugin.Windows;
@@ -98,6 +100,17 @@ public sealed partial class AppShellTests
                     await AppComTelephonyTests.Until(() => testStatus.Text.Contains("konnte nicht bestätigt", StringComparison.Ordinal));
                     Field<TextEdit>(editor, "passwordEdit").Text = "isolated-only-secret";
                     Field<TextEdit>(editor, "clientKeyEdit").Text = Guid.NewGuid().ToString("B");
+                    var source = (TestDirectory)workspace.Directory;
+                    var logs = services.GetRequiredService<LogWindowService>();
+                    source.ReadCatalog = _ => throw new AccessTimeoutDouble();
+                    try
+                    {
+                        testButton.PerformClick();
+                        await AppComTelephonyTests.Until(() => logs.Drain().Any(row =>
+                            row.Message.Contains("Zeitlimit beim API-Aufruf", StringComparison.Ordinal)
+                            && !row.Message.Contains("synthetic-private-source", StringComparison.Ordinal)));
+                    }
+                    finally { source.ReadCatalog = null; }
                     testButton.PerformClick();
                     await AppComTelephonyTests.Until(() => testStatus.Text.Contains("erfolgreich", StringComparison.Ordinal));
                     Assert.IsNull((await workspace.Settings.LoadAsync()).Options.Erp.Pro);
@@ -173,7 +186,16 @@ public sealed partial class AppShellTests
             DevExpress.Utils.AppearanceObject.DefaultFont = oldAppearance;
             UserLookAndFeel.Default.SetSkinStyle(oldSkin);
         }
+    }, configure: services =>
+    {
+        services.AddSingleton<LogWindowService>();
+        services.AddSingleton<ILoggerProvider>(provider => new UiLogProvider(provider.GetRequiredService<LogWindowService>()));
     });
+
+    private sealed class AccessTimeoutDouble() : Exception("synthetic-private-source"), IPluginCompanyFailure
+    {
+        public PluginCompanyFailure CompanyFailure => PluginCompanyFailure.Timeout;
+    }
     private sealed class PreviewFactoryDouble(WawiCallPro.Interfaces.Directory.IBusinessDirectory source) : IPluginConnectionDirectoryFactory
     {
         public IPluginConnectionDirectory Create(ProConnectionConfiguration settings) => new PreviewLeaseDouble(source);

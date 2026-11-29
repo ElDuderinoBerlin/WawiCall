@@ -116,48 +116,55 @@ internal static class AppCompositionRoot
     private static void AddCloudAnnouncementSpeech(IServiceCollection services)
     {
         var endpoint = Environment.GetEnvironmentVariable("WAWICALLPRO_AZURE_SPEECH_ENDPOINT");
+        var invalidAzureEndpoint = !string.IsNullOrWhiteSpace(endpoint);
         if (Uri.TryCreate(endpoint, UriKind.Absolute, out var uri))
         {
-            try { services.AddAzureAnnouncementSpeech(uri); }
-            catch (ArgumentException) { } // The dialog shows the setup hint when the endpoint is not usable.
+            try { services.AddAzureAnnouncementSpeech(uri); invalidAzureEndpoint = false; }
+            catch (ArgumentException) { invalidAzureEndpoint = true; }
         }
         var quotaProject = Environment.GetEnvironmentVariable("WAWICALLPRO_GOOGLE_TTS_PROJECT");
         if (!string.IsNullOrWhiteSpace(quotaProject))
             services.AddGoogleAnnouncementSpeech(quotaProject.Trim());
 
         // Configuration validation and DPAPI/SDK initialization also have synchronous work.
-        services.AddSingleton<Func<AnnouncementSpeechProvider, CancellationToken, Task<IAnnouncementSpeech?>>>(provider => (selection, token) => Task.Run(async () =>
+        services.AddSingleton<Func<AnnouncementSpeechProvider, CancellationToken, Task<IAnnouncementSpeech?>>>(provider =>
         {
-            var store = provider.GetRequiredService<ConfigurationStore>();
-            var cloud = (await store.LoadAsync(token).ConfigureAwait(false)).Options.Devices.Announcements.Cloud;
-            token.ThrowIfCancellationRequested();
-            var protector = provider.GetRequiredService<WawiCallPro.Utilities.Security.ISecretProtector>();
-            var quota = provider.GetRequiredService<AnnouncementCloudQuota>();
-            if (selection == AnnouncementSpeechProvider.AzureSpeech && cloud is { AzureRegion: { } region, AzureKey: { } key })
+            if (invalidAzureEndpoint)
+                OperationEvents.Write(provider.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(AppCompositionRoot).FullName!), OperationEvent.AzureSpeechEndpointInvalid);
+            return (selection, token) => Task.Run(async () =>
             {
-                using var secret = protector.Unprotect(key, AnnouncementCloudSettings.AzureKeyPurpose);
-                return Guard(CloudAnnouncementSpeechServices.CreateAzureWithKey(region, secret.Reveal()));
-            }
-            if (selection == AnnouncementSpeechProvider.GoogleCloud && cloud.GoogleProjectId is { } project)
-            {
-                if (cloud.GoogleCredential is not { } credential)
-                    return Guard(CloudAnnouncementSpeechServices.CreateGoogleForProject(project, null));
-                using var secret = protector.Unprotect(credential, AnnouncementCloudSettings.GoogleCredentialPurpose);
-                return Guard(CloudAnnouncementSpeechServices.CreateGoogleForProject(project,
-                    CloudAnnouncementSpeechServices.ReadGoogleServiceAccount(secret.Reveal())));
-            }
-            return Guard(selection switch
-            {
-                AnnouncementSpeechProvider.AzureSpeech => provider.GetKeyedService<IAnnouncementSpeech>(CloudAnnouncementSpeechServices.AzureSpeech),
-                AnnouncementSpeechProvider.GoogleCloud => provider.GetKeyedService<IAnnouncementSpeech>(CloudAnnouncementSpeechServices.GoogleCloud),
-                _ => null
-            });
-
-            IAnnouncementSpeech? Guard(IAnnouncementSpeech? speech)
-            {
+                var store = provider.GetRequiredService<ConfigurationStore>();
+                var cloud = (await store.LoadAsync(token).ConfigureAwait(false)).Options.Devices.Announcements.Cloud;
                 token.ThrowIfCancellationRequested();
-                return speech is null ? null : new QuotaProtectedAnnouncementSpeech(speech, quota, selection, cloud);
-            }
-        }, token));
+                var protector = provider.GetRequiredService<WawiCallPro.Utilities.Security.ISecretProtector>();
+                var quota = provider.GetRequiredService<AnnouncementCloudQuota>();
+                if (selection == AnnouncementSpeechProvider.AzureSpeech && cloud is { AzureRegion: { } region, AzureKey: { } key })
+                {
+                    using var secret = protector.Unprotect(key, AnnouncementCloudSettings.AzureKeyPurpose);
+                    return Guard(CloudAnnouncementSpeechServices.CreateAzureWithKey(region, secret.Reveal(),
+                        provider.GetRequiredService<ILoggerFactory>().CreateLogger("WawiCallPro.Audio.AzureAnnouncementSpeech")));
+                }
+                if (selection == AnnouncementSpeechProvider.GoogleCloud && cloud.GoogleProjectId is { } project)
+                {
+                    if (cloud.GoogleCredential is not { } credential)
+                        return Guard(CloudAnnouncementSpeechServices.CreateGoogleForProject(project, null));
+                    using var secret = protector.Unprotect(credential, AnnouncementCloudSettings.GoogleCredentialPurpose);
+                    return Guard(CloudAnnouncementSpeechServices.CreateGoogleForProject(project,
+                        CloudAnnouncementSpeechServices.ReadGoogleServiceAccount(secret.Reveal())));
+                }
+                return Guard(selection switch
+                {
+                    AnnouncementSpeechProvider.AzureSpeech => provider.GetKeyedService<IAnnouncementSpeech>(CloudAnnouncementSpeechServices.AzureSpeech),
+                    AnnouncementSpeechProvider.GoogleCloud => provider.GetKeyedService<IAnnouncementSpeech>(CloudAnnouncementSpeechServices.GoogleCloud),
+                    _ => null
+                });
+
+                IAnnouncementSpeech? Guard(IAnnouncementSpeech? speech)
+                {
+                    token.ThrowIfCancellationRequested();
+                    return speech is null ? null : new QuotaProtectedAnnouncementSpeech(speech, quota, selection, cloud);
+                }
+            }, token);
+        });
     }
 }

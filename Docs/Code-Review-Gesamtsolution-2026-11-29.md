@@ -324,7 +324,7 @@ gegen HEAD und gegen jeden einzelnen Arbeitsbaum-Commit, vor allem die Paketupda
     Loopback-Tests decken beide Fehlerarten sowie eine nachfolgende erfolgreiche OPTIONS-Antwort ab.
     Fünf gezielte SIP-Tests in Pro Debug bestanden. Für die TCP-Regression fordert der Testregistrar
     einen freien TCP-Port an. App und Konsole bauten ohne Warnungen oder Fehler.
-- ⬜ **R-15 · Niedrig · Verschluckte Ausnahmen** – Leere `catch`-Blöcke ohne Diagnose:
+- ✅ **R-15 · Niedrig · Verschluckte Ausnahmen** – Leere `catch`-Blöcke ohne Diagnose:
   [`LexwareSettingsPage.cs:82`](../WawiCallPro.Plugins.Lexware.Pro/LexwareSettingsPage.cs) (Zugriffstest; Ergebnis
   wird zwar als Notice gemeldet, Fehlerkategorie geht aber verloren),
   [`AppAutomationCatalog.cs:52`](../WawiCallPro.App/Hosting/AppAutomationCatalog.cs) (`catch { }` im 2-s-Watcher,
@@ -332,6 +332,11 @@ gegen HEAD und gegen jeden einzelnen Arbeitsbaum-Commit, vor allem die Paketupda
   Die Audio-/RTP-Fälle (`SipRtpAudioReceiver`, `DuplexPcmRecording*`, `LiveRecording*`) sind kommentiert und
   bewusst (Timer-/Callback-Grenzen). → In den App-/Plugin-Fällen mindestens eine Kategorie ohne Quell- oder
   Zugangsdaten protokollieren (AGENTS.md: Quellfehler, Zugangsdaten und Mandantennamen auslassen).
+  - Der Lexware-Zugriffstest meldet bekannte Fehlerkategorien des Adapters. Die Automation protokolliert
+    einen fehlgeschlagenen Verbindungsstatusabruf einmal je Fehlerfolge und prüft weiter. Ungültige
+    Azure-Endpunkte und Fehler beim Beenden einer abgebrochenen Synthese erhalten feste Warnungen.
+    Die zugrunde liegenden Ausnahme- und Konfigurationstexte werden dabei ausgelassen. Acht gezielte
+    App-Tests bestanden. App und Konsole bauten in Pro Debug ohne Warnungen und Fehler.
 - ✅ **R-16 · Niedrig · Erwartbare Fehler bleiben bei der jeweiligen UI-Aktion** –
   Die Stichprobe aus Mail, Datenbank, Dokument- und Über-Dialog wurde bis zur eigentlichen
   asynchronen Aktion verfolgt. [`PageOperation`](../WawiCallPro.App/Hosting/PageOperation.cs)

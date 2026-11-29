@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using WawiCallPro.App.Hosting;
 using WawiCallPro.Audio;
 using WawiCallPro.Utilities.Configuration;
@@ -8,6 +9,41 @@ namespace WawiCallPro.App.Tests;
 
 public sealed partial class AppShellTests
 {
+    [TestMethod]
+    public Task AzureEndpointAndCancellationWarningsOmitPrivateDiagnostics() => RunStaAsync(async () =>
+    {
+        const string variable = "WAWICALLPRO_AZURE_SPEECH_ENDPOINT";
+        const string sentinel = "synthetic-private-source";
+        var previous = Environment.GetEnvironmentVariable(variable);
+        var profile = Directory.CreateTempSubdirectory();
+        try
+        {
+            Environment.SetEnvironmentVariable(variable, $"https://{sentinel}@invalid.example");
+            using var context = new WindowsFormsSynchronizationContext();
+            using var exceptions = new AppExceptionBoundary(new MaintenanceCrashReporter());
+            var mode = new StartupExecutionMode(SuppressNetwork: false)
+                { IsolatedProfile = true, DocumentationProfileDirectory = profile.FullName };
+            var host = AppCompositionRoot.Build(context, exceptions, mode, new MaintenanceInstanceGuard());
+            await using var lifetime = (IAsyncDisposable)host;
+            var resolve = host.Services.GetRequiredService<Func<AnnouncementSpeechProvider, CancellationToken, Task<IAnnouncementSpeech?>>>();
+            Assert.IsNull(await resolve(AnnouncementSpeechProvider.AzureSpeech, default));
+            var observed = false;
+            await AzureAnnouncementSpeech.FinishCancelledSynthesisAsync(() => Task.FromException(new InvalidOperationException(sentinel)),
+                () => { observed = true; return Task.FromException(new IOException(sentinel)); },
+                host.Services.GetRequiredService<ILoggerFactory>().CreateLogger("AzureSpeechTest"));
+            Assert.IsTrue(observed);
+            var messages = host.Services.GetRequiredService<ILogWindowService>().Drain().Select(row => row.Message).ToArray();
+            Assert.AreEqual(1, messages.Count(message => message.Contains("Endpunkt für Azure Speech", StringComparison.Ordinal)));
+            Assert.AreEqual(1, messages.Count(message => message.Contains("abgebrochene Synthese", StringComparison.Ordinal)));
+            Assert.IsFalse(messages.Any(message => message.Contains(sentinel, StringComparison.Ordinal)));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(variable, previous);
+            profile.Delete(recursive: true);
+        }
+    });
+
     [TestMethod]
     public Task DesktopCloudSpeechResolverEnforcesSavedMonthlyBudgets() => RunStaAsync(async () =>
     {

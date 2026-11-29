@@ -7,6 +7,7 @@ using Google.Api.Gax.Grpc;
 using Microsoft.CognitiveServices.Speech;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using System.Text.Json;
 using WawiCallPro.Utilities.Configuration;
 
@@ -28,7 +29,11 @@ public static class CloudAnnouncementSpeechServices
 
     /// <summary>Creates the same Azure adapter with a regional resource key.</summary>
     public static IAnnouncementSpeech CreateAzureWithKey(string region, string key) =>
-        new AzureAnnouncementSpeech(() => SpeechConfig.FromSubscription(key, region));
+        CreateAzureWithKey(region, key, null);
+
+    /// <summary>Creates the regional-key adapter with diagnostics for stopping synthesis.</summary>
+    public static IAnnouncementSpeech CreateAzureWithKey(string region, string key, ILogger? logger) =>
+        new AzureAnnouncementSpeech(() => SpeechConfig.FromSubscription(key, region)) { Logger = logger };
 
     /// <summary>Creates the Google adapter for the specified project, using an optional service account or local ADC.</summary>
     public static IAnnouncementSpeech CreateGoogleForProject(string project, GoogleCredential? credential) =>
@@ -57,7 +62,8 @@ public static class CloudAnnouncementSpeechServices
             || endpoint.PathAndQuery != "/" || endpoint.UserInfo.Length != 0 || endpoint.Fragment.Length != 0)
             throw new ArgumentException("Ein benutzerdefinierter HTTPS-Endpunkt der Azure-Speech-Ressource ist erforderlich.", nameof(endpoint));
         services.TryAddKeyedSingleton<IAnnouncementSpeech>(AzureSpeech,
-            (_, _) => new AzureAnnouncementSpeech(endpoint, credential ?? new DefaultAzureCredential()));
+            (provider, _) => new AzureAnnouncementSpeech(endpoint, credential ?? new DefaultAzureCredential())
+            { Logger = provider.GetService<ILogger<AzureAnnouncementSpeech>>() });
         return services;
     }
 

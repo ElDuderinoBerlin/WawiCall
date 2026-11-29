@@ -45,12 +45,23 @@ internal sealed class AppAutomationCatalog(IProductPluginRuntime runtime, IBusin
         try
         {
             using var timer = new PeriodicTimer(TimeSpan.FromSeconds(2));
+            var statusFailureReported = false;
             while (await timer.WaitForNextTickAsync(_stopping.Token))
             {
                 var revision = -1L;
-                try { if (runtime.IsLoaded) revision = await runtime.UseAsync((plugin, _) => Task.FromResult((plugin as IBusinessDirectoryConnectionState)?.ConnectionRevision ?? 0), _stopping.Token); }
+                try
+                {
+                    if (runtime.IsLoaded && runtime is not IProductPluginAvailability { CanUseActivePlugin: false })
+                        revision = await runtime.UseAsync((plugin, _) => Task.FromResult((plugin as IBusinessDirectoryConnectionState)?.ConnectionRevision ?? 0), _stopping.Token);
+                    statusFailureReported = false;
+                }
                 catch (OperationCanceledException) when (_stopping.IsCancellationRequested) { throw; }
-                catch { }
+                catch (Exception)
+                {
+                    if (!statusFailureReported)
+                        logs.LogWarning("Der Verbindungsstatus des Warenwirtschaftsplugins konnte für die Automation nicht geprüft werden.");
+                    statusFailureReported = true;
+                }
 
                 if (_loadedPlugin != PluginId || revision != _connectionRevision || Volatile.Read(ref _retryAtTicks) is > 0 and var retry && DateTimeOffset.UtcNow.UtcTicks >= retry)
                     await RefreshAsync(_stopping.Token);

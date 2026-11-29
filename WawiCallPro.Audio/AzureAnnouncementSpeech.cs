@@ -1,11 +1,15 @@
 using Azure.Core;
 using Microsoft.CognitiveServices.Speech;
+using Microsoft.Extensions.Logging;
 using System.Runtime.InteropServices;
+using WawiCallPro.Utilities.Operations;
 
 namespace WawiCallPro.Audio;
 
 internal sealed class AzureAnnouncementSpeech(Func<SpeechConfig> createConfig) : CloudAnnouncementSpeech(Voices)
 {
+    internal ILogger? Logger { get; init; }
+
     internal AzureAnnouncementSpeech(Uri endpoint, TokenCredential credential)
         : this(() => SpeechConfig.FromEndpoint(endpoint, credential)) { }
 
@@ -51,12 +55,10 @@ internal sealed class AzureAnnouncementSpeech(Func<SpeechConfig> createConfig) :
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
-                try { await synthesizer.StopSpeakingAsync().ConfigureAwait(false); }
-                finally
+                await FinishCancelledSynthesisAsync(synthesizer.StopSpeakingAsync, async () =>
                 {
-                    try { using var abandoned = await pending.ConfigureAwait(false); }
-                    catch (Exception) { }
-                }
+                    using var abandoned = await pending.ConfigureAwait(false);
+                }, Logger).ConfigureAwait(false);
                 throw;
             }
         }
@@ -65,5 +67,15 @@ internal sealed class AzureAnnouncementSpeech(Func<SpeechConfig> createConfig) :
             token.ThrowIfCancellationRequested();
             throw new AnnouncementSpeechException("Azure Speech konnte die Ansage nicht erzeugen. Anmeldung und Verbindung prüfen.");
         }
+    }
+
+    internal static async Task FinishCancelledSynthesisAsync(Func<Task> stop, Func<Task> observe, ILogger? logger)
+    {
+        var failed = false;
+        try { await stop().ConfigureAwait(false); }
+        catch (Exception) { failed = true; }
+        try { await observe().ConfigureAwait(false); }
+        catch (Exception) { failed = true; }
+        if (failed && logger is not null) OperationEvents.Write(logger, OperationEvent.AzureSpeechCancellationCleanupFailed);
     }
 }

@@ -7,6 +7,27 @@ namespace WawiCallPro.App.Tests;
 public sealed partial class AppShellTests
 {
     [TestMethod]
+    public Task CatalogWatcherReportsARevisionFailureWithoutSourceDetailsAndRecovers() => WithWorkspace(async (workspace, _, plugin) =>
+    {
+        var state = new AppAutomationState(workspace.Application, TimeProvider.System);
+        var logs = new LogWindowService();
+        await using var catalog = new AppAutomationCatalog(workspace.Plugins, workspace.Directory, workspace.Dispatcher, state, logs);
+        await catalog.StartAsync(default);
+        state.Ready();
+        plugin.ReadConnectionRevision = () => throw new InvalidOperationException("synthetic-private-source");
+        var collected = new List<UiLogEntry>();
+        await AppComTelephonyTests.Until(() =>
+        {
+            collected.AddRange(logs.Drain());
+            return collected.Any(row => row.Message.Contains("Verbindungsstatus", StringComparison.Ordinal));
+        });
+        Assert.IsFalse(collected.Any(row => row.Message.Contains("synthetic-private-source", StringComparison.Ordinal)));
+        plugin.ReadConnectionRevision = () => 2;
+        await AppComTelephonyTests.Until(() => state.GetCompanies().Length == 2);
+        await catalog.StopAsync(default);
+    });
+
+    [TestMethod]
     public Task CatalogSkipsUnconfiguredSourceKeepsSetupReachableAndLoadsAfterConfiguration() => WithWorkspace(async (workspace, _, plugin) =>
     {
         plugin.ProductLine = Enum.Parse<WawiCallPro.Interfaces.Companies.LexwareProductLine>(workspace.Application.ProductLine);

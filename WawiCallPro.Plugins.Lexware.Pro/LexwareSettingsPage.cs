@@ -69,19 +69,24 @@ public partial class LexwareSettingsPage : XtraUserControl
     {
         if (_context is not { } context || _preview is not { } directory) return;
         using var waiting = context.Presentation.BeginWait(connectionPage);
-        var passed = false;
         try
         {
             if (context is IPluginSettingsSourceAccess access) await access.EnsureSourceAccessAsync(token);
             await directory.GetCompaniesAsync(token);
             if (context is IPluginSettingsSourceAccess current) await current.EnsureSourceAccessAsync(token);
             token.ThrowIfCancellationRequested();
-            passed = true;
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
-        catch (Exception) { }
-        context.Presentation.Report(passed ? PluginSettingsNotice.ProApiAccessSucceeded : PluginSettingsNotice.ProApiAccessFailed);
-        connectionPage.ShowAccessTestResult(passed);
+        catch (Exception error)
+        {
+            if (error is IPluginCompanyFailure { CompanyFailure: var failure } && failure != PluginCompanyFailure.Unknown)
+                context.Presentation.ReportCompanyFailure(failure);
+            else context.Presentation.Report(PluginSettingsNotice.ProApiAccessFailed);
+            connectionPage.ShowAccessTestResult(false);
+            return;
+        }
+        context.Presentation.Report(PluginSettingsNotice.ProApiAccessSucceeded);
+        connectionPage.ShowAccessTestResult(true);
     }
     internal async Task<WawiCallPro.Interfaces.Companies.Company?> ResolveCompanyAsync(WawiCallPro.Interfaces.Companies.CompanyKey company, CancellationToken token)
     {

@@ -3914,6 +3914,8 @@ public sealed partial class AppShellTests
         public void RegisterShell(IPluginShellUi host) => ShellRegistration?.Invoke(host);
         internal bool ConnectionConfigured = true;
         public bool IsConnectionConfigured => ConnectionConfigured;
+        internal Func<long>? ReadConnectionRevision;
+        public long ConnectionRevision => ReadConnectionRevision?.Invoke() ?? 0;
         internal Func<IPluginConnectionEditContext, IPluginSettingsView>? SettingsFactory;
         public bool HasConnectionSettings => SettingsFactory is not null;
         public string ConnectionSettingsTitle { get; set; } = "Zugang";

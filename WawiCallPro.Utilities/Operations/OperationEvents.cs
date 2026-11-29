@@ -102,7 +102,9 @@ public enum OperationEvent
     SettingsProApiAccessDisabled,
     ConversationMicrophoneUnavailable,
     ConversationPlaybackUnavailable,
-    OutlookAttachmentCleanupFailed
+    OutlookAttachmentCleanupFailed,
+    AzureSpeechEndpointInvalid,
+    AzureSpeechCancellationCleanupFailed
 }
 
 /// <summary>Closed event vocabulary. No user-provided message or state is included.</summary>
@@ -130,6 +132,7 @@ public static class OperationEvents
             or OperationEvent.LiveRecordingStorageFailed or OperationEvent.LiveRecordingUnavailable or OperationEvent.LiveRecordingFailed
             or OperationEvent.ConversationMicrophoneUnavailable or OperationEvent.ConversationPlaybackUnavailable
             or OperationEvent.OutlookAttachmentCleanupFailed
+            or OperationEvent.AzureSpeechEndpointInvalid or OperationEvent.AzureSpeechCancellationCleanupFailed
             or OperationEvent.RecordingConversionSchemaUpdateRequired or OperationEvent.RecordingConversionNewerSchema
             or OperationEvent.RecordingConversionDatabaseUnavailable or OperationEvent.RecordingConversionCheckFailed
             or OperationEvent.RecordingConversionWorkstationMissing
