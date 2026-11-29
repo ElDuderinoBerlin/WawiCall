@@ -1476,6 +1476,11 @@ Dateipfade werden nicht automatisch protokolliert. Bewusst umgeleitete Detailaus
 Dateinamen und sind entsprechend als lokale Diagnosedaten zu behandeln. Eine leere Prüfliste ist ausdrücklich
 gekennzeichnet. Die Ausgabe behauptet keine Verwaisung und löst keine Übernahme oder Löschung aus.
 
+Erscheint eine Datei als **WAV-Abschluss ausstehend**, lässt sich eine spielbare PCM-WAV
+mit `--recording-recover-wave "relativer/Prüfpfad.wav" "D:\Audio\Gerettet.wav"`
+als separate Datei sichern. Der Zielpfad muss neu sein und außerhalb des App-Ordners liegen.
+Original und Journal bleiben für die weitere Prüfung erhalten.
+
 Der bestehende Konsolenpager übernimmt N/P/G/Q-Navigation, Umbruch und die vollständige Ausgabe ohne
 Tastaturabfrage bei Umleitung. Fehler ergeben Exitcode 1 mit bereinigter Meldung, ohne einen erfolgreichen
 Teilbericht auszugeben. Angeforderter Abbruch bleibt erhalten. Parser, Datenfreigabe und Fehlerpfad sind

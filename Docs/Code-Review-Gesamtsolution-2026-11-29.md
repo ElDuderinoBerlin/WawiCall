@@ -497,10 +497,14 @@ keine Payloads oder Gerätedetails im Log, klare Besitzregeln beim Dispose.
   absoluten Pfades mit Laufwerksbuchstaben und die Voraussetzungen für ein verbundenes
   Netzlaufwerk. Beide Pfadprüfungen wurden im Quellcode abgeglichen.
   [Audioendpunkt und Pfadvorgaben](Build.md#eigener-cscore-audioendpunkt)
-- ⬜ **AU-06 · Info · Dauerhaft zurückgestellte Wiederherstellung** –
-  `InterruptedRecordingRecovery` ([Z. 424–425](../WawiCallPro.Audio/InterruptedRecordingRecovery.cs))
-  stellt Aufnahmen mit vorhandener Datei, aber ohne Journal-Abschluss, bei jedem Start erneut zurück
-  (`RecordingArtifactRequiresReview`). Es gibt keine Benutzeraktion dafür. → Prüf- oder Freigabeweg in der UI oder Console vorsehen.
+- ✅ **AU-06 · Info · Prüfweg für zurückgestellte Wiederherstellungen** – Die vorhandene
+  Konsoleninventur weist vorhandene Dateien mit unbestätigtem Abschluss unter
+  `--recordings-inventory --details` als „WAV-Abschluss ausstehend“ aus. Für spielbare
+  PCM-WAV-Dateien gibt es `--recording-recover-wave` mit einem neuen Ziel außerhalb des
+  App-Ordners. Die Kopie erhält Original und Journal. Der Weg steht jetzt auch in der
+  Architekturbeschreibung. 115 gezielte Pro-Debug-Konsolentests bestanden, darunter die
+  Inventur mit unbestätigtem Abschluss und die Rettung einer PCM-WAV über die echte Konsole.
+  [Aufnahmeinventur und WAV-Rettung](Architektur.md#explizite-aufnahmeinventur-in-der-diagnosekonsole-19112026)
 - ⬜ **AU-07 · Niedrig · Cloud-Stimmenkatalog** – `CloudAnnouncementSpeech._loadedVoices` wird pro
   Instanz zwischengespeichert. Die Factory in `AppCompositionRoot.cs:129–147` erzeugt aber bei jeder
   Auflösung eine neue Azure- oder Google-Instanz. Dadurch wird der Katalog jedes Mal neu geladen, und die
