@@ -13,6 +13,40 @@ namespace WawiCallPro.App.Tests;
 public sealed class IncomingRingtoneTests
 {
     [TestMethod]
+    public async Task IncomingRingtoneAwaitsTheAsyncOutputAndItsCleanup()
+    {
+        using var stop = new CancellationTokenSource();
+        var output = new AsyncOutputProbe();
+        var playing = new WindowsIncomingRingtone(output).PlayAsync("ring-output", 35, stop.Token);
+        try
+        {
+            await output.Started.Task.WaitAsync(TimeSpan.FromSeconds(3));
+            Assert.IsFalse(playing.IsCompleted);
+            stop.Cancel();
+            Assert.IsFalse(playing.IsCompleted);
+        }
+        finally { output.Release.TrySetResult(); }
+        await Assert.ThrowsAsync<OperationCanceledException>(() => playing);
+    }
+
+    private sealed class AsyncOutputProbe : IHistoryRecordingOutput
+    {
+        internal readonly TaskCompletionSource Started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal readonly TaskCompletionSource Release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public void Play(IWaveSource source, AudioDeviceSettings settings, CancellationToken token) =>
+            throw new AssertFailedException("Incoming calls must use the asynchronous output.");
+
+        public async Task PlayAsync(IWaveSource source, AudioDeviceSettings settings, CancellationToken token)
+        {
+            Started.TrySetResult();
+            await Release.Task;
+            var samples = new byte[320];
+            Assert.IsTrue(source.Read(samples, 0, samples.Length) > 0);
+        }
+    }
+
+    [TestMethod]
     public async Task RingtoneUsesSelectedOutputAndRepeatsItsPcmCadence()
     {
         var output = new CadenceProbe();

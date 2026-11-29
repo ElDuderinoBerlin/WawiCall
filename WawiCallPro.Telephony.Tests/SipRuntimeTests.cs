@@ -572,13 +572,14 @@ public sealed partial class SipRuntimeTests
             return fixture;
         }
         internal ISipTransportFactory Transports { get; set; } = new SipTransportFactory();
+        internal TimeProvider Clock { get; set; } = TimeProvider.System;
 
         private void CreateRuntime()
         {
             var protector = new WindowsUserSecretProtector();
             Runtime = new(_settings, protector, Transports, Leases,
                 _unavailableAudio ? new UnavailableSipMediaSessionFactory() : Media, Persistence,
-                new CallStateSessionFactory(), TimeProvider.System, NullLogger<SipTelephonyService>.Instance,
+                new CallStateSessionFactory(), Clock, NullLogger<SipTelephonyService>.Instance,
                 new ProtectedSipCallOutbox(new ApplicationPaths(new ConfigurationLocation(_root)), protector, new("test", "Pro")),
                 new OriginProvider(Persistence), _configuration, _ringtone, new WawiCallPro.Core.PhoneNumbers.LibPhoneNumberParser());
         }

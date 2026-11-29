@@ -606,10 +606,15 @@ in die Datenbank. P-Asserted-Identity wird nur vom registrierten Proxy übernomm
   verarbeitet der erneut verbundene Dienst zwei aufeinanderfolgende Gespräche. Der Test für
   konkurrierende Rufannahme und Auflegen blieb grün. Debug/Pro für Any CPU mit 0 Warnungen
   und 0 Fehlern gebaut. [SIP-Dienst](../WawiCallPro.Telephony.Sip/SipTelephonyService.cs)
-- ⬜ **TS-06 · Niedrig · Zeitlimits** – `SetHoldAsync` verwendet `RegistrationTimeoutSeconds` als Zeitlimit
-  für Halten und Fortsetzen (Z. 339). Der Klingelton blockiert über das synchrone
-  `WindowsIncomingRingtone.PlayAsync` einen Threadpool-Thread für die gesamte Klingeldauer.
-  → Eigenes Zeitlimit für Re-INVITEs und echtes asynchrones `PlayAsync`.
+- ✅ **TS-06 · Niedrig · Re-INVITE-Zeitlimit und asynchroner Klingelton** –
+  Halten und Fortsetzen warten bis zu 15 Sekunden auf die SIP-Bestätigung. Ein Gesprächsende
+  bricht das Warten ab. Die Klingeltonausgabe wartet asynchron auf WASAPI-Abschluss oder
+  Abbruch und behält Ausblenden, Pufferablauf und Freigabe bei. Der Loopbacktest unterdrückt
+  die Gegenstellenbestätigung und löst gezielt die eigene Re-INVITE-Frist aus.
+  Debug/Pro für Any CPU mit 0 Warnungen und 0 Fehlern gebaut. Alle 101 Telefonietests und
+  neun Klingelton-/Ausgabeprüfungen mit Testausgabe bestanden. Die optionale physische Wiedergabe
+  war nicht aktiviert. [Telefonietests](../WawiCallPro.Telephony.Tests/SipRuntimeTests.Audio.cs)
+  [Klingeltontests](../WawiCallPro.App.Tests/IncomingRingtoneTests.cs)
 
 ## B3 – WawiCallPro.Automation / .Automation.Contracts ✅ gelesen (12 Dateien + IDL, Stand 27.11.2026)
 

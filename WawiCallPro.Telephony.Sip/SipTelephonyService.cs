@@ -369,6 +369,8 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
 
     public Task HoldAsync(Guid callId, CancellationToken cancellationToken = default) => SetHoldAsync(callId, true, cancellationToken);
     public Task ResumeAsync(Guid callId, CancellationToken cancellationToken = default) => SetHoldAsync(callId, false, cancellationToken);
+    private static readonly TimeSpan HoldResponseTimeout = TimeSpan.FromSeconds(15);
+
     private Task SetHoldAsync(Guid callId, bool hold, CancellationToken token) => CommandAsync(callId, async agent =>
     {
         if (agent.State!.Current.State != (hold ? CallState.Connected : CallState.Held)) throw new TelephonyException("InvalidState");
@@ -385,14 +387,17 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
             completion.TrySetResult((int)response.Status < 300);
         }
         transport.SIPResponseInTraceEvent += Observe;
+        using var waiting = CancellationTokenSource.CreateLinkedTokenSource(token, agent.Stopping.Token);
         try
         {
             if (hold) agent.UserAgent.PutOnHold(); else agent.UserAgent.TakeOffHold();
-            if (!await completion.Task.WaitAsync(TimeSpan.FromSeconds(_account!.Connection.RegistrationTimeoutSeconds), token).ConfigureAwait(false))
+            if (!await completion.Task.WaitAsync(HoldResponseTimeout, _clock, waiting.Token).ConfigureAwait(false))
                 throw new TelephonyException("HoldRejected");
             await EnqueueAsync(() => ChangeAsync(agent, hold ? CallState.Held : CallState.Connected)).ConfigureAwait(false);
         }
         catch (TimeoutException) { throw new TelephonyException("HoldTimedOut"); }
+        catch (OperationCanceledException) when (agent.Stopping.IsCancellationRequested && !token.IsCancellationRequested)
+        { throw new TelephonyException("NotConnected"); }
         finally { transport.SIPResponseInTraceEvent -= Observe; }
     }, token);
 

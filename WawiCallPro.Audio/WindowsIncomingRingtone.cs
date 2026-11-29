@@ -43,27 +43,24 @@ public sealed class WindowsIncomingRingtone : IIncomingRingtone
     public Task PlayAsync(string? deviceId, int volumePercent, CancellationToken cancellationToken) =>
         PlayAsync(new AudioDeviceSettings { RingDeviceId = deviceId, RingVolumePercent = volumePercent }, cancellationToken);
 
-    public Task PlayAsync(AudioDeviceSettings settings, CancellationToken cancellationToken)
-    {
-        Play(settings, preview: false, cancellationToken);
-        return Task.CompletedTask;
-    }
+    public Task PlayAsync(AudioDeviceSettings settings, CancellationToken cancellationToken) =>
+        PlayCoreAsync(settings, preview: false, cancellationToken);
 
-    public Task<bool> PreviewAsync(AudioDeviceSettings settings, CancellationToken token) => Task.Run(() =>
+    public Task<bool> PreviewAsync(AudioDeviceSettings settings, CancellationToken token) => Task.Run(async () =>
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(token);
         limit.CancelAfter(TimeSpan.FromSeconds(4));
-        return Play(settings, preview: true, limit.Token, token);
+        return await PlayCoreAsync(settings, preview: true, limit.Token, token).ConfigureAwait(false);
     }, token);
 
-    public Task<bool> PreviewAsync(AudioDeviceSettings settings, AudioPlaybackVolume volume, CancellationToken token) => Task.Run(() =>
+    public Task<bool> PreviewAsync(AudioDeviceSettings settings, AudioPlaybackVolume volume, CancellationToken token) => Task.Run(async () =>
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(token);
         limit.CancelAfter(TimeSpan.FromSeconds(30));
-        return Play(settings, preview: true, limit.Token, token, volume);
+        return await PlayCoreAsync(settings, preview: true, limit.Token, token, volume).ConfigureAwait(false);
     }, token);
 
-    private bool Play(AudioDeviceSettings settings, bool preview, CancellationToken token, CancellationToken caller = default,
+    private async Task<bool> PlayCoreAsync(AudioDeviceSettings settings, bool preview, CancellationToken token, CancellationToken caller = default,
         AudioPlaybackVolume? volume = null)
     {
         token.ThrowIfCancellationRequested();
@@ -77,15 +74,15 @@ public sealed class WindowsIncomingRingtone : IIncomingRingtone
         var playback = settings with { PlaybackDeviceId = settings.RingDeviceId, PlaybackDeviceName = settings.RingDeviceName, PlaybackVolumePercent = settings.RingVolumePercent };
         try
         {
-            if (!preview) PlayUntilCancelled(source, playback, token);
-            else if (volume is null) _output.Play(source, playback, token);
+            if (!preview) await PlayUntilCancelledAsync(source, playback, token).ConfigureAwait(false);
+            else if (volume is null) await _output.PlayAsync(source, playback, token).ConfigureAwait(false);
             else _output.Play(source, playback, volume, token);
         }
         catch (OperationCanceledException) when (preview && token.IsCancellationRequested && !caller.IsCancellationRequested) { }
         return settings is { WindowsRingtoneFile: null, CustomRingtonePath: null } || wave is not null;
     }
 
-    private void PlayUntilCancelled(IWaveSource source, AudioDeviceSettings playback, CancellationToken token)
+    private async Task PlayUntilCancelledAsync(IWaveSource source, AudioDeviceSettings playback, CancellationToken token)
     {
         // Keep the device running long enough to play the fade and drain its buffer.
         using var hardStop = new CancellationTokenSource();
@@ -94,7 +91,7 @@ public sealed class WindowsIncomingRingtone : IIncomingRingtone
             source.WaveFormat.WaveFormatTag is AudioEncoding.Pcm or AudioEncoding.Extensible ? null
             : new BorrowedRingtoneWave(source) { DisposeBaseSource = false }.ToSampleSource().ToWaveSource(16);
         using var fading = new RingtoneFadeOut(normalized ?? source, token) { DisposeBaseSource = false };
-        try { _output.Play(fading, playback, hardStop.Token); }
+        try { await _output.PlayAsync(fading, playback, hardStop.Token).ConfigureAwait(false); }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         token.ThrowIfCancellationRequested();
     }

@@ -22,6 +22,9 @@ public interface IHistoryRecordingOutput
 {
     void Play(IWaveSource source, AudioDeviceSettings settings, CancellationToken token);
 
+    Task PlayAsync(IWaveSource source, AudioDeviceSettings settings, CancellationToken token) =>
+        Task.Run(() => Play(source, settings, token), token);
+
     void Play(IWaveSource source, AudioDeviceSettings settings, AudioPlaybackVolume volume, CancellationToken token) =>
         Play(source, settings with { PlaybackVolumePercent = volume.Percent }, token);
 
@@ -124,6 +127,14 @@ internal sealed class WasapiHistoryRecordingOutput : IHistoryRecordingOutput
 {
     public void Play(IWaveSource source, AudioDeviceSettings settings, CancellationToken token) => PlayCore(source, settings, null, token);
 
+    public Task PlayAsync(IWaveSource source, AudioDeviceSettings settings, CancellationToken token) =>
+        PlayWithDeviceRecoveryAsync(settings.PlaybackDeviceId, async deviceId =>
+        {
+            using var device = OpenDevice(WindowsAudioDeviceNames.ResolveId(deviceId, settings.PlaybackDeviceName, DataFlow.Render));
+            return await PlaySegmentAsync(device, source, settings.PlaybackVolumePercent, null, null, token,
+                settings.PlaybackBufferMilliseconds).ConfigureAwait(false);
+        }, token);
+
     public void Play(IWaveSource source, AudioDeviceSettings settings, AudioPlaybackVolume volume, CancellationToken token) =>
         PlayCore(source, settings, volume, token);
 
@@ -160,6 +171,10 @@ internal sealed class WasapiHistoryRecordingOutput : IHistoryRecordingOutput
     }
 
     private static bool PlaySegment(MMDevice device, IWaveSource source, int volume, AudioPlaybackVolume? liveVolume,
+        HistoryPlaybackTransport? transport, CancellationToken token, int bufferMs) =>
+        PlaySegmentAsync(device, source, volume, liveVolume, transport, token, bufferMs).GetAwaiter().GetResult();
+
+    private static async Task<bool> PlaySegmentAsync(MMDevice device, IWaveSource source, int volume, AudioPlaybackVolume? liveVolume,
         HistoryPlaybackTransport? transport, CancellationToken token, int bufferMs)
     {
         WaveSourcePlayer player;
@@ -185,16 +200,16 @@ internal sealed class WasapiHistoryRecordingOutput : IHistoryRecordingOutput
                     else output.Resume();
                 }
                 if (liveVolume is not null) output.Volume = liveVolume.Percent / 100F;
-                Task.WhenAny(stopped, Task.Delay(40, token)).GetAwaiter().GetResult();
+                await Task.WhenAny(stopped, Task.Delay(40, token)).ConfigureAwait(false);
             }
             if (transport?.SeekPending != true)
             {
-                stopped.WaitAsync(token).GetAwaiter().GetResult();
+                await stopped.WaitAsync(token).ConfigureAwait(false);
                 return transport?.SeekPending != true;
             }
         }
         finally { output.Stop(); }
-        stopped.WaitAsync(token).GetAwaiter().GetResult();
+        await stopped.WaitAsync(token).ConfigureAwait(false);
         return false;
     }
 
@@ -262,10 +277,13 @@ internal sealed class WasapiHistoryRecordingOutput : IHistoryRecordingOutput
         }
     }
 
-    internal static bool PlayWithDeviceRecovery(string? deviceId, Func<string?, bool> play, CancellationToken token)
+    internal static bool PlayWithDeviceRecovery(string? deviceId, Func<string?, bool> play, CancellationToken token) =>
+        PlayWithDeviceRecoveryAsync(deviceId, id => Task.FromResult(play(id)), token).GetAwaiter().GetResult();
+
+    private static async Task<bool> PlayWithDeviceRecoveryAsync(string? deviceId, Func<string?, Task<bool>> play, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        try { return play(deviceId); }
+        try { return await play(deviceId).ConfigureAwait(false); }
         catch (PlaybackDeviceActivationException) { }
         catch (CoreAudioAPIException error) when (error.ErrorCode == DeviceInvalidated)
         {
@@ -274,7 +292,7 @@ internal sealed class WasapiHistoryRecordingOutput : IHistoryRecordingOutput
 
         // Resolve the same endpoint again. For a system selection, use the current default endpoint.
         token.ThrowIfCancellationRequested();
-        try { return play(deviceId); }
+        try { return await play(deviceId).ConfigureAwait(false); }
         catch (Exception error) when (error is PlaybackDeviceActivationException or CoreAudioAPIException { ErrorCode: DeviceInvalidated })
         {
             throw new RecordingPlaybackDeviceUnavailableException(deviceId is not null, error.InnerException ?? error);
