@@ -408,7 +408,7 @@ gegen HEAD und gegen jeden einzelnen Arbeitsbaum-Commit, vor allem die Paketupda
 ## Phase 7 – Abschluss
 
 - ⬜ Alle fensterlosen Testprojekte nach den Fixes erneut ausführen und grün nachweisen (inkl. T-01 bis T-03).
-- ⬜ Debug/Pro-Build der Solution erneut ohne Warnungen.
+- ✅ `WawiCallProSolution.sln` in Debug/Pro, Any CPU, gebaut. Ergebnis: 0 Warnungen, 0 Fehler.
 - ⬜ Arbeitsbaum ohne Fremdreste (`git status` nur mit beabsichtigten Änderungen), Plan vollständig abgehakt.
 
 ## Ausdrücklich geprüft und unauffällig
