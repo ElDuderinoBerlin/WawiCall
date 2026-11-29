@@ -1,4 +1,8 @@
 using System.Buffers.Binary;
+using System.Security.AccessControl;
+using System.Security.Cryptography;
+using System.Security.Principal;
+using System.Text;
 using CSCore.Codecs.WAV;
 using Microsoft.Extensions.DependencyInjection;
 using WawiCallPro.Audio;
@@ -209,6 +213,48 @@ public sealed class LiveRecordingTests
         Assert.AreEqual(0, fixture.Source.Subscribers);
         Assert.AreEqual(0, native.Disposals);
         Assert.IsFalse(Directory.EnumerateFiles(paths.RecordingsDirectory, "*.wav").Any());
+    }
+
+    [TestMethod]
+    public async Task InaccessibleReservationUsesTheNextRecordingName()
+    {
+        using var fixture = new Fixture();
+        var paths = new ApplicationPaths(new ConfigurationLocation(fixture.Root));
+        Directory.CreateDirectory(paths.RecordingsDirectory);
+        var stem = RecordingFileName.Format(paths.RecordingFileNamePattern, fixture.Clock.GetLocalNow(), null, Guid.NewGuid());
+        var path = paths.ResolveRecordingPath(stem + ".wav");
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(path.ToUpperInvariant())));
+        var semaphoreName = @"Global\WawiCallPro.RecordingName." + hash;
+        using var blocked = new Semaphore(1, 1, semaphoreName, out var created);
+        Assert.IsTrue(created);
+        var security = blocked.GetAccessControl();
+        security.AddAccessRule(new SemaphoreAccessRule(new SecurityIdentifier(WellKnownSidType.WorldSid, null),
+            SemaphoreRights.FullControl, AccessControlType.Deny));
+        blocked.SetAccessControl(security);
+        Assert.ThrowsExactly<UnauthorizedAccessException>(() => new Semaphore(1, 1, semaphoreName).Dispose());
+
+        await using var media = new LiveRecordingMediaSession(new NativeMedia(fixture.Source), fixture.Persisted,
+            fixture.Factory, paths, null, fixture.Clock);
+        var start = media.StartLiveAsync(Guid.NewGuid(), CancellationToken.None);
+        fixture.Source.Send(1000, 100);
+        fixture.Source.Receive(1, 2000, 200);
+        await start;
+        fixture.Clock.Advance(40);
+        await media.StopLiveAsync(CancellationToken.None);
+        Assert.IsFalse(File.Exists(path));
+        Assert.IsTrue(File.Exists(paths.ResolveRecordingPath(stem + "_2.wav")));
+    }
+
+    [TestMethod]
+    public async Task StartingAfterMediaDisposalReportsRecordingUnavailable()
+    {
+        using var fixture = new Fixture();
+        var media = new LiveRecordingMediaSession(new NativeMedia(fixture.Source), fixture.Persisted, fixture.Factory,
+            new(new ConfigurationLocation(fixture.Root)));
+        await media.DisposeAsync();
+        var error = await Assert.ThrowsExactlyAsync<WawiCallPro.Interfaces.Telephony.TelephonyException>(
+            () => media.StartLiveAsync(Guid.NewGuid(), CancellationToken.None));
+        Assert.AreEqual("RecordingUnavailable", error.Code);
     }
 
     [TestMethod]

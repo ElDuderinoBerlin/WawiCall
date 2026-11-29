@@ -62,7 +62,13 @@ public sealed class LiveRecordingMediaSession(ISipPcmMediaSession inner, IDuplex
     public async Task StartLiveAsync(Guid callId, CancellationToken cancellationToken)
     {
         if (callId == Guid.Empty) throw new ArgumentException("Ein laufendes Gespräch ist erforderlich.", nameof(callId));
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _closing.Token);
+        CancellationTokenSource startup;
+        lock (_gate)
+        {
+            if (_closing.IsCancellationRequested) throw new TelephonyException("RecordingUnavailable");
+            startup = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _closing.Token);
+        }
+        using var linked = startup;
         await _commands.WaitAsync(linked.Token).ConfigureAwait(false);
         try
         {
@@ -130,7 +136,10 @@ public sealed class LiveRecordingMediaSession(ISipPcmMediaSession inner, IDuplex
             var path = paths.ResolveRecordingPath(candidate + ".wav");
             var pathHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(path.ToUpperInvariant())));
             // Keep the named handle open until the recording finishes so other hosts can choose another name.
-            var reservation = new Semaphore(1, 1, @"Global\WawiCallPro.RecordingName." + pathHash, out var created);
+            Semaphore reservation;
+            bool created;
+            try { reservation = new Semaphore(1, 1, @"Global\WawiCallPro.RecordingName." + pathHash, out created); }
+            catch (UnauthorizedAccessException) { continue; }
             if (created && !RecordingExtensions.Any(extension =>
             {
                 var artifact = Path.ChangeExtension(path, extension);

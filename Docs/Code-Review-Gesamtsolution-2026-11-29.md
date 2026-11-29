@@ -479,14 +479,13 @@ keine Payloads oder Gerätedetails im Log, klare Besitzregeln beim Dispose.
   weitere Gespräche, RTP als Standard sowie ein ausschließlich für Telefonie verwendetes Ausgabegerät.
   Einstellungstext, Standardwert und WASAPI-Aufnahmeweg wurden im Quellcode abgeglichen.
   [Aufnahmeumfang und Datenschutz](Architektur.md)
-- ⬜ **AU-03 · Niedrig · Namensreservierung** – `LiveRecordingMediaSession.ReserveWavePath`
-  ([Z. 394–415](../WawiCallPro.Audio/LiveRecordingMediaSession.cs)) hält je Zielpfad ein benanntes
-  `Global\`-Semaphore. Auf einem Terminalserver mit gemeinsamem Aufnahmeordner kann das Öffnen eines von
-  einem anderen Benutzer erzeugten Objekts mit `UnauthorizedAccessException` fehlschlagen. Der Start wird
-  dann als `StorageFailed` gemeldet, statt einen anderen Namen zu wählen (plausibel, nicht nachgestellt).
-  Außerdem führt ein `StartLiveAsync` nach `DisposeAsync` zu einer `ObjectDisposedException` aus `_closing.Token`.
-  → `UnauthorizedAccessException` wie ein belegtes Objekt behandeln (nächste Nummer). Nach dem Dispose eine
-  definierte `TelephonyException` werfen.
+- ✅ **AU-03 · Niedrig · Namensreservierung und Start nach Sitzungsende** – Eine wegen fehlender
+  Zugriffsrechte nicht zu öffnende Namensreservierung gilt als belegt. Der nächste freie Name wird
+  verwendet. Nach Beginn der Sitzungsfreigabe meldet der Aufnahmestart `RecordingUnavailable`.
+  Der Windows-Test weist die verweigerte Öffnung über eine isolierte Semaphore-ACL nach und prüft
+  die WAV-Datei unter dem Ausweichnamen. Ein zweiter Test prüft den Fehlercode nach der Freigabe.
+  Pro Debug für Any CPU mit 0 Warnungen und 0 Fehlern gebaut. Alle 23 LiveRecordingTests bestanden.
+  [Implementierung](../WawiCallPro.Audio/LiveRecordingMediaSession.cs)
 - ⬜ **AU-04 · Niedrig · Ansage-Aufnahme** – `WindowsAnnouncementAudio.CaptureAsync`
   ([Z. 64–71](../WawiCallPro.Audio/WindowsAnnouncementAudio.cs)) beendet die Mikrofonaufnahme nach
   5 Minuten still und speichert sie wie eine reguläre Aufnahme. → Das Erreichen des Limits melden.
