@@ -1,6 +1,6 @@
 # Code Review – gesamte WawiCallPro-Solution
 
-Stand: 27.11.2026. Branch `feature/mail-connectors`, Ausgangscommit `94d43d8`
+Erstprüfung: 27.11.2026. Branch `feature/mail-connectors`, Ausgangscommit `94d43d8`
 („Pin the warning-free local CSCore revision“) **plus nicht committeter Arbeitsbaum**
 (48 geänderte Dateien, 3 gelöschte Repository-Dateien).
 Ziel ist die eigene Solution [WawiCallProSolution.sln](../WawiCallProSolution.sln). Ausgenommen sind
@@ -16,6 +16,21 @@ wenn sein Abschnitt dort ✅ trägt.
 Grundlage sind die verbindlichen Regeln aus [AGENTS.md](../AGENTS.md), die
 [CRA-Arbeitsanweisung](../../_Agents/CRA-Anleitung-fuer-AGENTS.md) und für DevExpress-Fragen die
 offizielle DevExpress-Dokumentation (dxdocs, WinForms 26.1).
+
+## Nachprüfung am 29.11.2026
+
+Die Nachprüfung bezieht sich auf Commit `848ccaa` und die zu diesem Zeitpunkt sichtbaren
+lokalen Änderungen zu DB-02. Abgeglichen wurden die 40 direkt eingetragenen Projekte mit
+Projektdateien im Repository außerhalb von `src/` sowie deren Build-, CI- und Testanbindung.
+Die gezielte Quellcodeprüfung umfasste insbesondere den Mailimport, Aufnahmekonvertierung,
+Datenbank-Transaktionen, die Historie und die Test- und Projektgrenzen. Die physisch unter
+`ThirdParty/` liegende DTMF-Anbindung blieb wie in der Erstprüfung im Umfang. Der Code in
+`src/` und in Schwester-Repositories war ausgenommen. Ihre Referenzen aus der eigenen
+Solution und aus den Buildskripten waren Teil der Prüfung.
+
+Neu sind OF-03 bis OF-05, UT-05 und CI-01 bis CI-03. Ihre Auswirkungen sind aus den
+referenzierten Codepfaden abgeleitet. Der Teststand unten stammt aus der Erstprüfung und
+den dokumentierten Folgefixes. Die Nachprüfung war statisch.
 
 ## Legende und Abhaken
 
@@ -42,8 +57,9 @@ offizielle DevExpress-Dokumentation (dxdocs, WinForms 26.1).
 
 ## Phase 0 – Arbeitsbaum sichern (vor jedem weiteren Commit)
 
-Der aktuelle nicht committete Stand mischt Paketupdates, Code-Cleanup, eine Designer-Neuserialisierung
-und das Löschen zentraler Repository-Dateien. Diese Änderungen vor allen weiteren Arbeiten trennen.
+Der Arbeitsbaum vom 27.11.2026 mischte Paketupdates, Code-Cleanup, eine Designer-Neuserialisierung
+und das Löschen zentraler Repository-Dateien. Die Punkte unten halten diesen Ausgangsbefund
+und die jeweiligen Folgearbeiten fest.
 
 - ✅ **R-01 · Hoch · Repository** – `.gitignore`, `.editorconfig` und `.gitattributes` sind gelöscht und
   zusätzlich aus dem Solution-Ordner „Solution Files“ entfernt (`WawiCallProSolution.sln`, Diff −3 Zeilen).
@@ -571,12 +587,19 @@ Integritäts- und FK-Prüfung und werden ohne Überschreiben veröffentlicht.
   Schemaversions-Prüfung ohne Sperre. Migration und Restore nehmen weiterhin die exklusive Sperre. Den
   Schemastatus pro Prozess zwischenspeichern und nur bei Fehlern neu prüfen. Lastnachweis mit mehreren
   parallelen Clients gegen alle Server-Engines (MySQL und MariaDB getrennt).
-- ⬜ **DB-02 · Mittel · `Serializable` ohne Wiederholungsstrategie (relevant nach DB-01)** – Alle
-  Server-Transaktionen laufen mit `IsolationLevel.Serializable` (Z. 35–36). Sobald DB-01 echte
-  Parallelität zulässt, treten auf PostgreSQL Serialisierungsfehler (`40001`) und auf SQL Server und MySQL
-  Deadlocks auf. Sie werden derzeit nur klassifiziert, nicht wiederholt. → Isolationsstufe je Operation
-  festlegen (meist `ReadCommitted` mit versionierten Updates) und begrenzte Wiederholungen für `40001` und
-  Deadlocks einführen.
+- 🟨 **DB-02 · Mittel · Transaktionswiederholung bei Serialisierungskonflikten** – Der am
+  29.11. verfügbare Arbeitsstand in
+  [`DatabaseRepositoryContext.cs`](../WawiCallPro.Database/Repositories/DatabaseRepositoryContext.cs#L28-L77)
+  wiederholt eindeutig klassifizierte Konflikte aus dem Transaktionsablauf bis zu dreimal.
+  SQL Server, PostgreSQL und MySQL haben eigene Klassifikationsregeln. `Serializable` bleibt
+  aktiv. Während `CommitAsync` werden weiterhin alle `DbException` als `CommitUncertain`
+  gewertet, deshalb erreicht auch ein definitiv vom Provider abgelehnter Commit den
+  Retry-Filter derzeit nicht. Der neue `ConcurrencyRetryTests` prüft nur PostgreSQL-Fehlercodes,
+  weder die Wiederholungsgrenze noch Commit-Fehler oder erfolgreich persistierte Daten.
+  → Eindeutigen Rollback am Commit von einem unklaren Ausgang unterscheiden. Letzteren
+  weiterhin vor einem automatischen Wiederholungsversuch schützen. Den tatsächlichen
+  Ablauf mit konkurrierenden Transaktionen je Server-Engine prüfen, insbesondere Fehler
+  vor und beim Commit sowie fehlende Doppeländerungen nach erfolgreicher Wiederholung.
 - ⬜ **DB-03 · Niedrig · N+1-Abfragen** – `DapperCallRepository.GetPageAsync` lädt mit Gesprächspartner-Filter
   die Kandidaten zeilenweise nach (Z. 55–60). `HistoryRecordingPlayback.PlayCoreAsync` fragt jeden
   offenen Konvertierungsauftrag einzeln ab. → Gesammelte Abfragen über `In(...)` bzw. `= ANY(...)`.
@@ -627,6 +650,17 @@ Log nur strukturiert ohne fremde Meldungen; Einstellungen mit Hash-Konfliktschut
   Kopie beim nächsten Start. → Kopie im Hintergrund mit Fortschritt und Abbruch ausführen. Bereits
   kopierte, verifizierte Dateien beim Fortsetzen überspringen.
 
+- ⬜ **UT-05 · Niedrig · Konvertierungsfehler pro Aufnahme sind nicht nachvollziehbar** –
+  [`RecordingConversionBatch.RunAsync`](../WawiCallPro.Utilities/Persistence/RecordingConversionQueue.cs#L44-L57)
+  zählt jede unerwartete Ausnahme aus Start, Ausführung oder Freigabe pauschal als
+  `Deferred`. Das Log der Warteschlange enthält in diesem Pfad nur Summen. Bei zwei
+  aufeinanderfolgenden Läufen mit gleich vielen zurückgestellten Aufträgen kann auch die
+  Sammelwarnung entfallen, obwohl sich betroffene Aufträge oder Ursachen geändert haben.
+  → Einen bereinigten Fehlercode mit Phase und interner Auftrags-ID protokollieren.
+  In den bestehenden Queue-Tests zwei unterschiedliche Fehler mit derselben Anzahl
+  zurückgestellter Aufträge abdecken. WAV-Pfade und personenbezogene Daten im Log
+  weiterhin auslassen.
+
 ## B8 – WawiCallPro.Office ✅ gelesen (16 Dateien, Stand 27.11.2026)
 
 Gut gelöst: Tokens und Client-Secrets liegen DPAPI-geschützt im `MailTokenStore`. Interaktive Anmeldung gibt
@@ -648,6 +682,43 @@ URLs sind gegen Host, UserInfo, Fragment und Länge abgesichert (`MailHttp`), Ab
   gelöschte Nachrichten landen damit im lokalen Mail-Cache und in der Kundenansicht. Das erhöht das Risiko
   durch Phishing-Inhalte und widerspricht der Datensparsamkeit für bewusst gelöschte Mails.
   → Standardmäßig `false` setzen und höchstens pro Ordner gezielt zulassen.
+
+- ⬜ **OF-03 · Hoch · Fehlende oder doppelte Message-ID kann Nachrichten im Cache überschreiben** –
+  [Gmail](../WawiCallPro.Office/GmailConnector.cs#L53-L84) gibt einen fehlenden `Message-ID`-Header
+  als leeren String zurück. [Graph](../WawiCallPro.Office/GraphMailConnector.cs#L75-L79) verwendet
+  `Text("internetMessageId")` mit [leerem Standardwert](../WawiCallPro.Office/MailHttp.cs#L60).
+  Der [Import](../WawiCallPro.Office/MailImportService.cs#L62-L80) fällt nur bei `null` auf die
+  anbieterseitige ID zurück und dedupliziert per Hash der gewählten ID. Zwei Datensätze mit
+  leerem Header oder demselben Header und unterschiedlichen Provider-IDs teilen sich so eine
+  Cache-Identität. Der zuletzt verarbeitete Datensatz ersetzt Inhalt, Ordner und Zuordnung
+  im [Repository](../WawiCallPro.Database/Repositories/DapperMailImportRepository.cs#L59-L86).
+  → Eine leere oder nur aus Leerraum bestehende Message-ID wie einen fehlenden Wert behandeln.
+  Die Cache-Identität auf die stabile Provider-ID stützen. Abgleich bei Ordnerwechseln und
+  Übernahme bereits gespeicherter Einträge gesondert prüfen. Testfälle mit zwei fehlenden
+  Headern und zwei gleichen Headern bei unterschiedlichen Provider-IDs ergänzen.
+
+- ⬜ **OF-04 · Mittel · Ein Ordner oberhalb des Importlimits bleibt auf derselben Seite stehen** –
+  [`MailImportService.SynchronizeAsync`](../WawiCallPro.Office/MailImportService.cs#L35-L93)
+  lädt die bisher kumulierte Anzahl aus dem gespeicherten Seitenzeiger. Überschreitet die
+  nächste Seite `MaximumMessages`, wird sie vor `ApplyAsync` verworfen. Ein erneuter Start
+  mit unveränderten Einstellungen lädt somit denselben Seitenzeiger und hat kein neues
+  Kontingent. Bei stabiler Seitenfolge bleiben auch spätere Ordner des Kontos unverarbeitet.
+  → Die fachliche Bedeutung des Limits festlegen: festes Bestandslimit mit eindeutigem
+  Handlungsbedarf und begrenzter Auswahl oder bewusstes Kontingent je Synchronisationslauf.
+  Abnahme mit zwei Seiten oberhalb des Limits, erneutem Start und einem zweiten Ordner.
+  Bei einer Teilaufnahme keine Bestandsbereinigung auf Grundlage eines unvollständigen
+  Snapshots auslösen.
+
+- ⬜ **OF-05 · Mittel · Laufende Synchronisierung blockiert Offline-Ansichten** –
+  [`MailCacheService`](../WawiCallPro.Office/MailCacheService.cs#L24-L62) benutzt für das
+  Lesen der lokalen Nachrichten und für den Import
+  [denselben `_gate`](../WawiCallPro.Office/MailCacheService.cs#L165-L186).
+  Der Import hält ihn auch über Anbieterabfragen und Bereinigung hinweg. Während ein
+  langsamer Abruf läuft, warten lokale Lesezugriffe auch für andere Konten.
+  → Netzwerkabrufe vom kurzen Zugriff auf den aktiven Store trennen. Den Lebenszyklus
+  beim Cache-Neuaufbau weiterhin schützen und einen konsistenten Lesestand erhalten.
+  Abnahme mit einem Anbieter-Testdouble, dessen Abruf wartet, während bereits importierte
+  lokale Nachrichten abrufbar bleiben.
 
 ## B9 – WawiCallPro.Plugins.Lexware.Pro / .FinOffice ✅ gelesen (27 Dateien, Stand 27.11.2026)
 
@@ -781,27 +852,73 @@ Zugriffe auf echte Profile unter `%LocalAppData%`.
   im Log oder in der Diagnoseansicht (`PhoneNumberDiagnosticsPage`) ausgeben.
 - ⬜ **AP-08 · Niedrig · Doppelte Einträge in der Gesprächshistorie beim Laden** – `HistoryPage.LoadCallsAsync`
   ([Z. 207–214](../WawiCallPro.App/Views/HistoryPage.cs)) lädt den ganzen Zeitraum per
-  **OFFSET**-Paging in 500er-Seiten (`ORDER BY startedatutc DESC`). Beginnt während des Ladens ein neues
+  **OFFSET**-Paging in 500er-Seiten (Reihenfolge `startedatutc DESC, id ASC` im
+  [Repository](../WawiCallPro.Database/Repositories/DapperCallRepository.cs#L43-L49)). Beginnt während des Ladens ein neues
   Gespräch, auch an einem anderen Arbeitsplatz, verschieben sich die Offsets: Ein Eintrag erscheint doppelt
   im Grid, oder einer am Seitenrand fehlt. Große Zeiträume werden außerdem vollständig in den Speicher
   geladen. → Keyset-Paging verwenden (`startedatutc, id` als Fortsetzungsschlüssel) und optional die
   Anzeige begrenzen bzw. nachladen.
 
+## B15 – Solution, Bootstrap, CI und Testwerkzeuge
+
+Geprüft wurden Solution-Zuordnung, Manifest und Wiederverwendung von Arbeitsverzeichnissen,
+der editionsbezogene Debug-Build und die CI-Testauswahl. Der
+[`Database.TestWorker`](../WawiCallPro.Database.TestWorker/Program.cs) ist der separate
+Prozess für Migrations- und Sperrprüfungen. `OutlookImport.Tests` liegt unter `Tools/`
+außerhalb der Hauptsolution. Dieser Testcontainer ist in der Pro-/FinOffice-Testmatrix
+aus B14 nicht enthalten.
+
+- ⬜ **CI-01 · Hoch · Pull Requests laufen auf einem selbst gehosteten Runner** –
+  [`debug.yml`](../.github/workflows/debug.yml#L3-L35) führt Build und Tests für
+  `pull_request` auf dem selbst gehosteten Windows-Runner `quantarix` aus.
+  `contents: read` und `persist-credentials: false` schränken den Checkout-Token ein.
+  Die weitere Isolation hängt von der Bereitstellung des Runners ab. Bei einem langlebigen
+  Runner mit Zugriff auf interne Dienste oder gemeinsam verwendete Arbeitsverzeichnisse
+  kann unfreigegebener PR-Code den Host und spätere vertrauenswürdige Builds beeinflussen.
+  Die tatsächlichen Freigaberegeln und Berechtigungen sind aus dem Repository nicht
+  ersichtlich. → PR-Builds auf kurzlebigen, isolierten Runnern mit minimalen Berechtigungen
+  ausführen. Vertrauenswürdige Builds mit internen Abhängigkeiten getrennt zuweisen.
+  Abnahme über Runner-Gruppen und Job-Zuordnung für freigegebene und unfreigegebene PRs.
+  [GitHub-Dokumentation zur Absicherung selbst gehosteter Runner](https://docs.github.com/en/actions/reference/security/secure-use#hardening-for-self-hosted-runners)
+
+- ⬜ **CI-02 · Mittel · Bootstrap provisioniert den tatsächlich referenzierten SIP-Medienadapter nicht** –
+  [`WawiCallPro.Audio.csproj`](../WawiCallPro.Audio/WawiCallPro.Audio.csproj#L18) referenziert
+  `SIPSorceryMedia.Windows.CSCore` im Schwesterverzeichnis. Für den Adapter fehlt ein Eintrag
+  in [`deps.json`](../deps.json). Der CI-Bootstrap kann ihn deshalb weder auf einem sauberen
+  Workspace bereitstellen noch auf Revision und lokale Änderungen prüfen. Ein vorhandenes
+  Schwester-Repository verdeckt die Lücke und kann mit einem abweichenden Stand in den Build
+  eingehen. → Eine von CI abrufbare Adapterrevision festlegen und pinnen. Den Bootstrap
+  aus einem leeren temporären Arbeitsverzeichnis und den Debug-Build von Pro mit der
+  daraus bereitgestellten Referenz nachweisen.
+
+- ⬜ **CI-03 · Mittel · Geänderte Abhängigkeits-Pins brechen CI in wiederverwendeten Workspaces ab** –
+  [`debug.yml`](../.github/workflows/debug.yml#L23-L32) ruft den Bootstrap mit
+  `-RequireClean` auf. Existiert im [benachbarten Abhängigkeitsverzeichnis](../bootstrap.ps1#L15-L18)
+  bereits eine saubere Arbeitskopie mit einer anderen Revision, schlägt der
+  [Bootstrap ohne `-Update`](../bootstrap.ps1#L67-L82) absichtlich fehl.
+  Die Checkout-Bereinigung des Hauptrepositories erfasst diese Schwesterverzeichnisse nicht.
+  Auf einem wiederverwendeten Runner können daher aufeinanderfolgende Jobs mit
+  unterschiedlichen gültigen Pins scheitern. → Pro Job eine frische Abhängigkeitsstruktur
+  bereitstellen oder aus einem Git-Objektcache mit separaten Worktrees auschecken. Den Schutz
+  lokaler Entwickler-Checkouts beibehalten. Abnahme mit zwei aufeinanderfolgenden Jobs,
+  die verschiedene Pins derselben Abhängigkeit verwenden.
+
 ---
 
 # Teil C – Priorisierte Abarbeitung
 
-Stand 27.11.2026: 6 × Hoch, 22 × Mittel, 30 × Niedrig, 8 × Info. Empfohlene Reihenfolge, jeweils ein
-Commit je Punkt, Punkt nach Fix und Prüfung auf ✅:
+Stand 29.11.2026. Die Reihenfolge berücksichtigt offene Punkte. Je Punkt einen eigenen
+Commit erstellen und den Punkt nach Fix und Prüfung auf ✅ setzen.
 
 | Rang | Punkt | Kurzbeschreibung |
 |---|---|---|
-| 1 | R-01, R-02 | Repository-Dateien wiederherstellen; Klartext-Client-Key aus `appsettings.json` entfernen |
-| 2 | T-01 bis T-03, CN-01, TE-01 | Rote Tests beheben (Ursachen weitgehend geklärt) und Test-Gate in CI aufnehmen |
-| 3 | TS-01 | Fremd-INVITEs nur vom Registrar annehmen, Absenderkennung begrenzen, Dauerfehler unter Quarantäne stellen |
-| 4 | DB-01, DB-02 | Geteilte statt exklusive Sperre für normale Datenbankzugriffe; Isolationsstufe und Wiederholungen |
-| 5 | AP-01, R-16 | Fail-Stop bei der ersten UI-Ausnahme entschärfen, Folgeausnahmen protokollieren |
-| 6 | AU-01, TS-02, TS-03 | Echtzeitpfad entkoppeln; Wettlauf beim Auflegen; Aufnahmestart außerhalb der SIP-Ereignisschleife |
-| 7 | AP-02, AU-02, OF-01, LX-01, UT-01 | Rechts- und Datenschutzhinweise sowie Schutz von Zugangsdaten |
-| 8 | KL-01, TL-01, AP-03 | Auslieferungsumfang: Beispielplugins, Lizenzattribute, Test-Hooks |
-| 9 | übrige Mittel/Niedrig | Nach Projekt bündeln, je Punkt ein Commit |
+| 1 | CI-01 | Runner-Zuweisung für Pull Requests prüfen und isolieren |
+| 2 | OF-03 | Kollisionen beim Import verhindern und bestehende Cache-Daten berücksichtigen |
+| 3 | CI-02, CI-03 | Adapter pinnen und CI-Bootstrap unabhängig vom vorherigen Workspace machen |
+| 4 | DB-01, DB-02 | Geteilte Sperren für normale Zugriffe und Wiederholungen pro Engine nachweisen |
+| 5 | AP-01, R-16 | Fail-Stop bei UI-Ausnahmen entschärfen und Folgeausnahmen protokollieren |
+| 6 | AU-01, TS-02, TS-03 | Echtzeitpfad entkoppeln, Wettlauf beim Auflegen beheben und Aufnahmestart aus der SIP-Ereignisschleife lösen |
+| 7 | OF-04, OF-05, UT-05 | Importlimit, Offline-Zugriffe und Konvertierungsdiagnose verbessern |
+| 8 | AP-02, AU-02, OF-01, LX-01, UT-01 | Rechts- und Datenschutzhinweise sowie Schutz von Zugangsdaten |
+| 9 | KL-01, TL-01, AP-03 | Auslieferungsumfang, Lizenzattribute und Test-Hooks |
+| 10 | übrige Mittel/Niedrig | Nach Projekt bündeln, je Punkt ein Commit |
