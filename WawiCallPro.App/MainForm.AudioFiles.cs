@@ -10,7 +10,7 @@ namespace WawiCallPro.App;
 public partial class MainForm
 {
     [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-    internal Func<AnnouncementSpeechProvider, IAnnouncementSpeech?>? ResolveCloudAnnouncementSpeech { private get; set; }
+    internal Func<AnnouncementSpeechProvider, CancellationToken, Task<IAnnouncementSpeech?>>? ResolveCloudAnnouncementSpeech { private get; set; }
 
     internal FrmAnnouncements CreateAnnouncementsDialog()
     {

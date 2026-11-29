@@ -32,7 +32,7 @@ public sealed partial class AppShellTests
                 { IsolatedProfile = true, DocumentationProfileDirectory = profile.FullName };
             var host = AppCompositionRoot.Build(context, exceptions, mode, new MaintenanceInstanceGuard());
             await using var lifetime = (IAsyncDisposable)host;
-            Assert.IsNull(host.Services.GetService<Func<AnnouncementSpeechProvider, IAnnouncementSpeech?>>());
+            Assert.IsNull(host.Services.GetService<Func<AnnouncementSpeechProvider, CancellationToken, Task<IAnnouncementSpeech?>>>());
 
             // The startup mode also suppresses hardware enumeration. Allow only the local audio catalog for this test.
             var catalog = new WindowsAudioDeviceCatalog(new StartupExecutionMode(SuppressNetwork: false));
@@ -58,7 +58,7 @@ public sealed partial class AppShellTests
                 host.Services.GetRequiredService<IAnnouncementSpeech>(), host.Services.GetRequiredService<IAudioFileConversion>(),
                 catalog, store, null)
             {
-                ResolveCloudSpeech = provider => provider == AnnouncementSpeechProvider.AzureSpeech ? fixture : null
+                ResolveCloudSpeech = (provider, _) => Task.FromResult<IAnnouncementSpeech?>(provider == AnnouncementSpeechProvider.AzureSpeech ? fixture : null)
             };
             dialog.PrepareForBackgroundRun();
             await dialog.LoadAsync();

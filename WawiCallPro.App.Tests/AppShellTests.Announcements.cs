@@ -286,15 +286,15 @@ public sealed partial class AppShellTests
         var audio = new AnnouncementAudioDouble();
         var conversion = new AnnouncementConversionDouble();
         var catalog = new AnnouncementCatalogDouble();
-        IAnnouncementSpeech? Resolve(AnnouncementSpeechProvider provider) => provider switch
+        var resolve = (AnnouncementSpeechProvider provider, CancellationToken _) => Task.FromResult<IAnnouncementSpeech?>(provider switch
         {
             AnnouncementSpeechProvider.AzureSpeech => azure,
             AnnouncementSpeechProvider.GoogleCloud => google,
             _ => null
-        };
+        });
 
         using (var dialog = new FrmAnnouncements(audio, windows, conversion, catalog, workspace.Settings, null)
-               { ResolveCloudSpeech = Resolve })
+               { ResolveCloudSpeech = resolve })
         {
             dialog.PrepareForBackgroundRun();
             await dialog.LoadAsync();

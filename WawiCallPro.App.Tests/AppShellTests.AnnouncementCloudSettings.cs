@@ -26,7 +26,12 @@ public sealed partial class AppShellTests
                 Devices = saved.Options.Devices with { Announcements = new() { PlaybackDeviceId = "speaker" } }
             }, saved);
             using var form = new FrmSettings(workspace);
-            form.ConfigureAnnouncementSpeech(provider => provider == AnnouncementSpeechProvider.GoogleCloud ? speech : null);
+            var releaseResolver = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            form.ConfigureAnnouncementSpeech(async (provider, token) =>
+            {
+                await releaseResolver.Task.WaitAsync(token);
+                return provider == AnnouncementSpeechProvider.GoogleCloud ? speech : null;
+            });
             form.PrepareForBackgroundRun();
             await form.PrepareAsync();
             var page = Field<SettingsPage>(form, "settingsPage");
@@ -34,7 +39,16 @@ public sealed partial class AppShellTests
             Field<XtraTabControl>(page, "audioPages").SelectedTabPage = Field<XtraTabPage>(page, "speechCloudTab");
             form.Show();
             Field<LookUpEdit>(page, "standardSpeechProviderEdit").EditValue = AnnouncementSpeechProvider.GoogleCloud;
-            await page.RefreshAnnouncementVoicesAsync();
+            var refresh = page.RefreshAnnouncementVoicesAsync();
+            try
+            {
+                var dispatched = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                form.BeginInvoke((Action)(() => dispatched.SetResult()));
+                await dispatched.Task.WaitAsync(TimeSpan.FromSeconds(3));
+                Assert.IsFalse(refresh.IsCompleted, "The UI must dispatch messages while resolving the cloud provider.");
+            }
+            finally { releaseResolver.TrySetResult(); }
+            await refresh;
             Assert.AreEqual("Stimmenliste geladen.", Field<LabelControl>(page, "speechTestStatus").Text);
             var voices = Field<LookUpEdit>(page, "standardSpeechVoiceEdit");
             Assert.AreEqual(DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor, voices.Properties.TextEditStyle);
@@ -53,7 +67,7 @@ public sealed partial class AppShellTests
             await page.SaveAsync(default);
             Assert.AreEqual(AnnouncementSpeechProvider.GoogleCloud, (await workspace.Settings.LoadAsync()).Options.Devices.Announcements.SpeechProvider);
             using var dialog = new FrmAnnouncements(output, new AnnouncementSpeechDouble(), new AnnouncementConversionDouble(),
-                new AnnouncementCatalogDouble(), workspace.Settings, null) { ResolveCloudSpeech = _ => speech };
+                new AnnouncementCatalogDouble(), workspace.Settings, null) { ResolveCloudSpeech = (_, _) => Task.FromResult<IAnnouncementSpeech?>(speech) };
             await dialog.LoadAsync();
             var selectedVoice = Field<LookUpEdit>(dialog, "voiceEdit");
             Assert.AreEqual(speech.Voice.Id, selectedVoice.EditValue);

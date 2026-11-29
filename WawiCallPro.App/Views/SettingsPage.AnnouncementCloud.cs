@@ -13,14 +13,15 @@ public partial class SettingsPage
 {
     private const int MaxGoogleCredentialBytes = 16_384;
     private ProtectedSecret? _importedGoogleSpeechCredential;
-    private Func<AnnouncementSpeechProvider, IAnnouncementSpeech?>? _resolveAnnouncementSpeech;
+    private Func<AnnouncementSpeechProvider, CancellationToken, Task<IAnnouncementSpeech?>>? _resolveAnnouncementSpeech;
     private CancellationTokenSource? _announcementPreviewStop;
     private bool _announcementVoiceBusy;
 
     private sealed record AnnouncementProviderChoice(AnnouncementSpeechProvider Id, string Name);
     private sealed record AnnouncementVoiceChoice(string Id, string Name);
 
-    internal void ConfigureAnnouncementSpeech(Func<AnnouncementSpeechProvider, IAnnouncementSpeech?>? resolve) =>
+    internal void ConfigureAnnouncementSpeech(
+        Func<AnnouncementSpeechProvider, CancellationToken, Task<IAnnouncementSpeech?>>? resolve) =>
         _resolveAnnouncementSpeech = resolve;
 
     private AnnouncementSpeechProvider StandardAnnouncementProvider =>
@@ -141,7 +142,8 @@ public partial class SettingsPage
     private async Task<IAnnouncementSpeech> ResolveAnnouncementSpeechAsync(AnnouncementSpeechProvider provider, CancellationToken token)
     {
         var speech = provider == AnnouncementSpeechProvider.Windows ? _workspace?.AnnouncementSpeech
-            : await Task.Run(() => _resolveAnnouncementSpeech?.Invoke(provider), token);
+            : _resolveAnnouncementSpeech is { } resolve ? await resolve(provider, token) : null;
+        token.ThrowIfCancellationRequested();
         return speech ?? throw new AnnouncementSpeechException("Für den gewählten Anbieter zuerst den Zugang speichern.");
     }
 

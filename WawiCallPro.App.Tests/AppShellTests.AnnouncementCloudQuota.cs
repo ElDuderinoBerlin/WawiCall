@@ -30,16 +30,17 @@ public sealed partial class AppShellTests
 
             var quota = host.Services.GetRequiredService<AnnouncementCloudQuota>();
             var settings = host.Services.GetRequiredService<ConfigurationStore>();
-            var resolve = host.Services.GetRequiredService<Func<AnnouncementSpeechProvider, IAnnouncementSpeech?>>();
+            var resolve = host.Services.GetRequiredService<Func<AnnouncementSpeechProvider, CancellationToken, Task<IAnnouncementSpeech?>>>();
             var destination = Path.Combine(profile.FullName, "announcement.wav");
-            Assert.IsNull(resolve(AnnouncementSpeechProvider.Windows));
+            await Assert.ThrowsAsync<OperationCanceledException>(() => resolve(AnnouncementSpeechProvider.AzureSpeech, new CancellationToken(true)));
+            Assert.IsNull(await resolve(AnnouncementSpeechProvider.Windows, default));
             foreach (var (provider, adapter) in new[]
                      {
                          (AnnouncementSpeechProvider.AzureSpeech, azure),
                          (AnnouncementSpeechProvider.GoogleCloud, google)
                      })
             {
-                var speech = resolve(provider)!;
+                var speech = (await resolve(provider, default))!;
                 await Assert.ThrowsAsync<AnnouncementSpeechException>(() => speech.WriteWaveAsync("Hallo", null, destination, default));
                 Assert.AreEqual(0, adapter.Calls);
             }
@@ -56,8 +57,8 @@ public sealed partial class AppShellTests
                 }
             });
 
-            var azureSpeech = resolve(AnnouncementSpeechProvider.AzureSpeech)!;
-            var googleSpeech = resolve(AnnouncementSpeechProvider.GoogleCloud)!;
+            var azureSpeech = (await resolve(AnnouncementSpeechProvider.AzureSpeech, default))!;
+            var googleSpeech = (await resolve(AnnouncementSpeechProvider.GoogleCloud, default))!;
             Assert.AreEqual("de-DE-KatjaNeural", (await azureSpeech.WriteWaveAsync("Hallo", null, destination, default)).Id);
             Assert.AreEqual("de-DE-Neural2-G", (await googleSpeech.WriteWaveAsync("Grüß", null, destination, default)).Id);
             Assert.AreEqual((5, 6, 0), quota.Read());

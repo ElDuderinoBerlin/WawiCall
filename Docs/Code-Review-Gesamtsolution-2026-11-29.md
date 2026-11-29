@@ -295,7 +295,7 @@ gegen HEAD und gegen jeden einzelnen Arbeitsbaum-Commit, vor allem die Paketupda
 
 ## Phase 4 – Robustheit, Nebenläufigkeit und Fehlerbehandlung
 
-- ⬜ **R-13 · Mittel · Sync-over-Async** – [`AppCompositionRoot.cs:131`](../WawiCallPro.App/Hosting/AppCompositionRoot.cs):
+- ✅ **R-13 · Mittel · Sync-over-Async** – [`AppCompositionRoot.cs:131`](../WawiCallPro.App/Hosting/AppCompositionRoot.cs):
   Die Factory `Func<AnnouncementSpeechProvider, IAnnouncementSpeech?>` ruft
   `store.LoadAsync().GetAwaiter().GetResult()` auf und wird über `form.ResolveCloudAnnouncementSpeech`
   (`AppApplicationContext.cs:190`) aus der UI verwendet. `ConfigurationStore.LoadAsync` nutzt zwar
@@ -304,6 +304,14 @@ gegen HEAD und gegen jeden einzelnen Arbeitsbaum-Commit, vor allem die Paketupda
   (`WindowsSipMediaSessionFactory.cs:69–76`, `RecoveringConversationAudio.cs`, `HistoryRecordingPlayback.cs`).
   → Factory asynchron gestalten (`Func<…, CancellationToken, ValueTask<…>>`) oder die Cloud-Einstellungen
   an den Aufrufer übergeben; Audio-Fälle dokumentieren, wenn das CSCore-/SIPSorcery-API keinen async-Dispose erlaubt.
+  - Einstellungen und Ansagendialog warten auf denselben asynchronen Resolver. Er reicht den Abbruchtoken
+    an den Konfigurationsspeicher weiter und verlagert synchrone DPAPI- und SDK-Arbeit auf den Threadpool.
+    Anbieterwahl und Budgetprüfung bleiben erhalten. Pro Debug baute ohne Warnungen. Sechs Tests bestanden,
+    einschließlich einer WinForms-Nachricht während einer ausstehenden Auflösung und eines Abbruchtests.
+  - Die übrigen Wartepfade haben eigene Ausführungsgrenzen. Die Lizenzwartung läuft als exklusives CLI-Kommando
+    vor dem UI-Start. Die synchrone SIP-Medienfactory wartet im Fehlerpfad auf die Freigabe vor der Rückgabe.
+    Audio-Gerätewechsel und Wiedergabe verwenden ihre Audio-Worker und synchrone Geräteadapter. Der RTP-Pfad
+    ist bereits über AU-01 vom Gerätewechsel entkoppelt.
 - ⬜ **R-14 · Niedrig · SIP-Antworten** – [`SipTelephonyService.cs:158`](../WawiCallPro.Telephony.Sip/SipTelephonyService.cs):
   Die OPTIONS-Antwort wird direkt im Transport-Handler abgewartet, die BusyHere-Antwort (Zeile 466) dagegen über
   `Track(...)`. Per Reflection gegen SIPSorcery 10.0.17 geprüft: `SIPTransportRequestReceived` ist ein

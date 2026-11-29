@@ -125,10 +125,12 @@ internal static class AppCompositionRoot
         if (!string.IsNullOrWhiteSpace(quotaProject))
             services.AddGoogleAnnouncementSpeech(quotaProject.Trim());
 
-        services.AddSingleton<Func<AnnouncementSpeechProvider, IAnnouncementSpeech?>>(provider => selection =>
+        // Configuration validation and DPAPI/SDK initialization also have synchronous work.
+        services.AddSingleton<Func<AnnouncementSpeechProvider, CancellationToken, Task<IAnnouncementSpeech?>>>(provider => (selection, token) => Task.Run(async () =>
         {
             var store = provider.GetRequiredService<ConfigurationStore>();
-            var cloud = store.LoadAsync().GetAwaiter().GetResult().Options.Devices.Announcements.Cloud;
+            var cloud = (await store.LoadAsync(token).ConfigureAwait(false)).Options.Devices.Announcements.Cloud;
+            token.ThrowIfCancellationRequested();
             var protector = provider.GetRequiredService<WawiCallPro.Utilities.Security.ISecretProtector>();
             var quota = provider.GetRequiredService<AnnouncementCloudQuota>();
             if (selection == AnnouncementSpeechProvider.AzureSpeech && cloud is { AzureRegion: { } region, AzureKey: { } key })
@@ -151,8 +153,11 @@ internal static class AppCompositionRoot
                 _ => null
             });
 
-            IAnnouncementSpeech? Guard(IAnnouncementSpeech? speech) =>
-                speech is null ? null : new QuotaProtectedAnnouncementSpeech(speech, quota, selection, cloud);
-        });
+            IAnnouncementSpeech? Guard(IAnnouncementSpeech? speech)
+            {
+                token.ThrowIfCancellationRequested();
+                return speech is null ? null : new QuotaProtectedAnnouncementSpeech(speech, quota, selection, cloud);
+            }
+        }, token));
     }
 }

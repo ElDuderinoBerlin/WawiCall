@@ -41,7 +41,7 @@ public partial class FrmAnnouncements : XtraForm
     private bool _background;
 
     [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-    internal Func<AnnouncementSpeechProvider, IAnnouncementSpeech?>? ResolveCloudSpeech { private get; init; }
+    internal Func<AnnouncementSpeechProvider, CancellationToken, Task<IAnnouncementSpeech?>>? ResolveCloudSpeech { private get; init; }
 
     public FrmAnnouncements()
     {
@@ -119,7 +119,7 @@ public partial class FrmAnnouncements : XtraForm
         IReadOnlyList<AnnouncementVoice> available = [];
         try
         {
-            _selectedSpeech = windows ? _speech : await Task.Run(() => ResolveCloudSpeech?.Invoke(provider), token);
+            _selectedSpeech = windows ? _speech : ResolveCloudSpeech is { } resolve ? await resolve(provider, token) : null;
             token.ThrowIfCancellationRequested();
             available = _selectedSpeech?.GetVoices() ?? [];
             if (!windows && _selectedSpeech is { } cloud)

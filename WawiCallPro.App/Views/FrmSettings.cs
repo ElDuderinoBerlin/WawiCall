@@ -1,5 +1,7 @@
 using DevExpress.XtraEditors;
 using WawiCallPro.App.Hosting;
+using WawiCallPro.Audio;
+using WawiCallPro.Utilities.Configuration;
 
 namespace WawiCallPro.App.Views;
 
@@ -70,7 +72,8 @@ public partial class FrmSettings : XtraForm
     }
     internal bool TryCaptureRegisteredHotkey(string? value) => settingsPage.TryCaptureRegisteredHotkey(value);
     internal void ConfigureAudioDevices(WawiCallPro.Interfaces.Audio.IAudioDeviceCatalog catalog) => settingsPage.ConfigureAudioDevices(catalog);
-    internal void ConfigureAnnouncementSpeech(Func<WawiCallPro.Utilities.Configuration.AnnouncementSpeechProvider, WawiCallPro.Audio.IAnnouncementSpeech?>? resolve) =>
+    internal void ConfigureAnnouncementSpeech(
+        Func<AnnouncementSpeechProvider, CancellationToken, Task<IAnnouncementSpeech?>>? resolve) =>
         settingsPage.ConfigureAnnouncementSpeech(resolve);
     internal DevExpress.XtraTab.XtraTabControl SettingsTabs => settingsPage.SettingsTabs;
     internal async Task<bool> PrepareAsync(CancellationToken token = default)
