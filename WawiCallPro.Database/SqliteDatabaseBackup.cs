@@ -1,4 +1,5 @@
 using System.Data.Common;
+using Dapper;
 using Microsoft.Data.Sqlite;
 
 namespace WawiCallPro.Database;
@@ -47,12 +48,13 @@ public sealed class SqliteDatabaseBackup(DatabaseFactory factory, IDatabaseMigra
                 token.ThrowIfCancellationRequested();
                 // Synchronous native operation: finish it on the worker before observing cancellation and publishing the file.
                 input.BackupDatabase(output);
-                await using var journal = output.CreateCommand(); journal.CommandText = "PRAGMA journal_mode=DELETE";
-                await journal.ExecuteScalarAsync(token).ConfigureAwait(false);
-                await using var integrity = output.CreateCommand(); integrity.CommandText = "PRAGMA integrity_check";
-                if (!Equals(await integrity.ExecuteScalarAsync(token).ConfigureAwait(false), "ok")) throw new DatabaseOperationException(DatabaseErrorCode.InvalidSchema);
-                await using var foreignKeys = output.CreateCommand(); foreignKeys.CommandText = "PRAGMA foreign_key_check";
-                await using var reader = await foreignKeys.ExecuteReaderAsync(token).ConfigureAwait(false);
+                await output.ExecuteScalarAsync<string>(new CommandDefinition("PRAGMA journal_mode=DELETE",
+                    commandTimeout: staged.CommandTimeoutSeconds, cancellationToken: token)).ConfigureAwait(false);
+                var integrity = await output.ExecuteScalarAsync<string>(new CommandDefinition("PRAGMA integrity_check",
+                    commandTimeout: staged.CommandTimeoutSeconds, cancellationToken: token)).ConfigureAwait(false);
+                if (integrity != "ok") throw new DatabaseOperationException(DatabaseErrorCode.InvalidSchema);
+                await using var reader = await output.ExecuteReaderAsync(new CommandDefinition("PRAGMA foreign_key_check",
+                    commandTimeout: staged.CommandTimeoutSeconds, cancellationToken: token)).ConfigureAwait(false);
                 if (await reader.ReadAsync(token).ConfigureAwait(false)) throw new DatabaseOperationException(DatabaseErrorCode.InvalidSchema);
             }
             await VerifySchemaAsync(status, staged, token).ConfigureAwait(false);

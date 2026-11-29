@@ -1,3 +1,4 @@
+using Dapper;
 using FluentMigrator;
 using WawiCallPro.Database.Schema;
 
@@ -11,11 +12,11 @@ public sealed class Migration006MultiCompanyLookup(DatabaseType databaseType) : 
         // Reject impossible legacy candidate identities before MySQL's first nontransactional DDL statement.
         Execute.WithConnection((connection, transaction) =>
         {
-            using var command = connection.CreateCommand(); command.Transaction = transaction;
-            command.CommandText = $"SELECT COUNT(*) FROM {DatabaseSql.Table(databaseType, "callparties")} p " +
+            var validationSql = $"SELECT COUNT(*) FROM {DatabaseSql.Table(databaseType, "callparties")} p " +
                 $"LEFT JOIN {DatabaseSql.Table(databaseType, "phonecalls")} c ON c.id=p.callid " +
                 $"LEFT JOIN {DatabaseSql.Table(databaseType, "companies")} co ON co.id=c.companyid WHERE c.companyid IS NULL OR co.id IS NULL";
-            if (Convert.ToInt64(command.ExecuteScalar()) != 0) throw new DatabaseOperationException(DatabaseErrorCode.InvalidSchema);
+            if (connection.ExecuteScalar<long>(new CommandDefinition(validationSql, transaction: transaction)) != 0)
+                throw new DatabaseOperationException(DatabaseErrorCode.InvalidSchema);
         });
         var sql = new SchemaSql(databaseType);
         Create.Index("ux_phonecalls_id_company").OnTable("phonecalls").InSchema(sql.SchemaName).OnColumn("id").Ascending().OnColumn("companyid").Ascending().WithOptions().Unique();

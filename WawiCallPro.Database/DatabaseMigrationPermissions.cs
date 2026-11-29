@@ -1,5 +1,6 @@
 using System.Data.Common;
 using System.Text.RegularExpressions;
+using Dapper;
 
 namespace WawiCallPro.Database;
 
@@ -29,8 +30,9 @@ public sealed class DatabaseMigrationPermissions(DatabaseFactory factory) : IDat
                 DatabaseType.PostgreSql => "SELECT pg_has_role(datdba,'USAGE') FROM pg_database WHERE datname=current_database()",
                 _ => "SELECT 1"
             };
-            await using var command = DatabaseFactory.Command(connection, target, sql);
-            if (Convert.ToInt32(await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false)) != 1)
+            var allowed = await connection.ExecuteScalarAsync<int?>(new CommandDefinition(sql,
+                commandTimeout: target.CommandTimeoutSeconds, cancellationToken: cancellationToken)).ConfigureAwait(false);
+            if (allowed != 1)
                 throw new DatabaseOperationException(DatabaseErrorCode.AccessDenied);
         }
         catch (DbException exception) { throw new DatabaseOperationException(DatabaseOperationException.Classify(exception)); }
@@ -77,8 +79,8 @@ public sealed class DatabaseMigrationPermissions(DatabaseFactory factory) : IDat
                     "NOT EXISTS(SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind IN ('r','p') AND NOT pg_has_role(c.relowner,'USAGE'))",
                 _ => "PRAGMA query_only"
             };
-            await using var command = DatabaseFactory.Command(connection, target, sql);
-            var value = Convert.ToInt32(await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false));
+            var value = await connection.ExecuteScalarAsync<int?>(new CommandDefinition(sql,
+                commandTimeout: target.CommandTimeoutSeconds, cancellationToken: cancellationToken)).ConfigureAwait(false);
             if (value != (target.Type == DatabaseType.Sqlite ? 0 : 1)) throw new DatabaseOperationException(DatabaseErrorCode.AccessDenied);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
@@ -92,8 +94,8 @@ public sealed class DatabaseMigrationPermissions(DatabaseFactory factory) : IDat
         var roles = new List<string>();
         var roleQuery = mariaDb ? "SELECT ROLE_NAME FROM information_schema.enabled_roles" :
             "SELECT ROLE_NAME, ROLE_HOST FROM information_schema.enabled_roles";
-        await using (var command = DatabaseFactory.Command(connection, target, roleQuery))
-        await using (var reader = await command.ExecuteReaderAsync(token).ConfigureAwait(false))
+        await using (var reader = await connection.ExecuteReaderAsync(new CommandDefinition(roleQuery,
+            commandTimeout: target.CommandTimeoutSeconds, cancellationToken: token)).ConfigureAwait(false))
         {
             while (await reader.ReadAsync(token).ConfigureAwait(false))
             {
@@ -114,8 +116,8 @@ public sealed class DatabaseMigrationPermissions(DatabaseFactory factory) : IDat
             ["SHOW GRANTS FOR CURRENT_USER" + (roles.Count == 0 ? "" : " USING " + string.Join(',', roles))];
         foreach (var query in grantQueries)
         {
-            await using var command = DatabaseFactory.Command(connection, target, query);
-            await using var reader = await command.ExecuteReaderAsync(token).ConfigureAwait(false);
+            await using var reader = await connection.ExecuteReaderAsync(new CommandDefinition(query,
+                commandTimeout: target.CommandTimeoutSeconds, cancellationToken: token)).ConfigureAwait(false);
             while (await reader.ReadAsync(token).ConfigureAwait(false))
             {
                 var match = Regex.Match(reader.GetString(0), @"^GRANT (.+?) ON (\*|`(?:``|[^`])*`)\.\* TO ", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
@@ -126,10 +128,10 @@ public sealed class DatabaseMigrationPermissions(DatabaseFactory factory) : IDat
         }
         foreach (var (privileges, pattern, global) in statements)
         {
-            await using var command = DatabaseFactory.Command(connection, target, "SELECT @name LIKE @pattern");
-            var name = command.CreateParameter(); name.ParameterName = "@name"; name.Value = target.DatabaseName; command.Parameters.Add(name);
-            var scope = command.CreateParameter(); scope.ParameterName = "@pattern"; scope.Value = pattern; command.Parameters.Add(scope);
-            if (Convert.ToInt32(await command.ExecuteScalarAsync(token).ConfigureAwait(false)) != 1) continue;
+            var matches = await connection.ExecuteScalarAsync<int?>(new CommandDefinition("SELECT @name LIKE @pattern",
+                new { name = target.DatabaseName, pattern }, commandTimeout: target.CommandTimeoutSeconds,
+                cancellationToken: token)).ConfigureAwait(false);
+            if (matches != 1) continue;
             if (global && (privileges == "ALL PRIVILEGES" || privileges.Split(',', StringSplitOptions.TrimEntries).Any(value => value is "SHOW_ROUTINE" or "SELECT"))) metadataVisible = true;
             if (privileges == "ALL PRIVILEGES") needed.Clear();
             else foreach (var privilege in privileges.Split(',', StringSplitOptions.TrimEntries)) needed.Remove(privilege);

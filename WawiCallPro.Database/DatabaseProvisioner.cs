@@ -1,4 +1,5 @@
 using System.Data.Common;
+using Dapper;
 
 namespace WawiCallPro.Database;
 
@@ -65,15 +66,15 @@ public sealed class DatabaseProvisioner
                 await using var connection = factory.CreateConnection(target);
                 await connection.OpenAsync(token).ConfigureAwait(false);
                 // Materialize a valid empty SQLite header, without claiming a schema/version or enabling WAL.
-                await using var initialize = DatabaseFactory.Command(connection, target, "PRAGMA user_version = 0");
-                await initialize.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+                await connection.ExecuteAsync(new CommandDefinition("PRAGMA user_version = 0",
+                    commandTimeout: target.CommandTimeoutSeconds, cancellationToken: token)).ConfigureAwait(false);
             }
             else
             {
                 await using var connection = factory.CreateMaintenanceConnection(target);
                 await connection.OpenAsync(token).ConfigureAwait(false);
-                await using var create = DatabaseFactory.Command(connection, target, DatabaseSql.CreateDatabase(target));
-                await create.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+                await connection.ExecuteAsync(new CommandDefinition(DatabaseSql.CreateDatabase(target),
+                    commandTimeout: target.CommandTimeoutSeconds, cancellationToken: token)).ConfigureAwait(false);
             }
             token.ThrowIfCancellationRequested();
             return new DatabaseCreation(target);

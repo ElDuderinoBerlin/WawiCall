@@ -35,12 +35,4 @@ public sealed class DatabaseFactory
         DatabaseType.PostgreSql => new NpgsqlConnection(new NpgsqlConnectionStringBuilder(target.ConnectionString) { Database = "postgres" }.ConnectionString),
         _ => throw new DatabaseOperationException(DatabaseErrorCode.InvalidTarget)
     };
-
-    internal static DbCommand Command(DbConnection connection, DatabaseTarget target, string sql)
-    {
-        var command = connection.CreateCommand();
-        command.CommandTimeout = target.CommandTimeoutSeconds;
-        command.CommandText = sql;
-        return command;
-    }
 }

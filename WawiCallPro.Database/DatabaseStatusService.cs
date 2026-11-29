@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Data.Common;
+using Dapper;
 using WawiCallPro.Database.Contracts;
 
 namespace WawiCallPro.Database;
@@ -36,12 +37,10 @@ public sealed class DatabaseStatusService(DatabaseFactory factory, DatabaseMigra
             {
                 await using var maintenance = factory.CreateMaintenanceConnection(target);
                 await maintenance.OpenAsync(token).ConfigureAwait(false);
-                await using var check = DatabaseFactory.Command(maintenance, target, DatabaseSql.DatabaseExists(target.Type));
-                var name = check.CreateParameter();
-                name.ParameterName = "@name";
-                name.Value = target.DatabaseName;
-                check.Parameters.Add(name);
-                if (await check.ExecuteScalarAsync(token).ConfigureAwait(false) is null)
+                var exists = await maintenance.ExecuteScalarAsync<int?>(new CommandDefinition(DatabaseSql.DatabaseExists(target.Type),
+                    new { name = target.DatabaseName }, commandTimeout: target.CommandTimeoutSeconds,
+                    cancellationToken: token)).ConfigureAwait(false);
+                if (exists is null)
                 {
                     // SQL Server/MySQL catalog visibility depends on permissions. Do not report a proven absence.
                     return target.Type == DatabaseType.PostgreSql
@@ -69,8 +68,8 @@ public sealed class DatabaseStatusService(DatabaseFactory factory, DatabaseMigra
     private async Task<DatabaseMigrationStatus> ReadMetadataAsync(DbConnection connection, DatabaseTarget target, CancellationToken token)
     {
         var objects = new HashSet<(string Schema, string Name)>();
-        await using (var command = DatabaseFactory.Command(connection, target, DatabaseSql.Objects(target.Type)))
-        await using (var reader = await command.ExecuteReaderAsync(token).ConfigureAwait(false))
+        await using (var reader = await connection.ExecuteReaderAsync(new CommandDefinition(DatabaseSql.Objects(target.Type),
+            commandTimeout: target.CommandTimeoutSeconds, cancellationToken: token)).ConfigureAwait(false))
         {
             while (await reader.ReadAsync(token).ConfigureAwait(false))
             {
@@ -93,9 +92,9 @@ public sealed class DatabaseStatusService(DatabaseFactory factory, DatabaseMigra
 
         try
         {
-            await using var owner = DatabaseFactory.Command(connection, target,
-                "SELECT applicationid, formatversion, createdatutc FROM " + DatabaseSql.Table(target.Type, CommunicationDatabaseIdentity.TableName));
-            await using var reader = await owner.ExecuteReaderAsync(token).ConfigureAwait(false);
+            var sql = "SELECT applicationid, formatversion, createdatutc FROM " + DatabaseSql.Table(target.Type, CommunicationDatabaseIdentity.TableName);
+            await using var reader = await connection.ExecuteReaderAsync(new CommandDefinition(sql,
+                commandTimeout: target.CommandTimeoutSeconds, cancellationToken: token)).ConfigureAwait(false);
             if (!await reader.ReadAsync(token).ConfigureAwait(false)) throw Invalid();
             if (!string.Equals(reader.GetString(0), CommunicationDatabaseIdentity.ApplicationId, StringComparison.Ordinal))
                 return Result(target, DatabaseSchemaState.ForeignDatabase, error: DatabaseErrorCode.ForeignDatabase);
@@ -126,8 +125,9 @@ public sealed class DatabaseStatusService(DatabaseFactory factory, DatabaseMigra
         try
         {
             var versions = ImmutableArray.CreateBuilder<long>();
-            await using var command = DatabaseFactory.Command(connection, target, "SELECT version FROM " + DatabaseSql.Table(target.Type, "versioninfo") + " ORDER BY version");
-            await using var reader = await command.ExecuteReaderAsync(token).ConfigureAwait(false);
+            var sql = "SELECT version FROM " + DatabaseSql.Table(target.Type, "versioninfo") + " ORDER BY version";
+            await using var reader = await connection.ExecuteReaderAsync(new CommandDefinition(sql,
+                commandTimeout: target.CommandTimeoutSeconds, cancellationToken: token)).ConfigureAwait(false);
             while (await reader.ReadAsync(token).ConfigureAwait(false))
             {
                 var value = Integer(reader.GetValue(0));

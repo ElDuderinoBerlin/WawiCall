@@ -201,7 +201,7 @@ gegen HEAD und gegen jeden einzelnen Arbeitsbaum-Commit, vor allem die Paketupda
 
 ## Phase 2 – Datenbank und Migrationen
 
-- ⬜ **R-07 · Mittel · Regel „Dapper für alle Zugriffe“** – Direkte ADO.NET-Command-Ausführung entgegen
+- ✅ **R-07 · Mittel · Regel „Dapper für alle Zugriffe“** – Direkte ADO.NET-Command-Ausführung entgegen
   AGENTS.md („einschließlich Infrastruktur- und Metadatenabfragen … keine direkte ADO.NET-Command-Ausführung“):
   - [`DatabaseMigrationLock.cs:65,77,144`](../WawiCallPro.Database/DatabaseMigrationLock.cs) (`sp_getapplock`, `GET_LOCK`, `pg_try_advisory_lock`, `pg_backend_pid`)
   - [`DatabaseMigrationPermissions.cs:32,80,95,117,129`](../WawiCallPro.Database/DatabaseMigrationPermissions.cs)
@@ -214,6 +214,12 @@ gegen HEAD und gegen jeden einzelnen Arbeitsbaum-Commit, vor allem die Paketupda
   umstellen; `DatabaseFactory.Command` danach entfernen. Bestehende Migrationsklassen nur im Ausführungsweg ändern,
   Versionsnummer und Schemaergebnis bleiben gleich. Nachweis auf allen fünf Engines (Lock-Semantik von
   `sp_getapplock`-Rückgabewerten und `GET_LOCK` = NULL beachten).
+  - Berechtigungen, Provisionierung, Statusabfragen, SQLite-Sicherungsprüfungen und der Vorabcheck der
+    Migration 006 laufen über Dapper. Metadaten werden weiterhin zeilenweise geprüft. Die Transaktion
+    der Migration sowie ihr SQL und ihre Versionsnummer bleiben erhalten. Die Sperrabfragen liefen
+    bereits über Dapper. `DatabaseFactory.Command` wurde entfernt.
+  - Pro Debug: App und Konsole mit 0 Warnungen und 0 Fehlern gebaut. 171 Datenbanktests einschließlich
+    SQLite bestanden. Die isolierten Serverprüfungen bestanden auf allen vier Server-Engines (R-21).
 - ⬜ **R-08 · Info · SQL-Aufbau** – Dynamisch zusammengesetztes SQL (z. B. `DapperCallRepository.cs:37–53`,
   Migrationen 003/006/007/014/015) verwendet nur interne Tabellen-/Spaltennamen über `db.T(...)`/`sql.Quote(...)`,
   Werte laufen über Parameter. Kein Injektionspfad gefunden. → Beim Beheben von R-07 beibehalten.
@@ -312,9 +318,10 @@ gegen HEAD und gegen jeden einzelnen Arbeitsbaum-Commit, vor allem die Paketupda
 
 ## Phase 6 – Tests und Nachweise
 
-- ⬜ **R-21 · Mittel · Engine-Nachweis** – Für R-05 (Treiber-Updates) und R-07 (Dapper-Umstellung)
-  `scripts/test-database-providers.ps1` auf isolierten Instanzen ausführen; MySQL und MariaDB getrennt.
-  Ergebnis mit Versionen hier eintragen.
+- ✅ **R-21 · Mittel · Engine-Nachweis** – `scripts/test-database-providers.ps1 -LexwareProductLine Pro`
+  bestand für R-05 und erneut nach R-07 auf isolierten Instanzen. Geprüft wurden SQLite 3.53.4,
+  PostgreSQL 17.11, SQL Server 15.00.4382, MySQL 8.4.9 und MariaDB 11.1.2. MySQL und MariaDB
+  wurden getrennt geprüft, jeweils mit direkten Rechten sowie aktiven und inaktiven Rollen.
 - ⬜ **R-22 · Niedrig · Testlücken** – Ergänzen: (a) R-10 Zugriffsfehler in nur einer Registry-Prüfung →
   `CheckFailed`; (b) R-14 fehlschlagende OPTIONS-Antwort → Diagnosecode; (c) R-11 Anhang-Aufräumen bei
   gesperrter Datei; (d) R-13 Cloud-TTS-Auflösung ohne UI-Blockade.
@@ -622,8 +629,7 @@ Integritäts- und FK-Prüfung und werden ohne Überschreiben veröffentlicht.
 - ⬜ **DB-03 · Niedrig · N+1-Abfragen** – `DapperCallRepository.GetPageAsync` lädt mit Gesprächspartner-Filter
   die Kandidaten zeilenweise nach (Z. 55–60). `HistoryRecordingPlayback.PlayCoreAsync` fragt jeden
   offenen Konvertierungsauftrag einzeln ab. → Gesammelte Abfragen über `In(...)` bzw. `= ANY(...)`.
-- ⬜ **DB-04 · Verweis** – Direkte ADO.NET-Ausführung trotz Dapper-Regel: siehe **R-07**. Beim Umbau von DB-01
-  gleich mit umstellen.
+- ✅ **DB-04 · Verweis** – Die direkten ADO.NET-Abfragen wurden in **R-07** auf Dapper umgestellt.
 
 ## B7 – WawiCallPro.Utilities ✅ gelesen (Kernpfade, Stand 27.11.2026)
 
