@@ -893,17 +893,18 @@ aus B14 nicht enthalten.
   Adapterreferenz hatte 0 Warnungen und 0 Fehler. Die Referenz wurde nur für diese Prüfung
   per temporärem MSBuild-Import umgeleitet. Der lokale Arbeitsbaum des Adapters blieb erhalten.
 
-- ⬜ **CI-03 · Mittel · Geänderte Abhängigkeits-Pins brechen CI in wiederverwendeten Workspaces ab** –
-  [`debug.yml`](../.github/workflows/debug.yml) ruft den Bootstrap mit
-  `-RequireClean` auf. Existiert im [benachbarten Abhängigkeitsverzeichnis](../bootstrap.ps1#L15-L18)
-  bereits eine saubere Arbeitskopie mit einer anderen Revision, schlägt der
-  [Bootstrap ohne `-Update`](../bootstrap.ps1#L67-L82) absichtlich fehl.
-  Die Checkout-Bereinigung des Hauptrepositories erfasst diese Schwesterverzeichnisse nicht.
-  Auf einem wiederverwendeten Runner können daher aufeinanderfolgende Jobs mit
-  unterschiedlichen gültigen Pins scheitern. → Pro Job eine frische Abhängigkeitsstruktur
-  bereitstellen oder aus einem Git-Objektcache mit separaten Worktrees auschecken. Den Schutz
-  lokaler Entwickler-Checkouts beibehalten. Abnahme mit zwei aufeinanderfolgenden Jobs,
-  die verschiedene Pins derselben Abhängigkeit verwenden.
+- ✅ **CI-03 · Mittel · Jeder CI-Job erhält einen eigenen Bootstrap-Workspace** –
+  [`debug.yml`](../.github/workflows/debug.yml) erzeugt pro Job einen neuen Stammordner
+  für Hauptrepo, Schwester-Repositories und `src/`. Bootstrap, Build und Tests verwenden
+  denselben Checkout. Der Workflow räumt den Job-Ordner nach der Ausführung auf und
+  deaktiviert die Debug-COM-Registrierung für den temporären Pfad.
+  Lokaler Nachweis mit den PowerShell-Schritten aus dem Workflow: Zwei aufeinanderfolgende
+  Bootstrap-Läufe unter demselben Runner-Stamm verwendeten zuerst einen neueren und dann
+  einen älteren Pin desselben Git-Test-Repositories. `-CheckOnly -RequireClean` bestätigte
+  jeweils beide Ablageformen. Der erste Workspace war beim zweiten Lauf noch vorhanden.
+  Ein Pinwechsel im selben Checkout wurde ohne Änderung von `HEAD` abgelehnt. Beim Aufräumen
+  blieben der jeweils andere Job und eine Datei im Runner-Stamm erhalten. Die GitHub-Ausführung
+  steht bis zur Veröffentlichung aus.
 
 ---
 
@@ -916,7 +917,7 @@ Commit erstellen und den Punkt nach Fix und Prüfung auf ✅ setzen.
 |---|---|---|
 | 1 | CI-01 | Runner-Zuweisung für Pull Requests prüfen und isolieren |
 | 2 | ✅ OF-03 | Bestehende Trennung der Nachrichtenidentität mit Regressionstests bestätigt |
-| 3 | ✅ CI-02, CI-03 offen | Adapter-Pin geprüft. CI-Bootstrap unabhängig vom vorherigen Workspace machen. |
+| 3 | ✅ CI-02, ✅ CI-03 | Adapter-Pin und Bootstrap mit wechselnden Pins geprüft |
 | 4 | DB-01, DB-02 | Geteilte Sperren für normale Zugriffe und Wiederholungen pro Engine nachweisen |
 | 5 | AP-01, R-16 | Fail-Stop bei UI-Ausnahmen entschärfen und Folgeausnahmen protokollieren |
 | 6 | AU-01, TS-02, TS-03 | Echtzeitpfad entkoppeln, Wettlauf beim Auflegen beheben und Aufnahmestart aus der SIP-Ereignisschleife lösen |

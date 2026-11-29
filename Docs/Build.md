@@ -562,8 +562,11 @@ entfernt oder vom Repository getrennt werden. Die Job-Bedingung schützt den ein
 Die Zugriffsgrenze für andere Workflows liegt in GitHub.
 
 Im privaten Build-Repository den Windows-x64-Runner mit Label `quantarix` über eine Runner-Gruppe
-auf den freigegebenen Workflow auf `main` begrenzen. Die Pro-/FinOffice-Matrix läuft nacheinander,
-damit gemeinsam verwendete Schwester-Repositories nicht gleichzeitig in dieselben Ausgabeverzeichnisse schreiben.
+auf den freigegebenen Workflow auf `main` begrenzen. Jeder Matrix-Job checkt `WawiCallPro` unter
+einem neu erzeugten `wcp-ci-<ID>`-Verzeichnis aus. Der Bootstrap legt seine Schwester-Repositories
+und `src/`-Abhängigkeiten darin an. Damit können auch auf demselben Runner zwei Jobs unterschiedliche
+Pins auschecken. Der letzte Workflow-Schritt räumt das jeweilige Verzeichnis auch nach Fehlern auf.
+Die Debug-COM-Registrierung ist für diesen temporären CI-Checkout deaktiviert.
 Der Runner benötigt PowerShell 7, das .NET-SDK, passende Git-Leserechte für die Schwester-Repositories und
 vorab konfigurierte DevExpress-Paketberechtigungen. Der Checkout verwendet die dokumentierte
 [GitHub-Checkout-Action](https://github.com/actions/checkout), ohne Git-Zugangsdaten im Checkout zu persistieren.

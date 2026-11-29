@@ -25,6 +25,9 @@ jobs:
     # The internal build belongs in a private repository with restricted runner access.
     if: github.event.repository.private && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: [self-hosted, Windows, X64, quantarix]
+    env:
+      # The CI checkout is temporary and must not become a registered COM server path.
+      WawiRegisterDebugCom: 'false'
     strategy:
       max-parallel: 1
       matrix:
@@ -33,16 +36,40 @@ jobs:
       run:
         shell: pwsh
     steps:
+      - name: Allocate job workspace
+        id: workspace
+        run: |
+          $directory = 'wcp-ci-' + [guid]::NewGuid().ToString('N')
+          New-Item -ItemType Directory -Path (Join-Path $env:GITHUB_WORKSPACE $directory) -ErrorAction Stop | Out-Null
+          "directory=$directory" >> $env:GITHUB_OUTPUT
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          path: ${{ steps.workspace.outputs.directory }}/WawiCallPro
       - name: Prepare pinned dependencies
+        working-directory: ${{ steps.workspace.outputs.directory }}/WawiCallPro
         run: ./bootstrap.ps1 -RequireClean
       - name: Build and verify application hosts
+        working-directory: ${{ steps.workspace.outputs.directory }}/WawiCallPro
         env:
           LEXWARE_PRODUCT_LINE: ${{ matrix.product-line }}
         run: ./scripts/build-debug.ps1 -ProductLine $env:LEXWARE_PRODUCT_LINE -RequireCleanDependencies
       - name: Run window-free tests
+        working-directory: ${{ steps.workspace.outputs.directory }}/WawiCallPro
         env:
           LEXWARE_PRODUCT_LINE: ${{ matrix.product-line }}
         run: ./scripts/test-headless.ps1 -ProductLine $env:LEXWARE_PRODUCT_LINE -NoBuild
+      - name: Remove job workspace
+        if: ${{ always() && steps.workspace.outputs.directory != '' }}
+        env:
+          WCP_CI_DIRECTORY: ${{ steps.workspace.outputs.directory }}
+        run: |
+          if ($env:WCP_CI_DIRECTORY -cnotmatch '\Awcp-ci-[0-9a-f]{32}\z') { throw 'Invalid job workspace name.' }
+          $workspace = (Resolve-Path -LiteralPath $env:GITHUB_WORKSPACE -ErrorAction Stop).ProviderPath
+          $path = Join-Path $workspace $env:WCP_CI_DIRECTORY
+          if (Test-Path -LiteralPath $path) {
+            $directory = Get-Item -LiteralPath $path -Force -ErrorAction Stop
+            if (!$directory.PSIsContainer -or $directory.Parent.FullName -ne $workspace -or
+                ($directory.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'Unsafe job workspace.' }
+            Remove-Item -LiteralPath $directory.FullName -Recurse -Force -ErrorAction Stop
+          }
