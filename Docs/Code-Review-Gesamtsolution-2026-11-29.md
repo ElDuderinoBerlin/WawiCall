@@ -486,9 +486,12 @@ keine Payloads oder Gerätedetails im Log, klare Besitzregeln beim Dispose.
   die WAV-Datei unter dem Ausweichnamen. Ein zweiter Test prüft den Fehlercode nach der Freigabe.
   Pro Debug für Any CPU mit 0 Warnungen und 0 Fehlern gebaut. Alle 23 LiveRecordingTests bestanden.
   [Implementierung](../WawiCallPro.Audio/LiveRecordingMediaSession.cs)
-- ⬜ **AU-04 · Niedrig · Ansage-Aufnahme** – `WindowsAnnouncementAudio.CaptureAsync`
-  ([Z. 64–71](../WawiCallPro.Audio/WindowsAnnouncementAudio.cs)) beendet die Mikrofonaufnahme nach
-  5 Minuten still und speichert sie wie eine reguläre Aufnahme. → Das Erreichen des Limits melden.
+- ✅ **AU-04 · Niedrig · Ansage-Aufnahme meldet das Zeitlimit** – Erreicht die
+  Mikrofonaufnahme die Höchstdauer von fünf Minuten, erscheint eine Warnung im Log-Fenster
+  und im Betriebsprotokoll. Die Aufnahme wird weiterhin als Entwurf bereitgestellt.
+  Pro Debug für Any CPU mit 0 Warnungen und 0 Fehlern gebaut. Alle 19 Tests zur Meldungsausgabe
+  bestanden. Die Zeitlimit-Verzweigung wurde im Code geprüft, ohne ein Mikrofon zu öffnen.
+  [Ansageaufnahme](../WawiCallPro.Audio/WindowsAnnouncementAudio.cs)
 - ⬜ **AU-05 · Info · Netzwerkpfade** – `ConversationWaveMixValidation.ValidatePath` und
   `WavToMp3Converter.ValidatePath` lehnen UNC-Pfade (`\server\…`) ab. Aufnahmen auf Freigaben sind
   damit nur über einen verbundenen Laufwerksbuchstaben möglich. → Fachlich entscheiden und in

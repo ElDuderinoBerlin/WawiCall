@@ -2,7 +2,9 @@ using CSCore;
 using CSCore.Codecs.WAV;
 using CSCore.CoreAudioAPI;
 using CSCore.SoundIn;
+using Microsoft.Extensions.Logging;
 using WawiCallPro.Utilities.Configuration;
+using WawiCallPro.Utilities.Operations;
 
 namespace WawiCallPro.Audio;
 
@@ -13,7 +15,8 @@ public interface IAnnouncementAudio
     Task PreviewAsync(string path, AudioDeviceSettings settings, CancellationToken token);
 }
 
-internal sealed class WindowsAnnouncementAudio(IAudioFileConversion conversion, IHistoryRecordingOutput output) : IAnnouncementAudio
+internal sealed class WindowsAnnouncementAudio(IAudioFileConversion conversion, IHistoryRecordingOutput output,
+    ILogger<WindowsAnnouncementAudio>? log = null) : IAnnouncementAudio
 {
     public async Task RecordAsync(string? deviceId, string destination, CancellationToken finish, CancellationToken abort)
     {
@@ -36,7 +39,7 @@ internal sealed class WindowsAnnouncementAudio(IAudioFileConversion conversion, 
         }
     }
 
-    private static async Task CaptureAsync(string? deviceId, Stream file, CancellationToken finish, CancellationToken abort)
+    private async Task CaptureAsync(string? deviceId, Stream file, CancellationToken finish, CancellationToken abort)
     {
         using var enumerator = new MMDeviceEnumerator();
         using var device = deviceId is null ? MMDeviceEnumerator.DefaultAudioEndpoint(DataFlow.Capture, Role.Multimedia)
@@ -62,12 +65,14 @@ internal sealed class WindowsAnnouncementAudio(IAudioFileConversion conversion, 
         abort.ThrowIfCancellationRequested();
         capture.Start();
         var limit = Task.Delay(TimeSpan.FromMinutes(5), ending.Token);
+        bool limitReached;
         try
         {
             var completed = await Task.WhenAny(stopped.Task, limit).ConfigureAwait(false);
             abort.ThrowIfCancellationRequested();
             if (completed == stopped.Task)
                 throw new AudioFileConversionException("Die Mikrofonaufnahme wurde vom Audiogerät unterbrochen.");
+            limitReached = limit.IsCompletedSuccessfully;
         }
         finally
         {
@@ -77,6 +82,8 @@ internal sealed class WindowsAnnouncementAudio(IAudioFileConversion conversion, 
         if (stopped.Task.IsCompletedSuccessfully && await stopped.Task.ConfigureAwait(false) is not null)
             throw new AudioFileConversionException("Die Mikrofonaufnahme konnte nicht fertiggestellt werden.");
         if (written == 0) throw new AudioFileConversionException("Das Mikrofon hat noch keine Audiodaten geliefert.");
+        if (limitReached && log is not null)
+            OperationEvents.Write(log, OperationEvent.AnnouncementRecordingLimitReached);
     }
 
     public Task PreviewAsync(string path, AudioDeviceSettings settings, CancellationToken token) => Task.Run(() =>

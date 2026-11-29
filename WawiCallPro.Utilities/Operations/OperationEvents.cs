@@ -109,7 +109,8 @@ public enum OperationEvent
     OutlookAttachmentCleanupFailed,
     AzureSpeechEndpointInvalid,
     AzureSpeechCancellationCleanupFailed,
-    RecordingConversionJobFailed
+    RecordingConversionJobFailed,
+    AnnouncementRecordingLimitReached
 }
 
 internal enum RecordingConversionPhase { Start, Execution, Disposal }
@@ -138,7 +139,7 @@ public static class OperationEvents
             or OperationEvent.LiveRecordingSignalMissing or OperationEvent.LiveRecordingInputFailed
             or OperationEvent.LiveRecordingStorageFailed or OperationEvent.LiveRecordingUnavailable or OperationEvent.LiveRecordingFailed
             or OperationEvent.ConversationMicrophoneUnavailable or OperationEvent.ConversationPlaybackUnavailable
-            or OperationEvent.OutlookAttachmentCleanupFailed
+            or OperationEvent.OutlookAttachmentCleanupFailed or OperationEvent.AnnouncementRecordingLimitReached
             or OperationEvent.AzureSpeechEndpointInvalid or OperationEvent.AzureSpeechCancellationCleanupFailed
             or OperationEvent.RecordingConversionSchemaUpdateRequired or OperationEvent.RecordingConversionNewerSchema
             or OperationEvent.RecordingConversionDatabaseUnavailable or OperationEvent.RecordingConversionCheckFailed

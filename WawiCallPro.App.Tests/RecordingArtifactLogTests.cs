@@ -19,6 +19,7 @@ public sealed class RecordingArtifactLogTests
     [DataRow(OperationEvent.RecordingConversionCheckFailed, "Zugriff auf den lokalen Aufnahmeordner")]
     [DataRow(OperationEvent.RecordingConversionInterrupted, "Unterbrochene Aufnahmekonvertierungen")]
     [DataRow(OperationEvent.RecordingConversionQueueIncomplete, "Konvertierungswarteschlange")]
+    [DataRow(OperationEvent.AnnouncementRecordingLimitReached, "Höchstdauer von fünf Minuten")]
     [DataRow(OperationEvent.SipRegistrationDatabaseNotReady, "Datenbank → Datenbank einrichten")]
     [DataRow(OperationEvent.SipRegistrationFailed, "SIP-Server")]
     [DataRow(OperationEvent.SipRegistrationRetry, "versucht es erneut")]
