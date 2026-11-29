@@ -24,9 +24,10 @@ in die Ausgabe der Anwendung. Sie werden mit Pro und FinOffice ausgeliefert und 
 ## Binaries ablegen und registrieren
 
 1. Den Assemblynamen eindeutig wählen, etwa `WawiCallPro.Functions.MeinPlugin`. Die Assembly mit
-   dem für WawiCallPro freigegebenen Schlüssel signieren und gegen die Verträge des Zielbuilds bauen.
-2. Bei geschlossener App die Haupt-DLL, ihre `.deps.json` und privaten Abhängigkeiten in einen
-   gleichnamigen Ordner unter `function-plugins` neben der App-EXE legen.
+   dem WawiCallPro-Identitätsschlüssel signieren und gegen die Verträge des Zielbuilds bauen.
+2. Das Projekt im App-Build aufnehmen. Der Build legt die Haupt-DLL, ihre `.deps.json` und privaten
+   Abhängigkeiten in den gleichnamigen Ordner unter `function-plugins` und bettet ihre SHA-256-Hashes
+   in die App ein. Host und Pluginpakete gemeinsam installieren oder aktualisieren.
 
    ```text
    <App-Verzeichnis>/
@@ -40,9 +41,8 @@ in die Ausgabe der Anwendung. Sie werden mit Pro und FinOffice ausgeliefert und 
 
 3. WawiCallPro starten und unter **Einstellungen → Plugins → Funktionsplugins** das Häkchen
    in der Zeile des neuen Plugins setzen.
-   Die App erkennt die Pakete über den Ordner und die gleichnamige DLL. Diese Dateistruktur
-   dient als Registrierung. Die Aktivierung wird in `function-plugins.json` im lokalen
-   WawiCallPro-Profil gespeichert.
+   Die App zeigt Pakete an, deren Dateien zu ihrem eingebetteten Hashkatalog passen. Die Aktivierung
+   wird in `function-plugins.json` im lokalen WawiCallPro-Profil gespeichert.
 
 Für Projekte in dieser Solution `IsPluginProject` und `EnableDynamicLoading` setzen und im
 App-Projekt mit `ReferenceOutputAssembly="false"` und `Private="false"` referenzieren. Build und

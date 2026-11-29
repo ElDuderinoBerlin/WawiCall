@@ -235,7 +235,7 @@ gegen HEAD und gegen jeden einzelnen Arbeitsbaum-Commit, vor allem die Paketupda
 
 ## Phase 3 – Sicherheit (CRA)
 
-- ⬜ **R-09 · Mittel · Plugin-Vertrauen** – Die Plugin-Freigabe stützt sich allein auf das
+- ✅ **R-09 · Mittel · Plugin-Vertrauen** – Vor der Behebung stützte sich die Plugin-Freigabe allein auf das
   **Public-Key-Token**: [`PluginTrust.cs:15`](../WawiCallPro.Utilities/Plugins/PluginTrust.cs),
   [`FunctionPluginRuntime.cs:141–144`](../WawiCallPro.Utilities/Plugins/FunctionPluginRuntime.cs) und
   `Quantarix.Plugin.Hosting/PluginManager.cs:194–205`. Unter .NET (Core/5+) werden Strong-Name-Signaturen nicht
@@ -245,6 +245,20 @@ gegen HEAD und gegen jeden einzelnen Arbeitsbaum-Commit, vor allem die Paketupda
   → Bedrohungsmodell in der CRA-Dokumentation ausdrücklich festhalten (Token = Identität, keine
   Integrität); Option prüfen: Authenticode-Prüfung (`WinVerifyTrust`) oder signiertes Hash-Manifest der
   Plugin-Assemblies, gekoppelt an den Velopack-Paketinhalt.
+  - App und Konsole verankern die SHA-256-Hashes ihrer Pluginpakete in der jeweiligen Hostassembly.
+    Der Build hasht die Bereitstellungsdateien nach der gegebenenfalls erforderlichen DevExpress-Bereinigung.
+    Vor Quantarix prüft der Host Haupt-DLL, `.deps.json`, private verwaltete und native Abhängigkeiten
+    sowie weitere Paketdateien. Neue oder fehlende Dateien führen zur Ablehnung. PDBs sind von der
+    Integritätsprüfung ausgenommen. Bestätigte Dateien bleiben während der Sitzung schreibgesperrt geöffnet.
+    Das Public-Key-Token dient weiter der Assembly-Identität.
+  - Die Integritätsgrenze umfasst die Pluginpakete und setzt einen unveränderten Host einschließlich
+    seiner geladenen gemeinsamen Abhängigkeiten voraus. Freigegebene Plugins laufen im Hostprozess.
+    Für eine Aktualisierung oder Rückkehr zu einem früheren Stand Host und Plugins aus demselben Paket installieren.
+  - Pro Debug: App und Konsole ohne Warnungen oder Fehler gebaut. 33 Pluginlaufzeit-, vier App- und zwei
+    Konsolentests bestanden. Geprüft sind zugelassene Produkt- und Funktionsplugins sowie die Ablehnung
+    veränderter Haupt-DLLs mit unverändertem Token, privater und nativer Abhängigkeiten, `.deps.json`,
+    fehlender Dateien und zusätzlicher DLLs. Die normalen Ausgabeordner und die isolierten Pro-Debug-
+    Publishordner wurden gegen die jeweiligen eingebetteten Dateilisten abgeglichen.
 - ⬜ **R-10 · Niedrig · Lexware-Installationsprüfung** – `LexwareRegistryProbe.HasFinOfficeMarker`
   ([`LexwareInstallation.cs:43–57`](../WawiCallPro.Utilities/Plugins/LexwareInstallation.cs)) verwirft
   `IOException`/`UnauthorizedAccessException` der Registry32-Prüfung und fällt auf `WOW6432Node` zurück. Das

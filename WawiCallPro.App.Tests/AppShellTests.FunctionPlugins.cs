@@ -19,6 +19,30 @@ namespace WawiCallPro.App.Tests;
 public sealed partial class AppShellTests
 {
     [TestMethod]
+    public Task ChangedFunctionPackageIsNotListedOrActivated() => WithWorkspace(async (workspace, services, _) =>
+    {
+        const string id = "WawiCallPro.Functions.DummyClock";
+        var configuration = typeof(MainForm).Assembly.GetCustomAttribute<AssemblyConfigurationAttribute>()!.Configuration;
+        var repository = Directory.GetParent(RenderOutput())!.Parent!.Parent!.FullName;
+        var source = Path.Combine(repository, "WawiCallPro.App", "bin", configuration,
+            "net11.0-windows10.0.19041.0", "function-plugins", id);
+        var directory = Path.Combine(workspace.Paths.RootDirectory, "function-plugins");
+        var package = Path.Combine(directory, id);
+        foreach (var file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
+        {
+            var destination = Path.Combine(package, Path.GetRelativePath(source, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+            File.Copy(file, destination);
+        }
+        await using var runtime = ActivatorUtilities.CreateInstance<FunctionPluginRuntime>(services, new FunctionPluginLocation(directory));
+        await runtime.StartAsync(default);
+        Assert.AreEqual(id, (await runtime.ListAsync()).Single().Id);
+        await File.AppendAllTextAsync(Path.Combine(package, id + ".deps.json"), " ");
+        Assert.IsEmpty(await runtime.ListAsync());
+        await Assert.ThrowsExactlyAsync<FunctionPluginException>(() => runtime.SetEnabledAsync(id, true));
+    });
+
+    [TestMethod]
     public Task FunctionPluginsActivateIndependentlyAndRestoreAcrossRestart() => WithWorkspace(async (workspace, services, _) =>
     {
         const string clock = "WawiCallPro.Functions.DummyClock";

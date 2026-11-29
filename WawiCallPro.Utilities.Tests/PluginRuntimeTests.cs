@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
+using System.Security.Cryptography;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Quantarix.Plugin.Hosting;
@@ -20,6 +21,7 @@ namespace WawiCallPro.Utilities.Tests;
 public sealed class PluginRuntimeTests
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "WawiCallPro-plugin-runtime-" + Guid.NewGuid().ToString("N"));
+    private readonly Dictionary<string, string> _fixtureHashes = new(StringComparer.OrdinalIgnoreCase);
     [TestCleanup]
     public async Task Cleanup()
     {
@@ -109,6 +111,7 @@ public sealed class PluginRuntimeTests
         }
         Assert.IsFalse(File.Exists(Path.Combine(target, "Quantarix.Lexware.Core.dll")));
         Assert.IsFalse(File.Exists(Path.Combine(target, "Quantarix.Pcfk.Core.dll")));
+        TrustFixture(target);
         var host = CreateHost();
         await HostExecution.RunAsync(host, async _ =>
         {
@@ -303,6 +306,7 @@ public sealed class PluginRuntimeTests
         var directory = DeploySignedFixture();
         var host = WawiCallHost.CreateBuilder(Assembly.GetExecutingAssembly()).ConfigureServices(services =>
         {
+            services.AddSingleton<IPluginTrust>(_ => new PluginTrust(_fixtureHashes));
             services.AddSingleton(new ConfigurationLocation(_root));
             services.AddSingleton<IUiDispatcher, InlineUiDispatcher>();
             services.AddProductPluginRuntime();
@@ -412,7 +416,19 @@ public sealed class PluginRuntimeTests
         Directory.CreateDirectory(target);
         foreach (var file in Directory.GetFiles(output)) File.Copy(file, Path.Combine(target, Path.GetFileName(file)));
         AddNativeProbe(target);
+        TrustFixture(target);
         return plugins;
+    }
+
+    private void TrustFixture(string directory)
+    {
+        foreach (var file in Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories))
+        {
+            if (Path.GetExtension(file).Equals(".pdb", StringComparison.OrdinalIgnoreCase)) continue;
+            using var stream = File.OpenRead(file);
+            var path = Path.GetRelativePath(directory, file).Replace('\\', '/');
+            _fixtureHashes.Add($"plugins/{Path.GetFileName(directory)}/{path}", Convert.ToHexString(SHA256.HashData(stream)));
+        }
     }
 
     [TestMethod]
@@ -425,6 +441,11 @@ public sealed class PluginRuntimeTests
     [DataRow("initialize")]
     [DataRow("configure")]
     [DataRow("missing-dependency")]
+    [DataRow("altered-dll")]
+    [DataRow("altered-dependency")]
+    [DataRow("altered-native")]
+    [DataRow("altered-deps")]
+    [DataRow("extra-dll")]
     [DataRow("mixed-good-bad")]
     [DataRow("wrong-product")]
     public async Task LoadFailuresRejectTheSessionAndKeepPrivateValuesOutOfErrors(string fault)
@@ -435,6 +456,22 @@ public sealed class PluginRuntimeTests
         if (fault == "bad-image") File.WriteAllText(Path.Combine(bundle, "SignedRuntimePlugin.dll"), "not an assembly");
         if (fault == "wrong-dll") File.Copy(Path.Combine(bundle, "PrivateDependency.dll"), Path.Combine(bundle, "SignedRuntimePlugin.dll"), overwrite: true);
         if (fault == "missing-dependency") File.Delete(Path.Combine(bundle, "PrivateDependency.dll"));
+        if (fault == "altered-dll")
+        {
+            var assembly = Path.Combine(bundle, "SignedRuntimePlugin.dll");
+            var token = AssemblyName.GetAssemblyName(assembly).GetPublicKeyToken();
+            using (var output = new FileStream(assembly, FileMode.Append)) output.WriteByte(0);
+            CollectionAssert.AreEqual(token, AssemblyName.GetAssemblyName(assembly).GetPublicKeyToken());
+        }
+        if (fault == "altered-dependency") using (var output = new FileStream(Path.Combine(bundle, "PrivateDependency.dll"), FileMode.Append)) output.WriteByte(0);
+        if (fault == "altered-native")
+        {
+            var native = Directory.EnumerateFiles(bundle, "wcp-native-probe.dll", SearchOption.AllDirectories).Single();
+            using var output = new FileStream(native, FileMode.Append);
+            output.WriteByte(0);
+        }
+        if (fault == "altered-deps") File.AppendAllText(Path.Combine(bundle, "SignedRuntimePlugin.deps.json"), " ");
+        if (fault == "extra-dll") File.Copy(Path.Combine(bundle, "PrivateDependency.dll"), Path.Combine(bundle, "Extra.dll"));
         if (fault == "mixed-good-bad") { var bad = Path.Combine(directory, "bad"); System.IO.Directory.CreateDirectory(bad); File.WriteAllText(Path.Combine(bad, "bad.dll"), "bad"); }
         var previous = Environment.GetEnvironmentVariable("WCP_PLUGIN_FIXTURE_FAULT");
         Environment.SetEnvironmentVariable("WCP_PLUGIN_FIXTURE_FAULT", fault);
@@ -478,6 +515,7 @@ public sealed class PluginRuntimeTests
         var directory = DeploySignedFixture();
         var host = WawiCallHost.CreateBuilder(Assembly.GetExecutingAssembly()).ConfigureServices(services =>
         {
+            services.AddSingleton<IPluginTrust>(_ => new PluginTrust(_fixtureHashes));
             services.AddSingleton(new ConfigurationLocation(_root));
             services.AddSingleton<IUiDispatcher, InlineUiDispatcher>();
             services.AddProductPluginRuntime(); services.AddSingleton(new ProductPluginLocation(directory));
@@ -591,6 +629,7 @@ public sealed class PluginRuntimeTests
         var target = Path.Combine(directory, "WawiCallPro.Plugins.JtlWawi");
         Directory.CreateDirectory(target);
         foreach (var file in System.IO.Directory.GetFiles(source)) File.Copy(file, Path.Combine(target, Path.GetFileName(file)));
+        TrustFixture(target);
         var retired = Directory.CreateDirectory(Path.Combine(directory, legacyId));
         File.Copy(Path.Combine(target, ProductPluginIds.JtlWawi + ".dll"), Path.Combine(retired.FullName, legacyId + ".dll"));
         var host = CreateHost();
@@ -656,6 +695,7 @@ public sealed class PluginRuntimeTests
 
     private IHost CreateHost() => WawiCallHost.CreateBuilder(Assembly.GetExecutingAssembly()).ConfigureServices(services =>
     {
+        services.AddSingleton<IPluginTrust>(_ => new PluginTrust(_fixtureHashes));
         services.AddSingleton(new SharedPluginContractAssembly(typeof(WawiCallPro.Plugin.Windows.IWawiCallPluginSettings).Assembly));
         services.AddSingleton(new ConfigurationLocation(_root));
         services.AddSingleton<IUiDispatcher, InlineUiDispatcher>();

@@ -10,6 +10,7 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="$(WawiLicensePublicKeysFile)" LogicalName="WawiCallPro.LicensePublicKeys" />
+    <InternalsVisibleTo Include="WawiCallPro.Utilities.Tests" />
     <ProjectReference Include="..\..\Quantarix.License.System\Quantarix.License.Client\Quantarix.License.Client.csproj" />
     <ProjectReference Include="..\..\Quantarix.Core\Quantarix.Core.csproj" />
     <ProjectReference Include="..\..\Quantarix.Lexware.Core\Quantarix.Lexware.Core.csproj" Condition="'$(LexwareProductLinePro)' == 'true'" />

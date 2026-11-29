@@ -138,6 +138,7 @@ public sealed class FunctionPluginRuntime(
         if (!File.Exists(file)) return null;
         try
         {
+            using var package = trust.OpenPackage(Path.GetDirectoryName(file)!, "function-plugins");
             var assembly = AssemblyName.GetAssemblyName(file);
             var token = assembly.GetPublicKeyToken();
             if (assembly.Name != id || token is not { Length: 8 } ||
@@ -145,31 +146,35 @@ public sealed class FunctionPluginRuntime(
             var name = FileVersionInfo.GetVersionInfo(file).FileDescription;
             return new(id, string.IsNullOrWhiteSpace(name) ? id : name, assembly.Version?.ToString() ?? "", _active.ContainsKey(id));
         }
-        catch (Exception error) when (error is IOException or BadImageFormatException or UnauthorizedAccessException) { return null; }
+        catch (Exception error) when (error is IOException or BadImageFormatException or UnauthorizedAccessException or PluginRuntimeException) { return null; }
     }
 
     private async Task<Session> LoadAsync(string id, CancellationToken token)
     {
         var scope = scopes.CreateAsyncScope();
         PluginManager? manager = null;
+        IDisposable? package = null;
         var loaded = false;
         try
         {
             return await Task.Run(() =>
             {
-                if (ReadChoice(id) is null) throw new FunctionPluginException();
+                var directory = Path.Combine(location.Directory, id);
+                package = trust.OpenPackage(directory, "function-plugins");
+                if (AssemblyName.GetAssemblyName(Path.Combine(directory, id + ".dll")).Name != id)
+                    throw new FunctionPluginException();
                 manager = managers.CreateWithActivation(trust.GetAllowedTokens(), type =>
                 {
                     if (!typeof(IFunctionPlugin).IsAssignableFrom(type) || typeof(IWawiCallPlugin).IsAssignableFrom(type))
                         throw new FunctionPluginException();
                     return (IPlugin)ActivatorUtilities.CreateInstance(scope.ServiceProvider, type);
                 });
-                manager.LoadSelectedDirectory(Path.Combine(location.Directory, id));
+                manager.LoadSelectedDirectory(directory);
                 if (manager.LoadFailureCount != 0 || manager.Plugins.Count != 1 || manager.Plugins[0] is not IFunctionPlugin plugin)
                     throw new FunctionPluginException();
                 token.ThrowIfCancellationRequested();
                 loaded = true;
-                return new Session(manager, scope, plugin);
+                return new Session(manager, scope, plugin) { Package = package };
             }, token).ConfigureAwait(false);
         }
         catch (Exception) when (!token.IsCancellationRequested) { throw new FunctionPluginException(); }
@@ -177,8 +182,12 @@ public sealed class FunctionPluginRuntime(
         {
             if (!loaded)
             {
-                if (manager is not null) await manager.UnloadAllAsync(() => ReleaseScopeAsync(id, scope)).ConfigureAwait(false);
-                else await ReleaseScopeAsync(id, scope).ConfigureAwait(false);
+                try
+                {
+                    if (manager is not null) await manager.UnloadAllAsync(() => ReleaseScopeAsync(id, scope)).ConfigureAwait(false);
+                    else await ReleaseScopeAsync(id, scope).ConfigureAwait(false);
+                }
+                finally { package?.Dispose(); }
             }
         }
     }
@@ -191,6 +200,7 @@ public sealed class FunctionPluginRuntime(
             if (session.Manager.ShutdownFailureCount != 0) throw new FunctionPluginException();
         }
         catch (Exception) { logger.LogWarning("Funktionsplugin {PluginId} konnte nicht vollständig freigegeben werden.", id); }
+        finally { session.Package.Dispose(); }
     }
 
     private async ValueTask ReleaseScopeAsync(string id, AsyncServiceScope scope)
@@ -234,7 +244,10 @@ public sealed class FunctionPluginRuntime(
         && id.StartsWith("WawiCallPro.Functions.", StringComparison.Ordinal)
         && id.All(character => char.IsAsciiLetterOrDigit(character) || character is '.' or '-' or '_');
 
-    private sealed record Session(PluginManager Manager, AsyncServiceScope Scope, IFunctionPlugin Plugin);
+    private sealed record Session(PluginManager Manager, AsyncServiceScope Scope, IFunctionPlugin Plugin)
+    {
+        internal required IDisposable Package { get; init; }
+    }
 }
 
 public sealed class FunctionPluginException : Exception

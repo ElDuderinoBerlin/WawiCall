@@ -106,13 +106,40 @@
     <Delete Files="$(TargetDir)$(MSBuildProjectName).$(_WawiOtherEdition).dll" />
     <Delete Files="@(_WawiStaleEditionOutput)" />
   </Target>
-  <Target Name="DeployWawiPlugins" AfterTargets="Build" DependsOnTargets="PrepareWawiSharedPackageAssemblies" Condition="'$(DesignTimeBuild)' != 'true' and ('$(MSBuildProjectName)' == 'WawiCallPro.App' or '$(MSBuildProjectName)' == 'WawiCallPro.Console')">
+  <Target Name="PrepareTrustedWawiPlugins" BeforeTargets="AssignTargetPaths"
+          DependsOnTargets="ResolveProjectReferences;PrepareWawiSharedPackageAssemblies;WawiValidateStripDxTool"
+          Condition="'$(DesignTimeBuild)' != 'true' and ('$(MSBuildProjectName)' == 'WawiCallPro.App' or '$(MSBuildProjectName)' == 'WawiCallPro.Console')">
     <ItemGroup>
       <_WawiPluginProject Include="@(ProjectReference)" Condition="$([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WawiCallPro.Plugins.')) or $([System.String]::Copy('%(ProjectReference.Filename)').StartsWith('WawiCallPro.Functions.'))" />
     </ItemGroup>
     <MSBuild Projects="@(_WawiPluginProject)" Targets="GetWawiPluginDeploymentFiles" RemoveProperties="TargetFramework;RuntimeIdentifier;SelfContained;PublishDir" Properties="Configuration=$(Configuration);LexwareProductLine=$(LexwareProductLine)">
-      <Output TaskParameter="TargetOutputs" ItemName="_WawiPluginFiles" />
+      <Output TaskParameter="TargetOutputs" ItemName="_WawiPluginSources" />
     </MSBuild>
+    <PropertyGroup>
+      <_WawiPluginPayload>$(IntermediateOutputPath)WawiPluginPayload\</_WawiPluginPayload>
+      <_WawiPluginManifest>$(IntermediateOutputPath)WawiPluginIntegrity.txt</_WawiPluginManifest>
+    </PropertyGroup>
+    <ItemGroup>
+      <_WawiPluginFiles Include="@(_WawiPluginSources->'$(_WawiPluginPayload)%(PluginRoot)\%(PluginName)\%(PluginRelativePath)')" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_WawiPluginSources)" DestinationFiles="@(_WawiPluginFiles)" SkipUnchangedFiles="true" />
+    <!-- Hash the same bytes that are shipped, after the release-only DevExpress transformation. -->
+    <Exec Condition="'$(_WawiStripDxHost)' == 'true'" IgnoreStandardErrorWarningFormat="true"
+          Command="dotnet &quot;$(_WawiStripDxToolPath)&quot; --input &quot;$(_WawiPluginPayload).&quot; --recursive --pattern &quot;WawiCallPro*.dll&quot; --pattern &quot;WawiCallPro*.exe&quot; --key-file &quot;$(WawiCallPluginKeyFile)&quot;" />
+    <ItemGroup>
+      <_WawiIntegrityFiles Include="@(_WawiPluginFiles)" Condition="'%(_WawiPluginFiles.Extension)' != '.pdb'" />
+    </ItemGroup>
+    <GetFileHash Files="@(_WawiIntegrityFiles)" Algorithm="SHA256">
+      <Output TaskParameter="Items" ItemName="_WawiHashedPluginFiles" />
+    </GetFileHash>
+    <WriteLinesToFile File="$(_WawiPluginManifest)" Lines="@(_WawiHashedPluginFiles->'%(PluginRoot)/%(PluginName)/%(PluginRelativePath)|%(FileHash)')"
+                      Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <EmbeddedResource Include="$(_WawiPluginManifest)" LogicalName="WawiCallPro.PluginIntegrity" WithCulture="false" />
+      <FileWrites Include="$(_WawiPluginManifest);@(_WawiPluginFiles)" />
+    </ItemGroup>
+  </Target>
+  <Target Name="DeployWawiPlugins" AfterTargets="Build" DependsOnTargets="PrepareTrustedWawiPlugins" Condition="'$(DesignTimeBuild)' != 'true' and ('$(MSBuildProjectName)' == 'WawiCallPro.App' or '$(MSBuildProjectName)' == 'WawiCallPro.Console')">
     <ItemGroup>
       <_WawiDuplicatePluginFiles Include="@(SharedProjectAssembly->'$(TargetDir)plugins\WawiCallPro.Plugins.Lexware.$(LexwareProductLine)\%(Identity).dll');@(SharedProjectAssembly->'$(TargetDir)plugins\WawiCallPro.Plugins.Lexware.$(LexwareProductLine)\%(Identity).pdb');@(_WawiSharedPackageAssembly->'$(TargetDir)plugins\WawiCallPro.Plugins.Lexware.$(LexwareProductLine)\%(Identity).dll');@(_WawiSharedPackageAssembly->'$(TargetDir)plugins\WawiCallPro.Plugins.Lexware.$(LexwareProductLine)\%(Identity).pdb')" />
     </ItemGroup>

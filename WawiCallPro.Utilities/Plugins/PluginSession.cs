@@ -39,8 +39,14 @@ public sealed class PluginRuntimeException : Exception
 public sealed class PluginSessionFactory(IServiceScopeFactory scopes, IPluginManagerFactory managers,
     IWawiCallHostServices services, ApplicationDescriptor application, IPluginTrust trust) : IPluginSessionFactory
 {
-    public IPluginSession CreateTrusted() => Create(trust.GetAllowedTokens());
+    public IPluginSession CreateTrusted() => CreateSession(trust.GetAllowedTokens(), trust);
     public IPluginSession Create(IReadOnlySet<string> tokens)
+    {
+        ArgumentNullException.ThrowIfNull(tokens);
+        return CreateSession(tokens, tokens.Count == 0 ? null : trust);
+    }
+
+    private IPluginSession CreateSession(IReadOnlySet<string> tokens, IPluginTrust? verifier)
     {
         var scope = scopes.CreateScope();
         try
@@ -66,7 +72,10 @@ public sealed class PluginSessionFactory(IServiceScopeFactory scopes, IPluginMan
                 var plugin = (IPlugin)ActivatorUtilities.CreateInstance(provider, type);
                 activated.Add(plugin); return plugin;
             });
-            return new Session(scope, manager, services, application.ProductLine == "Pro" ? LexwareProductLine.Pro : LexwareProductLine.FinOffice, activated, containers);
+            return new Session(scope, manager, services, application.ProductLine == "Pro" ? LexwareProductLine.Pro : LexwareProductLine.FinOffice, activated, containers)
+            {
+                Verifier = verifier
+            };
         }
         catch { scope.Dispose(); throw; }
     }
@@ -90,6 +99,8 @@ public sealed class PluginSessionFactory(IServiceScopeFactory scopes, IPluginMan
     {
         private bool _loaded;
         private bool _disposed;
+        private readonly List<IDisposable> _verifiedPackages = [];
+        internal IPluginTrust? Verifier { get; init; }
         public void Load(string absoluteDirectory)
         {
             try { LoadCore(absoluteDirectory); }
@@ -112,7 +123,14 @@ public sealed class PluginSessionFactory(IServiceScopeFactory scopes, IPluginMan
             if (!Path.IsPathFullyQualified(absoluteDirectory) || !Directory.Exists(absoluteDirectory)) throw new PluginRuntimeException();
             try
             {
-                if (selected) manager.LoadSelectedDirectory(absoluteDirectory);
+                if (Verifier is { } verifier)
+                {
+                    var directory = selected ? absoluteDirectory : Directory.EnumerateDirectories(absoluteDirectory)
+                        .Single(candidate => File.Exists(Path.Combine(candidate, Path.GetFileName(candidate) + ".dll")));
+                    _verifiedPackages.Add(verifier.OpenPackage(directory, "plugins"));
+                    manager.LoadSelectedDirectory(directory);
+                }
+                else if (selected) manager.LoadSelectedDirectory(absoluteDirectory);
                 else manager.LoadFromDirectory(absoluteDirectory);
                 if (manager.LoadFailureCount != 0 || manager.Plugins.Count != 1 || manager.Plugins[0] is not IWawiCallPlugin plugin || plugin.ProductLine != product) throw new PluginRuntimeException();
                 plugin.Configure(services);
@@ -128,7 +146,8 @@ public sealed class PluginSessionFactory(IServiceScopeFactory scopes, IPluginMan
         public void Dispose()
         {
             if (_disposed) return;
-            manager.UnloadAllAsync(ReleaseServices).AsTask().GetAwaiter().GetResult();
+            try { manager.UnloadAllAsync(ReleaseServices).AsTask().GetAwaiter().GetResult(); }
+            finally { ReleasePackages(); }
             _disposed = true;
             if (manager.ShutdownFailureCount != 0) throw new PluginRuntimeException();
         }
@@ -136,9 +155,16 @@ public sealed class PluginSessionFactory(IServiceScopeFactory scopes, IPluginMan
         {
             if (_disposed) return;
             foreach (var plugin in activated.OfType<IWawiCallPluginLifetime>()) await plugin.StopAsync(CancellationToken.None).ConfigureAwait(false);
-            await manager.UnloadAllAsync(ReleaseServicesAsync).ConfigureAwait(false);
+            try { await manager.UnloadAllAsync(ReleaseServicesAsync).ConfigureAwait(false); }
+            finally { ReleasePackages(); }
             _disposed = true;
             if (manager.ShutdownFailureCount != 0) throw new PluginRuntimeException();
+        }
+
+        private void ReleasePackages()
+        {
+            foreach (var package in _verifiedPackages) package.Dispose();
+            _verifiedPackages.Clear();
         }
 
         private ValueTask ReleaseServices()
