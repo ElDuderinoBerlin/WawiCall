@@ -183,7 +183,13 @@ public static class RepositoryAcceptance
         await cache.ReplaceAsync(new(key, 1, [], Time.AddTicks(1), "parser2", "context2"));
         Assert.IsNull(await cache.GetAsync(party.Key)); Assert.AreEqual(1, (await errors.GetPageAsync(new(key, new(0, 10), Time, Time.AddTicks(1)))).Items.Length);
         Assert.AreEqual(2L, (await companies.GetAsync(key))!.Version);
-        Assert.IsTrue((await companies.GetPageAsync(new(new(0, 1)))).HasMore);
+        var orderedCompanies = await companies.GetPageAsync(new(new(0, 10)));
+        var firstCompany = await companies.GetPageAsync(new(new(0, 1)));
+        Assert.IsTrue(firstCompany.HasMore);
+        Assert.AreEqual(orderedCompanies.Items[0], firstCompany.Items.Single());
+        var secondCompany = await companies.GetPageAsync(new(new(1, 1)));
+        Assert.AreEqual(orderedCompanies.Items[1], secondCompany.Items.Single());
+        Assert.AreEqual(orderedCompanies.Items.Length > 2, secondCompany.HasMore);
     }
 
     public static async Task HistoryAsync(DatabaseTarget target)

@@ -220,9 +220,18 @@ gegen HEAD und gegen jeden einzelnen Arbeitsbaum-Commit, vor allem die Paketupda
     bereits über Dapper. `DatabaseFactory.Command` wurde entfernt.
   - Pro Debug: App und Konsole mit 0 Warnungen und 0 Fehlern gebaut. 171 Datenbanktests einschließlich
     SQLite bestanden. Die isolierten Serverprüfungen bestanden auf allen vier Server-Engines (R-21).
-- ⬜ **R-08 · Info · SQL-Aufbau** – Dynamisch zusammengesetztes SQL (z. B. `DapperCallRepository.cs:37–53`,
-  Migrationen 003/006/007/014/015) verwendet nur interne Tabellen-/Spaltennamen über `db.T(...)`/`sql.Quote(...)`,
-  Werte laufen über Parameter. Kein Injektionspfad gefunden. → Beim Beheben von R-07 beibehalten.
+- ✅ **R-08 · Info · SQL-Aufbau** – Tabellen-, Spalten- und Sortierbezeichner der Repositories sowie
+  die SQL-Fragmente der Migrationen 003/006/007/014/015 stammen aus dem Code. Filter-, Listen- und
+  Schreibwerte sind als Dapper-Parameter gebunden. Seitenlimit und Offset wurden zuvor als validierte
+  Zahlen eingesetzt und werden jetzt ebenfalls gebunden. Die Abfragen lesen weiterhin eine zusätzliche
+  Zeile für `HasMore`.
+  - Zwei Verwaltungsbefehle benötigen Bezeichner aus anderen Quellen. `CREATE DATABASE` verwendet den
+    validierten Konfigurationsnamen, `SHOW GRANTS` die aktiven Rollen aus dem Serverkatalog. Beide
+    Pfade quoten die jeweiligen Bezeichner und verdoppeln enthaltene Abschlusszeichen. Der Datenbankname
+    im Existenz- und Rechtevergleich sowie das Berechtigungsmuster sind als Werte parametrisiert.
+  - Pro Debug: App und Konsole ohne Warnungen und Fehler gebaut. 171 Datenbanktests und die isolierten
+    Serverabnahmen bestanden. Der erweiterte Paginierungstest prüft den Offset und `HasMore` unter SQLite,
+    PostgreSQL, SQL Server, MySQL und MariaDB.
 
 ## Phase 3 – Sicherheit (CRA)
 

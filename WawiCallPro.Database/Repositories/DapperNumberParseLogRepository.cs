@@ -38,7 +38,7 @@ public sealed class DapperNumberParseLogRepository(DatabaseRepositoryContext con
             var company = await RepositoryData.RequireCompanyAsync(db, query.Company).ConfigureAwait(false);
             var sql = $"SELECT * FROM {db.T("numberparselogs")} WHERE companyid=@company" +
                 (query.FromUtc is null ? "" : " AND occurredatutc>=@from") + (query.ToUtc is null ? "" : " AND occurredatutc<@to");
-            var rows = await db.RowsAsync(db.PageSql(sql, "occurredatutc DESC,id ASC", query.Page),
+            var rows = await db.PageRowsAsync(sql, "occurredatutc DESC,id ASC", query.Page,
                 new { company = company.Text("id"), from = query.FromUtc?.Ticks, to = query.ToUtc?.Ticks }).ConfigureAwait(false);
             var result = new List<NumberParseFailure>();
             foreach (var row in rows) result.Add(await ReadAsync(db, row).ConfigureAwait(false));

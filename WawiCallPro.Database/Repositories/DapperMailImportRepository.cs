@@ -100,7 +100,7 @@ public sealed class DapperMailImportRepository(DatabaseRepositoryContext context
             var select = $"SELECT m.* FROM {db.T("mailmessages")} m WHERE m.accountid=@account AND m.hidden=0 AND m.id>@after " +
                 $"AND EXISTS (SELECT 1 FROM {db.T("mailmemberships")} f WHERE f.messageid=m.id AND {db.In("f.folderhash", "@folders")})";
             if (query.AddressHashes is not null) select += $" AND EXISTS (SELECT 1 FROM {db.T("mailaddresses")} a WHERE a.messageid=m.id AND {db.In("a.addresshash", "@addresses")})";
-            var rows = await db.RowsAsync(db.PageSql(select, "m.id", page), new { account = DatabaseId.Encode(query.AccountId), after = query.AfterId ?? "", folders = query.FolderHash is null ? query.AllowedFolderHashes.ToArray() : [query.FolderHash], addresses = query.AddressHashes?.ToArray() });
+            var rows = await db.PageRowsAsync(select, "m.id", page, new { account = DatabaseId.Encode(query.AccountId), after = query.AfterId ?? "", folders = query.FolderHash is null ? query.AllowedFolderHashes.ToArray() : [query.FolderHash], addresses = query.AddressHashes?.ToArray() });
             return new Page<StoredMailRecord>([.. rows.Take(query.Limit).Select(Read)], rows.Count > query.Limit);
         }, cancellationToken);
     }

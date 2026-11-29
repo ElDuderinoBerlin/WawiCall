@@ -46,7 +46,7 @@ public sealed class DapperPhoneMatchingRepository(DatabaseRepositoryContext cont
         return context.RunAsync(false, async db =>
         {
             var owner = await RepositoryData.RequireCompanyAsync(db, company).ConfigureAwait(false);
-            var rows = await db.RowsAsync(db.PageSql($"SELECT * FROM {db.T("phonenumberblockrules")} WHERE companyid=@company", "id ASC", page), new { company = owner.Text("id") }).ConfigureAwait(false);
+            var rows = await db.PageRowsAsync($"SELECT * FROM {db.T("phonenumberblockrules")} WHERE companyid=@company", "id ASC", page, new { company = owner.Text("id") }).ConfigureAwait(false);
             return RepositorySession.Page(rows.Select(row => Read(row, company)).ToArray(), page);
         }, cancellationToken);
     }

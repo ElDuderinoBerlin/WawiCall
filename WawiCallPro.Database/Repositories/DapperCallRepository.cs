@@ -48,7 +48,7 @@ public sealed class DapperCallRepository(DatabaseRepositoryContext context) : IC
             if (query.WorkstationId is not null) where.Add("c.workstationid=@workstation");
             if (query.MachineName is not null) where.Add(db.Ordinal("c.machinename", "@machine"));
             if (query.WindowsUserName is not null) where.Add(db.Ordinal("c.windowsusername", "@user"));
-            var rows = await db.RowsAsync(db.PageSql($"SELECT c.* FROM {db.T("phonecalls")} c WHERE {string.Join(" AND ", where)}", "c.startedatutc DESC,c.id ASC", query.Page),
+            var rows = await db.PageRowsAsync($"SELECT c.* FROM {db.T("phonecalls")} c WHERE {string.Join(" AND ", where)}", "c.startedatutc DESC,c.id ASC", query.Page,
                 new { company = companyId, hash = query.Party is null ? null : SourceIdentityHash.Party(query.Party), from = query.StartedFromUtc?.Ticks,
                     to = query.StartedToUtc?.Ticks, workstation = query.WorkstationId is { } key ? DatabaseId.Encode(key) : null, machine = query.MachineName, user = query.WindowsUserName }).ConfigureAwait(false);
             var result = new List<T>();

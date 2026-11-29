@@ -22,7 +22,7 @@ public sealed class DapperCompanyRepository(DatabaseRepositoryContext context) :
         return context.RunAsync(false, async db =>
         {
             var sql = $"SELECT * FROM {db.T("companies")}" + (query.ProductLine is null ? "" : " WHERE productline=@product");
-            var rows = await db.RowsAsync(db.PageSql(sql, "sourcehash ASC", query.Page), new { product = (int?)query.ProductLine }).ConfigureAwait(false);
+            var rows = await db.PageRowsAsync(sql, "sourcehash ASC", query.Page, new { product = (int?)query.ProductLine }).ConfigureAwait(false);
             return RepositorySession.Page(rows.Select(RepositoryData.StoredCompany).ToArray(), query.Page);
         }, cancellationToken);
     }

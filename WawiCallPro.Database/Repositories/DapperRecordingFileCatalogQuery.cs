@@ -14,7 +14,7 @@ public sealed class DapperRecordingFileCatalogQuery(DatabaseRepositoryContext co
         {
             var select = $"SELECT r.id,r.relativepath FROM {db.T("recordings")} r JOIN {db.T("phonecalls")} p ON p.id=r.callid " +
                 "WHERE p.workstationid=@workstation AND r.id>@after";
-            var rows = await db.RowsAsync(db.PageSql(select, "r.id ASC", page), new { workstation, after }).ConfigureAwait(false);
+            var rows = await db.PageRowsAsync(select, "r.id ASC", page, new { workstation, after }).ConfigureAwait(false);
             var selected = rows.Take(limit).ToArray();
             if (selected.Length == 0) return new Page<RecordingFileReference>([], false);
             var ids = selected.Select(row => row.Text("id")).ToArray();

@@ -20,7 +20,7 @@ public sealed class DapperInterruptedRecordingQuery(DatabaseRepositoryContext co
                 $"JOIN {db.T("recordingcaptures")} c ON c.id=r.id JOIN {db.T("phonecalls")} p ON p.id=r.callid " +
                 "WHERE p.workstationid=@workstation AND p.state IN (@ended,@failed) AND r.id>@after " +
                 "AND r.format=@format AND r.availability=@pending AND r.durationticks IS NULL AND c.state IN (@capturing,@stopping)";
-            var rows = await db.RowsAsync(db.PageSql(select, "r.id ASC", page), new
+            var rows = await db.PageRowsAsync(select, "r.id ASC", page, new
             {
                 workstation, after, ended = (int)CallState.Ended, failed = (int)CallState.Failed,
                 format = "wav", pending = (int)RecordingAvailability.Pending,

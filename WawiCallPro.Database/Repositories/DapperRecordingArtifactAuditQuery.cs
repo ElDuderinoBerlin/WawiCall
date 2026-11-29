@@ -17,7 +17,7 @@ public sealed class DapperRecordingArtifactAuditQuery(DatabaseRepositoryContext 
             var select = $"SELECT a.*, r.callid FROM {db.T("recordingartifacts")} a JOIN {db.T("recordings")} r ON r.id=a.recordingid " +
                 $"JOIN {db.T("phonecalls")} p ON p.id=r.callid WHERE p.workstationid=@workstation AND p.state IN (@ended,@failed) " +
                 "AND a.availability IN (@available,@missing) AND a.id>@after";
-            var rows = await db.RowsAsync(db.PageSql(select, "a.id ASC", page), new
+            var rows = await db.PageRowsAsync(select, "a.id ASC", page, new
             {
                 workstation, after, ended = (int)CallState.Ended, failed = (int)CallState.Failed,
                 available = (int)RecordingAvailability.Available, missing = (int)RecordingAvailability.Missing

@@ -38,7 +38,7 @@ public sealed class DapperPartyCacheRepository(DatabaseRepositoryContext context
             var where = "companyid=@company" + (query.Kind is null ? "" : " AND kind=@kind");
             var pattern = query.SearchText?.ToUpperInvariant().Replace("!", "!!", StringComparison.Ordinal).Replace("%", "!%", StringComparison.Ordinal).Replace("_", "!_", StringComparison.Ordinal).Replace("[", "![", StringComparison.Ordinal);
             if (query.SearchText is not null) where += " AND (" + db.Contains("searchname", "@search") + " OR " + db.Contains("searchnumber", "@search") + ")";
-            var rows = await db.RowsAsync(db.PageSql($"SELECT * FROM {db.T("parties")} WHERE {where}", "sourcehash ASC", query.Page),
+            var rows = await db.PageRowsAsync($"SELECT * FROM {db.T("parties")} WHERE {where}", "sourcehash ASC", query.Page,
                 new { company = company.Text("id"), kind = (int?)query.Kind, search = "%" + pattern + "%" }).ConfigureAwait(false);
             var parties = await LoadAsync(db, query.Company, rows.Take(query.Page.Limit).ToArray()).ConfigureAwait(false);
             return new PartyPage(query.Company, new(parties.ToImmutableArray(), rows.Count > query.Page.Limit));
@@ -52,7 +52,7 @@ public sealed class DapperPartyCacheRepository(DatabaseRepositoryContext context
         {
             var owner = await RepositoryData.RequireCompanyAsync(db, company).ConfigureAwait(false);
             var sql = $"SELECT p.* FROM {db.T("parties")} p WHERE p.companyid=@company AND EXISTS(SELECT 1 FROM {db.T("partyphones")} n WHERE n.partyid=p.id AND n.e164=@e164)";
-            var rows = await db.RowsAsync(db.PageSql(sql, "p.sourcehash ASC", page), new { company = owner.Text("id"), e164 }).ConfigureAwait(false);
+            var rows = await db.PageRowsAsync(sql, "p.sourcehash ASC", page, new { company = owner.Text("id"), e164 }).ConfigureAwait(false);
             var parties = await LoadAsync(db, company, rows.Take(page.Limit).ToArray()).ConfigureAwait(false);
             return new PartyPage(company, new(parties.ToImmutableArray(), rows.Count > page.Limit));
         }, cancellationToken);

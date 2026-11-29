@@ -103,6 +103,17 @@ internal sealed class RepositorySession(DbConnection connection, DbTransaction t
     internal Task<int> ExecuteAsync(string sql, object? parameters = null) => connection.ExecuteAsync(Command(sql, parameters));
     internal Task<T?> ScalarAsync<T>(string sql, object? parameters = null) => connection.ExecuteScalarAsync<T>(Command(sql, parameters));
 
+    internal Task<List<RepositoryRow>> PageRowsAsync(string select, string order, PageRequest page, object parameters)
+    {
+        var pageParameters = new DynamicParameters(parameters);
+        pageParameters.Add("pageOffset", page.Offset);
+        pageParameters.Add("pageSize", page.Limit + 1);
+        var sql = Type == DatabaseType.SqlServer
+            ? $"{select} ORDER BY {order} OFFSET @pageOffset ROWS FETCH NEXT @pageSize ROWS ONLY"
+            : $"{select} ORDER BY {order} LIMIT @pageSize OFFSET @pageOffset";
+        return RowsAsync(sql, pageParameters);
+    }
+
     internal Task<int> InsertAsync(string table, Dictionary<string, object?> values) => ExecuteAsync(
         $"INSERT INTO {T(table)} ({string.Join(',', values.Keys.Select(Q))}) VALUES ({string.Join(',', values.Keys.Select(key => "@" + key))})", Parameters(values));
 
@@ -112,10 +123,6 @@ internal sealed class RepositorySession(DbConnection connection, DbTransaction t
         if (await ExecuteAsync($"UPDATE {T(table)} SET {string.Join(',', values.Keys.Select(column => Q(column) + "=@" + column))} WHERE {Q(keyColumn)}=@_key AND {Q("writeversion")}=@_expected", parameters).ConfigureAwait(false) != 1)
             throw new RepositoryConflictException(RepositoryConflictKind.VersionMismatch);
     }
-
-    internal string PageSql(string select, string order, PageRequest page) => Type == DatabaseType.SqlServer ?
-        $"{select} ORDER BY {order} OFFSET {page.Offset} ROWS FETCH NEXT {page.Limit + 1} ROWS ONLY" :
-        $"{select} ORDER BY {order} LIMIT {page.Limit + 1} OFFSET {page.Offset}";
 
     internal string Ordinal(string column, string parameter)
     {
