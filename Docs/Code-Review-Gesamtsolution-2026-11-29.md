@@ -55,7 +55,7 @@ den dokumentierten Folgefixes. Die Nachprüfung war statisch.
 
 ---
 
-## Phase 0 – Arbeitsbaum sichern (vor jedem weiteren Commit)
+## Phase 0 – Arbeitsbaum sichern ✅
 
 Der Arbeitsbaum vom 27.11.2026 mischte Paketupdates, Code-Cleanup, eine Designer-Neuserialisierung
 und das Löschen zentraler Repository-Dateien. Die Punkte unten halten diesen Ausgangsbefund
@@ -132,12 +132,17 @@ und die jeweiligen Folgearbeiten fest.
     als `packages.config` an CycloneDX für .NET 6.3.1 mit `-F Json -ns -dpr -ilt` übergeben und mit der
     Ausgabe abgeglichen. Vier Lizenzangaben stammen aus den Projektquellen. Der CRA-Release-Nachweis
     einschließlich separater nativer Beistellungen und Installer bleibt Teil von CRA-03.4.
-- ⬜ **R-06 · Niedrig · Cleanup** – Reine Stiländerungen (verkürzte Namespaces `Interfaces.…`/`Views.…`,
+- ✅ **R-06 · Niedrig · Cleanup** – Reine Stiländerungen (verkürzte Namespaces `Interfaces.…`/`Views.…`,
   `object` → `System.Threading.Lock` in `CallStateMachine`, Leerzeilen in Migrationen/Plugin, `using` in
   `SettingsPage.cs`) sowie die geänderte Hotkey-Validierungsmeldung in `ApplicationOptionsValidator.cs:27`.
   Die neue Meldung passt zur tatsächlichen Logik in `GlobalHotkeySettings.TryGetRegistration` (F1–F11, optional
   Strg/Alt/Umschalt). → Inhaltlich unkritisch; getrennt von R-01 bis R-05 committen. Migrationen sind nur
   um Leerzeilen ergänzt (kein Schemaeffekt), trotzdem nicht mit Schemaänderungen vermischen.
+  - Die Änderungen aus `93ccede` sind im bestehenden Stand geprüft. Migrationen und `LexwarePlugin.cs`
+    unterscheiden sich ausschließlich in Leerzeilen. `CallStateMachine` verwendet den neuen Lock an
+    beiden bisherigen Sperrstellen. Der Validierungstext entspricht den akzeptierten Tastenkürzeln.
+    Pro Debug: 8 Tests zur Zustandsmaschine, 16 Konfigurationstests und 4 App-Hotkey-Tests bestanden.
+    Dieser Commit hält die Abnahme fest. Die ursprüngliche Änderung bleibt in `93ccede` dokumentiert.
 
 ## Phase 1 – Rote Tests beheben ✅
 
