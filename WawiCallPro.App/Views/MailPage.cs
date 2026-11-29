@@ -10,6 +10,8 @@ namespace WawiCallPro.App.Views;
 
 public partial class MailPage : XtraUserControl
 {
+    private const string TilesLayoutKey = "MailTiles-v2";
+
     private IMailViewSource? _source;
     private Office.MailApplication? _application;
     private MailContent? _message;
@@ -50,7 +52,7 @@ public partial class MailPage : XtraUserControl
         if (_source is not null) throw new InvalidOperationException("The mail page is already bound.");
         _source = source ?? throw new ArgumentNullException(nameof(source)); _state = state;
         ConfigureFilterTabPersistence(state, "MailFilter");
-        _state?.Restore(messagesView, "MailTiles_v2"); reloadButton.Enabled = true; searchTimer.Start();
+        _state?.Restore(messagesView, TilesLayoutKey); reloadButton.Enabled = true; searchTimer.Start();
     }
 
     internal void ConfigureFilterTabPersistence(AppUiState? state, string name)
@@ -252,7 +254,7 @@ public partial class MailPage : XtraUserControl
         if (_disposed) return;
         _disposed = true;
         _stopping = true; _lifetime.Cancel(); Cancel(ref _catalogCancellation); Cancel(ref _listCancellation); Cancel(ref _previewCancellation);
-        _state?.Save(messagesView, "MailTiles_v2"); _lifetime.Dispose();
+        _state?.Save(messagesView, TilesLayoutKey); _lifetime.Dispose();
     }
     private async void MailPage_Load(object? sender, EventArgs e) => await ReloadAsync();
     private async void Reload_Click(object? sender, EventArgs e) => await Track(ImportAndReloadAsync());

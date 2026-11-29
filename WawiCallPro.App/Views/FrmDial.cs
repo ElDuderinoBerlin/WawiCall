@@ -13,6 +13,8 @@ namespace WawiCallPro.App.Views;
 /// <summary>Explicit outgoing call context; choosing a company here never changes an open business workspace.</summary>
 public partial class FrmDial : XtraForm
 {
+    private const string SearchGridLayoutKey = "DialPhoneSearch-v1";
+
     private readonly IBusinessDirectory? _directory;
     private readonly ITelephonyService? _telephony;
     private readonly CompanyKey? _initialCompany;
@@ -327,7 +329,7 @@ public partial class FrmDial : XtraForm
         _disposed = true;
         phoneSearchTimer.Stop();
         CancelPhoneSearch();
-        _searchLayoutState?.Save(searchView, "DialPhoneSearch_v1");
+        _searchLayoutState?.Save(searchView, SearchGridLayoutKey);
         if (_telephony is not null)
         {
             _telephony.RegistrationChanged -= Registration_Changed;

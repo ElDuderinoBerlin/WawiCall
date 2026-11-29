@@ -156,6 +156,31 @@ public sealed partial class AppShellTests
                 Assert.AreEqual("Name", tiles.ColumnSet.GroupColumn?.FieldName);
                 Assert.IsFalse(tiles.OptionsLayout.StoreDataSettings);
             }
+            var partySearch = new PartySearchPresentation(state);
+            using (var grid = CreateGrid())
+            {
+                var view = (GridView)grid.MainView;
+                state.Restore(view, "PartySearch_v1");
+                view.Columns["Additional"].Visible = true;
+                state.Save(view, "PartySearch_v1");
+            }
+            using (var grid = CreateGrid())
+            {
+                var view = (GridView)grid.MainView;
+                partySearch.Restore(view);
+                Assert.IsFalse(view.Columns["Additional"].Visible);
+                view.Columns["Name"].Visible = false;
+                partySearch.Save(view);
+            }
+            using (var grid = CreateGrid())
+            {
+                var view = (GridView)grid.MainView;
+                partySearch.Restore(view);
+                Assert.IsFalse(view.Columns["Name"].Visible);
+                Assert.IsFalse(view.Columns["Additional"].Visible);
+            }
+            using var partySearchLayout = Registry.CurrentUser.OpenSubKey(root + @"\App\v1\Grids\PartySearch-v1");
+            Assert.IsNotNull(partySearchLayout);
             using var windows = Registry.CurrentUser.OpenSubKey(root + @"\App\v1\Windows\v2");
             Assert.IsNotNull(windows);
             Assert.AreEqual(5, windows.SubKeyCount);

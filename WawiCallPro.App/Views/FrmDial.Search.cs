@@ -27,7 +27,7 @@ public partial class FrmDial
         _restoredDialTab = state?.AttachTabs(dialTabs, "Dial") == true;
         if (search is null) return;
         searchGrid.ForceInitialize();
-        state?.Restore(searchView, "DialPhoneSearch_v1");
+        state?.Restore(searchView, SearchGridLayoutKey);
     }
 
     internal void SelectPhoneSearch()

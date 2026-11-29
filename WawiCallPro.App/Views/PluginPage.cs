@@ -16,6 +16,8 @@ namespace WawiCallPro.App.Views;
 
 public partial class PluginPage : XtraUserControl
 {
+    private const string CapabilitiesGridLayoutKey = "PluginCapabilities-v1";
+
     private AppWorkspace? _workspace;
     private AppUiState? _state;
     private PageOperation? _operation;
@@ -199,7 +201,7 @@ public partial class PluginPage : XtraUserControl
     private void DisposePage()
     {
         _operation?.Dispose();
-        if (view.Columns.Count != 0) _state?.Save(view, "PluginCapabilities");
+        if (view.Columns.Count != 0) _state?.Save(view, CapabilitiesGridLayoutKey);
     }
     private async void Refresh_Click(object? sender, EventArgs e)
     {
@@ -232,7 +234,7 @@ public partial class PluginPage : XtraUserControl
             if (firstLoad)
             {
                 grid.ForceInitialize();
-                _state?.Restore(view, "PluginCapabilities");
+                _state?.Restore(view, CapabilitiesGridLayoutKey);
             }
             capabilitiesTab.PageVisible = true;
             pluginTabs.SelectedTabPage = capabilitiesTab;

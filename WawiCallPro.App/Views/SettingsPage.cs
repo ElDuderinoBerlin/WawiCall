@@ -11,6 +11,8 @@ namespace WawiCallPro.App.Views;
 
 public partial class SettingsPage : XtraUserControl
 {
+    private const string CacheGridLayoutKey = "CacheSources-v1";
+
     private SipAdvancedSettings _sipAdvanced = new();
     private AppWorkspace? _workspace;
     private ConfigurationSnapshot? _snapshot;
@@ -288,13 +290,13 @@ public partial class SettingsPage : XtraUserControl
         _ringtoneOperation?.Dispose();
         if (_workspace?.Telephony is not null) _workspace.Telephony.RegistrationChanged -= SipRegistration_Changed;
         if (!_sipUiLifetime.IsCancellationRequested) { _sipUiLifetime.Cancel(); _sipUiLifetime.Dispose(); }
-        _state?.Save(cacheView, "CacheSources");
+        _state?.Save(cacheView, CacheGridLayoutKey);
     }
 
     internal void ConfigureLayoutPersistence(AppUiState? state)
     {
         _state = state;
-        _state?.Restore(cacheView, "CacheSources");
+        _state?.Restore(cacheView, CacheGridLayoutKey);
         state?.AttachTabs(tabs, "Settings", () => !_stoppingTabs);
         state?.AttachTabs(pluginPages, "Settings.Plugins");
         state?.AttachTabs(sipPages, "Settings.Sip");

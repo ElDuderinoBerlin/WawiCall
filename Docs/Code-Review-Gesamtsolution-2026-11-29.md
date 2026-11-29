@@ -366,10 +366,12 @@ gegen HEAD und gegen jeden einzelnen Arbeitsbaum-Commit, vor allem die Paketupda
   Spaltenfilter und Suchtext waren nach dem Laden leer. Die Kachelansicht stellte ihre Spaltenzuordnung wieder her.
   Beides geprüft in Pro Debug unter `Software\WawiCallPro\<Produktlinie>\App\v1\Grids\…`.
   [DevExpress-Dokumentation zu StoreDataSettings](https://docs.devexpress.com/CoreLibraries/DevExpress.Utils.OptionsLayoutGrid.StoreDataSettings)
-- ⬜ **R-19 · Niedrig · Layoutschlüssel** – Uneinheitliche Grid-Schlüssel: `"PluginCapabilities"`
-  (`PluginPage.cs:235`) und `"CacheSources"` (`SettingsPage.cs:294`) ohne Versionssuffix; sonst gemischt
-  `-v1`, `-v2`, `_v1`, `_v2`. Ohne Suffix lässt sich ein inkompatibles Layout nach Spaltenänderungen nicht
-  gezielt verwerfen. → Einheitlich `<Name>-vN` verwenden (alte Schlüssel einmalig ignorieren, nicht migrieren).
+- ✅ **R-19 · Niedrig · Layoutschlüssel** – Alle Grid- und Kachellayouts verwenden `<Name>-vN`.
+  Plugin-Fähigkeiten, Cache-Quellen, Kontaktsuche, Rufnummernsuche und Mail-Kacheln beginnen bei der
+  ersten Verwendung der neuen Schlüssel mit dem jeweiligen Standardlayout. Der isolierte Registry-Test
+  bestätigte anhand der Kontaktsuche, dass der neue Schlüssel geschrieben und wieder gelesen wird,
+  während das bisherige Layout unter `PartySearch_v1` beim Laden unbeachtet bleibt.
+  Regulärer Pro-Debug-Build und Registry-Test bestanden.
 - ⬜ **R-20 · Info · Kombinationsfelder** – Alle `ComboBoxEdit`/`LookUpEdit` ohne `DisableTextEditor` verwenden
   `SearchMode.AutoSearch` (Mandantenlookups in `CompanySelector`, `FrmDial`, `PhoneNumberDiagnosticsPage`,
   `PartySearchPage`, `PluginCompanySettingsPage`, `MailSettingsPage`; `storeEdit`; `matchingCompaniesEdit`).
