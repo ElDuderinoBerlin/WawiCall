@@ -293,7 +293,7 @@ gegen HEAD und gegen jeden einzelnen Arbeitsbaum-Commit, vor allem die Paketupda
     Die 86 Office-Tests aus R-11 enthalten die Tokenstore- und DPAPI-Prüfungen. Der Lexware-Build-Key-Pfad
     ist separat in R-02 und UT-01 dokumentiert.
 
-## Phase 4 – Robustheit, Nebenläufigkeit und Fehlerbehandlung
+## Phase 4 – Robustheit, Nebenläufigkeit und Fehlerbehandlung ✅
 
 - ✅ **R-13 · Mittel · Sync-over-Async** – [`AppCompositionRoot.cs:131`](../WawiCallPro.App/Hosting/AppCompositionRoot.cs):
   Die Factory `Func<AnnouncementSpeechProvider, IAnnouncementSpeech?>` ruft
@@ -348,6 +348,8 @@ gegen HEAD und gegen jeden einzelnen Arbeitsbaum-Commit, vor allem die Paketupda
   Pro Debug: regulärer Build mit 0 Warnungen und 0 Fehlern. Sieben gezielte App-Tests
   bestanden, darunter Abbruch, fehlende Datenbank, fehlende Plugin-Funktion und die nächste
   ausführbare Aktion sowie die vorhandenen Mail-Ribbon-Tests.
+  Der Fix liegt in `72b271c`. Nach R-13 bis R-15 bestanden erneut fünf Pro-Debug-Tests
+  für `PageOperation` und das Mail-Ribbon einschließlich Abbruch und geordnetem Beenden.
 
 ## Phase 5 – WinForms/DevExpress-Regelkonformität
 
