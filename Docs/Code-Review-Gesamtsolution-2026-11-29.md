@@ -312,13 +312,18 @@ gegen HEAD und gegen jeden einzelnen Arbeitsbaum-Commit, vor allem die Paketupda
     vor dem UI-Start. Die synchrone SIP-Medienfactory wartet im Fehlerpfad auf die Freigabe vor der Rückgabe.
     Audio-Gerätewechsel und Wiedergabe verwenden ihre Audio-Worker und synchrone Geräteadapter. Der RTP-Pfad
     ist bereits über AU-01 vom Gerätewechsel entkoppelt.
-- ⬜ **R-14 · Niedrig · SIP-Antworten** – [`SipTelephonyService.cs:158`](../WawiCallPro.Telephony.Sip/SipTelephonyService.cs):
+- ✅ **R-14 · Niedrig · SIP-Antworten** – [`SipTelephonyService.cs:158`](../WawiCallPro.Telephony.Sip/SipTelephonyService.cs):
   Die OPTIONS-Antwort wird direkt im Transport-Handler abgewartet, die BusyHere-Antwort (Zeile 466) dagegen über
   `Track(...)`. Per Reflection gegen SIPSorcery 10.0.17 geprüft: `SIPTransportRequestReceived` ist ein
   `SIPTransportRequestAsyncDelegate` mit Rückgabe `Task`, also **kein** `async void`; ein Fehler landet daher
   nur im SIPSorcery-Log und nicht in `Failure(...)`. Außerdem liest der Handler `_transport` erneut statt
   `activeTransport`. → `activeTransport` verwenden und die Antwort über `Track` oder ein lokales `try/catch` mit
   Diagnosecode senden.
+  - Der Handler antwortet über den bei der Registrierung erfassten Transport. Ein Socketfehler oder
+    eine Ausnahme meldet `OptionsResponseFailed`, solange dieser Transport noch aktiv ist. Zwei
+    Loopback-Tests decken beide Fehlerarten sowie eine nachfolgende erfolgreiche OPTIONS-Antwort ab.
+    Fünf gezielte SIP-Tests in Pro Debug bestanden. Für die TCP-Regression fordert der Testregistrar
+    einen freien TCP-Port an. App und Konsole bauten ohne Warnungen oder Fehler.
 - ⬜ **R-15 · Niedrig · Verschluckte Ausnahmen** – Leere `catch`-Blöcke ohne Diagnose:
   [`LexwareSettingsPage.cs:82`](../WawiCallPro.Plugins.Lexware.Pro/LexwareSettingsPage.cs) (Zugriffstest; Ergebnis
   wird zwar als Notice gemeldet, Fehlerkategorie geht aber verloren),

@@ -559,10 +559,12 @@ public sealed partial class SipRuntimeTests
             fixture.CreateRuntime();
             return fixture;
         }
+        internal ISipTransportFactory Transports { get; set; } = new SipTransportFactory();
+
         private void CreateRuntime()
         {
             var protector = new WindowsUserSecretProtector();
-            Runtime = new(_settings, protector, new SipTransportFactory(), Leases,
+            Runtime = new(_settings, protector, Transports, Leases,
                 _unavailableAudio ? new UnavailableSipMediaSessionFactory() : Media, Persistence,
                 new CallStateSessionFactory(), TimeProvider.System, NullLogger<SipTelephonyService>.Instance,
                 new ProtectedSipCallOutbox(new ApplicationPaths(new ConfigurationLocation(_root)), protector, new("test", "Pro")),
@@ -636,10 +638,11 @@ public sealed partial class SipRuntimeTests
         {
             var snapshot = await _settings.LoadAsync();
             var account = snapshot.Options.SipAccount!;
-            _registrar.AddSIPChannel(new SIPTCPChannel(new IPEndPoint(IPAddress.Loopback, account.Port)));
+            var channel = new SIPTCPChannel(new IPEndPoint(IPAddress.Loopback, 0));
+            _registrar.AddSIPChannel(channel);
             var listener = new TcpListener(IPAddress.Loopback, 0);
             listener.Start(); LocalPort = ((IPEndPoint)listener.LocalEndpoint).Port; listener.Stop();
-            await _settings.SaveAsync(snapshot.Options with { SipAccount = new() { Server = account.Server, Port = account.Port,
+            await _settings.SaveAsync(snapshot.Options with { SipAccount = new() { Server = account.Server, Port = channel.Port,
                 Username = account.Username, Password = account.Password, Transport = SipTransport.Tcp,
                 Connection = account.Connection with { LocalPort = LocalPort } } }, snapshot);
         }

@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Collections.Immutable;
+using System.Net.Sockets;
 using System.Threading.Channels;
 using Microsoft.Extensions.Logging;
 using SIPSorcery.Net;
@@ -151,7 +152,7 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
                     _log.LogDebug("SIP-Abbruchsignal empfangen ({Method}).", request.Method);
             };
             activeTransport.SIPResponseOutTraceEvent += (_, _, response) => ObserveByeResponse(activeTransport, response);
-            _transport.SIPTransportRequestReceived += async (_, _, request) =>
+            activeTransport.SIPTransportRequestReceived += async (_, _, request) =>
             {
                 if (_stopping || !ReferenceEquals(_transport, activeTransport)) return;
                 if (request.Method == SIPMethodsEnum.INVITE && string.IsNullOrEmpty(request.Header.To.ToTag))
@@ -172,8 +173,8 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
                         Track(() => processing);
                     }
                 }
-                else if (request.Method == SIPMethodsEnum.OPTIONS && _transport is { } transport)
-                    await transport.SendResponseAsync(SIPResponse.GetResponse(request, SIPResponseStatusCodesEnum.Ok, null)).ConfigureAwait(false);
+                else if (request.Method == SIPMethodsEnum.OPTIONS)
+                    await SendOptionsResponseAsync(activeTransport, request).ConfigureAwait(false);
             };
             _agent = CreateAgent();
             using var password = _secrets.Unprotect(account.Password!, SipAccountOptions.PasswordPurpose);
@@ -216,6 +217,22 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
             throw new TelephonyException(code);
         }
         finally { _connecting = false; _commands.Release(); }
+    }
+
+    private async Task SendOptionsResponseAsync(SIPTransport transport, SIPRequest request)
+    {
+        SocketError result;
+        try
+        {
+            var response = SIPResponse.GetResponse(request, SIPResponseStatusCodesEnum.Ok, null);
+            result = await transport.SendResponseAsync(response).ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            result = SocketError.SocketError;
+        }
+        if (result != SocketError.Success && !_stopping && ReferenceEquals(_transport, transport))
+            Failure("OptionsResponseFailed");
     }
 
     public async Task DisconnectAsync(CancellationToken cancellationToken = default)
