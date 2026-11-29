@@ -185,6 +185,10 @@ Speichert jede direkte oder anschriftbezogene Telefonnummer mit ihrem genauen Qu
 
 Hält den aktuellen gespeicherten Zustand eines Gesprächs, seine Zeitpunkte, die ausgewählte Firma sowie die damalige PC-/Benutzerherkunft. Gesprächsrevision und Datenbank-Schreibversion sind getrennte Zähler.
 
+Die Wiederherstellung verwendet den Index `ix_phonecalls_workstation_state` ab Migration 16. Er führt
+Arbeitsplatzkennung und Gesprächszustand vor Startzeit und Gesprächs-ID, damit die Datenbank laufende
+Gespräche des Arbeitsplatzes gezielt ermitteln kann.
+
 | Spalte | Datentyp / Höchstlänge | NULL erlaubt | Bedeutung |
 |---|---|---|---|
 | `id` | Kennung (32) | Nein | **PK.** Dauerhafte Anwendungs-Gesprächs-ID aus `CallSnapshot.Id`; unabhängig von SIP-Dialog-IDs. |
@@ -555,7 +559,7 @@ Die Adresse `orderAddress` eines Lieferanten sowie Telefonnummern aus verschiede
 
 ## Abgleich mit dem tatsächlichen Schema
 
-Die Spaltenliste wird gegen eine durch die echten Migrationen 1–15 angelegte SQLite-Datenbank abgeglichen;
+Die Spaltenliste wird gegen eine durch die aktuellen Migrationen angelegte SQLite-Datenbank abgeglichen;
 die nur für MySQL/MariaDB berechnete Auswahlspalte ist zusätzlich aufgeführt. Der Abgleich verlangt zu
 jeder tatsächlichen Spalte genau eine Beschreibungszeile. Der native Providerlauf prüft unabhängig davon
 Neuaufbau, gefülltes Upgrade, Constraints und Repositoryzugriffe auf allen fünf Engines.

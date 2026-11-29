@@ -51,11 +51,12 @@ public sealed class SipCallPersistence(ICallRepository calls, ICallOriginProvide
     public async Task RecoverAsync(CancellationToken cancellationToken = default)
     {
         var captured = await origin.CaptureAsync(cancellationToken).ConfigureAwait(false);
-        var offset = 0;
+        // Each recovered call leaves this result set, so continue at the first page.
+        var query = new CallHistoryQuery(new PageRequest(0, 100)) { WorkstationId = captured.WorkstationId, OnlyUnfinished = true };
         while (true)
         {
-            var page = await calls.GetPageAsync(new(new PageRequest(offset, 100)) { WorkstationId = captured.WorkstationId }, cancellationToken).ConfigureAwait(false);
-            foreach (var call in page.Items.Where(call => call.State is not (CallState.Ended or CallState.Failed)))
+            var page = await calls.GetPageAsync(query, cancellationToken).ConfigureAwait(false);
+            foreach (var call in page.Items)
             {
                 var now = clock.GetUtcNow();
                 if (now < call.StateChangedAtUtc) now = call.StateChangedAtUtc;
@@ -63,7 +64,6 @@ public sealed class SipCallPersistence(ICallRepository calls, ICallOriginProvide
                     EndedAtUtc = now, EndReason = CallEndReason.Interrupted }, cancellationToken).ConfigureAwait(false);
             }
             if (!page.HasMore) return;
-            offset += page.Items.Length;
         }
     }
 }

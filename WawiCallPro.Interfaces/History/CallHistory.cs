@@ -59,6 +59,7 @@ public sealed record CallHistoryEntry(CallSnapshot Call, CallHistoryStorage? Sto
 /// <summary>
 /// Company=null includes all companies and unassigned calls. Date bounds are UTC, from inclusive/to exclusive.
 /// A party filter uses its full source identity. Results are ordered by start descending, then call ID.
+/// Unfinished-only queries group those results by state for indexed recovery.
 /// </summary>
 public sealed record CallHistoryQuery(
     PageRequest Page,
@@ -68,6 +69,7 @@ public sealed record CallHistoryQuery(
     DateTimeOffset? StartedToUtc = null)
 {
     public Guid? WorkstationId { get; init; }
+    public bool OnlyUnfinished { get; init; }
     public string? MachineName { get; init; }
     public string? WindowsUserName { get; init; }
 }

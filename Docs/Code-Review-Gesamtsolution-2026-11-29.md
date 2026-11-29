@@ -588,11 +588,16 @@ in die Datenbank. P-Asserted-Identity wird nur vom registrierten Proxy übernomm
     `PendingManualLiveStartDoesNotOccupyTheSipEventLoop` (Halten der Gegenstelle und zweiter Start während des
     hängenden Starts, Abbruch durch Auflegen); gegen den alten Stand rot (geprüft).
     Pro Debug: `WawiCallPro.Telephony.Tests` 97/97, App und Konsole 0 Warnungen, 0 Fehler.
-- ⬜ **TS-04 · Mittel · Wiederherstellung durchläuft die gesamte Historie** – `SipCallPersistence.RecoverAsync`
-  ([Z. 51–68](../WawiCallPro.Telephony.Sip/SipCallPersistence.cs)) lädt bei jedem `ConnectAsync`
-  seitenweise **alle** Gespräche des Arbeitsplatzes und filtert erst im Speicher nach nicht beendeten.
-  Verbindungs- und Startdauer wachsen damit linear mit der Historie, auch beim automatischen Start über
-  `SipHostService.StartAsync`. → Repository-Abfrage mit Filter `state NOT IN (6,7)` und passendem Index verwenden.
+- ✅ **TS-04 · Mittel · Wiederherstellung lädt nur offene Gespräche des Arbeitsplatzes** –
+  Die Repository-Abfrage filtert nach Arbeitsplatz und offenen Zuständen. Migration 16 ergänzt
+  den passenden Index. Nach jeder bestätigten Seite liest die Wiederherstellung erneut ab dem
+  ersten Treffer, weil die inzwischen beendeten Gespräche aus der Treffermenge fallen.
+  Der Regressionstest mit 101 offenen Gesprächen prüft beide Seiten und die unveränderte
+  Historie abgeschlossener und fremder Gespräche. Debug/Pro für Any CPU mit 0 Warnungen
+  und 0 Fehlern gebaut. 171 Datenbanktests, sechs SIP-Persistenztests, der Mailcache-Upgradetest
+  und 15 Persistenzhosttests bestanden. Migration und Abfrage liefen auf isolierten Instanzen
+  von SQLite, SQL Server, PostgreSQL, MySQL und MariaDB.
+  [SIP-Wiederherstellung](../WawiCallPro.Telephony.Sip/SipCallPersistence.cs)
 - ⬜ **TS-05 · Niedrig · Wettlauf beim Aufräumen des Agenten** – `CleanupTransport` (Z. 747–757) liest und
   ersetzt `_agent` ohne `_gate`. `ChangeAsync` (Z. 570–571) kann gleichzeitig mit `_transport!` einen neuen
   Agenten anlegen. Im Fehlerpfad von `ConnectAsync` kann so ein Agent an einem abgebauten Transport

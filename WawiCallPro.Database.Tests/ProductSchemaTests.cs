@@ -33,7 +33,7 @@ public sealed class ProductSchemaTests
         var migrator = new DatabaseMigrator(new(), engine);
         var status = await migrator.MigrateAsync(target);
         Assert.AreEqual(DatabaseSchemaState.Current, status.State);
-        CollectionAssert.AreEqual(new long[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 }, status.AppliedVersions.ToArray());
+        CollectionAssert.AreEqual(engine.Catalog.Versions.ToArray(), status.AppliedVersions.ToArray());
         using (var db = Open(target))
         {
             Assert.AreEqual("callevents,calllookups,callnotes,callparties,companies,mailaccounts,mailaddresses,mailmemberships,mailmessages,mailsyncstate,numberparselogs,parties,partyaddresses,partyemails,partyphones,phonecalls,phonematchsettings,phonenumberblockrules,recordingartifacts,recordingcaptures,recordingconversions,recordings,versioninfo,wawicallpro_metadata",
@@ -45,6 +45,7 @@ public sealed class ProductSchemaTests
             Assert.AreEqual(0L, Scalar(db, "SELECT COUNT(*) FROM pragma_foreign_key_check"));
             Assert.AreEqual("ok", Scalar(db, "PRAGMA integrity_check"));
             Assert.AreEqual(1L, Scalar(db, "SELECT pk FROM pragma_table_info('wawicallpro_metadata') WHERE name='applicationid'"));
+            Assert.AreEqual("workstationid,state,startedatutc,id", Scalar(db, "SELECT group_concat(name, ',') FROM pragma_index_info('ix_phonecalls_workstation_state')"));
         }
         var before = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(target.SqlitePath!)));
         Assert.AreEqual(DatabaseSchemaState.Current, (await migrator.MigrateAsync(target)).State);
@@ -57,8 +58,8 @@ public sealed class ProductSchemaTests
         var target = Target();
         await new DatabaseProvisioner(new()).CreateAsync(target);
         var engine = new FluentMigratorEngine(DatabaseType.Sqlite);
-        int[] tableCounts = [3, 6, 10, 11, 12, 15, 15, 15, 15, 16, 17, 18, 23, 24, 24];
-        for (var version = 1; version <= 15; version++)
+        int[] tableCounts = [3, 6, 10, 11, 12, 15, 15, 15, 15, 16, 17, 18, 23, 24, 24, 24];
+        for (var version = 1; version <= tableCounts.Length; version++)
         {
             engine.MigrateUp(target, version);
             using var db = Open(target);

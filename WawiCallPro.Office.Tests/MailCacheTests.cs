@@ -51,7 +51,7 @@ public sealed partial class MailCacheTests
         await using (var db = new SqliteConnection("Data Source=" + fixture.CachePath + ";Pooling=False"))
         {
             await db.OpenAsync();
-            await db.ExecuteAsync("DROP TABLE partyemails; ALTER TABLE parties DROP COLUMN contactfieldsversion; DELETE FROM versioninfo WHERE version>=14;");
+            await db.ExecuteAsync("DROP INDEX ix_phonecalls_workstation_state; DROP TABLE partyemails; ALTER TABLE parties DROP COLUMN contactfieldsversion; DELETE FROM versioninfo WHERE version>=14;");
         }
         fixture.Provider.Offline = true;
         Assert.AreEqual("private body", (await fixture.Cache.GetMessageAsync(fixture.Message.Content.Key))!.Text);

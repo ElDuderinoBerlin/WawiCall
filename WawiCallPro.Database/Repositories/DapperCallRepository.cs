@@ -10,6 +10,9 @@ namespace WawiCallPro.Database.Repositories;
 
 public sealed class DapperCallRepository(DatabaseRepositoryContext context) : ICallRepository
 {
+    private static readonly int[] UnfinishedStates =
+        [(int)CallState.Created, (int)CallState.Dialing, (int)CallState.Ringing, (int)CallState.Connected, (int)CallState.Held];
+
     public Task<StoredCall?> GetAsync(Guid callId, CancellationToken cancellationToken = default)
     {
         var id = DatabaseId.Encode(callId);
@@ -46,11 +49,14 @@ public sealed class DapperCallRepository(DatabaseRepositoryContext context) : IC
             if (query.StartedFromUtc is not null) where.Add("c.startedatutc>=@from");
             if (query.StartedToUtc is not null) where.Add("c.startedatutc<@to");
             if (query.WorkstationId is not null) where.Add("c.workstationid=@workstation");
+            if (query.OnlyUnfinished) where.Add(db.In("c.state", "@unfinished"));
             if (query.MachineName is not null) where.Add(db.Ordinal("c.machinename", "@machine"));
             if (query.WindowsUserName is not null) where.Add(db.Ordinal("c.windowsusername", "@user"));
-            var rows = await db.PageRowsAsync($"SELECT c.* FROM {db.T("phonecalls")} c WHERE {string.Join(" AND ", where)}", "c.startedatutc DESC,c.id ASC", query.Page,
+            var order = query.OnlyUnfinished ? "c.state ASC,c.startedatutc DESC,c.id ASC" : "c.startedatutc DESC,c.id ASC";
+            var rows = await db.PageRowsAsync($"SELECT c.* FROM {db.T("phonecalls")} c WHERE {string.Join(" AND ", where)}", order, query.Page,
                 new { company = companyId, hash = query.Party is null ? null : SourceIdentityHash.Party(query.Party), from = query.StartedFromUtc?.Ticks,
-                    to = query.StartedToUtc?.Ticks, workstation = query.WorkstationId is { } key ? DatabaseId.Encode(key) : null, machine = query.MachineName, user = query.WindowsUserName }).ConfigureAwait(false);
+                    to = query.StartedToUtc?.Ticks, workstation = query.WorkstationId is { } key ? DatabaseId.Encode(key) : null, machine = query.MachineName, user = query.WindowsUserName,
+                    unfinished = UnfinishedStates }).ConfigureAwait(false);
             var result = new List<T>();
             foreach (var row in rows)
             {

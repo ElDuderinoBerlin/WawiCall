@@ -1,4 +1,6 @@
+using WawiCallPro.Database;
 using WawiCallPro.Database.Contracts;
+using WawiCallPro.Database.Repositories;
 using WawiCallPro.Interfaces.Common;
 using WawiCallPro.Interfaces.History;
 using WawiCallPro.Interfaces.Telephony;
@@ -9,6 +11,39 @@ namespace WawiCallPro.Telephony.Tests;
 [TestClass]
 public sealed class SipCallPersistenceTests
 {
+    [TestMethod]
+    public async Task RecoveryCompletesMultiplePagesOfUnfinishedLocalCallsOnly()
+    {
+        var directory = Directory.CreateTempSubdirectory("wcp-call-recovery-");
+        try
+        {
+            var target = DatabaseTarget.Sqlite(Path.Combine(directory.FullName, "calls.db"));
+            var factory = new DatabaseFactory();
+            var creation = await new DatabaseProvisioner(factory).CreateAsync(target);
+            await new DatabaseMigrator(factory, new FluentMigratorEngine(target.Type)).MigrateAsync(target, creation: creation);
+            var calls = new DapperCallRepository(new(target, factory));
+            var origin = new OriginProvider();
+            var persistence = new SipCallPersistence(calls, origin, TimeProvider.System);
+            for (var index = 0; index < 101; index++) await persistence.SaveAsync(NewCall());
+            var active = await persistence.SaveAsync(NewCall());
+            var ended = await persistence.SaveAsync(active with
+            {
+                Revision = 2, State = CallState.Ended, EndedAtUtc = active.StateChangedAtUtc, EndReason = CallEndReason.Missed
+            });
+            var foreign = await new SipCallPersistence(calls, new OriginProvider(), TimeProvider.System).SaveAsync(NewCall());
+
+            await persistence.RecoverAsync();
+            var local = new CallHistoryQuery(new(0, 200)) { WorkstationId = (await origin.CaptureAsync()).WorkstationId };
+            var history = await calls.GetPageAsync(local);
+            Assert.HasCount(102, history.Items);
+            Assert.AreEqual(101, history.Items.Count(call => call is { State: CallState.Failed, EndReason: CallEndReason.Interrupted }));
+            Assert.AreEqual(ended, history.Items.Single(call => call.Id == ended.Id));
+            Assert.AreEqual(foreign, (await calls.GetAsync(foreign.Id))!.History.Call);
+            Assert.IsEmpty((await calls.GetPageAsync(local with { OnlyUnfinished = true })).Items);
+        }
+        finally { directory.Delete(recursive: true); }
+    }
+
     [TestMethod]
     public async Task LostCommitAcknowledgementCanBeRetriedWithoutAppendingAnotherEvent()
     {

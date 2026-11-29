@@ -153,8 +153,10 @@ public static class RecordingConversionAcceptance
         var priorJobs = new DapperRecordingConversionRepository(priorContext);
         Assert.AreEqual(0, (await priorJobs.GetPageAsync(seed.Workstation)).Items.Length);
         var originalJob = await priorJobs.WriteAsync(new(Job(seed), null, Changed));
-        var migrator = new DatabaseMigrator(factory, new FluentMigratorEngine(target.Type));
-        var status = await migrator.MigrateAsync(target); Assert.AreEqual(15L, status.AppliedVersions.Last());
+        var engine = new FluentMigratorEngine(target.Type);
+        var migrator = new DatabaseMigrator(factory, engine);
+        var status = await migrator.MigrateAsync(target);
+        CollectionAssert.AreEqual(engine.Catalog.Versions.ToArray(), status.AppliedVersions.ToArray());
         var context = new DatabaseRepositoryContext(target, factory);
         Assert.AreEqual(seed.Recording, await new DapperRecordingRepository(context).GetAsync(seed.Recording.Recording.Id));
         Assert.AreEqual(seed.Capture, await new DapperRecordingCaptureRepository(context).GetAsync(seed.Recording.Recording.Id));

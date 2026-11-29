@@ -220,6 +220,8 @@ public static class RepositoryAcceptance
         await Conflict(() => calls.WriteAsync(new(call with { StateChangedAtUtc = Time.AddTicks(1) }, 2, [], [], origin)), RepositoryConflictKind.SnapshotMismatch);
         var connected = call with { Company = other, Revision = 5, State = CallState.Connected, AnsweredAtUtc = Time.AddTicks(1), StateChangedAtUtc = Time.AddTicks(1) };
         saved = await calls.WriteAsync(new(connected, 2, [alternative with { IsSelected = true }], [new(Guid.NewGuid(), call.Id, 11, Time.AddTicks(1), "call.connected", CallState.Connected)], origin));
+        var recoveryQuery = historyQuery with { OnlyUnfinished = true };
+        Assert.AreEqual(connected.Id, (await calls.GetPageAsync(recoveryQuery)).Items.Single().Id);
         Assert.AreEqual(5L, saved.History.Call.Revision);
         var listed = (await calls.GetHistoryPageAsync(historyQuery)).Items.Single();
         Assert.AreEqual(saved.History.Call, listed.Call);
@@ -238,6 +240,8 @@ public static class RepositoryAcceptance
         Assert.AreEqual(0, (await calls.GetPageAsync(new(new(0, 10), StartedToUtc: Time))).Items.Length);
         var ended = connected with { Revision = 6, State = CallState.Ended, StateChangedAtUtc = Time.AddSeconds(3), EndedAtUtc = Time.AddSeconds(3), EndReason = CallEndReason.Completed };
         await calls.WriteAsync(new(ended, 3, [], [], origin));
+        Assert.IsTrue((await calls.GetPageAsync(recoveryQuery)).Items.IsEmpty);
+        Assert.AreEqual(ended.Id, (await calls.GetPageAsync(historyQuery)).Items.Single().Id);
         await Conflict(() => calls.WriteAsync(new(connected with { Revision = 7 }, 4, [], [], origin)), RepositoryConflictKind.SnapshotMismatch);
         await records.WriteAsync(new(recording with { Availability = RecordingAvailability.Failed }, 1, Time.AddTicks(2)));
         Assert.AreEqual(RecordingAvailability.Failed, (await calls.GetAsync(call.Id))!.History.Recordings.Single().Availability);
