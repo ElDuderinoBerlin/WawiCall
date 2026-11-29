@@ -71,6 +71,8 @@ foreach(var item in configurations)
         await ConcurrencyRetryTests.VerifyPostgresCommitAsync(target);
         Console.WriteLine(item.Engine + ": confirmed commit rollback retry and unclassified commit failure passed.");
     }
+    await MigrationConcurrencyTests.VerifySharedRepositoryGateAsync(target);
+    Console.WriteLine(item.Engine + ": parallel repository reads and exclusive maintenance passed.");
     await RepositoryAcceptance.CompaniesAndCacheAsync(target);
     await MailImportAcceptance.RunAsync(target);
     Console.WriteLine(item.Engine + ": encrypted mail page/cursor transactions, snapshot completion, moves, scope filters and rollback passed.");

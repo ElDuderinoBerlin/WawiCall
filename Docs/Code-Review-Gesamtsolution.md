@@ -568,25 +568,20 @@ Systemdatenbanken). Schreibzugriffe sind versioniert (optimistisches Locking üb
 unklarem Ausgang werden als `CommitUncertain` gemeldet. SQLite-Backups laufen über die Online-Backup-API mit
 Integritäts- und FK-Prüfung und werden ohne Überschreiben veröffentlicht.
 
-- ⬜ **DB-01 · Hoch · Jede Datenbankoperation läuft unter der exklusiven Migrationssperre** –
-  [`DatabaseRepositoryContext.RunCoreAsync`](../WawiCallPro.Database/Repositories/DatabaseRepositoryContext.cs)
-  (Z. 30) ruft für **jede** Repository-Operation `gate.AcquireAsync(target, 30 s)` auf.
-  [`DatabaseMigrationLock`](../WawiCallPro.Database/DatabaseMigrationLock.cs) ist laut eigener
-  Beschreibung ein „Exclusive cooperating-process gate“: SQL Server mit `sp_getapplock … 'Exclusive'`,
-  MySQL mit `GET_LOCK`, PostgreSQL mit `pg_try_advisory_lock`, jeweils über eine **neue Verbindung ohne
-  Pooling** und mit 50-ms-Polling. Der Kommentar in Z. 12 spricht dagegen von einem „shared gate“. Danach
-  folgen pro Operation die Schemaprüfung (`DatabaseStatusService`, eigene Verbindung), die eigentliche
-  Verbindung mit `Serializable`-Transaktion und `EnsureHeldAsync`. Folgen bei Server-Datenbanken mit
-  mehreren Arbeitsplätzen:
-  - Alle Lese- und Schreibzugriffe **aller** Arbeitsplätze laufen global nacheinander.
-  - Unter Last brechen Zugriffe nach 30 s mit `MigrationLockTimeout` ab. Das verstärkt TS-01 und TS-04.
-  - Jede Operation braucht drei oder mehr Verbindungsaufbauten mit Anmeldung und gegebenenfalls TLS.
-
-  → Für normale Operationen eine **geteilte** Sperre verwenden: `sp_getapplock … 'Shared'`,
-  `pg_try_advisory_lock_shared`; für MySQL ein Muster mit Lese- und Schreibsperre oder eine
-  Schemaversions-Prüfung ohne Sperre. Migration und Restore nehmen weiterhin die exklusive Sperre. Den
-  Schemastatus pro Prozess zwischenspeichern und nur bei Fehlern neu prüfen. Lastnachweis mit mehreren
-  parallelen Clients gegen alle Server-Engines (MySQL und MariaDB getrennt).
+- ✅ **DB-01 · Hoch · Geteilte Sperre für normale Datenbankzugriffe** –
+  [`DatabaseRepositoryContext`](../WawiCallPro.Database/Repositories/DatabaseRepositoryContext.cs)
+  verwendet `AcquireSharedAsync` für Repository-Transaktionen. SQLite teilt den Sidecar-Lesehandle,
+  SQL Server den Application Lock und PostgreSQL den Advisory Lock. MySQL und MariaDB reservieren
+  pro Zugriff einen von 64 Slots. Exklusive Wartung sperrt dort weitere Zugriffe und wartet, bis alle
+  Slots frei sind. Migrationen und SQLite-Sicherung/-Restore behalten ihren exklusiven Einstieg.
+  Die Schemaprüfung läuft pro Operation innerhalb der Sperre, damit ein zwischenzeitlicher
+  Schemawechsel erkannt wird.
+  Pro-Debug-Abnahme nach dem separaten DB-02-Commit `cb6c86c`: 169 Datenbanktests und der isolierte
+  Providerlauf für SQL Server LocalDB 15.00.4382, PostgreSQL 17.11, MySQL 8.4.9 und MariaDB 11.1.2
+  bestanden. Der Sperrtest hielt auf allen fünf Engines einschließlich SQLite zwei
+  Repository-Transaktionen gleichzeitig offen und prüfte den Ausschluss exklusiver Zugriffe
+  in beide Richtungen. Auch die konkurrierenden Schreibtests bestanden. App und Konsole bauten
+  mit 0 Warnungen und 0 Fehlern. Prüfskript: `scripts/test-database-providers.ps1 -LexwareProductLine Pro`.
 - ✅ **DB-02 · Mittel · Transaktionswiederholung bei Serialisierungskonflikten** –
   [`DatabaseRepositoryContext.cs`](../WawiCallPro.Database/Repositories/DatabaseRepositoryContext.cs)
   wiederholt eindeutig zurückgerollte Transaktionen höchstens dreimal, einschließlich
@@ -916,7 +911,7 @@ Commit erstellen und den Punkt nach Fix und Prüfung auf ✅ setzen.
 | 1 | CI-01 | Runner-Zuweisung für Pull Requests prüfen und isolieren |
 | 2 | ✅ OF-03 | Bestehende Trennung der Nachrichtenidentität mit Regressionstests bestätigt |
 | 3 | ✅ CI-02, ✅ CI-03 | Adapter-Pin und Bootstrap mit wechselnden Pins geprüft |
-| 4 | DB-01, DB-02 | Geteilte Sperren für normale Zugriffe und Wiederholungen pro Engine nachweisen |
+| 4 | ✅ DB-01, ✅ DB-02 | Geteilte Sperren und Transaktionswiederholung in Pro Debug geprüft |
 | 5 | AP-01, R-16 | Fail-Stop bei UI-Ausnahmen entschärfen und Folgeausnahmen protokollieren |
 | 6 | AU-01, TS-02, TS-03 | Echtzeitpfad entkoppeln, Wettlauf beim Auflegen beheben und Aufnahmestart aus der SIP-Ereignisschleife lösen |
 | 7 | OF-04, OF-05, UT-05 | Importlimit, Offline-Zugriffe und Konvertierungsdiagnose verbessern |

@@ -3,6 +3,7 @@ using System.Data.Common;
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
+using Dapper;
 using Microsoft.Data.SqlClient;
 using MySqlConnector;
 using Npgsql;
@@ -17,15 +18,26 @@ public interface IDatabaseMigrationLease : IAsyncDisposable
 public interface IDatabaseMigrationLock
 {
     Task<IDatabaseMigrationLease> AcquireAsync(DatabaseTarget target, TimeSpan timeout, CancellationToken cancellationToken = default);
+
+    Task<IDatabaseMigrationLease> AcquireSharedAsync(DatabaseTarget target, TimeSpan timeout, CancellationToken cancellationToken = default) =>
+        AcquireAsync(target, timeout, cancellationToken);
 }
 
-/// <summary>Exclusive cooperating-process gate: persistent SQLite sidecar or a dedicated, non-pooled server session.</summary>
+/// <summary>Cooperating-process gate for repository operations and exclusive maintenance.</summary>
 public sealed class DatabaseMigrationLock : IDatabaseMigrationLock
 {
     private const long PostgresKey = 0x5743504D49475241;
     private const string Resource = "WawiCallPro.Migrations";
 
-    public async Task<IDatabaseMigrationLease> AcquireAsync(DatabaseTarget target, TimeSpan timeout, CancellationToken cancellationToken = default)
+    private const int MySqlSharedSlots = 64;
+
+    public Task<IDatabaseMigrationLease> AcquireAsync(DatabaseTarget target, TimeSpan timeout, CancellationToken cancellationToken = default) =>
+        AcquireCoreAsync(target, timeout, shared: false, cancellationToken);
+
+    public Task<IDatabaseMigrationLease> AcquireSharedAsync(DatabaseTarget target, TimeSpan timeout, CancellationToken cancellationToken = default) =>
+        AcquireCoreAsync(target, timeout, shared: true, cancellationToken);
+
+    private static async Task<IDatabaseMigrationLease> AcquireCoreAsync(DatabaseTarget target, TimeSpan timeout, bool shared, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(target);
         if (timeout <= TimeSpan.Zero || timeout > TimeSpan.FromMinutes(5)) throw new DatabaseOperationException(DatabaseErrorCode.InvalidTarget);
@@ -39,8 +51,16 @@ public sealed class DatabaseMigrationLock : IDatabaseMigrationLock
                 connection = CreateSession(target);
                 await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
             }
-            var resource = target.Type == DatabaseType.MySql ?
-                "wcp.migrate:" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(target.DatabaseName.ToLowerInvariant())))[..52] : Resource;
+            var mode = shared ? "Shared" : "Exclusive";
+            var resource = Resource;
+            var admissionHeld = false;
+            string[] slots = [];
+            if (target.Type == DatabaseType.MySql)
+            {
+                var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(target.DatabaseName.ToLowerInvariant())))[..52];
+                resource = "wcp.migrate:" + hash;
+                slots = Enumerable.Range(0, MySqlSharedSlots).Select(slot => $"wcp.read:{hash}{slot:X2}").ToArray();
+            }
             while (true)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -49,35 +69,69 @@ public sealed class DatabaseMigrationLock : IDatabaseMigrationLock
                     if (!File.Exists(target.SqlitePath)) throw new DatabaseOperationException(DatabaseErrorCode.MissingDatabase);
                     try
                     {
-                        var file = new FileStream(target.SqlitePath + ".migration.lock", FileMode.OpenOrCreate, FileAccess.Read, FileShare.None);
+                        var file = new FileStream(target.SqlitePath + ".migration.lock", FileMode.OpenOrCreate, FileAccess.Read, shared ? FileShare.Read : FileShare.None);
                         return new FileLease(file);
                     }
                     catch (IOException exception) when ((exception.HResult & 0xFFFF) is 32 or 33) { }
                 }
                 else
                 {
-                    var sql = target.Type switch
+                    var heldResource = resource;
+                    bool acquired;
+                    if (target.Type == DatabaseType.MySql)
                     {
-                        DatabaseType.SqlServer => "DECLARE @r int; EXEC @r=sys.sp_getapplock @Resource=@resource,@LockMode='Exclusive',@LockOwner='Session',@LockTimeout=0,@DbPrincipal='public'; SELECT @r;",
-                        DatabaseType.MySql => "SELECT GET_LOCK(@resource,0)",
-                        _ => "SELECT pg_try_advisory_lock(" + PostgresKey + ")"
-                    };
-                    await using var command = DatabaseFactory.Command(connection!, target, sql);
-                    Add(command, "@resource", resource);
-                    var answer = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
-                    var acquired = target.Type == DatabaseType.SqlServer ? Convert.ToInt32(answer) >= 0 :
-                        answer is not null && answer is not DBNull && Convert.ToInt32(answer) == 1;
-                    if (target.Type == DatabaseType.SqlServer && Convert.ToInt32(answer) < -1)
-                        throw new DatabaseOperationException(DatabaseErrorCode.MigrationLockLost);
+                        if (!admissionHeld)
+                            admissionHeld = await MySqlLockAsync(connection!, target, resource, cancellationToken).ConfigureAwait(false);
+                        acquired = false;
+                        if (admissionHeld && shared)
+                        {
+                            var start = Random.Shared.Next(MySqlSharedSlots);
+                            for (var offset = 0; offset < slots.Length; offset++)
+                            {
+                                heldResource = slots[(start + offset) % slots.Length];
+                                if (!await MySqlLockAsync(connection!, target, heldResource, cancellationToken).ConfigureAwait(false)) continue;
+                                acquired = true;
+                                break;
+                            }
+
+                            if (await ScalarAsync<int?>(connection!, target, "SELECT RELEASE_LOCK(@resource)", new { resource }, cancellationToken).ConfigureAwait(false) != 1)
+                                throw new DatabaseOperationException(DatabaseErrorCode.MigrationLockLost);
+                            admissionHeld = false;
+                        }
+                        else if (admissionHeld)
+                        {
+                            // No reader can enter while maintenance owns admission. Wait for existing slots to drain.
+                            var parameters = new DynamicParameters();
+                            var predicates = new string[slots.Length];
+                            for (var index = 0; index < slots.Length; index++)
+                            {
+                                var name = "slot" + index;
+                                parameters.Add(name, slots[index]);
+                                predicates[index] = "IS_FREE_LOCK(@" + name + ")";
+                            }
+                            acquired = await ScalarAsync<int?>(connection!, target,
+                                "SELECT " + string.Join(" AND ", predicates), parameters, cancellationToken).ConfigureAwait(false) == 1;
+                        }
+                    }
+                    else if (target.Type == DatabaseType.SqlServer)
+                    {
+                        const string sql = "DECLARE @r int; EXEC @r=sys.sp_getapplock @Resource=@resource,@LockMode=@mode,@LockOwner='Session',@LockTimeout=0,@DbPrincipal='public'; SELECT @r;";
+                        var answer = await ScalarAsync<int>(connection!, target, sql, new { resource, mode }, cancellationToken).ConfigureAwait(false);
+                        if (answer < -1) throw new DatabaseOperationException(DatabaseErrorCode.MigrationLockLost);
+                        acquired = answer >= 0;
+                    }
+                    else
+                    {
+                        var sql = shared ? "SELECT pg_try_advisory_lock_shared(@key)" : "SELECT pg_try_advisory_lock(@key)";
+                        acquired = await ScalarAsync<bool>(connection!, target, sql, new { key = PostgresKey }, cancellationToken).ConfigureAwait(false);
+                    }
+
                     if (acquired)
                     {
-                        long sessionId = 0;
-                        if (target.Type == DatabaseType.PostgreSql)
-                        {
-                            await using var session = DatabaseFactory.Command(connection!, target, "SELECT pg_backend_pid()");
-                            sessionId = Convert.ToInt64(await session.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false));
-                        }
-                        var lease = new ServerLease(connection!, target, resource, sessionId);
+                        var sessionId = target.Type == DatabaseType.PostgreSql
+                            ? await ScalarAsync<long>(connection!, target, "SELECT pg_backend_pid()", null, cancellationToken).ConfigureAwait(false)
+                            : 0;
+                        var lease = new ServerLease(connection!, target, heldResource, mode, sessionId);
                         connection = null;
                         return lease;
                     }
@@ -111,10 +165,11 @@ public sealed class DatabaseMigrationLock : IDatabaseMigrationLock
         return new NpgsqlConnection(settings.ConnectionString);
     }
 
-    private static void Add(DbCommand command, string name, object value)
-    {
-        var parameter = command.CreateParameter(); parameter.ParameterName = name; parameter.Value = value; command.Parameters.Add(parameter);
-    }
+    private static async Task<bool> MySqlLockAsync(DbConnection connection, DatabaseTarget target, string resource, CancellationToken token) =>
+        await ScalarAsync<int?>(connection, target, "SELECT GET_LOCK(@resource,0)", new { resource }, token).ConfigureAwait(false) == 1;
+
+    private static Task<T> ScalarAsync<T>(DbConnection connection, DatabaseTarget target, string sql, object? parameters, CancellationToken token) =>
+        connection.ExecuteScalarAsync<T>(new CommandDefinition(sql, parameters, commandTimeout: target.CommandTimeoutSeconds, cancellationToken: token))!;
 
     private sealed class FileLease(FileStream file) : IDatabaseMigrationLease
     {
@@ -128,7 +183,7 @@ public sealed class DatabaseMigrationLock : IDatabaseMigrationLock
         public ValueTask DisposeAsync() => file.DisposeAsync();
     }
 
-    private sealed class ServerLease(DbConnection connection, DatabaseTarget target, string resource, long sessionId) : IDatabaseMigrationLease
+    private sealed class ServerLease(DbConnection connection, DatabaseTarget target, string resource, string mode, long sessionId) : IDatabaseMigrationLease
     {
         public async Task EnsureHeldAsync(CancellationToken cancellationToken = default)
         {
@@ -137,13 +192,12 @@ public sealed class DatabaseMigrationLock : IDatabaseMigrationLock
                 if (connection.State != ConnectionState.Open) throw new DatabaseOperationException(DatabaseErrorCode.MigrationLockLost);
                 var sql = target.Type switch
                 {
-                    DatabaseType.SqlServer => "SELECT CASE WHEN APPLOCK_MODE('public',@resource,'Session')='Exclusive' THEN 1 ELSE 0 END",
+                    DatabaseType.SqlServer => "SELECT CASE WHEN APPLOCK_MODE('public',@resource,'Session')=@mode THEN 1 ELSE 0 END",
                     DatabaseType.MySql => "SELECT CASE WHEN IS_USED_LOCK(@resource)=CONNECTION_ID() THEN 1 ELSE 0 END",
                     _ => "SELECT pg_backend_pid()"
                 };
-                await using var command = DatabaseFactory.Command(connection, target, sql);
-                Add(command, "@resource", resource);
-                var answer = Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false));
+                var parameters = target.Type == DatabaseType.SqlServer ? (object)new { resource, mode } : new { resource };
+                var answer = await ScalarAsync<long>(connection, target, sql, parameters, cancellationToken).ConfigureAwait(false);
                 if (answer != (target.Type == DatabaseType.PostgreSql ? sessionId : 1))
                     throw new DatabaseOperationException(DatabaseErrorCode.MigrationLockLost);
             }

@@ -61,7 +61,7 @@ public sealed class DatabaseRepositoryContext(IDatabaseTargetSource targets, Dat
 
     private async Task<T> RunAttemptAsync<T>(DatabaseTarget target, bool write, Func<RepositorySession, Task<T>> action, CancellationToken token)
     {
-        await using var lease = await gate.AcquireAsync(target, TimeSpan.FromSeconds(30), token).ConfigureAwait(false);
+        await using var lease = await gate.AcquireSharedAsync(target, TimeSpan.FromSeconds(30), token).ConfigureAwait(false);
         var status = await new DatabaseStatusService(factory, engines.GetEngine(target.Type).Catalog).GetStatusAsync(target, token).ConfigureAwait(false);
         if (status.State != DatabaseSchemaState.Current) throw new DatabaseOperationException(status.Error ?? DatabaseErrorCode.InvalidSchema);
         await using var connection = factory.CreateConnection(target, readOnly: !write);

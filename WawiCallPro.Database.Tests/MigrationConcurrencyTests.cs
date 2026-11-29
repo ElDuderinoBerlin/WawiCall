@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text.Json;
+using WawiCallPro.Database.Repositories;
 
 namespace WawiCallPro.Database.Tests;
 
@@ -42,6 +43,54 @@ public sealed class MigrationConcurrencyTests
         await using var next = await gate.AcquireAsync(target, TimeSpan.FromSeconds(1));
         CollectionAssert.AreEqual(before, SHA256.HashData(await File.ReadAllBytesAsync(Path.Combine(_root, "calls.db"))));
         Assert.IsTrue(File.Exists(Path.Combine(_root, "calls.db.migration.lock")));
+    }
+
+    [TestMethod]
+    public async Task SqliteRepositoryReadsShareTheMaintenanceGate()
+    {
+        var target = Target;
+        var receipt = await new DatabaseProvisioner(_factory).CreateAsync(target);
+        await new DatabaseMigrator(_factory, new FluentMigratorEngine(target.Type)).MigrateAsync(target, creation: receipt);
+        await VerifySharedRepositoryGateAsync(target);
+    }
+
+    public static async Task VerifySharedRepositoryGateAsync(DatabaseTarget target)
+    {
+        var gate = new DatabaseMigrationLock();
+        var context = new DatabaseRepositoryContext(target, new DatabaseFactory());
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        var firstEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var secondEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        Task<int> ReadAsync(TaskCompletionSource entered) => context.RunAsync(false, async db =>
+        {
+            await db.OneAsync("SELECT 1 AS value");
+            entered.SetResult();
+            await release.Task.WaitAsync(deadline.Token);
+            return 1;
+        }, deadline.Token);
+
+        var first = ReadAsync(firstEntered);
+        var second = ReadAsync(secondEntered);
+        try
+        {
+            await Task.WhenAll(firstEntered.Task, secondEntered.Task).WaitAsync(deadline.Token);
+            var blocked = await Assert.ThrowsExactlyAsync<DatabaseOperationException>(() =>
+                gate.AcquireAsync(target, TimeSpan.FromMilliseconds(250), deadline.Token));
+            Assert.AreEqual(DatabaseErrorCode.MigrationLockTimeout, blocked.Code);
+        }
+        finally
+        {
+            release.TrySetResult();
+            await Task.WhenAll(first, second);
+        }
+
+        await using var exclusive = await gate.AcquireAsync(target, TimeSpan.FromSeconds(5), deadline.Token);
+        await exclusive.EnsureHeldAsync(deadline.Token);
+        var blockedReader = await Assert.ThrowsExactlyAsync<DatabaseOperationException>(() =>
+            gate.AcquireSharedAsync(target, TimeSpan.FromMilliseconds(250), deadline.Token));
+        Assert.AreEqual(DatabaseErrorCode.MigrationLockTimeout, blockedReader.Code);
     }
 
     [TestMethod]
