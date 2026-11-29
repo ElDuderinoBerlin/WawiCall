@@ -259,13 +259,17 @@ gegen HEAD und gegen jeden einzelnen Arbeitsbaum-Commit, vor allem die Paketupda
     veränderter Haupt-DLLs mit unverändertem Token, privater und nativer Abhängigkeiten, `.deps.json`,
     fehlender Dateien und zusätzlicher DLLs. Die normalen Ausgabeordner und die isolierten Pro-Debug-
     Publishordner wurden gegen die jeweiligen eingebetteten Dateilisten abgeglichen.
-- ⬜ **R-10 · Niedrig · Lexware-Installationsprüfung** – `LexwareRegistryProbe.HasFinOfficeMarker`
+- ✅ **R-10 · Niedrig · Lexware-Installationsprüfung** – `LexwareRegistryProbe.HasFinOfficeMarker`
   ([`LexwareInstallation.cs:43–57`](../WawiCallPro.Utilities/Plugins/LexwareInstallation.cs)) verwirft
   `IOException`/`UnauthorizedAccessException` der Registry32-Prüfung und fällt auf `WOW6432Node` zurück. Das
   entspricht exakt `PcfkRegistry.OpenLocalMachine32` (Quantarix.Pcfk.Core), widerspricht aber der Regel
   „Prüfungsfehler bleiben fehlersperrend“: Ein Zugriffsfehler wird zu „nicht installiert“ statt `CheckFailed`;
   ist Pro installiert, bleibt Lexware dadurch freigegeben. → Entscheiden, ob Zugriffsfehler als Prüfungsfehler
   gelten; dann in beiden Implementierungen gleich ändern und mit Test-Doubles (Fehler in nur einer Prüfung) belegen.
+  - Beide FinOffice-Probes fallen nur bei fehlendem Registry32-Schlüssel zurück. Zugriffsausnahmen führen
+    zu `CheckFailed`, auch wenn die jeweils andere Edition gefunden wurde. Der PCFK-Fix `73b7b7d` ist in
+    `deps.json` gepinnt. Pro Debug: App und Konsole ohne Warnungen und Fehler, 16 isolierte Prüfungen
+    einschließlich `IOException` und `UnauthorizedAccessException` in beiden Richtungen sowie zwei App-Tests bestanden.
 - ⬜ **R-11 · Niedrig · Temporäre Mail-Anhänge** –
   [`OutlookDesktopConnector.cs:115–125`](../WawiCallPro.Office/OutlookDesktopConnector.cs) speichert Anhänge
   kurzzeitig unter `%TEMP%\wcp-mail-<guid>`. Im `finally` kann `File.Delete`/`Directory.Delete` werfen; dann

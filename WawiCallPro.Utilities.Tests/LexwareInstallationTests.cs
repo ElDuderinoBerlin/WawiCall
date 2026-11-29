@@ -64,6 +64,35 @@ public sealed class LexwareInstallationTests
     }
 
     [TestMethod]
+    [DataRow(1, false)]
+    [DataRow(2, false)]
+    [DataRow(1, true)]
+    [DataRow(2, true)]
+    public async Task AccessFailureBlocksAnAlreadyLoadedLexwarePluginEvenWhenTheOtherMarkerExists(int failedProbe, bool ioFailure)
+    {
+        const string lexware = "WawiCallPro.Plugins.Lexware.Pro";
+        using var fixture = new Fixture(lexware);
+        var registry = new RegistryProbe { Pro = true, FinOffice = true };
+        var log = new CaptureLog();
+        var installation = new LexwareInstallation(registry, log);
+        await using var runtime = new ProductPluginRuntime(fixture.Sessions, new(fixture.Root), installation: installation);
+        await runtime.StartAsync(default);
+        Assert.IsTrue(runtime.CanUseActivePlugin);
+
+        registry.Failure = failedProbe;
+        registry.CreateFailure = ioFailure ? () => new IOException("fixture") : () => new UnauthorizedAccessException("fixture");
+        var state = installation.Check();
+        Assert.IsTrue(state.CheckFailed);
+        Assert.AreEqual(failedProbe != 1, state.ProInstalled);
+        Assert.AreEqual(failedProbe != 2, state.FinOfficeInstalled);
+        Assert.IsFalse(runtime.CanUseActivePlugin);
+        Assert.IsFalse(runtime.CanActivate(lexware));
+        await Assert.ThrowsExactlyAsync<LexwareUnavailableException>(() => new PluginBusinessDirectory(runtime).GetCompaniesAsync());
+        Assert.AreEqual(registry.ProChecks, registry.FinChecks);
+        Assert.AreEqual((LogLevel.Warning, OperationEvent.LexwareCheckFailed), log.Events.Single());
+    }
+
+    [TestMethod]
     public async Task StartupAndDirectCallsAreBlockedWhileDummyRemainsUsableAndSwitchDoesNotDiscardIt()
     {
         const string lexware = "WawiCallPro.Plugins.Lexware.Pro";
@@ -108,8 +137,9 @@ public sealed class LexwareInstallationTests
     {
         internal bool Pro, FinOffice;
         internal int Failure, ProChecks, FinChecks;
-        public bool IsProInstalled() { ProChecks++; if ((Failure & 1) != 0) throw new IOException("synthetic-sensitive-value"); return Pro; }
-        public bool IsFinOfficeInstalled() { FinChecks++; if ((Failure & 2) != 0) throw new IOException("synthetic-sensitive-value"); return FinOffice; }
+        internal Func<Exception> CreateFailure = () => new IOException("synthetic-sensitive-value");
+        public bool IsProInstalled() { ProChecks++; if ((Failure & 1) != 0) throw CreateFailure(); return Pro; }
+        public bool IsFinOfficeInstalled() { FinChecks++; if ((Failure & 2) != 0) throw CreateFailure(); return FinOffice; }
     }
     private sealed class CaptureLog : ILogger<LexwareInstallation>
     {

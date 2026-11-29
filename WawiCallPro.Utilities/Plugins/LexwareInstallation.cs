@@ -43,17 +43,11 @@ public sealed class LexwareRegistryProbe : ILexwareRegistryProbe
     [SupportedOSPlatform("windows")]
     private static bool HasFinOfficeMarker()
     {
-        // Match PcfkRegistry's Registry32 probe and explicit WOW6432Node fallback.
-        try
-        {
-            using var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry32);
-            using var key = machine.OpenSubKey(@"SOFTWARE\Lexware\financial office");
-            if (key is not null) return true;
-        }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
-        using var fallback = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\WOW6432Node\Lexware\financial office");
-        return fallback is not null;
+        // Fall back only when the Registry32 marker is absent. A read error must reach Check().
+        using var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry32);
+        using var key = machine.OpenSubKey(@"SOFTWARE\Lexware\financial office")
+            ?? Registry.LocalMachine.OpenSubKey(@"SOFTWARE\WOW6432Node\Lexware\financial office");
+        return key is not null;
     }
 #endif
 }
