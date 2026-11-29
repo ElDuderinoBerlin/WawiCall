@@ -110,6 +110,33 @@ public sealed partial class SipRuntimeTests
     }
 
     [TestMethod]
+    public async Task PendingManualLiveStartDoesNotOccupyTheSipEventLoop()
+    {
+        await using var fixture = await Fixture.CreateAsync(); LiveMedia? media = null;
+        fixture.Media.Wrap = inner => media = new(inner) { DelayStart = true };
+        await fixture.Runtime.ConnectAsync(); await UntilAsync(() => fixture.Runtime.Registration.State == RegistrationState.Registered);
+        using var peer = new SIPUserAgent(); using var peerMedia = new TestMedia();
+        var outgoing = peer.Call(fixture.Destination, "caller", "synthetic", peerMedia.Session, 5);
+        await UntilAsync(() => fixture.Runtime.GetCalls().Any(call => call.State == CallState.Ringing));
+        var id = fixture.Runtime.GetCalls().Single().Id;
+        await fixture.Runtime.AnswerAsync(id); Assert.IsTrue(await outgoing.WaitAsync(TimeSpan.FromSeconds(5)));
+        var start = fixture.Runtime.StartLiveRecordingAsync(id);
+        await UntilAsync(() => media?.Starts == 1);
+        Assert.IsFalse(start.IsCompleted);
+        var second = await Assert.ThrowsAsync<TelephonyException>(() => fixture.Runtime.StartLiveRecordingAsync(id).WaitAsync(TimeSpan.FromSeconds(3)));
+        Assert.AreEqual("RecordingAlreadyActive", second.Code);
+
+        // A remote hold is handled by the serialized event loop while the start is still waiting for its inputs.
+        peer.PutOnHold();
+        await UntilAsync(() => fixture.Runtime.GetCalls().Single().State == CallState.Held);
+        Assert.IsFalse(start.IsCompleted);
+
+        await fixture.Runtime.HangUpAsync(id).WaitAsync(TimeSpan.FromSeconds(3));
+        await Assert.ThrowsAsync<OperationCanceledException>(() => start.WaitAsync(TimeSpan.FromSeconds(3)));
+        await UntilAsync(() => fixture.Media.Closed == 1);
+    }
+
+    [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
     public async Task IncomingRecordingFollowsSavedOptInAndNeverStartsWhileRinging(bool enabled)

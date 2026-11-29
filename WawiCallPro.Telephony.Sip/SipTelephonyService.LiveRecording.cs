@@ -11,16 +11,23 @@ public sealed partial class SipTelephonyService : ILiveCallRecordingService
     public LiveRecordingSnapshot GetRecording(Guid callId) => _recordingStates.GetValueOrDefault(callId)
         ?? new(callId, null, LiveRecordingState.Idle);
 
-    public Task StartLiveRecordingAsync(Guid callId, CancellationToken cancellationToken = default) =>
-        CommandAsync(callId, agent => EnqueueAsync(async () =>
+    public async Task StartLiveRecordingAsync(Guid callId, CancellationToken cancellationToken = default)
+    {
+        Task? start = null;
+        // Only the state check runs under the command lock and in the SIP event loop. Waiting for both PCM inputs
+        // must neither hold back BYE, hold or DTMF of the remote party nor other commands, like the automatic start.
+        await CommandAsync(callId, agent => EnqueueAsync(() =>
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (_stopping || !ReferenceEquals(_agent, agent) || agent.State?.Current.State != CallState.Connected)
                 throw new TelephonyException("CallNotConnected");
-            if (agent.AutomaticRecordingStart is { IsCompleted: false })
+            if (agent.AutomaticRecordingStart is { IsCompleted: false } || agent.ManualRecordingStart is { IsCompleted: false })
                 throw new TelephonyException("RecordingAlreadyActive");
-            await StartRecordingOnMediaAsync(agent, cancellationToken).ConfigureAwait(false);
-        }), cancellationToken);
+            start = agent.ManualRecordingStart = Task.Run(() => StartRecordingOnMediaAsync(agent, cancellationToken), CancellationToken.None);
+            return Task.CompletedTask;
+        }), cancellationToken).ConfigureAwait(false);
+        await start!.ConfigureAwait(false);
+    }
 
     private async Task CompleteMediaConnectionAsync(Agent agent)
     {
@@ -40,7 +47,7 @@ public sealed partial class SipTelephonyService : ILiveCallRecordingService
             await EnqueueAsync(() =>
             {
                 if (!_stopping && ReferenceEquals(_agent, agent) && agent.State?.Current.State == CallState.Connected
-                    && agent.AutomaticRecordingStart is null && GetRecording(agent.Id).State == LiveRecordingState.Idle)
+                    && agent.AutomaticRecordingStart is null && agent.ManualRecordingStart is not { IsCompleted: false } && GetRecording(agent.Id).State == LiveRecordingState.Idle)
                 {
                     // Waiting for both PCM inputs must not occupy the SIP event queue.
                     agent.AutomaticRecordingStart = Task.Run(() => StartRecordingOnMediaAsync(agent, stopping), stopping);

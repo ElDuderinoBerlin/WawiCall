@@ -829,6 +829,7 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
         internal ISipMediaSession? Media;
         internal (CancellationTokenSource Cancellation, Task Playback)? Ringtone;
         internal Task? AutomaticRecordingStart;
+        internal Task? ManualRecordingStart;
         internal SIPResponseStatusCodesEnum? FailureStatus;
         internal volatile bool TransferAccepted;
         internal volatile bool ShutdownRequested;
