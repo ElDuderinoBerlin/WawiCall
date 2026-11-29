@@ -7,7 +7,7 @@
     <PropertyGroup>
         <Configuration Condition="'$(Configuration)' == ''">Debug</Configuration>
 
-        <!-- Standard ist FinOffice; Pro-Builds setzen LexwareProductLine explizit auf Pro. -->
+        <!-- Standard ist Pro. FinOffice-Aufrufe setzen LexwareProductLine explizit auf FinOffice. -->
         <LexwareProductLine Condition="'$(LexwareProductLine)' == ''">Pro</LexwareProductLine>
 
         <!-- Abgeleitete Flags fuer MSBuild-Conditions in Projektdateien und Targets. -->

@@ -92,10 +92,10 @@ und die jeweiligen Folgearbeiten fest.
     verschlüsselter Wert, der zum `LexwareApiClientKeyPro` aus `Solution.props` entschlüsselt (geprüft).
     Die Abschnitte `PrintDialog` und `PrintForms` bleiben entfernt, da sie im Code nicht verwendet werden (LxTranslate-Rest).
     Tests: `ApplicationSettingsFilesTests`, `TemplateSettingsTests` (9/9), `ClientKeyExitTests`, `VelopackStartupTests` (5/5).
-- ⬜ **R-03 · Mittel · Build** – [`Solution.props`](../Solution.props) Zeile 11: Standard-`LexwareProductLine`
-  wurde von `FinOffice` auf `Pro` umgestellt, der Kommentar in Zeile 10 nennt weiter „Standard ist FinOffice“.
-  → Entscheidung bewusst treffen (AGENTS.md: Builds standardmäßig Pro) und Kommentar anpassen; Batch- und
-  Velopack-Skripte, die sich auf den Default verlassen, prüfen.
+- ✅ **R-03 · Mittel · Pro ist die Standard-Produktlinie** – Der Kommentar in
+  [`Solution.props`](../Solution.props) entspricht dem Pro-Standard. Der gemeinsame Resolver für
+  Batch und Velopack liefert Pro. Die editionsspezifischen Wrapper übergeben ihre Produktlinie
+  explizit. App und Konsole bauten in Pro Debug mit 0 Warnungen und 0 Fehlern.
 - ⬜ **R-04 · Mittel · Designer-DPI** –
   [`LexwareSettingsPage.Designer.cs`](../WawiCallPro.Plugins.Lexware.Pro/LexwareSettingsPage.Designer.cs) wurde vom
   Designer neu serialisiert: `AutoScaleDimensions` 7F×15F → **9F×19F**, neue `Margin = 4`, `Size (0, 266)`,
