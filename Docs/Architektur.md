@@ -454,6 +454,15 @@ Ausgabe. WASAPI-Loopback bindet ein Segment an die tatsächliche Ausgabe. Ein We
 markiert ein laufendes Loopback-Segment als Eingabefehler. Ein neues Segment verwendet die neue
 Ausgabe, sobald sie verbunden ist.
 
+Unter **Einstellungen → Audio** weist die Aufnahmequelle auf den Umfang hin. Standard ist
+**RTP / Medienpfad** für den Empfang der Gegenstelle. **CSCore-Loopback** erfasst die
+gesamte Wiedergabe am gewählten Gesprächsausgabegerät. Dazu gehören auch Systemtöne,
+andere Programme und weitere Gespräche auf demselben Gerät. Ein ausschließlich für
+Telefonie genutztes Ausgabegerät begrenzt die Erfassung fremder Wiedergabe. Den tatsächlichen
+Aufnahmeumfang bei der Festlegung des Zwecks, der Rechtsgrundlage und der Informationen
+für Betroffene berücksichtigen. [§ 201 StGB](https://www.gesetze-im-internet.de/stgb/__201.html)
+[DSGVO, insbesondere Art. 5, 6 und 13](https://eur-lex.europa.eu/eli/reg/2016/679/oj?locale=de)
+
 Die Gesprächsleiste in Anruferfenster und Gesprächsdetails liest einen gemeinsamen Audiozustand pro
 Gespräch. Die Pegel stammen aus den PCM-Daten des Gesprächs. Der Ausgabepegel berücksichtigt die
 CSCore-Gesprächsverstärkung und beide Pegel fallen bei ausbleibendem Signal auf null. Änderungen

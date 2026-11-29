@@ -473,13 +473,12 @@ keine Payloads oder Gerätedetails im Log, klare Besitzregeln beim Dispose.
   fortgesetzte PCM-Beobachtung mit RTP-Metadaten, Verwerfen einer überholten
   Ausgabe und Wechsel auf die neue. Zwei hardwareabhängige WASAPI-Tests waren opt-in
   und wurden übersprungen.
-- ⬜ **AU-02 · Niedrig · Datenschutz bei der Loopback-Aufnahme** – Mit
-  `RecordingReceiveSource.PlaybackLoopback` zeichnet
-  [`CscorePlaybackCaptureFactory`](../WawiCallPro.Audio/CscorePlaybackCaptureFactory.cs) (Z. 56–60,
-  `StreamFlagsLoopback`) **alles** auf, was auf dem Ausgabegerät wiedergegeben wird. Dazu gehören andere
-  Programme, Systemtöne und weitere Gespräche, nicht nur die Gegenstelle. Standard ist RTP.
-  → In der Einstellung und in der Dokumentation (DSGVO/CRA) deutlich darauf hinweisen. Optional ein
-  eigenes Ausgabegerät für Gespräche empfehlen, wenn Loopback gewählt ist.
+- ✅ **AU-02 · Niedrig · Datenschutz bei der Loopback-Aufnahme** – Die vorhandene
+  Einstellungsseite weist bereits darauf hin, dass Loopback alle Töne des Gesprächsausgabegeräts
+  einschließlich anderer Programme erfasst. Die Dokumentation nennt zusätzlich Systemtöne und
+  weitere Gespräche, RTP als Standard sowie ein ausschließlich für Telefonie verwendetes Ausgabegerät.
+  Einstellungstext, Standardwert und WASAPI-Aufnahmeweg wurden im Quellcode abgeglichen.
+  [Aufnahmeumfang und Datenschutz](Architektur.md)
 - ⬜ **AU-03 · Niedrig · Namensreservierung** – `LiveRecordingMediaSession.ReserveWavePath`
   ([Z. 394–415](../WawiCallPro.Audio/LiveRecordingMediaSession.cs)) hält je Zielpfad ein benanntes
   `Global\`-Semaphore. Auf einem Terminalserver mit gemeinsamem Aufnahmeordner kann das Öffnen eines von
@@ -1049,6 +1048,6 @@ Commit erstellen und den Punkt nach Fix und Prüfung auf ✅ setzen.
 | 5 | ✅ AP-01, ✅ R-16 | Zentrale UI-Absicherung und lokale Behandlung erwartbarer Fehler geprüft |
 | 6 | ✅ AU-01, ✅ TS-02, ✅ TS-03 | Echtzeitpfad entkoppeln, Wettlauf beim Auflegen beheben und Aufnahmestart aus der SIP-Ereignisschleife lösen |
 | 7 | ✅ OF-04, ✅ OF-05, ✅ UT-05 | Importlimit, Offline-Zugriffe und Konvertierungsdiagnose korrigiert |
-| 8 | AP-02, AU-02, OF-01, LX-01, UT-01 | Rechts- und Datenschutzhinweise sowie Schutz von Zugangsdaten |
+| 8 | AP-02, ✅ AU-02, OF-01, LX-01, UT-01 | Rechts- und Datenschutzhinweise sowie Schutz von Zugangsdaten |
 | 9 | KL-01, TL-01, AP-03 | Auslieferungsumfang, Lizenzattribute und Test-Hooks |
 | 10 | übrige Mittel/Niedrig | Nach Projekt bündeln, je Punkt ein Commit |
