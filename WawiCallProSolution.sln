@@ -25,6 +25,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Docs", "Docs", "{74B66E10-C
 		Docs\Velopack-Build-Plan.md = Docs\Velopack-Build-Plan.md
 		Docs\CRA-Voranalyse.md = Docs\CRA-Voranalyse.md
 		Docs\CRA-Phasenplan.md = Docs\CRA-Phasenplan.md
+		Docs\CRA\sbom\Pro-Debug-App.cdx.json = Docs\CRA\sbom\Pro-Debug-App.cdx.json
+		Docs\CRA\sbom\Pro-Debug-Console.cdx.json = Docs\CRA\sbom\Pro-Debug-Console.cdx.json
 		Docs\Code-Review-Gesamtsolution-2026-11-29.md = Docs\Code-Review-Gesamtsolution-2026-11-29.md
 	EndProjectSection
 EndProject

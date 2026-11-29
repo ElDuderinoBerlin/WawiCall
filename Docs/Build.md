@@ -255,9 +255,10 @@ bereits abgenommene Paketierung. Ausführliche Quellen: [Architektur](Architektu
 
 Die Datenbankschema-/Repository-Verträge aus Phase 3, Punkt 1 stehen in `Docs/Datenbankschema.md` und
 `WawiCallPro.Database.Contracts`. Seit Punkt 2 bestehen Factory, Create-only-Provisioner, Status und
-Migrationssteuerung. Der aktuelle Treiberstand entspricht der geprüften LxTranslate-Referenz:
-Microsoft.Data.Sqlite 10.0.14, SQLitePCLRaw.bundle_e_sqlite3 3.0.5, Microsoft.Data.SqlClient 7.1.1,
-MySqlConnector 2.6.2, Npgsql 10.0.3; Pkcs ist auf 10.0.14 festgelegt.
+Migrationssteuerung. Der geprüfte Treiberstand umfasst Microsoft.Data.Sqlite 11.0.0,
+SQLitePCLRaw.bundle_e_sqlite3 3.0.5, Microsoft.Data.SqlClient 7.1.2, MySqlConnector 3.0.0 und
+Npgsql 11.0.0. System.Security.Cryptography.Pkcs ist auf 11.0.0 festgelegt. Ältere PostgreSQL-Profile
+mit den aus Npgsql entfernten Multiplexing-Optionen lassen sich weiterhin öffnen.
 `WawiCallPro.Database.Tests` prüft Speicherwerte/Schreibanträge sowie Dienste an isolierten SQLite-Dateien.
 Die vier Treibertypen werden geschlossen erzeugt; eigene isolierte Serverbestände sind seit Punkt 4 geprüft.
 Seit Punkt 3 ist FluentMigrator 8.0.1 mit Core-/SQLite-/SqlServer-/MySql-/Postgres-Runnern eingebunden.

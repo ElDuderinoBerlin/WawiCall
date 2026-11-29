@@ -56,6 +56,27 @@ public sealed class DatabaseServicesTests
     }
 
     [TestMethod]
+    [DataRow("Write Coalescing Buffer Threshold Bytes")]
+    [DataRow("WriteCoalescingBufferThresholdBytes")]
+    public void PostgresTargetsAcceptRemovedMultiplexingOptions(string coalescingKey)
+    {
+        var connectionString = $"Host=localhost;Database=app;Username=sample;Password='a;b';SSL Mode=Require;mUltipleXing=true;{coalescingKey}=4096";
+        var target = DatabaseTarget.Server(DatabaseType.PostgreSql, connectionString, 7, 9);
+        using var connection = _factory.CreateConnection(target);
+        var settings = new NpgsqlConnectionStringBuilder(connection.ConnectionString);
+        Assert.AreEqual("a;b", settings.Password);
+        Assert.AreEqual(SslMode.Require, settings.SslMode);
+        Assert.AreEqual(7, settings.Timeout);
+        Assert.AreEqual(9, settings.CommandTimeout);
+        Assert.DoesNotContain("multiplexing", connection.ConnectionString, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Coalescing", connection.ConnectionString, StringComparison.OrdinalIgnoreCase);
+
+        var invalid = Assert.ThrowsExactly<DatabaseOperationException>(() =>
+            DatabaseTarget.Server(DatabaseType.PostgreSql, connectionString + ";UnknownOption=123"));
+        Assert.AreEqual(DatabaseErrorCode.InvalidTarget, invalid.Code);
+    }
+
+    [TestMethod]
     public void InvalidAndSystemTargetsFailWithFixedMessagesBeforeAnyIo()
     {
         foreach (var type in new[] { DatabaseType.SqlServer, DatabaseType.MySql, DatabaseType.PostgreSql })

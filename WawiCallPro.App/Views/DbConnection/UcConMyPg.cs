@@ -25,7 +25,8 @@ public partial class UcConMyPg : XtraUserControl
         if (type == DatabaseType.PostgreSql)
         {
             cmbSslMode.Properties.Items.AddRange(Enum.GetNames<SslMode>());
-            var builder = new NpgsqlConnectionStringBuilder(_original);
+            var builder = PostgresConnectionSettings.CreateBuilder(_original);
+            _original = builder.ConnectionString;
             txtHost.Text = builder.Host ?? "localhost";
             txtPort.Text = builder.Port.ToString(); txtDbName.Text = builder.Database ?? "WawiCallPro";
             txtUser.Text = builder.Username ?? ""; txtPwd.Text = builder.Password ?? "";

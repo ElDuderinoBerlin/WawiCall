@@ -2,7 +2,6 @@ using System.Text.Json.Serialization;
 using Microsoft.Data.SqlClient;
 using Microsoft.Data.Sqlite;
 using MySqlConnector;
-using Npgsql;
 
 namespace WawiCallPro.Database;
 
@@ -82,11 +81,12 @@ public sealed class DatabaseTarget
                     normalized = mysql.ConnectionString;
                     break;
                 default:
-                    var postgres = new NpgsqlConnectionStringBuilder(connectionString)
-                    {
-                        Timeout = connectionTimeoutSeconds, CommandTimeout = commandTimeoutSeconds,
-                        ApplicationName = "WawiCallPro", SearchPath = "public", Enlist = false
-                    };
+                    var postgres = PostgresConnectionSettings.CreateBuilder(connectionString);
+                    postgres.Timeout = connectionTimeoutSeconds;
+                    postgres.CommandTimeout = commandTimeoutSeconds;
+                    postgres.ApplicationName = "WawiCallPro";
+                    postgres.SearchPath = "public";
+                    postgres.Enlist = false;
                     if (string.IsNullOrWhiteSpace(postgres.Host)) throw Invalid();
                     name = postgres.Database ?? "";
                     normalized = postgres.ConnectionString;

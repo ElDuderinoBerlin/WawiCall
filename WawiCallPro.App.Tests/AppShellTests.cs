@@ -2461,7 +2461,7 @@ public sealed partial class AppShellTests
                     {
                         DatabaseType.SqlServer => new Microsoft.Data.SqlClient.SqlConnectionStringBuilder { DataSource = "fixture.invalid,1433", InitialCatalog = "WawiCallPro", UserID = "fixture", Password = secret }.ConnectionString,
                         DatabaseType.MySql => new MySqlConnector.MySqlConnectionStringBuilder { Server = "fixture.invalid", Database = "WawiCallPro", UserID = "fixture", Password = secret }.ConnectionString,
-                        DatabaseType.PostgreSql => new Npgsql.NpgsqlConnectionStringBuilder { Host = "fixture.invalid", Database = "WawiCallPro", Username = "fixture", Password = secret }.ConnectionString,
+                        DatabaseType.PostgreSql => new Npgsql.NpgsqlConnectionStringBuilder { Host = "fixture.invalid", Database = "WawiCallPro", Username = "fixture", Password = secret }.ConnectionString + ";Multiplexing=true;Write Coalescing Buffer Threshold Bytes=4096",
                         _ => null
                     };
                     second.LoadDraft(new() { Type = type, SqlitePath = Path.Combine(workspace.Paths.RootDirectory, "communications.db"), ConnectionString = connection });
@@ -2470,6 +2470,8 @@ public sealed partial class AppShellTests
                     {
                         var rebuilt = new System.Data.Common.DbConnectionStringBuilder { ConnectionString = second.ReadDraft().ConnectionString! };
                         Assert.AreEqual(secret, rebuilt["Password"]);
+                        Assert.IsFalse(rebuilt.ContainsKey("Multiplexing"));
+                        Assert.IsFalse(rebuilt.ContainsKey("Write Coalescing Buffer Threshold Bytes"));
                     }
                     Assert.DoesNotContain("synthetic", Field<TextEdit>(second, "txtCsPreview").Text);
                     Capture(type + "-filled");

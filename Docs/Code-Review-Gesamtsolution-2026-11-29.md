@@ -108,13 +108,30 @@ und die jeweiligen Folgearbeiten fest.
     Der isolierte Lexware-Dialogtest prüfte Basic und Office 2019 Black mit kleiner und großer
     Schrift, 900 Pixel Dialogbreite und simulierter 150-%-Skalierung. Die gerenderten Ansichten
     zeigen bündige Eingabefelder und erreichbare Schaltflächen.
-- ⬜ **R-05 · Mittel · Abhängigkeiten** – Paketupdates im Arbeitsbaum: `Microsoft.Extensions.*`,
+- ✅ **R-05 · Mittel · Abhängigkeiten** – Paketupdates im Arbeitsbaum: `Microsoft.Extensions.*`,
   `Microsoft.Data.Sqlite`, `System.Security.Cryptography.Pkcs` 10.0.14 → 11.0.0, `Npgsql` 10.0.3 → 11.0.0,
   **`MySqlConnector` 2.6.2 → 3.0.0 (Major)**, `Microsoft.Data.SqlClient` 7.1.1 → 7.1.2, `Dapper` 2.1.89 → 2.1.100,
   `Google.Apis.Auth` 1.72 → 1.78, MSTest 4.5.2 → 4.5.3 (Office.Tests erhält neu ein explizites Update).
   → Als eigenen Commit führen; Release Notes von MySqlConnector 3 und Npgsql 11 auf Breaking Changes prüfen;
   `scripts/test-database-providers.ps1` gegen SQLite, PostgreSQL, SQL Server, **MySQL und MariaDB getrennt**
   ausführen; SBOM/Lizenzliste (CRA) aktualisieren.
+  - Die Updates sind seit `93ccede` im Repository. Ältere PostgreSQL-Verbindungsstrings bleiben im
+    Betrieb und im Einrichtungsassistenten verwendbar. Beim Lesen werden die in Npgsql 11 entfernten
+    Multiplexing- und Write-Coalescing-Schlüssel entfernt. Der Migration-Lock nutzt weiterhin eine
+    eigene Verbindung ohne Pooling. MySqlConnector 3 unterstützt .NET 11. Die Anwendung verwendet
+    keine Datenbankwechsel auf gepoolten Verbindungen und deaktiviert Auto-Enlistment.
+    [Npgsql 11](https://www.npgsql.org/doc/release-notes/11.0.html) ·
+    [MySqlConnector 3](https://mysqlconnector.net/overview/version-history/#300)
+  - Pro Debug baute App und Konsole ohne Warnungen und Fehler. Die Abnahme bestand mit 171
+    Datenbanktests einschließlich SQLite sowie separaten Durchläufen gegen PostgreSQL 17.11,
+    SQL Server 15.00.4382, MySQL 8.4.9 und MariaDB 11.1.2. Der isolierte Assistententest bestätigte
+    das Laden und erneute Erstellen eines alten PostgreSQL-Verbindungsstrings.
+  - NuGet-Laufzeitinventare im CycloneDX-Format für Pro Debug: [App](CRA/sbom/Pro-Debug-App.cdx.json) (167 Pakete)
+    und [Konsole](CRA/sbom/Pro-Debug-Console.cdx.json) (117 Pakete). Je Host wurden die eindeutigen
+    NuGet-Paket-IDs und Versionen aus seiner `.deps.json` und den `.deps.json` der ausgegebenen Plugins
+    als `packages.config` an CycloneDX für .NET 6.3.1 mit `-F Json -ns -dpr -ilt` übergeben und mit der
+    Ausgabe abgeglichen. Vier Lizenzangaben stammen aus den Projektquellen. Der CRA-Release-Nachweis
+    einschließlich separater nativer Beistellungen und Installer bleibt Teil von CRA-03.4.
 - ⬜ **R-06 · Niedrig · Cleanup** – Reine Stiländerungen (verkürzte Namespaces `Interfaces.…`/`Views.…`,
   `object` → `System.Threading.Lock` in `CallStateMachine`, Leerzeilen in Migrationen/Plugin, `using` in
   `SettingsPage.cs`) sowie die geänderte Hotkey-Validierungsmeldung in `ApplicationOptionsValidator.cs:27`.

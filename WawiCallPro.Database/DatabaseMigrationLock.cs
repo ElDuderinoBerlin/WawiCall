@@ -160,8 +160,6 @@ public sealed class DatabaseMigrationLock : IDatabaseMigrationLock
     private static NpgsqlConnection CreatePostgresSession(DatabaseTarget target)
     {
         var settings = new NpgsqlConnectionStringBuilder(target.ConnectionString) { Pooling = false };
-        // Only older Npgsql versions expose multiplexing. A migration lease always owns one server session.
-        if (settings.ContainsKey("Multiplexing")) settings["Multiplexing"] = false;
         return new NpgsqlConnection(settings.ConnectionString);
     }
 
