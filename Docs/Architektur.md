@@ -863,9 +863,12 @@ Adressgrenzen gelten in beiden Modi. Bereits vorhandene Cachedateien bleiben bei
 
 Ein Neuaufbau erstellt eine eigene Datei im selben Verzeichnis, lädt nur freigegebene Konten/Ordner,
 bestätigt Daten und BLOBs und ersetzt erst danach atomar den bisherigen Cache. Fehler und Abbruch
-erhalten den alten Cache. Prozesslokale und dateibasierte Sperren verhindern konkurrierende Zugriffe;
-SQLite-Pooling ist ausgeschaltet, Dateilinks werden zurückgewiesen. Der Aufbau verändert keine Mails
-und verwendet weder automatische OAuth-Browseranmeldungen noch echte Postfächer in den Prüfungen.
+erhalten den alten Cache. Import und Neuaufbau schließen sich über prozesslokale und dateibasierte
+Sperren gegenseitig aus. Lokale Ansichten können während Anbieteranfragen weiter lesen. Beim Import
+sind bereits bestätigte Seiten sichtbar. Während des Neuaufbaus bleibt die bisherige Cachedatei bis
+zum Austausch aktiv. Lokale Lesevorgänge, Seitentransaktionen und der Dateiaustausch werden weiterhin
+koordiniert. SQLite-Pooling ist ausgeschaltet, Dateilinks werden zurückgewiesen. Der Aufbau verändert
+keine Mails und verwendet weder automatische OAuth-Browseranmeldungen noch echte Postfächer in den Prüfungen.
 
 ### Postfach einrichten
 

@@ -81,6 +81,65 @@ public sealed partial class MailCacheTests
         CollectionAssert.AreEqual(new byte[] { 1, 2, 3, 4 }, await fixture.Cache.GetAttachmentAsync(fixture.Message.Content.Key, "file", default));
     }
     [TestMethod]
+    [DataRow("changes")]
+    [DataRow("attachments")]
+    [DataRow("rebuild")]
+    [DataRow("download")]
+    public async Task OfflineReadsStayAvailableWhileTheProviderWaits(string phase)
+    {
+        await using var fixture = await Fixture.Create();
+        await fixture.Cache.SynchronizeAsync(fixture.Account.Id);
+        var existing = fixture.Message.Content.Key;
+        var added = existing with { Id = "new-message" };
+        fixture.Provider.Message = fixture.Message with { Content = fixture.Message.Content with { Key = added } };
+        if (phase == "download")
+        {
+            fixture.Provider.AttachmentUnavailable = true;
+            await Assert.ThrowsExactlyAsync<MailException>(() => fixture.Cache.SynchronizeAsync(fixture.Account.Id));
+            fixture.Provider.AttachmentUnavailable = false;
+        }
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        async Task PauseProvider(CancellationToken token)
+        {
+            entered.TrySetResult();
+            await resume.Task.WaitAsync(token);
+        }
+        if (phase is "attachments" or "download") fixture.Provider.BeforeAttachment = PauseProvider;
+        else fixture.Provider.BeforeChange = PauseProvider;
+
+        var otherInstance = new MailCacheService(fixture.Settings, new(new(fixture.Root)), fixture.AccountService,
+            fixture.Factory, new(new WindowsUserSecretProtector()), new ProtectedMailBlob(), new(fixture.AccountService, fixture.Factory));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        Task writing = phase switch
+        {
+            "rebuild" => fixture.Cache.RebuildAsync(cancellationToken: timeout.Token),
+            "download" => fixture.Cache.GetAttachmentAsync(added, "file", timeout.Token),
+            _ => fixture.Cache.SynchronizeAsync(fixture.Account.Id, cancellationToken: timeout.Token)
+        };
+        try
+        {
+            await entered.Task.WaitAsync(timeout.Token);
+            Assert.HasCount(2, (await fixture.Cache.GetFoldersAsync(timeout.Token)).Folders);
+            var list = await fixture.Cache.GetMessagesAsync(fixture.Folder, "private body", timeout.Token);
+            Assert.IsTrue(list.Any(item => item.Key == existing));
+            Assert.AreEqual(phase is "attachments" or "download", list.Any(item => item.Key == added));
+            Assert.AreEqual("private body", (await otherInstance.GetMessageAsync(existing, timeout.Token))!.Text);
+            CollectionAssert.AreEqual(new byte[] { 1, 2, 3, 4 }, await otherInstance.GetAttachmentAsync(existing, "file", timeout.Token));
+            Assert.IsFalse(writing.IsCompleted);
+        }
+        finally
+        {
+            resume.TrySetResult();
+            await writing;
+        }
+        fixture.Provider.Offline = true;
+        Assert.IsNotNull(await otherInstance.GetMessageAsync(added, timeout.Token));
+        CollectionAssert.AreEqual(new byte[] { 1, 2, 3, 4 }, await otherInstance.GetAttachmentAsync(added, "file", timeout.Token));
+        if (phase == "rebuild") Assert.IsNull(await otherInstance.GetMessageAsync(existing, timeout.Token));
+    }
+
+    [TestMethod]
     public async Task RetentionRemovesBodiesIndexesAndBlobsAndExpansionRestartsDelta()
     {
         await using var fixture = await Fixture.Create();

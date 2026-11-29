@@ -830,16 +830,18 @@ URLs sind gegen Host, UserInfo, Fragment und Länge abgesichert (`MailHttp`), Ab
     [Importtest](../WawiCallPro.Office.Tests/MailImportServiceTests.cs)
     [Neuaufbautest](../WawiCallPro.Office.Tests/MailCacheTests.cs)
 
-- ⬜ **OF-05 · Mittel · Laufende Synchronisierung blockiert Offline-Ansichten** –
-  [`MailCacheService`](../WawiCallPro.Office/MailCacheService.cs#L24-L62) benutzt für das
-  Lesen der lokalen Nachrichten und für den Import
-  [denselben `_gate`](../WawiCallPro.Office/MailCacheService.cs#L165-L186).
-  Der Import hält ihn auch über Anbieterabfragen und Bereinigung hinweg. Während ein
-  langsamer Abruf läuft, warten lokale Lesezugriffe auch für andere Konten.
-  → Netzwerkabrufe vom kurzen Zugriff auf den aktiven Store trennen. Den Lebenszyklus
-  beim Cache-Neuaufbau weiterhin schützen und einen konsistenten Lesestand erhalten.
-  Abnahme mit einem Anbieter-Testdouble, dessen Abruf wartet, während bereits importierte
-  lokale Nachrichten abrufbar bleiben.
+- ✅ **OF-05 · Mittel · Offline-Ansichten bleiben während Anbieterabfragen verfügbar** –
+  Import und Neuaufbau behalten eine gemeinsame Schreibsperre. Die Sperre für den Zugriff
+  auf die Cachedatei umfasst nur lokale Arbeit, etwa das Bestätigen einer Seite oder den
+  atomaren Austausch der Datei. Bis zum Austausch lesen Ansichten beim Neuaufbau weiterhin
+  aus der bisherigen Datei. Bereits gespeicherte Anhänge bleiben auch während eines
+  Anbieterdownloads abrufbar. [MailCacheService](../WawiCallPro.Office/MailCacheService.cs)
+  - Vier Regressionstests halten den Anbieter beim Seitenabruf, beim Abruf von Anhängen,
+    beim Neuaufbau und beim manuellen Nachladen eines fehlenden Anhangs an. Ordnerliste,
+    Suche, Nachricht und gespeicherte Anhänge sind in dieser Zeit abrufbar. Eine zweite
+    Cacheinstanz prüft den Zugriff über die dateibasierte Sperre. Der Pro-Debug-Build für
+    Any CPU meldete 0 Warnungen und 0 Fehler. Alle 92 Office-Tests bestanden.
+    [Regressionstests](../WawiCallPro.Office.Tests/MailCacheTests.cs)
 
 ## B9 – WawiCallPro.Plugins.Lexware.Pro / .FinOffice ✅ gelesen (27 Dateien, Stand 27.11.2026)
 
@@ -1044,7 +1046,7 @@ Commit erstellen und den Punkt nach Fix und Prüfung auf ✅ setzen.
 | 4 | ✅ DB-01, ✅ DB-02 | Geteilte Sperren und Transaktionswiederholung in Pro Debug geprüft |
 | 5 | ✅ AP-01, ✅ R-16 | Zentrale UI-Absicherung und lokale Behandlung erwartbarer Fehler geprüft |
 | 6 | ✅ AU-01, ✅ TS-02, ✅ TS-03 | Echtzeitpfad entkoppeln, Wettlauf beim Auflegen beheben und Aufnahmestart aus der SIP-Ereignisschleife lösen |
-| 7 | ✅ OF-04, OF-05, UT-05 | Importlimit korrigiert, Offline-Zugriffe und Konvertierungsdiagnose offen |
+| 7 | ✅ OF-04, ✅ OF-05, UT-05 | Importlimit und Offline-Zugriffe korrigiert, Konvertierungsdiagnose offen |
 | 8 | AP-02, AU-02, OF-01, LX-01, UT-01 | Rechts- und Datenschutzhinweise sowie Schutz von Zugangsdaten |
 | 9 | KL-01, TL-01, AP-03 | Auslieferungsumfang, Lizenzattribute und Test-Hooks |
 | 10 | übrige Mittel/Niedrig | Nach Projekt bündeln, je Punkt ein Commit |
