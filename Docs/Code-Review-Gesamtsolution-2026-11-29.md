@@ -353,11 +353,13 @@ gegen HEAD und gegen jeden einzelnen Arbeitsbaum-Commit, vor allem die Paketupda
 
 ## Phase 5 – WinForms/DevExpress-Regelkonformität
 
-- ⬜ **R-17 · Info · Dialoge, Layout, Meldungen** – Keine Standard-`OpenFileDialog`/`SaveFileDialog`/
-  `FolderBrowserDialog`, keine neuen `LayoutControl`/`TablePanel`, Meldungen über `XtraMessageBox` mit Owner.
-  Alle Forms/UserControls besitzen `.cs`/`.Designer.cs`/`.resx`; `InitializeComponent()` enthält keine
-  Lambdas, Schleifen, Bedingungen, Nulloperatoren, `nameof` oder interpolierten Strings (Scan aller `*.Designer.cs`).
-  → Konform.
+- ✅ **R-17 · Info · Dialoge, Layout, Meldungen** – Die eigenen Oberflächen verwenden DevExpress-Dateidialoge
+  und `TableLayoutPanel`. Meldungen aus offenen Fenstern verwenden `XtraMessageBox` mit Owner.
+  Meldungen beim Start und nach dem Beenden können erscheinen, wenn kein Hauptfenster zur Verfügung steht.
+  Der Aufnahmeexport verwendet jetzt den zentralen Wartecursor von der Exportvorbereitung bis zum Abschluss.
+  Die Prüfung der Designer-Dateien bestätigte die Aufteilung in `.cs`/`.Designer.cs`/`.resx` und die
+  Serialisierungsregeln. Die Designermatrix enthält jetzt auch Audio-Mixer und Audio-Selbsttest.
+  Regulärer Pro-Debug-Build ohne Warnungen und Fehler, Designer-Vertragstest bestanden.
 - ⬜ **R-18 · Info · Grid-Layoutpersistenz** – `AppUiState.Restore/Save` setzt
   `OptionsLayout.StoreDataSettings = false`. Laut DevExpress-Doku (`OptionsLayoutGrid.StoreDataSettings`) umfasst
   diese Gruppe Gruppierung, Sortierung, Filter und Summen; damit werden Such-/Filterwerte nicht als Spaltenlayout

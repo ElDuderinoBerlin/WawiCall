@@ -13,6 +13,7 @@ public partial class HistoryPage
 
     private async void ExportRecording_Click(object? sender, EventArgs e) => await RunRecordingActionAsync(async (files, callId, token) =>
     {
+        using var waiting = new UiWaitCursor(this);
         var choices = await files.GetExportChoicesAsync(callId, token);
         if (choices.Count == 0) throw new HistoryRecordingFileException("Für dieses Gespräch ist keine bestätigte Aufnahme verfügbar.");
         using var dialog = new XtraSaveFileDialog
