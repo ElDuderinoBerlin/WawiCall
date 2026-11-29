@@ -66,6 +66,11 @@ foreach(var item in configurations)
         continue;
     }
 #endif
+    if (target.Type == DatabaseType.PostgreSql)
+    {
+        await ConcurrencyRetryTests.VerifyPostgresCommitAsync(target);
+        Console.WriteLine(item.Engine + ": confirmed commit rollback retry and unclassified commit failure passed.");
+    }
     await RepositoryAcceptance.CompaniesAndCacheAsync(target);
     await MailImportAcceptance.RunAsync(target);
     Console.WriteLine(item.Engine + ": encrypted mail page/cursor transactions, snapshot completion, moves, scope filters and rollback passed.");

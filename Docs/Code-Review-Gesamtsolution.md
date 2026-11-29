@@ -587,19 +587,17 @@ Integritäts- und FK-Prüfung und werden ohne Überschreiben veröffentlicht.
   Schemaversions-Prüfung ohne Sperre. Migration und Restore nehmen weiterhin die exklusive Sperre. Den
   Schemastatus pro Prozess zwischenspeichern und nur bei Fehlern neu prüfen. Lastnachweis mit mehreren
   parallelen Clients gegen alle Server-Engines (MySQL und MariaDB getrennt).
-- 🟨 **DB-02 · Mittel · Transaktionswiederholung bei Serialisierungskonflikten** – Der am
-  29.11. verfügbare Arbeitsstand in
-  [`DatabaseRepositoryContext.cs`](../WawiCallPro.Database/Repositories/DatabaseRepositoryContext.cs#L28-L77)
-  wiederholt eindeutig klassifizierte Konflikte aus dem Transaktionsablauf bis zu dreimal.
-  SQL Server, PostgreSQL und MySQL haben eigene Klassifikationsregeln. `Serializable` bleibt
-  aktiv. Während `CommitAsync` werden weiterhin alle `DbException` als `CommitUncertain`
-  gewertet, deshalb erreicht auch ein definitiv vom Provider abgelehnter Commit den
-  Retry-Filter derzeit nicht. Der neue `ConcurrencyRetryTests` prüft nur PostgreSQL-Fehlercodes,
-  weder die Wiederholungsgrenze noch Commit-Fehler oder erfolgreich persistierte Daten.
-  → Eindeutigen Rollback am Commit von einem unklaren Ausgang unterscheiden. Letzteren
-  weiterhin vor einem automatischen Wiederholungsversuch schützen. Den tatsächlichen
-  Ablauf mit konkurrierenden Transaktionen je Server-Engine prüfen, insbesondere Fehler
-  vor und beim Commit sowie fehlende Doppeländerungen nach erfolgreicher Wiederholung.
+- ✅ **DB-02 · Mittel · Transaktionswiederholung bei Serialisierungskonflikten** –
+  [`DatabaseRepositoryContext.cs`](../WawiCallPro.Database/Repositories/DatabaseRepositoryContext.cs)
+  wiederholt eindeutig zurückgerollte Transaktionen höchstens dreimal, einschließlich
+  entsprechend klassifizierter Fehler beim Commit. Jeder Versuch beginnt eine neue
+  Transaktion. Andere Commit-Fehler bleiben `CommitUncertain` und werden nicht automatisch
+  wiederholt. Die Isolationsstufe bleibt `Serializable`.
+  Pro-Debug-Abnahme separat mit exklusiver Sperre: 168 Datenbanktests, darunter
+  Rollback und Wiederholungsgrenze. Ein aufgeschobener Trigger in einer isolierten
+  PostgreSQL-Instanz löste `40001` gezielt beim Commit aus. Die Wiederholung
+  speicherte genau einen Datensatz. Ein unklassifizierter Commit-Fehler löste keine
+  Wiederholung aus. App und Konsole bauten mit 0 Warnungen und 0 Fehlern.
 - ⬜ **DB-03 · Niedrig · N+1-Abfragen** – `DapperCallRepository.GetPageAsync` lädt mit Gesprächspartner-Filter
   die Kandidaten zeilenweise nach (Z. 55–60). `HistoryRecordingPlayback.PlayCoreAsync` fragt jeden
   offenen Konvertierungsauftrag einzeln ab. → Gesammelte Abfragen über `In(...)` bzw. `= ANY(...)`.

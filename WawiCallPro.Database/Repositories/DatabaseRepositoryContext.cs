@@ -3,7 +3,10 @@ using System.Data;
 using System.Data.Common;
 using System.Text.Json;
 using Dapper;
+using Microsoft.Data.SqlClient;
 using Microsoft.Data.Sqlite;
+using MySqlConnector;
+using Npgsql;
 using WawiCallPro.Database.Contracts;
 using WawiCallPro.Interfaces.Common;
 
@@ -23,24 +26,21 @@ public sealed class DatabaseRepositoryContext(IDatabaseTargetSource targets, Dat
         return target.Type == DatabaseType.Sqlite ? Task.Run(() => RunCoreAsync(target, write, action, token), token) : RunCoreAsync(target, write, action, token);
     }
 
+    // Serializable conflicts roll the whole transaction back; a bounded retry re-reads the current versions.
+    private const int MaximumAttempts = 4;
+
     private async Task<T> RunCoreAsync<T>(DatabaseTarget target, bool write, Func<RepositorySession, Task<T>> action, CancellationToken token)
     {
         try
         {
-            await using var lease = await gate.AcquireAsync(target, TimeSpan.FromSeconds(30), token).ConfigureAwait(false);
-            var status = await new DatabaseStatusService(factory, engines.GetEngine(target.Type).Catalog).GetStatusAsync(target, token).ConfigureAwait(false);
-            if (status.State != DatabaseSchemaState.Current) throw new DatabaseOperationException(status.Error ?? DatabaseErrorCode.InvalidSchema);
-            await using var connection = factory.CreateConnection(target, readOnly: !write);
-            await connection.OpenAsync(token).ConfigureAwait(false);
-            await using var transaction = connection is SqliteConnection sqlite ? sqlite.BeginTransaction(deferred: !write) :
-                await connection.BeginTransactionAsync(IsolationLevel.Serializable, token).ConfigureAwait(false);
-            var session = new RepositorySession(connection, transaction, target, token);
-            var result = await action(session).ConfigureAwait(false);
-            token.ThrowIfCancellationRequested();
-            await lease.EnsureHeldAsync(token).ConfigureAwait(false);
-            try { await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false); }
-            catch (DbException) { throw new DatabaseOperationException(DatabaseErrorCode.CommitUncertain); }
-            return result;
+            for (var attempt = 1; ; attempt++)
+            {
+                try { return await RunAttemptAsync(target, write, action, token).ConfigureAwait(false); }
+                catch (DbException exception) when (attempt < MaximumAttempts && IsConcurrencyConflict(exception))
+                {
+                    await Task.Delay(TimeSpan.FromMilliseconds(Random.Shared.Next(10, 40) * attempt), token).ConfigureAwait(false);
+                }
+            }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
         catch (RepositoryConflictException) { throw; }
@@ -48,6 +48,34 @@ public sealed class DatabaseRepositoryContext(IDatabaseTargetSource targets, Dat
         catch (DbException exception) { throw new DatabaseOperationException(DatabaseOperationException.Classify(exception)); }
         catch (Exception exception) when (exception is JsonException or InvalidCastException or FormatException or ArgumentException or OverflowException)
         { throw new DatabaseOperationException(DatabaseErrorCode.InvalidSchema); }
+    }
+
+    /// <summary>Provider errors that guarantee the transaction was rolled back.</summary>
+    internal static bool IsConcurrencyConflict(DbException exception) => exception switch
+    {
+        SqlException { Number: 1205 } => true,
+        PostgresException { SqlState: "40001" or "40P01" } => true,
+        MySqlException { Number: 1213 } => true,
+        _ => false
+    };
+
+    private async Task<T> RunAttemptAsync<T>(DatabaseTarget target, bool write, Func<RepositorySession, Task<T>> action, CancellationToken token)
+    {
+        await using var lease = await gate.AcquireAsync(target, TimeSpan.FromSeconds(30), token).ConfigureAwait(false);
+        var status = await new DatabaseStatusService(factory, engines.GetEngine(target.Type).Catalog).GetStatusAsync(target, token).ConfigureAwait(false);
+        if (status.State != DatabaseSchemaState.Current) throw new DatabaseOperationException(status.Error ?? DatabaseErrorCode.InvalidSchema);
+        await using var connection = factory.CreateConnection(target, readOnly: !write);
+        await connection.OpenAsync(token).ConfigureAwait(false);
+        await using var transaction = connection is SqliteConnection sqlite ? sqlite.BeginTransaction(deferred: !write) :
+            await connection.BeginTransactionAsync(IsolationLevel.Serializable, token).ConfigureAwait(false);
+        var session = new RepositorySession(connection, transaction, target, token);
+        var result = await action(session).ConfigureAwait(false);
+        token.ThrowIfCancellationRequested();
+        await lease.EnsureHeldAsync(token).ConfigureAwait(false);
+        try { await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false); }
+        catch (DbException exception) when (!IsConcurrencyConflict(exception))
+        { throw new DatabaseOperationException(DatabaseErrorCode.CommitUncertain); }
+        return result;
     }
 
     private sealed class FixedTarget(DatabaseTarget target) : IDatabaseTargetSource { public DatabaseTarget GetTarget() => target; }
