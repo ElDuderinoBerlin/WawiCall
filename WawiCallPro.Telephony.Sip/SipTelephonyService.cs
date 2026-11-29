@@ -319,8 +319,6 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
         CancelRecordingStartup(callId);
         return CommandAsync(callId, async agent =>
         {
-            var current = agent.State!.Current;
-            var reason = current.AnsweredAtUtc.HasValue ? CallEndReason.Completed : current.Direction == CallDirection.Outgoing ? CallEndReason.Cancelled : CallEndReason.Rejected;
             agent.LocalHangupRequested = true;
             try
             {
@@ -328,9 +326,15 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
                 else if (agent.Incoming is not null) agent.Incoming.Reject(SIPResponseStatusCodesEnum.Decline, null);
                 else agent.UserAgent.Cancel();
             }
-            finally { await EnqueueAsync(() => ChangeAsync(agent, CallState.Ended, reason)).ConfigureAwait(false); }
+            // The reason is derived inside the event loop: a Connected observation queued before this
+            // request (the peer answered while hanging up) must end the call as Completed, not Cancelled.
+            finally { await EnqueueAsync(() => ChangeAsync(agent, CallState.Ended, LocalHangupReason(agent.State!.Current))).ConfigureAwait(false); }
         }, cancellationToken);
     }
+
+    private static CallEndReason LocalHangupReason(CallSnapshot current) =>
+        current.AnsweredAtUtc.HasValue ? CallEndReason.Completed
+        : current.Direction == CallDirection.Outgoing ? CallEndReason.Cancelled : CallEndReason.Rejected;
 
     public Task HoldAsync(Guid callId, CancellationToken cancellationToken = default) => SetHoldAsync(callId, true, cancellationToken);
     public Task ResumeAsync(Guid callId, CancellationToken cancellationToken = default) => SetHoldAsync(callId, false, cancellationToken);

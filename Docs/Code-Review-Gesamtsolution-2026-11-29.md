@@ -475,7 +475,7 @@ in die Datenbank. P-Asserted-Identity wird nur vom registrierten Proxy übernomm
     Nutzerangabe vom 28.11.2026: Die FRITZ!Box ist korrekt konfiguriert, eingehende Anrufe kommen vom
     registrierten Endpunkt. Die Standardeinstellung (Option aus) genügt, die Expertenoption bleibt nur für
     abweichend signalisierende Anlagen nötig.
-- ⬜ **TS-02 · Mittel · Gespräch bleibt nach eigenem Auflegen „verbunden“ (plausibel)** – `HangUpAsync`
+- ✅ **TS-02 · Mittel · Gespräch bleibt nach eigenem Auflegen „verbunden“** – `HangUpAsync`
   (Z. 299–316) berechnet den Endegrund aus dem Stand **vor** der Einreihung. Nimmt die Gegenstelle einen
   ausgehenden Anruf gleichzeitig mit dem Auflegen an, verarbeitet die Ereignisschleife zuerst `Connected`.
   Danach weist die Zustandsmaschine `Ended/Cancelled` als `InvalidEndReason` ab, und `ChangeAsync` kehrt
@@ -483,6 +483,12 @@ in die Datenbank. P-Asserted-Identity wird nur vom registrierten Proxy übernomm
   (Z. 427). Der Anruf bleibt `Connected`, Medien bleiben offen, und neue Anrufe melden `Busy`, bis der
   Benutzer erneut auflegt. → Den Endegrund erst in `ChangeAsync` aus dem aktuellen Zustand ableiten oder
   bei `InvalidEndReason` für einen Endzustand auf einen gültigen Grund zurückfallen. Wettlauftest ergänzen.
+  - ✅ Erledigt 29.11.2026: `HangUpAsync` leitet den Endegrund jetzt erst innerhalb der Ereignisschleife aus dem
+    dann aktuellen Zustand ab (`LocalHangupReason`). Ein zuvor eingereihtes `Connected` führt damit zu
+    `Completed` statt zu einem abgewiesenen `Cancelled`. Der Test `HangUpRacingWithTheRemoteAnswerEndsTheCallAsCompleted`
+    hält die Ereignisschleife während `Ringing` an, lässt die Gegenstelle annehmen, reiht das Auflegen dahinter ein
+    und prüft `Ended/Completed` sowie geschlossene Medien. Ohne den Fix bleibt der Anruf `Connected` (Test rot, geprüft).
+    Pro Debug: `WawiCallPro.Telephony.Tests` 96/96, App und Konsole 0 Warnungen, 0 Fehler.
 - ⬜ **TS-03 · Mittel · Manueller Aufnahmestart belegt die Ereignisschleife** –
   `StartLiveRecordingAsync` ([`SipTelephonyService.LiveRecording.cs:14–23`](../WawiCallPro.Telephony.Sip/SipTelephonyService.LiveRecording.cs))
   führt `StartRecordingOnMediaAsync` **in** der SIP-Ereignisschleife aus und hält dabei `_commands`. Dazu
@@ -954,7 +960,7 @@ Commit erstellen und den Punkt nach Fix und Prüfung auf ✅ setzen.
 | 3 | ✅ CI-02, ✅ CI-03 | Adapter-Pin und Bootstrap mit wechselnden Pins geprüft |
 | 4 | ✅ DB-01, ✅ DB-02 | Geteilte Sperren und Transaktionswiederholung in Pro Debug geprüft |
 | 5 | ✅ AP-01, ✅ R-16 | Zentrale UI-Absicherung und lokale Behandlung erwartbarer Fehler geprüft |
-| 6 | ✅ AU-01, TS-02, TS-03 | Echtzeitpfad entkoppeln, Wettlauf beim Auflegen beheben und Aufnahmestart aus der SIP-Ereignisschleife lösen |
+| 6 | ✅ AU-01, ✅ TS-02, TS-03 | Echtzeitpfad entkoppeln, Wettlauf beim Auflegen beheben und Aufnahmestart aus der SIP-Ereignisschleife lösen |
 | 7 | OF-04, OF-05, UT-05 | Importlimit, Offline-Zugriffe und Konvertierungsdiagnose verbessern |
 | 8 | AP-02, AU-02, OF-01, LX-01, UT-01 | Rechts- und Datenschutzhinweise sowie Schutz von Zugangsdaten |
 | 9 | KL-01, TL-01, AP-03 | Auslieferungsumfang, Lizenzattribute und Test-Hooks |
