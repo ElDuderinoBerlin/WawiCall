@@ -360,11 +360,12 @@ gegen HEAD und gegen jeden einzelnen Arbeitsbaum-Commit, vor allem die Paketupda
   Die Prüfung der Designer-Dateien bestätigte die Aufteilung in `.cs`/`.Designer.cs`/`.resx` und die
   Serialisierungsregeln. Die Designermatrix enthält jetzt auch Audio-Mixer und Audio-Selbsttest.
   Regulärer Pro-Debug-Build ohne Warnungen und Fehler, Designer-Vertragstest bestanden.
-- ⬜ **R-18 · Info · Grid-Layoutpersistenz** – `AppUiState.Restore/Save` setzt
-  `OptionsLayout.StoreDataSettings = false`. Laut DevExpress-Doku (`OptionsLayoutGrid.StoreDataSettings`) umfasst
-  diese Gruppe Gruppierung, Sortierung, Filter und Summen; damit werden Such-/Filterwerte nicht als Spaltenlayout
-  gespeichert (AGENTS.md-konform). Pfad versioniert: `Software\WawiCallPro\<Produktlinie>\App\v1\Grids\…`.
-  → Konform.
+- ✅ **R-18 · Info · Grid-Layoutpersistenz** – `AppUiState` deaktiviert das Speichern und Wiederherstellen
+  der Dateneinstellungen über `StoreDataSettings = false`. Der Test in einem isolierten HKCU-Zweig bestätigte
+  die Wiederherstellung von Spaltenbreite, Reihenfolge und einer über die Spaltenauswahl eingeblendeten Spalte.
+  Spaltenfilter und Suchtext waren nach dem Laden leer. Die Kachelansicht stellte ihre Spaltenzuordnung wieder her.
+  Beides geprüft in Pro Debug unter `Software\WawiCallPro\<Produktlinie>\App\v1\Grids\…`.
+  [DevExpress-Dokumentation zu StoreDataSettings](https://docs.devexpress.com/CoreLibraries/DevExpress.Utils.OptionsLayoutGrid.StoreDataSettings)
 - ⬜ **R-19 · Niedrig · Layoutschlüssel** – Uneinheitliche Grid-Schlüssel: `"PluginCapabilities"`
   (`PluginPage.cs:235`) und `"CacheSources"` (`SettingsPage.cs:294`) ohne Versionssuffix; sonst gemischt
   `-v1`, `-v2`, `_v1`, `_v2`. Ohne Suffix lässt sich ein inkompatibles Layout nach Spaltenänderungen nicht
