@@ -128,8 +128,9 @@ wird dadurch nicht ersetzt. Unveränderte Ansichten müssen nicht nach jedem rei
 Dazu gehören Core, Interfaces, Telephony, Utilities, Database, Office, Automation, Console,
 StripDxLicenseInformation und der Lexware-Adapter der Produktlinie. `WawiCallPro.App.Tests` erzeugt Formulare
 und bleibt ein separat abgesprochener GUI-Lauf. Logs liegen unter `.artifacts/tests`, und schon ein einziges
-rotes Projekt lässt das Skript fehlschlagen. Der CI-Workflow `.github/workflows/debug.yml` ruft es nach
-`build-debug.ps1` mit `-NoBuild` auf, auch für Pull Requests.
+rotes Projekt lässt das Skript fehlschlagen. Der interne CI-Job ruft es nach `build-debug.ps1`
+mit `-NoBuild` auf. Pull Requests erhalten auf einem GitHub-gehosteten Runner eine Prüfung des
+Merge-Diffs mit `git diff --check`. Den Pro-Build und die Tests für einen Pull Request lokal ausführen.
 
 ```powershell
 .\scripts\test-headless.ps1 -ProductLine Pro
@@ -554,9 +555,15 @@ Vorhandene Arbeitskopien werden nie automatisch gepullt, zurückgesetzt oder auf
 Lokale Änderungen werden gemeldet und erhalten. `-RequireClean` lehnt solche Änderungen für einen reproduzierbaren
 CI-Stand ab; fehlende oder abweichende Revisionen sind ebenfalls Fehler.
 
-Der vorbereitete Workflow `.github/workflows/debug.yml` baut Pro und Financial Office auf einem eigenen
-Windows-x64-Runner mit dem zusätzlichen Label `quantarix`. Die Matrix läuft nacheinander, damit gemeinsam
-verwendete Schwester-Repositories nicht gleichzeitig in dieselben Ausgabeverzeichnisse schreiben.
+Der interne Build in `.github/workflows/debug.yml` ist auf Pushes und manuelle Läufe für `main`
+in einem privaten Repository begrenzt. In einem öffentlichen Repository läuft nur die gehostete
+PR-Prüfung. Ein gegebenenfalls noch dort registrierter selbst gehosteter Runner muss in GitHub
+entfernt oder vom Repository getrennt werden. Die Job-Bedingung schützt den eingecheckten Workflow.
+Die Zugriffsgrenze für andere Workflows liegt in GitHub.
+
+Im privaten Build-Repository den Windows-x64-Runner mit Label `quantarix` über eine Runner-Gruppe
+auf den freigegebenen Workflow auf `main` begrenzen. Die Pro-/FinOffice-Matrix läuft nacheinander,
+damit gemeinsam verwendete Schwester-Repositories nicht gleichzeitig in dieselben Ausgabeverzeichnisse schreiben.
 Der Runner benötigt PowerShell 7, das .NET-SDK, passende Git-Leserechte für die Schwester-Repositories und
 vorab konfigurierte DevExpress-Paketberechtigungen. Der Checkout verwendet die dokumentierte
 [GitHub-Checkout-Action](https://github.com/actions/checkout), ohne Git-Zugangsdaten im Checkout zu persistieren.

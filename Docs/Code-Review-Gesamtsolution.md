@@ -868,17 +868,21 @@ Prozess für Migrations- und Sperrprüfungen. `OutlookImport.Tests` liegt unter 
 außerhalb der Hauptsolution. Dieser Testcontainer ist in der Pro-/FinOffice-Testmatrix
 aus B14 nicht enthalten.
 
-- ⬜ **CI-01 · Hoch · Pull Requests laufen auf einem selbst gehosteten Runner** –
-  [`debug.yml`](../.github/workflows/debug.yml#L3-L35) führt Build und Tests für
-  `pull_request` auf dem selbst gehosteten Windows-Runner `quantarix` aus.
-  `contents: read` und `persist-credentials: false` schränken den Checkout-Token ein.
-  Die weitere Isolation hängt von der Bereitstellung des Runners ab. Bei einem langlebigen
-  Runner mit Zugriff auf interne Dienste oder gemeinsam verwendete Arbeitsverzeichnisse
-  kann unfreigegebener PR-Code den Host und spätere vertrauenswürdige Builds beeinflussen.
-  Die tatsächlichen Freigaberegeln und Berechtigungen sind aus dem Repository nicht
-  ersichtlich. → PR-Builds auf kurzlebigen, isolierten Runnern mit minimalen Berechtigungen
-  ausführen. Vertrauenswürdige Builds mit internen Abhängigkeiten getrennt zuweisen.
-  Abnahme über Runner-Gruppen und Job-Zuordnung für freigegebene und unfreigegebene PRs.
+- ✅ **CI-01 · Hoch · Pull Requests vom selbst gehosteten Runner trennen** –
+  [`debug.yml`](../.github/workflows/debug.yml) prüft den Merge-Diff eines Pull Requests
+  auf einem GitHub-gehosteten Runner. Der interne Windows-Build ist auf Pushes und manuelle
+  Läufe für `main` in einem privaten Repository begrenzt. Das aktuelle GitHub-Repository ist öffentlich.
+  Für Pro-Build und fensterlose Tests steht der [lokale Prüfweg](Build.md#lokaler-debug-build) bereit.
+  Die Job-Bedingungen wurden lokal für öffentliche und private PRs, `main` und andere Refs
+  geprüft. Der Merge-Diff-Check akzeptierte einen sauberen Diff und wies einen Diff mit
+  nachgestelltem Leerzeichen im temporären Testrepository zurück.
+  Der Repository-Inhaber hat in GitHub unter **Settings → Actions → Runners** geprüft und
+  bestätigt, dass für das öffentliche Repository kein interner Runner registriert ist.
+  Die Job-Bedingung beschränkt nur diesen Workflow. Für einen späteren internen Build in
+  einem privaten Repository die Runner-Gruppe an den freigegebenen Workflow auf `main` binden.
+  Ein GitHub-Lauf des lokal geprüften Workflows steht bis zur Veröffentlichung aus. Die Rollback-Referenz
+  für die Workflow-Änderung ist `52e92b3`. Den alten PR-Trigger für einen internen Runner nur
+  bei nachgewiesener Isolation wieder aktivieren.
   [GitHub-Dokumentation zur Absicherung selbst gehosteter Runner](https://docs.github.com/en/actions/reference/security/secure-use#hardening-for-self-hosted-runners)
 
 - ⬜ **CI-02 · Mittel · Bootstrap provisioniert den tatsächlich referenzierten SIP-Medienadapter nicht** –
@@ -892,7 +896,7 @@ aus B14 nicht enthalten.
   daraus bereitgestellten Referenz nachweisen.
 
 - ⬜ **CI-03 · Mittel · Geänderte Abhängigkeits-Pins brechen CI in wiederverwendeten Workspaces ab** –
-  [`debug.yml`](../.github/workflows/debug.yml#L23-L32) ruft den Bootstrap mit
+  [`debug.yml`](../.github/workflows/debug.yml) ruft den Bootstrap mit
   `-RequireClean` auf. Existiert im [benachbarten Abhängigkeitsverzeichnis](../bootstrap.ps1#L15-L18)
   bereits eine saubere Arbeitskopie mit einer anderen Revision, schlägt der
   [Bootstrap ohne `-Update`](../bootstrap.ps1#L67-L82) absichtlich fehl.
