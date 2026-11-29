@@ -662,6 +662,13 @@ und [Vertraege.md](Vertraege.md#pluginwahl-in-frmsettings-09112026).
 
 ### Eigener CSCore-Audioendpunkt
 
+Für WAV-Mischung und Konvertierung einen absoluten Pfad mit Laufwerksbuchstaben verwenden,
+zum Beispiel `D:\Aufnahmen\Gespräch.wav`. Direkte UNC-Pfade wie
+`\\server\freigabe\Gespräch.wav` und Windows-Gerätepfade werden von diesen Audiofunktionen
+abgewiesen. Ein verbundenes Netzlaufwerk kann über seinen Laufwerksbuchstaben angesprochen
+werden, sofern es für den ausführenden Windows-Benutzer verfügbar ist und die nötigen
+Dateizugriffe erlaubt. Für reproduzierbare Audioprüfungen Dateien lokal bereitstellen.
+
 Die Diagnosekonsole kann lokale Ansagen mit installierten Windows-Stimmen erzeugen. Die Stimm-ID
 ist optional. Ohne explizite Auswahl verwendet Windows die Standardstimme. Die UTF-8-Datei
 enthält höchstens 4000 Zeichen. Die WAV-Ausgabe wird neu angelegt. Die Vorschau nutzt die in den

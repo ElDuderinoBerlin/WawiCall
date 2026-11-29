@@ -492,10 +492,11 @@ keine Payloads oder Gerätedetails im Log, klare Besitzregeln beim Dispose.
   Pro Debug für Any CPU mit 0 Warnungen und 0 Fehlern gebaut. Alle 19 Tests zur Meldungsausgabe
   bestanden. Die Zeitlimit-Verzweigung wurde im Code geprüft, ohne ein Mikrofon zu öffnen.
   [Ansageaufnahme](../WawiCallPro.Audio/WindowsAnnouncementAudio.cs)
-- ⬜ **AU-05 · Info · Netzwerkpfade** – `ConversationWaveMixValidation.ValidatePath` und
-  `WavToMp3Converter.ValidatePath` lehnen UNC-Pfade (`\server\…`) ab. Aufnahmen auf Freigaben sind
-  damit nur über einen verbundenen Laufwerksbuchstaben möglich. → Fachlich entscheiden und in
-  `Docs/Build.md` oder der Benutzerhilfe dokumentieren.
+- ✅ **AU-05 · Info · Netzwerkpfade** – Die vorhandene Pfadregel für WAV-Mischung und
+  Konvertierung bleibt bestehen. Die Build-Dokumentation erklärt die Anforderung eines
+  absoluten Pfades mit Laufwerksbuchstaben und die Voraussetzungen für ein verbundenes
+  Netzlaufwerk. Beide Pfadprüfungen wurden im Quellcode abgeglichen.
+  [Audioendpunkt und Pfadvorgaben](Build.md#eigener-cscore-audioendpunkt)
 - ⬜ **AU-06 · Info · Dauerhaft zurückgestellte Wiederherstellung** –
   `InterruptedRecordingRecovery` ([Z. 424–425](../WawiCallPro.Audio/InterruptedRecordingRecovery.cs))
   stellt Aufnahmen mit vorhandener Datei, aber ohne Journal-Abschluss, bei jedem Start erneut zurück
