@@ -387,9 +387,16 @@ gegen HEAD und gegen jeden einzelnen Arbeitsbaum-Commit, vor allem die Paketupda
   bestand für R-05 und erneut nach R-07 auf isolierten Instanzen. Geprüft wurden SQLite 3.53.4,
   PostgreSQL 17.11, SQL Server 15.00.4382, MySQL 8.4.9 und MariaDB 11.1.2. MySQL und MariaDB
   wurden getrennt geprüft, jeweils mit direkten Rechten sowie aktiven und inaktiven Rollen.
-- ⬜ **R-22 · Niedrig · Testlücken** – Ergänzen: (a) R-10 Zugriffsfehler in nur einer Registry-Prüfung →
-  `CheckFailed`; (b) R-14 fehlschlagende OPTIONS-Antwort → Diagnosecode; (c) R-11 Anhang-Aufräumen bei
-  gesperrter Datei; (d) R-13 Cloud-TTS-Auflösung ohne UI-Blockade.
+- ✅ **R-22 · Niedrig · Testlücken** – Die Tests aus den jeweiligen Fixes decken alle vier Fälle ab.
+  Gezielter Wiederholungslauf in Pro Debug mit 22 bestandenen Fällen:
+  - `LexwareInstallationTests` (16): Ein Zugriffsfehler in einer der beiden Registry-Prüfungen führt zu
+    `CheckFailed` und sperrt den Lexware-Zugriff auch bei vorhandenem Marker der anderen Edition.
+  - `OptionsResponseFailureIsReportedAndLaterRequestsStillWork` (2): Socket-Fehler und Ausnahme liefern
+    `OptionsResponseFailed`. Die nächste lokale OPTIONS-Anfrage erhält OK.
+  - `TemporaryOutlookAttachmentTests` (3): Eine tatsächlich gesperrte Datei erzeugt eine bereinigte Warnung
+    und verdeckt den ursprünglichen Fehler nicht. Reguläres Aufräumen ist ebenfalls geprüft.
+  - `AnnouncementSettingsLoadPreviewAndSaveTheSelectedVoice` (1): WinForms verarbeitet eine Nachricht,
+    während die Auflösung des Cloud-TTS-Anbieters noch aussteht.
 - ⬜ **R-23 · Info · GUI-Nachweis** – Nur für R-04 erforderlich: Einstellungsdialog, Tab „Lexware“, mit
   leeren/gefüllten Daten, kleiner Fenstergröße, 125 %/150 % DPI und aktivem Skin. Vor dem Start absprechen.
 
