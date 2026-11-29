@@ -101,6 +101,39 @@ public sealed class MailConnectorTests
         var mail = (await connector.GetMessageAsync("g1"))!; Assert.Contains("Hallo", mail.Content.Text); Assert.AreEqual("kunde@example.test", mail.SenderAddress); Assert.AreEqual("part", mail.Content.Attachments.Single().Id);
     }
     [TestMethod]
+    [DataRow(MailProviderKind.Microsoft365, null)]
+    [DataRow(MailProviderKind.Microsoft365, "<shared@example.test>")]
+    [DataRow(MailProviderKind.Gmail, null)]
+    [DataRow(MailProviderKind.Gmail, "<shared@example.test>")]
+    public async Task CloudConnectorsKeepMessageHeadersSeparateFromProviderIdentity(MailProviderKind provider, string? header)
+    {
+        var graph = provider == MailProviderKind.Microsoft365;
+        using var client = Client(request =>
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            if (path.EndsWith("/profile", StringComparison.Ordinal)) return Json("{\"emailAddress\":\"owner@example.test\"}");
+            if (path.EndsWith("/attachments", StringComparison.Ordinal)) return Json("{\"value\":[]}");
+            var id = path[(path.LastIndexOf('/') + 1)..];
+            var body = System.Text.Json.Nodes.JsonNode.Parse(graph ? GraphMessage : GmailMessage)!;
+            body["id"] = id;
+            if (header is not null && graph) body["internetMessageId"] = header;
+            if (header is not null && !graph)
+                body["payload"]!["headers"]!.AsArray().Add(new System.Text.Json.Nodes.JsonObject { ["name"] = "Message-ID", ["value"] = header });
+            return Json(body.ToJsonString());
+        });
+        var factory = new MailConnectorFactory(new(client, new Tokens()));
+        var connector = factory.Create(graph ? GraphAccount() : GmailAccount());
+        foreach (var id in new[] { "first", "second" })
+        {
+            var envelope = await connector.GetMessageAsync(id);
+            Assert.IsNotNull(envelope);
+            Assert.AreEqual(header ?? "", envelope.InternetMessageId);
+            Assert.AreEqual(id, envelope.Content.Key.Id);
+            Assert.IsNull(envelope.StableId);
+        }
+    }
+
+    [TestMethod]
     public async Task GmailRejectsAnotherAuthenticatedMailbox()
     {
         var calls = 0; using var client = Client(_ => { calls++; return Json("{\"emailAddress\":\"foreign@example.test\"}"); });

@@ -683,19 +683,17 @@ URLs sind gegen Host, UserInfo, Fragment und Länge abgesichert (`MailHttp`), Ab
   durch Phishing-Inhalte und widerspricht der Datensparsamkeit für bewusst gelöschte Mails.
   → Standardmäßig `false` setzen und höchstens pro Ordner gezielt zulassen.
 
-- ⬜ **OF-03 · Hoch · Fehlende oder doppelte Message-ID kann Nachrichten im Cache überschreiben** –
-  [Gmail](../WawiCallPro.Office/GmailConnector.cs#L53-L84) gibt einen fehlenden `Message-ID`-Header
-  als leeren String zurück. [Graph](../WawiCallPro.Office/GraphMailConnector.cs#L75-L79) verwendet
-  `Text("internetMessageId")` mit [leerem Standardwert](../WawiCallPro.Office/MailHttp.cs#L60).
-  Der [Import](../WawiCallPro.Office/MailImportService.cs#L62-L80) fällt nur bei `null` auf die
-  anbieterseitige ID zurück und dedupliziert per Hash der gewählten ID. Zwei Datensätze mit
-  leerem Header oder demselben Header und unterschiedlichen Provider-IDs teilen sich so eine
-  Cache-Identität. Der zuletzt verarbeitete Datensatz ersetzt Inhalt, Ordner und Zuordnung
-  im [Repository](../WawiCallPro.Database/Repositories/DapperMailImportRepository.cs#L59-L86).
-  → Eine leere oder nur aus Leerraum bestehende Message-ID wie einen fehlenden Wert behandeln.
-  Die Cache-Identität auf die stabile Provider-ID stützen. Abgleich bei Ordnerwechseln und
-  Übernahme bereits gespeicherter Einträge gesondert prüfen. Testfälle mit zwei fehlenden
-  Headern und zwei gleichen Headern bei unterschiedlichen Provider-IDs ergänzen.
+- ✅ **OF-03 · Info · Mailimport unterscheidet Nachrichten mit fehlender oder gleicher Message-ID** –
+  Die Nachprüfung korrigiert den ursprünglichen Befund. [Gmail](../WawiCallPro.Office/GmailConnector.cs#L53-L84)
+  und [Graph](../WawiCallPro.Office/GraphMailConnector.cs#L75-L79) speichern den Header im separaten
+  Feld `InternetMessageId`. Sie lassen `StableId` frei. Der [Import](../WawiCallPro.Office/MailImportService.cs#L62-L80)
+  verwendet dadurch `Content.Key.Id`, also die ID des Anbieters. Für Graph fordert der Client
+  [unveränderliche IDs](../WawiCallPro.Office/MailHttp.cs#L23-L28) an. Die Cache-Identität und bestehende
+  Einträge erfordern für diesen Fall keine Migration. Die neuen [Connector-Tests](../WawiCallPro.Office.Tests/MailConnectorTests.cs)
+  prüfen fehlende und identische Header mit unterschiedlichen Provider-IDs. Der
+  [Importtest](../WawiCallPro.Office.Tests/MailImportServiceTests.cs) bestätigt getrennte SQLite-Einträge
+  und die gezielte Aktualisierung einer Nachricht im zweiten Synchronisationslauf.
+  Nachweis Pro Debug: 83 Office-Tests erfolgreich, darunter sechs neue Testfälle.
 
 - ⬜ **OF-04 · Mittel · Ein Ordner oberhalb des Importlimits bleibt auf derselben Seite stehen** –
   [`MailImportService.SynchronizeAsync`](../WawiCallPro.Office/MailImportService.cs#L35-L93)
@@ -917,7 +915,7 @@ Commit erstellen und den Punkt nach Fix und Prüfung auf ✅ setzen.
 | Rang | Punkt | Kurzbeschreibung |
 |---|---|---|
 | 1 | CI-01 | Runner-Zuweisung für Pull Requests prüfen und isolieren |
-| 2 | OF-03 | Kollisionen beim Import verhindern und bestehende Cache-Daten berücksichtigen |
+| 2 | ✅ OF-03 | Bestehende Trennung der Nachrichtenidentität mit Regressionstests bestätigt |
 | 3 | CI-02, CI-03 | Adapter pinnen und CI-Bootstrap unabhängig vom vorherigen Workspace machen |
 | 4 | DB-01, DB-02 | Geteilte Sperren für normale Zugriffe und Wiederholungen pro Engine nachweisen |
 | 5 | AP-01, R-16 | Fail-Stop bei UI-Ausnahmen entschärfen und Folgeausnahmen protokollieren |

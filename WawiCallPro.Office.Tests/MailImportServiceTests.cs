@@ -66,6 +66,37 @@ public sealed class MailImportServiceTests
     }
 
     [TestMethod]
+    [DataRow("")]
+    [DataRow("<shared@example.test>")]
+    public async Task ImportKeepsDistinctProviderIdsWithTheSameMessageHeader(string header)
+    {
+        await using var fixture = await Fixture.Create();
+        var first = fixture.Message("first", "first@example.test") with { InternetMessageId = header, StableId = null };
+        var second = fixture.Message("second", "second@example.test") with { InternetMessageId = header, StableId = null };
+        fixture.Connector.Changes = (_, checkpoint, _, _) =>
+        {
+            Assert.IsNull(checkpoint);
+            return Task.FromResult(new MailChangePage([first, second], [], null, "checkpoint"));
+        };
+        await fixture.Sync.SynchronizeAsync(fixture.Account.Id);
+        var initial = await fixture.Source.GetMessagesAsync(fixture.Folder, "");
+        CollectionAssert.AreEquivalent(new[] { "first", "second" }, initial.Select(item => item.Key.Id).ToArray());
+
+        var updated = first with { Content = first.Content with { Subject = "Updated subject" }, Revision = "updated" };
+        fixture.Connector.Changes = (_, checkpoint, _, _) =>
+        {
+            Assert.AreEqual("checkpoint", checkpoint);
+            return Task.FromResult(new MailChangePage([updated], [], null, "next-checkpoint"));
+        };
+        await fixture.Sync.SynchronizeAsync(fixture.Account.Id);
+
+        var final = await fixture.Source.GetMessagesAsync(fixture.Folder, "");
+        CollectionAssert.AreEquivalent(new[] { "first", "second" }, final.Select(item => item.Key.Id).ToArray());
+        Assert.AreEqual("Updated subject", (await fixture.Source.GetMessageAsync(first.Content.Key))!.Subject);
+        Assert.AreEqual(second.Content.Subject, (await fixture.Source.GetMessageAsync(second.Content.Key))!.Subject);
+    }
+
+    [TestMethod]
     public async Task GlobalHistoryCannotImportUnselectedFoldersAndExpiredCursorStartsASafeSnapshot()
     {
         await using var fixture = await Fixture.Create();
