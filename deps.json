@@ -104,6 +104,16 @@
       ]
     },
     {
+      "name": "SIPSorceryMedia.Windows.CSCore",
+      "url": "https://github.com/ElDuderinoBerlin/SIPSorceryMedia.Windows.CSCore.git",
+      "branch": "master",
+      "revision": "bb94ead0c883d142df5bded03e8b9d56c5607983",
+      "bundle": "dependency-patches/SIPSorceryMedia-Windows-CSCore.bundle",
+      "projects": [
+        "src/SIPSorceryMedia.Windows.CSCore.csproj"
+      ]
+    },
+    {
       "name": "CSCore",
       "workspaceSubdir": "src",
       "url": "https://github.com/filoe/cscore.git",

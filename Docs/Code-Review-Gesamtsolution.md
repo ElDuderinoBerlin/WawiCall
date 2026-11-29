@@ -883,15 +883,15 @@ aus B14 nicht enthalten.
   bei nachgewiesener Isolation wieder aktivieren.
   [GitHub-Dokumentation zur Absicherung selbst gehosteter Runner](https://docs.github.com/en/actions/reference/security/secure-use#hardening-for-self-hosted-runners)
 
-- ⬜ **CI-02 · Mittel · Bootstrap provisioniert den tatsächlich referenzierten SIP-Medienadapter nicht** –
+- ✅ **CI-02 · Mittel · Bootstrap provisioniert den SIP-Medienadapter** –
   [`WawiCallPro.Audio.csproj`](../WawiCallPro.Audio/WawiCallPro.Audio.csproj#L18) referenziert
-  `SIPSorceryMedia.Windows.CSCore` im Schwesterverzeichnis. Für den Adapter fehlt ein Eintrag
-  in [`deps.json`](../deps.json). Der CI-Bootstrap kann ihn deshalb weder auf einem sauberen
-  Workspace bereitstellen noch auf Revision und lokale Änderungen prüfen. Ein vorhandenes
-  Schwester-Repository verdeckt die Lücke und kann mit einem abweichenden Stand in den Build
-  eingehen. → Eine von CI abrufbare Adapterrevision festlegen und pinnen. Den Bootstrap
-  aus einem leeren temporären Arbeitsverzeichnis und den Debug-Build von Pro mit der
-  daraus bereitgestellten Referenz nachweisen.
+  `SIPSorceryMedia.Windows.CSCore` im Schwesterverzeichnis. [`deps.json`](../deps.json) fixiert
+  den Adapter auf `bb94ead` und verwendet das mitgelieferte Git-Bundle für die Commits über
+  der veröffentlichten Basis. Der Bootstrap hat den Adapter und CSCore in einem leeren
+  temporären Workspace von ihren Ursprüngen geklont, die Bundles angewendet und beide Pins
+  mit `-CheckOnly -RequireClean` bestätigt. Der Pro-Debug-Build mit der bereitgestellten
+  Adapterreferenz hatte 0 Warnungen und 0 Fehler. Die Referenz wurde nur für diese Prüfung
+  per temporärem MSBuild-Import umgeleitet. Der lokale Arbeitsbaum des Adapters blieb erhalten.
 
 - ⬜ **CI-03 · Mittel · Geänderte Abhängigkeits-Pins brechen CI in wiederverwendeten Workspaces ab** –
   [`debug.yml`](../.github/workflows/debug.yml) ruft den Bootstrap mit
@@ -916,7 +916,7 @@ Commit erstellen und den Punkt nach Fix und Prüfung auf ✅ setzen.
 |---|---|---|
 | 1 | CI-01 | Runner-Zuweisung für Pull Requests prüfen und isolieren |
 | 2 | ✅ OF-03 | Bestehende Trennung der Nachrichtenidentität mit Regressionstests bestätigt |
-| 3 | CI-02, CI-03 | Adapter pinnen und CI-Bootstrap unabhängig vom vorherigen Workspace machen |
+| 3 | ✅ CI-02, CI-03 offen | Adapter-Pin geprüft. CI-Bootstrap unabhängig vom vorherigen Workspace machen. |
 | 4 | DB-01, DB-02 | Geteilte Sperren für normale Zugriffe und Wiederholungen pro Engine nachweisen |
 | 5 | AP-01, R-16 | Fail-Stop bei UI-Ausnahmen entschärfen und Folgeausnahmen protokollieren |
 | 6 | AU-01, TS-02, TS-03 | Echtzeitpfad entkoppeln, Wettlauf beim Auflegen beheben und Aufnahmestart aus der SIP-Ereignisschleife lösen |
