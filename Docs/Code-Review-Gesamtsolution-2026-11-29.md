@@ -233,7 +233,7 @@ gegen HEAD und gegen jeden einzelnen Arbeitsbaum-Commit, vor allem die Paketupda
     Serverabnahmen bestanden. Der erweiterte Paginierungstest prüft den Offset und `HasMore` unter SQLite,
     PostgreSQL, SQL Server, MySQL und MariaDB.
 
-## Phase 3 – Sicherheit (CRA)
+## Phase 3 – Sicherheit (CRA) ✅
 
 - ✅ **R-09 · Mittel · Plugin-Vertrauen** – Vor der Behebung stützte sich die Plugin-Freigabe allein auf das
   **Public-Key-Token**: [`PluginTrust.cs:15`](../WawiCallPro.Utilities/Plugins/PluginTrust.cs),
@@ -280,11 +280,18 @@ gegen HEAD und gegen jeden einzelnen Arbeitsbaum-Commit, vor allem die Paketupda
     der ursprüngliche Fehler erhalten und das Log enthält genau eine Warnung ohne Pfad oder Maildaten.
     Pro Debug: App und Konsole ohne Warnungen und Fehler, alle 86 Office-Tests einschließlich der
     Prüfung mit einer tatsächlich gesperrten Windows-Datei bestanden.
-- ⬜ **R-12 · Info · Geheimnisse** – SIP-, Azure-/Google-TTS- und Mail-Geheimnisse laufen über
+- ✅ **R-12 · Info · Geheimnisse** – SIP-, Azure-/Google-TTS- und Mail-Geheimnisse laufen über
   `ISecretProtector`/DPAPI `CurrentUser` mit Zweck-Entropie (`WindowsUserSecretProtector`, `ProtectedMailBlob`);
   MSAL- und Google-Tokencaches werden über `MailTokenStore` geschützt; `AnswerCredentials.ToString()` maskiert.
   Keine Klartextgeheimnisse im Produktcode (Testwerte sind synthetisch). COM-Registrierung nutzt ausschließlich
   HKCU-Klassen ohne TLB-Registrierung. → Konform; nur bei Änderungen erneut prüfen.
+  - Die Speicher- und Lesepfade samt Zweckbindung wurden im aktuellen Stand nachvollzogen. MSAL und
+    Google nutzen denselben geschützten, konten- und clientgebundenen Tokenstore. Der portable Export
+    lässt Zugangsdaten und SIP-Profile aus. Die eingecheckte App-Vorlage enthält einen leeren Lexware-Client-Key.
+    COM schreibt eigene Klassen- und ProgID-Einträge unter `HKCU\Software\Classes`. Der TLB-Vertragstest
+    lädt mit `REGKIND_NONE`. 28 Konfigurations-, 20 App- und drei Typbibliothekstests in Pro Debug bestanden.
+    Die 86 Office-Tests aus R-11 enthalten die Tokenstore- und DPAPI-Prüfungen. Der Lexware-Build-Key-Pfad
+    ist separat in R-02 und UT-01 dokumentiert.
 
 ## Phase 4 – Robustheit, Nebenläufigkeit und Fehlerbehandlung
 
