@@ -51,8 +51,8 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
     private readonly ConcurrentDictionary<long, Task> _jobs = new();
     private long _jobId;
     private RegistrationSnapshot _registration = new(RegistrationState.Stopped, DateTimeOffset.UtcNow);
-    private SIPTransport? _transport;
-    private SIPRegistrationUserAgent? _registrar;
+    private volatile SIPTransport? _transport;
+    private volatile SIPRegistrationUserAgent? _registrar;
     private SIPEndPoint? _registeredPeer;
     private PeriodicTimer? _keepAliveTimer;
     private IDisposable? _lease;
@@ -60,7 +60,7 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
     private Guid? _sipProfileId;
     private AudioDeviceSettings _devices = new();
     private Agent? _agent;
-    private bool _stopping;
+    private volatile bool _stopping;
     private bool _disposed;
     private string? _failure;
 
@@ -110,8 +110,12 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
             ObjectDisposedException.ThrowIf(_disposed, this);
             if (_transport is not null)
             {
-                if (Registration.State == RegistrationState.Registered) return;
-                if (_agent?.State is not null) throw new TelephonyException("Busy");
+                lock (_gate)
+                {
+                    if (_registration.State == RegistrationState.Registered) return;
+                    if (_agent?.State is not null) throw new TelephonyException("Busy");
+                    _stopping = true;
+                }
                 CleanupTransport();
             }
             var snapshot = await _settings.LoadAsync(cancellationToken).ConfigureAwait(false);
@@ -144,8 +148,12 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
             }
             catch (OperationCanceledException) { throw; }
             catch { throw new TelephonyException("DatabaseNotReady"); }
-            _transport = _transports.Create(account);
-            var activeTransport = _transport;
+            var activeTransport = _transports.Create(account);
+            lock (_gate)
+            {
+                _transport = activeTransport;
+                _agent = CreateAgent();
+            }
             activeTransport.SIPRequestInTraceEvent += (_, _, request) =>
             {
                 if (request.Method is SIPMethodsEnum.BYE or SIPMethodsEnum.CANCEL)
@@ -154,7 +162,12 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
             activeTransport.SIPResponseOutTraceEvent += (_, _, response) => ObserveByeResponse(activeTransport, response);
             activeTransport.SIPTransportRequestReceived += async (_, _, request) =>
             {
-                if (_stopping || !ReferenceEquals(_transport, activeTransport)) return;
+                Agent? incoming;
+                lock (_gate)
+                {
+                    if (_stopping || !ReferenceEquals(_transport, activeTransport)) return;
+                    incoming = _agent;
+                }
                 if (request.Method == SIPMethodsEnum.INVITE && string.IsNullOrEmpty(request.Header.To.ToTag))
                 {
                     // Scanners on the network must not ring the workstation or create call history.
@@ -164,8 +177,6 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
                         _log.LogDebug("SIP-INVITE einer nicht registrierten Quelle verworfen.");
                         return;
                     }
-                    Agent? incoming;
-                    lock (_gate) incoming = _agent;
                     if (incoming is not null)
                     {
                         // Register the INVITE transaction before the transport can process a following CANCEL.
@@ -176,7 +187,6 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
                 else if (request.Method == SIPMethodsEnum.OPTIONS)
                     await SendOptionsResponseAsync(activeTransport, request).ConfigureAwait(false);
             };
-            _agent = CreateAgent();
             using var password = _secrets.Unprotect(account.Password!, SipAccountOptions.PasswordPurpose);
             var registrarAddress = Address(null);
             var contact = new SIPURI(SIPSchemesEnum.sip, System.Net.IPAddress.Any, 0)
@@ -185,7 +195,7 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
                 Protocol = Enum.Parse<SIPProtocolsEnum>(account.Transport.ToString(), true)
             };
             // Transient failures retry; a rejected account needs an explicit new login after correction.
-            var registrar = new SIPRegistrationUserAgent(_transport, null, Address(account.Username!),
+            var registrar = new SIPRegistrationUserAgent(activeTransport, null, Address(account.Username!),
                 account.AuthenticationUsername ?? account.Username, password.Reveal(), null, registrarAddress.ToString(), contact,
                 account.Connection.RegistrationExpirySeconds, null, account.Connection.RegistrationTimeoutSeconds,
                 account.Connection.RetryIntervalSeconds, 3, true);
@@ -209,6 +219,7 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
             registrar.Start();
         }
         catch (OperationCanceledException) { CleanupTransport(); SetRegistration(RegistrationState.Stopped); throw; }
+        catch (TelephonyException error) when (error.Code == "Busy") { throw; }
         catch (Exception exception)
         {
             CleanupTransport();
@@ -240,9 +251,12 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
         await _commands.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            _stopping = true;
             Agent? agent;
-            lock (_gate) agent = _agent;
+            lock (_gate)
+            {
+                _stopping = true;
+                agent = _agent;
+            }
             if (agent?.State is not null)
             {
                 // SIPUserAgent raises OnCallHungup synchronously for our own Hangup, too.
@@ -467,9 +481,10 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
     private Agent CreateAgent()
     {
         // The account owns the transport. Retiring a call must not shut down registration or the next call.
+        var transport = _transport ?? throw new TelephonyException("NotRegistered");
         using var password = _secrets.Unprotect(_account!.Password!, SipAccountOptions.PasswordPurpose);
         var credentials = new AnswerCredentials(_account.AuthenticationUsername ?? _account.Username!, password.Reveal(), _account.Server!);
-        var agent = new Agent(new SIPUserAgent(_transport!, null, false, credentials));
+        var agent = new Agent(new SIPUserAgent(transport, null, false, credentials)) { Transport = transport };
         agent.UserAgent.ClientCallRinging += (_, _) => Queue(() => ChangeAsync(agent, CallState.Ringing));
         agent.UserAgent.ClientCallAnswered += (_, response) =>
         {
@@ -516,10 +531,10 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
     {
         lock (_gate)
         {
-            if (_stopping || !ReferenceEquals(_agent, agent) || agent.State is not null)
+            if (_stopping || !ReferenceEquals(_transport, agent.Transport)) return;
+            if (!ReferenceEquals(_agent, agent) || agent.State is not null)
             {
-                var transport = _transport;
-                if (transport is not null) Track(async () => await transport.SendResponseAsync(SIPResponse.GetResponse(request, SIPResponseStatusCodesEnum.BusyHere, null)).ConfigureAwait(false));
+                Track(async () => await agent.Transport.SendResponseAsync(SIPResponse.GetResponse(request, SIPResponseStatusCodesEnum.BusyHere, null)).ConfigureAwait(false));
                 return;
             }
             var caller = SipCallerIdentity.Read(request, Volatile.Read(ref _registeredPeer));
@@ -622,11 +637,17 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
         catch { Failure("AudioCleanupFailed"); }
         finally
         {
-            try { agent.UserAgent.Dispose(); }
-            finally
+            lock (_gate)
             {
-                lock (_gate)
-                    if (ReferenceEquals(_agent, agent)) _agent = !_stopping && _transport is not null ? CreateAgent() : null;
+                if (ReferenceEquals(_agent, agent))
+                {
+                    _agent = null;
+                    try { agent.UserAgent.Dispose(); }
+                    finally
+                    {
+                        if (!_stopping && ReferenceEquals(_transport, agent.Transport)) _agent = CreateAgent();
+                    }
+                }
             }
         }
     }
@@ -816,14 +837,35 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
     }
     private void CleanupTransport()
     {
+        SIPTransport? transport;
+        SIPRegistrationUserAgent? registrar;
+        Agent? agent;
+        lock (_gate)
+        {
+            transport = _transport;
+            registrar = _registrar;
+            agent = _agent;
+            _transport = null;
+            _registrar = null;
+            _agent = null;
+            Volatile.Write(ref _registeredPeer, null);
+        }
         _keepAliveTimer?.Dispose();
         _keepAliveTimer = null;
-        _registrar?.Stop(false);
-        _registrar = null;
-        Volatile.Write(ref _registeredPeer, null);
-        _agent?.UserAgent.Dispose(); _agent = null;
-        _transport?.Shutdown(); _transport = null;
-        _lease?.Dispose(); _lease = null;
+        try { registrar?.Stop(false); }
+        finally
+        {
+            try { agent?.UserAgent.Dispose(); }
+            finally
+            {
+                try { transport?.Shutdown(); }
+                finally
+                {
+                    _lease?.Dispose();
+                    _lease = null;
+                }
+            }
+        }
     }
     public async ValueTask DisposeAsync()
     {
@@ -840,6 +882,7 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
     private sealed class Agent(SIPUserAgent userAgent)
     {
         internal SIPUserAgent UserAgent { get; } = userAgent;
+        internal required SIPTransport Transport { get; init; }
         internal Guid Id;
         internal ICallStateSession? State;
         internal SIPServerUserAgent? Incoming;

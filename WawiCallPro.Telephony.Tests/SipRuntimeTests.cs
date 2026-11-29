@@ -315,6 +315,18 @@ public sealed partial class SipRuntimeTests
         await fixture.Runtime.ConnectAsync();
         await UntilAsync(() => fixture.Runtime.Registration.State == RegistrationState.Registered);
         Assert.IsTrue(fixture.Leases.Active);
+
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            using var peer = new SIPUserAgent(fixture.RegistrarTransport, null, false);
+            using var media = new TestMedia();
+            var outgoing = peer.Call(fixture.Destination, "caller", "synthetic", media.Session, 5);
+            await UntilAsync(() => fixture.Runtime.GetCalls().Any(call => call.State == CallState.Ringing));
+            var incoming = fixture.Runtime.GetCalls().Single(call => call.State == CallState.Ringing);
+            await fixture.Runtime.RejectAsync(incoming.Id);
+            Assert.IsFalse(await outgoing.WaitAsync(TimeSpan.FromSeconds(5)));
+        }
+        Assert.HasCount(2, fixture.Runtime.GetCalls().Where(call => call.EndReason == CallEndReason.Rejected).ToArray());
         await fixture.Runtime.DisconnectAsync();
         Assert.IsFalse(fixture.Leases.Active);
     }

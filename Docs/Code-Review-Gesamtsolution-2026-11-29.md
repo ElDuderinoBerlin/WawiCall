@@ -598,11 +598,14 @@ in die Datenbank. P-Asserted-Identity wird nur vom registrierten Proxy übernomm
   und 15 Persistenzhosttests bestanden. Migration und Abfrage liefen auf isolierten Instanzen
   von SQLite, SQL Server, PostgreSQL, MySQL und MariaDB.
   [SIP-Wiederherstellung](../WawiCallPro.Telephony.Sip/SipCallPersistence.cs)
-- ⬜ **TS-05 · Niedrig · Wettlauf beim Aufräumen des Agenten** – `CleanupTransport` (Z. 747–757) liest und
-  ersetzt `_agent` ohne `_gate`. `ChangeAsync` (Z. 570–571) kann gleichzeitig mit `_transport!` einen neuen
-  Agenten anlegen. Im Fehlerpfad von `ConnectAsync` kann so ein Agent an einem abgebauten Transport
-  hängen bleiben, ohne entsorgt zu werden. → Agentwechsel und Transportabbau gemeinsam unter `_gate`
-  ausführen. `CreateAgent` nur bei einem gültigen, noch aktuellen Transport aufrufen.
+- ✅ **TS-05 · Niedrig · Agentwechsel und Transportabbau sind synchronisiert** –
+  `CleanupTransport` entfernt Agent und Transport gemeinsam unter `_gate` aus dem aktiven
+  Zustand. Ein Folgeagent wird ausschließlich für den weiterhin aktuellen Transport angelegt.
+  Rückrufe eines abgelösten Transports verwenden keinen Agenten der neuen Verbindung.
+  Zwei gezielte SIP-Loopbacktests bestanden. Nach abgewiesener Registrierung und Portkonflikt
+  verarbeitet der erneut verbundene Dienst zwei aufeinanderfolgende Gespräche. Der Test für
+  konkurrierende Rufannahme und Auflegen blieb grün. Debug/Pro für Any CPU mit 0 Warnungen
+  und 0 Fehlern gebaut. [SIP-Dienst](../WawiCallPro.Telephony.Sip/SipTelephonyService.cs)
 - ⬜ **TS-06 · Niedrig · Zeitlimits** – `SetHoldAsync` verwendet `RegistrationTimeoutSeconds` als Zeitlimit
   für Halten und Fortsetzen (Z. 339). Der Klingelton blockiert über das synchrone
   `WindowsIncomingRingtone.PlayAsync` einen Threadpool-Thread für die gesamte Klingeldauer.

@@ -12,7 +12,7 @@ public sealed partial class SipTelephonyService
         while (await timer.WaitForNextTickAsync().ConfigureAwait(false))
         {
             var peer = Volatile.Read(ref _registeredPeer);
-            if (!ReferenceEquals(transport, Volatile.Read(ref _transport))) return;
+            if (!ReferenceEquals(transport, _transport)) return;
             if (peer is null || Registration.State != RegistrationState.Registered) continue;
 
             try
