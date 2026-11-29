@@ -504,16 +504,16 @@ Löschen und mit Rollback. Alle Dialoge werden über `AppUiState.AttachWindow` u
 Arbeitsbereich angepasst. Browse-Dialoge laufen über `XtraOpen/SaveFileDialog` mit Owner und
 `UiWaitCursor`. Mail-HTML lädt keine externen Ressourcen (`BlockedMailResources`) und öffnet keine Links.
 
-- ⬜ **AP-01 · Mittel · Erste UI-Ausnahme beendet die App, alle weiteren bleiben unsichtbar** –
-  [`AppExceptionBoundary.Report`](../WawiCallPro.App/Hosting/AppExceptionBoundary.cs) (Z. 37–49)
-  merkt sich nur die **erste** Ausnahme. Jede spätere wird weder protokolliert noch als Absturzbericht
-  erfasst (`if (Failure is not null) return;`). Gleichzeitig ruft `RuntimeFailureState` über
-  `RuntimeFailureMonitor` `StopApplication()` auf. Eine einzige unbehandelte Ausnahme in einem der
-  115 `async void`-Handler (siehe R-16) beendet die Anwendung damit auch während eines laufenden
-  Gesprächs. → Folgeausnahmen mindestens protokollieren (Zähler mit Kategorie). UI-Fehler unterscheiden:
-  erwartbare Fehler lokal anzeigen und weiterlaufen lassen, nur echte Invarianten- oder
-  Infrastrukturfehler fail-stop behandeln. Ein laufendes Gespräch vor dem Beenden geordnet trennen und den
-  Benutzer informieren.
+- ✅ **AP-01 · Mittel · UI-Aktionen können nach Fehlern weiterlaufen** –
+  Nach dem Start protokolliert [`AppExceptionBoundary`](../WawiCallPro.App/Hosting/AppExceptionBoundary.cs)
+  gewöhnliche UI-Ausnahmen als `UiFailed`. Die Nachrichtenschleife bleibt aktiv.
+  Folgefehler erscheinen als eigene Logeinträge mit Sequenznummer und bereinigter Diagnose.
+  Start-, Host- und Prozessfehler sowie kritische UI-Ausnahmen wie eine Speicherzugriffsverletzung
+  behalten den geordneten Host-Stopp. Die erste fatale Ausnahme bestimmt den Absturzbericht.
+  Abnahme in Pro Debug mit vier gezielten Tests. Eine WinForms-Nachrichtenschleife protokollierte
+  zwei Fehler separat und führte eine nachfolgende Aktion aus. Weitere Tests bestätigten das
+  Loggen von Folgefehlern nach einer fatalen Ausnahme sowie den geordneten Host-Stopp.
+  Der reguläre Pro-Debug-Build war warnungsfrei. Ein echtes SIP-Gespräch war nicht Teil der Prüfung.
 - ⬜ **AP-02 · Mittel · Rechtlicher Hinweis bei automatischer Aufnahme fehlt** – Die manuelle Aufnahme fragt
   bei jedem Start nach der Zustimmung gemäß § 201 StGB (`CallControlPanel.cs:228–233`). Die Einstellung
   „Verbundene Gespräche automatisch aufzeichnen“ (`SettingsPage.Designer.cs:1490`) startet dagegen
@@ -912,7 +912,7 @@ Commit erstellen und den Punkt nach Fix und Prüfung auf ✅ setzen.
 | 2 | ✅ OF-03 | Bestehende Trennung der Nachrichtenidentität mit Regressionstests bestätigt |
 | 3 | ✅ CI-02, ✅ CI-03 | Adapter-Pin und Bootstrap mit wechselnden Pins geprüft |
 | 4 | ✅ DB-01, ✅ DB-02 | Geteilte Sperren und Transaktionswiederholung in Pro Debug geprüft |
-| 5 | AP-01, R-16 | Fail-Stop bei UI-Ausnahmen entschärfen und Folgeausnahmen protokollieren |
+| 5 | ✅ AP-01, R-16 offen | UI-Fehlerbehandlung zentral geprüft. Lokale Handler verbleiben in R-16. |
 | 6 | AU-01, TS-02, TS-03 | Echtzeitpfad entkoppeln, Wettlauf beim Auflegen beheben und Aufnahmestart aus der SIP-Ereignisschleife lösen |
 | 7 | OF-04, OF-05, UT-05 | Importlimit, Offline-Zugriffe und Konvertierungsdiagnose verbessern |
 | 8 | AP-02, AU-02, OF-01, LX-01, UT-01 | Rechts- und Datenschutzhinweise sowie Schutz von Zugangsdaten |

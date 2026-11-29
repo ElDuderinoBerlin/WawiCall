@@ -85,12 +85,12 @@ public sealed class ApplicationLifetimeTests
     {
         var directory = Path.Combine(Path.GetTempPath(), "WawiCallPro-ui-failure-tests-" + Guid.NewGuid().ToString("N"));
         var completion = new TaskCompletionSource<Exception?>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var expected = new InvalidOperationException("private-ui-failure-sentinel");
+        var expected = new AccessViolationException("private-ui-failure-sentinel");
         var thread = new Thread(() =>
         {
             try
             {
-                Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+                Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException, threadScope: true);
                 using var synchronization = new WindowsFormsSynchronizationContext();
                 SynchronizationContext.SetSynchronizationContext(synchronization);
                 var host = BuildHiddenHost(directory, synchronization, new NoInstanceGuard(), out var exceptions);

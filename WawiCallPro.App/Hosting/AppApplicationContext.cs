@@ -80,6 +80,7 @@ internal sealed class AppApplicationContext : ApplicationContext
                 if (_mode.ComActivated)
                 {
                     _windowReady = true;
+                    _exceptions.AllowUiRecovery();
                     OnActivationRequested(this, EventArgs.Empty);
                     using var stopping = stoppingToken.Register(() => _closeRequested.TrySetResult());
                     await _closeRequested.Task;
@@ -96,6 +97,7 @@ internal sealed class AppApplicationContext : ApplicationContext
                         await new NativeTrayAudit(_auditDirectory).RunAsync(_form, () =>
                         {
                             _windowReady = true;
+                            _exceptions.AllowUiRecovery();
                             OnActivationRequested(this, EventArgs.Empty);
                         }, stoppingToken);
                         return;
@@ -122,6 +124,7 @@ internal sealed class AppApplicationContext : ApplicationContext
                     await _splash.CompleteAsync(_form);
                 }
                 _windowReady = true;
+                _exceptions.AllowUiRecovery();
                 _automation.Ready();
                 _automation.Visible();
                 _automation.Telephony = _host.Services.GetRequiredService<WawiCallPro.Interfaces.Telephony.ITelephonyService>();
@@ -168,6 +171,7 @@ internal sealed class AppApplicationContext : ApplicationContext
             }
             catch (Exception exception)
             {
+                _exceptions.Report(exception, CrashOrigin.Host);
                 Failure = Failure is null ? exception : new AggregateException(Failure, exception);
             }
             finally
@@ -327,7 +331,7 @@ internal sealed class AppApplicationContext : ApplicationContext
         { if (_form is not null) { _form.RestartRequested = false; _form.ReportUnsavedChanges(); } return; }
         catch (ActiveCallCloseException)
         { if (_form is not null) _form.ReportActiveCall(); return; }
-        catch (Exception exception) { _exceptions.Report(exception, CrashOrigin.UiThread); }
+        catch (Exception exception) { _exceptions.Report(exception, CrashOrigin.Host); }
         _closeRequested.TrySetResult();
     }
 }
