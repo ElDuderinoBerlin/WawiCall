@@ -351,7 +351,7 @@ gegen HEAD und gegen jeden einzelnen Arbeitsbaum-Commit, vor allem die Paketupda
   Der Fix liegt in `72b271c`. Nach R-13 bis R-15 bestanden erneut fünf Pro-Debug-Tests
   für `PageOperation` und das Mail-Ribbon einschließlich Abbruch und geordnetem Beenden.
 
-## Phase 5 – WinForms/DevExpress-Regelkonformität
+## Phase 5 – WinForms/DevExpress-Regelkonformität ✅
 
 - ✅ **R-17 · Info · Dialoge, Layout, Meldungen** – Die eigenen Oberflächen verwenden DevExpress-Dateidialoge
   und `TableLayoutPanel`. Meldungen aus offenen Fenstern verwenden `XtraMessageBox` mit Owner.
@@ -372,12 +372,14 @@ gegen HEAD und gegen jeden einzelnen Arbeitsbaum-Commit, vor allem die Paketupda
   bestätigte anhand der Kontaktsuche, dass der neue Schlüssel geschrieben und wieder gelesen wird,
   während das bisherige Layout unter `PartySearch_v1` beim Laden unbeachtet bleibt.
   Regulärer Pro-Debug-Build und Registry-Test bestanden.
-- ⬜ **R-20 · Info · Kombinationsfelder** – Alle `ComboBoxEdit`/`LookUpEdit` ohne `DisableTextEditor` verwenden
-  `SearchMode.AutoSearch` (Mandantenlookups in `CompanySelector`, `FrmDial`, `PhoneNumberDiagnosticsPage`,
-  `PartySearchPage`, `PluginCompanySettingsPage`, `MailSettingsPage`; `storeEdit`; `matchingCompaniesEdit`).
-  Laut DevExpress-Doku erfordert AutoSearch Texteingabe im Editfeld; die Ausnahme ist also fachlich begründet.
-  Kopf/Fuß sind ausgeblendet. Einzige Abweichung: `PartySearchPage.Designer.cs` setzt kein
-  `UseDropDownRowsAsMaxCount = true`. → Nachziehen, falls die Mandantenliste dort kurz ist.
+- ✅ **R-20 · Info · Kombinationsfelder** – Feste Auswahlfelder verwenden `DisableTextEditor`, die acht
+  durchsuchbaren Lookups behalten ihre Texteingabe mit `AutoSearch`. Das Mandantenfeld der Kontaktsuche
+  begrenzt die Popup-Höhe jetzt über `UseDropDownRowsAsMaxCount`. Der Designer-Vertragstest prüft die
+  Popup-Eigenschaften einschließlich ausgeblendeter Kopf- und Fußzeilen in der App und im gemeinsamen
+  Windows-Plugin. Regulärer Pro-Debug-Build, Designer- und Kontaktsuchtests sowie Hintergrund-Renderprüfung
+  mit verschiedenen Schriftgrößen, Skins und Skalierungen bestanden. Die geöffnete Liste wurde über die
+  getesteten Eigenschaften geprüft. Der Bildvergleich zeigt die Ansicht mit geschlossenem Popup.
+  [DevExpress-Dokumentation zur Popup-Höhe](https://docs.devexpress.com/WindowsForms/DevExpress.XtraEditors.Repository.RepositoryItemLookUpEdit.UseDropDownRowsAsMaxCount)
 
 ## Phase 6 – Tests und Nachweise
 

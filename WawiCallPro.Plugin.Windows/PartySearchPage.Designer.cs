@@ -83,6 +83,7 @@ partial class PartySearchPage
         companyEdit.Properties.SearchMode = DevExpress.XtraEditors.Controls.SearchMode.AutoSearch;
         companyEdit.Properties.ShowHeader = false;
         companyEdit.Properties.ShowFooter = false;
+        companyEdit.Properties.UseDropDownRowsAsMaxCount = true;
         companyEdit.Properties.Columns.Add(new DevExpress.XtraEditors.Controls.LookUpColumnInfo("DisplayName", "Mandant"));
         roleEdit.Properties.TextEditStyle = DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor;
         roleEdit.Properties.Items.AddRange(new object[] { "Alle Rollen", "Kunden", "Lieferanten", "Kundenkontakte", "Lieferantenkontakte" });
