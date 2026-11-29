@@ -17,8 +17,17 @@ public sealed class RecordingConversionBatch(IRecordingConversionRepository jobs
     IPersistedMp3ConversionFactory sessions) : IRecordingConversionBatch
 {
     private readonly IAutomaticRecordingConversions? _automatic;
+    private readonly ILogger<RecordingConversionBatch>? _log;
     public RecordingConversionBatch(IRecordingConversionRepository jobs, IWorkstationIdentity workstation,
         IPersistedMp3ConversionFactory sessions, IAutomaticRecordingConversions automatic) : this(jobs, workstation, sessions) => _automatic = automatic;
+    public RecordingConversionBatch(IRecordingConversionRepository jobs, IWorkstationIdentity workstation,
+        IPersistedMp3ConversionFactory sessions, IAutomaticRecordingConversions? automatic, ILogger<RecordingConversionBatch> log)
+        : this(jobs, workstation, sessions)
+    {
+        _automatic = automatic;
+        _log = log;
+    }
+
     private readonly SemaphoreSlim _gate = new(1);
     public async Task<RecordingConversionBatchResult> RunAsync(CancellationToken cancellationToken = default)
     {
@@ -46,15 +55,36 @@ public sealed class RecordingConversionBatch(IRecordingConversionRepository jobs
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     if (saved.Job.State != RecordingConversionState.Pending) continue;
+                    var phase = RecordingConversionPhase.Start;
+                    StoredRecordingConversionJournal? result = null;
                     try
                     {
-                        StoredRecordingConversionJournal result;
                         await using (var session = await sessions.StartAsync(saved.Job.Id, cancellationToken).ConfigureAwait(false))
-                            result = await session.RunAsync(cancellationToken).ConfigureAwait(false);
-                        if (result.Conversion.Job.State == RecordingConversionState.Completed) completed++; else failed++;
+                        {
+                            phase = RecordingConversionPhase.Execution;
+                            try
+                            {
+                                result = await session.RunAsync(cancellationToken).ConfigureAwait(false);
+                                if (result.Conversion.Job.State != RecordingConversionState.Completed)
+                                    OperationEvents.WriteConversionJobWarning(_log, saved.Job.Id, result.Conversion.Job.Failure);
+                            }
+                            catch (Exception error) when (error is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+                            {
+                                OperationEvents.WriteConversionJobWarning(_log, saved.Job.Id, phase, error);
+                            }
+                            finally { phase = RecordingConversionPhase.Disposal; }
+                        }
                     }
                     catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
-                    catch (Exception) { deferred++; }
+                    catch (Exception error)
+                    {
+                        deferred++;
+                        OperationEvents.WriteConversionJobWarning(_log, saved.Job.Id, phase, error);
+                        continue;
+                    }
+                    if (result is null) deferred++;
+                    else if (result.Conversion.Job.State == RecordingConversionState.Completed) completed++;
+                    else failed++;
                 }
                 if (!page.HasMore) return new(completed, failed, deferred);
                 after = page.Items[^1].Job.Id;

@@ -17,6 +17,8 @@ public static class RecordingConversionMessages
             "Die Prüfung früherer Aufnahmekonvertierungen konnte nicht abgeschlossen werden. Prüfen Sie die Kommunikationsdatenbank und den Zugriff auf den lokalen Aufnahmeordner.",
         OperationEvent.RecordingConversionRecoveryIncomplete =>
             "Einige ausstehende Aufnahmekonvertierungen konnten nicht bestätigt werden. Die betroffenen Aufträge und Dateien bleiben für eine erneute Prüfung erhalten.",
+        OperationEvent.RecordingConversionJobFailed =>
+            "Eine Aufnahmekonvertierung konnte nicht abgeschlossen werden. Auftrags-ID, Phase und Fehlercode stehen in den Protokolldetails.",
         _ => null
     };
 }

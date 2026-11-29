@@ -1867,8 +1867,12 @@ Durchlauf. Start allein bewirkt keinen Datenzugriff. `RecordingConversionRecover
 ersten Durchlauf erst nach vollständig bestätigter Abschlusszustellung und Unterbrechungsrecovery an;
 zurückgestellte/fehlgeschlagene Wiederherstellungen oder `HasMore` verhindern diesen automatischen Start.
 Die Anfrage blockiert den Hoststart nicht. `StopAsync` und asynchrone Freigabe brechen den Durchlauf ab
-und warten auf die besessene Sitzung samt ihrer geschützten Bestätigung. Rohfehler und Dateipfade gelangen
-nicht ins Log; `RecordingConversionQueueIncomplete` wird im vorhandenen Log-Fenster verständlich angezeigt.
+und warten auf die besessene Sitzung samt ihrer geschützten Bestätigung. Ein fehlgeschlagener oder
+zurückgestellter Auftrag erhält eine Warnung `RecordingConversionJobFailed`. Die Protokolldetails
+enthalten die interne Auftrags-ID, die Phase (`Start`, `Execution` oder `Disposal`) und einen festen
+Fehlercode. Die Warnung erscheint auch bei gleichbleibender Anzahl zurückgestellter Aufträge. Das
+Protokoll lässt Dateipfade, personenbezogene Daten und rohe Ausnahmetexte aus. Die Sammelwarnung
+`RecordingConversionQueueIncomplete` fasst das Ergebnis eines Durchlaufs zusammen.
 
 Die unten beschriebene Option ergänzt das Anlegen neuer Jobs nach Aufnahmen. Freie Formatauswahl,
 Aufnahmebedienung und zeitgesteuerte Wiederholungen bleiben offen. Bestehende Failed-Aufträge werden niemals automatisch auf Pending gesetzt.

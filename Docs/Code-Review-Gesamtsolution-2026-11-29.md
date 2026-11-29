@@ -771,16 +771,18 @@ Log nur strukturiert ohne fremde Meldungen; Einstellungen mit Hash-Konfliktschut
   Kopie beim nächsten Start. → Kopie im Hintergrund mit Fortschritt und Abbruch ausführen. Bereits
   kopierte, verifizierte Dateien beim Fortsetzen überspringen.
 
-- ⬜ **UT-05 · Niedrig · Konvertierungsfehler pro Aufnahme sind nicht nachvollziehbar** –
-  [`RecordingConversionBatch.RunAsync`](../WawiCallPro.Utilities/Persistence/RecordingConversionQueue.cs#L44-L57)
-  zählt jede unerwartete Ausnahme aus Start, Ausführung oder Freigabe pauschal als
-  `Deferred`. Das Log der Warteschlange enthält in diesem Pfad nur Summen. Bei zwei
-  aufeinanderfolgenden Läufen mit gleich vielen zurückgestellten Aufträgen kann auch die
-  Sammelwarnung entfallen, obwohl sich betroffene Aufträge oder Ursachen geändert haben.
-  → Einen bereinigten Fehlercode mit Phase und interner Auftrags-ID protokollieren.
-  In den bestehenden Queue-Tests zwei unterschiedliche Fehler mit derselben Anzahl
-  zurückgestellter Aufträge abdecken. WAV-Pfade und personenbezogene Daten im Log
-  weiterhin auslassen.
+- ✅ **UT-05 · Niedrig · Konvertierungsfehler pro Auftrag nachvollziehbar** –
+  Die Warnung `RecordingConversionJobFailed` enthält in den Protokolldetails die interne
+  Auftrags-ID, die Phase und einen festen Fehlercode. Sie wird unabhängig von der Sammelwarnung
+  ausgegeben. Die Details lassen WAV-Pfade, personenbezogene Daten und rohe Ausnahmetexte aus.
+  [Warteschlange](../WawiCallPro.Utilities/Persistence/RecordingConversionQueue.cs)
+  - Der Regressionstest liest das tatsächliche JSONL-Betriebsprotokoll. Er prüft drei Läufe
+    mit gleicher Anzahl zurückgestellter Aufträge und unterschiedlichen IDs sowie Fehlern beim
+    Start, bei der Ausführung und bei der Freigabe. Ein regulär als fehlgeschlagen bestätigter
+    Auftrag erhält ebenfalls einen Eintrag. Debug/Pro für Any CPU mit 0 Warnungen und 0 Fehlern
+    gebaut. 465 Utilities-Tests und 9 Console-Protokolltests bestanden. App und Console starteten
+    erfolgreich mit isolierten Diagnoseprofilen.
+    [Regressionstest](../WawiCallPro.Utilities.Tests/RecordingConversionQueueTests.cs)
 
 ## B8 – WawiCallPro.Office ✅ gelesen (16 Dateien, Stand 27.11.2026)
 
@@ -1046,7 +1048,7 @@ Commit erstellen und den Punkt nach Fix und Prüfung auf ✅ setzen.
 | 4 | ✅ DB-01, ✅ DB-02 | Geteilte Sperren und Transaktionswiederholung in Pro Debug geprüft |
 | 5 | ✅ AP-01, ✅ R-16 | Zentrale UI-Absicherung und lokale Behandlung erwartbarer Fehler geprüft |
 | 6 | ✅ AU-01, ✅ TS-02, ✅ TS-03 | Echtzeitpfad entkoppeln, Wettlauf beim Auflegen beheben und Aufnahmestart aus der SIP-Ereignisschleife lösen |
-| 7 | ✅ OF-04, ✅ OF-05, UT-05 | Importlimit und Offline-Zugriffe korrigiert, Konvertierungsdiagnose offen |
+| 7 | ✅ OF-04, ✅ OF-05, ✅ UT-05 | Importlimit, Offline-Zugriffe und Konvertierungsdiagnose korrigiert |
 | 8 | AP-02, AU-02, OF-01, LX-01, UT-01 | Rechts- und Datenschutzhinweise sowie Schutz von Zugangsdaten |
 | 9 | KL-01, TL-01, AP-03 | Auslieferungsumfang, Lizenzattribute und Test-Hooks |
 | 10 | übrige Mittel/Niedrig | Nach Projekt bündeln, je Punkt ein Commit |

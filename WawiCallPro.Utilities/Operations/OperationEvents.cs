@@ -1,4 +1,8 @@
 using Microsoft.Extensions.Logging;
+using WawiCallPro.Database;
+using WawiCallPro.Database.Contracts;
+using WawiCallPro.Interfaces.Audio;
+using WawiCallPro.Utilities.Persistence;
 
 namespace WawiCallPro.Utilities.Operations;
 
@@ -104,8 +108,11 @@ public enum OperationEvent
     ConversationPlaybackUnavailable,
     OutlookAttachmentCleanupFailed,
     AzureSpeechEndpointInvalid,
-    AzureSpeechCancellationCleanupFailed
+    AzureSpeechCancellationCleanupFailed,
+    RecordingConversionJobFailed
 }
+
+internal enum RecordingConversionPhase { Start, Execution, Disposal }
 
 /// <summary>Closed event vocabulary. No user-provided message or state is included.</summary>
 public static class OperationEvents
@@ -170,6 +177,32 @@ public static class OperationEvents
             Diagnostic = SafeLogDiagnostics.DescribeException(error)
         };
         logger.Log(LogLevel.Warning, id, record, null, static (state, _) => state.Event.ToString());
+    }
+
+    internal static void WriteConversionJobWarning(ILogger? logger, Guid jobId, RecordingConversionPhase phase, Exception error) =>
+        WriteConversionJobWarning(logger, jobId, phase, error switch
+        {
+            Mp3ConversionException audio when Enum.IsDefined(audio.Failure) => audio.Failure.ToString(),
+            DatabaseOperationException database when Enum.IsDefined(database.Code) => database.Code.ToString(),
+            RepositoryConflictException conflict when Enum.IsDefined(conflict.Kind) => conflict.Kind.ToString(),
+            RecordingConversionOutboxException => "ConfirmationUnavailable",
+            UnauthorizedAccessException => "AccessDenied",
+            IOException => "IoError",
+            OperationCanceledException => "UnexpectedCancellation",
+            _ => "UnexpectedError"
+        });
+
+    internal static void WriteConversionJobWarning(ILogger? logger, Guid jobId, RecordingConversionFailure? failure) =>
+        WriteConversionJobWarning(logger, jobId, RecordingConversionPhase.Execution, failure?.ToString() ?? "UnexpectedState");
+
+    private static void WriteConversionJobWarning(ILogger? logger, Guid jobId, RecordingConversionPhase phase, string code)
+    {
+        const OperationEvent operation = OperationEvent.RecordingConversionJobFailed;
+        var record = new SafeOperationRecord(operation)
+        {
+            Diagnostic = $"Auftrag: {jobId:N} · Phase: {phase} · Fehlercode: {code}"
+        };
+        logger?.Log(LogLevel.Warning, new EventId((int)operation), record, null, static (state, _) => state.Event.ToString());
     }
 
     internal sealed record SafeOperationRecord(OperationEvent Event)

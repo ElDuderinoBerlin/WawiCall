@@ -1,9 +1,11 @@
 using System.Collections.Immutable;
+using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using WawiCallPro.Database;
 using WawiCallPro.Database.Contracts;
 using WawiCallPro.Interfaces.Common;
+using WawiCallPro.Utilities.Configuration;
 using WawiCallPro.Utilities.Operations;
 using WawiCallPro.Utilities.Persistence;
 
@@ -50,6 +52,60 @@ public sealed class RecordingConversionQueueTests
         var jobs = new Jobs { Rows = [MakeJob()] }; var factory = new Sessions { FailResult = !disposalFailure, FailDispose = disposalFailure };
         Assert.AreEqual(new RecordingConversionBatchResult(0, disposalFailure ? 0 : 1, disposalFailure ? 1 : 0),
             await new RecordingConversionBatch(jobs, new Identity(Guid.NewGuid()), factory).RunAsync()); Assert.AreEqual(1, factory.Disposed);
+    }
+
+    [TestMethod]
+    public async Task EqualDeferralCountsStillLogEachJobAndItsSafeFailurePhase()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "wcp-conversion-log-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var paths = new ApplicationPaths(new ConfigurationLocation(root));
+            using var provider = new SafeFileLoggerProvider(paths, new RuntimeFailureState());
+            using var logging = LoggerFactory.Create(builder => builder.AddProvider(provider));
+            var jobs = new Jobs();
+            var factory = new Sessions();
+            var batch = new RecordingConversionBatch(jobs, new Identity(Guid.NewGuid()), factory, null,
+                logging.CreateLogger<RecordingConversionBatch>());
+            var start = MakeJob();
+            var execution = MakeJob();
+            var disposal = MakeJob();
+            var failed = MakeJob();
+            jobs.Rows = [start];
+            factory.Blocked = start.Job.Id;
+            Assert.AreEqual(new RecordingConversionBatchResult(0, 0, 1), await batch.RunAsync());
+            jobs.Rows = [execution];
+            factory.BeforeRun = _ => throw new UnauthorizedAccessException("private-source.wav");
+            Assert.AreEqual(new RecordingConversionBatchResult(0, 0, 1), await batch.RunAsync());
+            jobs.Rows = [disposal];
+            factory.BeforeRun = null;
+            factory.FailDispose = true;
+            Assert.AreEqual(new RecordingConversionBatchResult(0, 0, 1), await batch.RunAsync());
+            jobs.Rows = [failed];
+            factory.FailDispose = false;
+            factory.FailResult = true;
+            Assert.AreEqual(new RecordingConversionBatchResult(0, 1, 0), await batch.RunAsync());
+
+            var lines = File.ReadAllLines(Directory.GetFiles(paths.LogsDirectory).Single());
+            var expected = new[] { (start.Job.Id, "Start", "IoError"), (execution.Job.Id, "Execution", "AccessDenied"),
+                (disposal.Job.Id, "Disposal", "IoError"), (failed.Job.Id, "Execution", "Interrupted") };
+            Assert.HasCount(expected.Length, lines);
+            for (var i = 0; i < expected.Length; i++)
+            {
+                using var json = JsonDocument.Parse(lines[i]);
+                var record = json.RootElement;
+                Assert.AreEqual(nameof(OperationEvent.RecordingConversionJobFailed), record.GetProperty("Event").GetString());
+                Assert.AreEqual("Warning", record.GetProperty("Level").GetString());
+                Assert.AreEqual(JsonValueKind.Null, record.GetProperty("ExceptionType").ValueKind);
+                var (id, phase, code) = expected[i];
+                Assert.Contains($"Auftrag: {id:N} · Phase: {phase} · Fehlercode: {code}", record.GetProperty("Details").GetString()!);
+                Assert.DoesNotContain("private-", lines[i]);
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, true);
+        }
     }
 
     [TestMethod]
