@@ -35,6 +35,10 @@ public static class CloudAnnouncementSpeechServices
     public static IAnnouncementSpeech CreateAzureWithKey(string region, string key, ILogger? logger) =>
         new AzureAnnouncementSpeech(() => SpeechConfig.FromSubscription(key, region)) { Logger = logger };
 
+    /// <summary>Resolves the resource key when opening a Speech SDK session.</summary>
+    public static IAnnouncementSpeech CreateAzureWithKeyProvider(string region, Func<string> getKey, ILogger? logger) =>
+        new AzureAnnouncementSpeech(() => SpeechConfig.FromSubscription(getKey(), region)) { Logger = logger };
+
     /// <summary>Creates the Google adapter for the specified project, using an optional service account or local ADC.</summary>
     public static IAnnouncementSpeech CreateGoogleForProject(string project, GoogleCredential? credential) =>
         new GoogleAnnouncementSpeech(BuildGoogleClient(project, credential));

@@ -1,5 +1,7 @@
 using System.IO;
 using System.Reflection;
+using System.Security.Cryptography;
+using System.Text.Json;
 using WawiCallPro.Audio;
 using WawiCallPro.Office;
 using WawiCallPro.Telephony.Sip;
@@ -131,38 +133,60 @@ internal static class AppCompositionRoot
         {
             if (invalidAzureEndpoint)
                 OperationEvents.Write(provider.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(AppCompositionRoot).FullName!), OperationEvent.AzureSpeechEndpointInvalid);
+            var gate = new object();
+            var adapters = new Dictionary<AnnouncementSpeechProvider, IAnnouncementSpeech>();
+            string? currentConfiguration = null;
             return (selection, token) => Task.Run(async () =>
             {
                 var store = provider.GetRequiredService<ConfigurationStore>();
                 var cloud = (await store.LoadAsync(token).ConfigureAwait(false)).Options.Devices.Announcements.Cloud;
-                token.ThrowIfCancellationRequested();
-                var protector = provider.GetRequiredService<WawiCallPro.Utilities.Security.ISecretProtector>();
-                var quota = provider.GetRequiredService<AnnouncementCloudQuota>();
-                if (selection == AnnouncementSpeechProvider.AzureSpeech && cloud is { AzureRegion: { } region, AzureKey: { } key })
+                // Each load deserializes new protected credential instances. Compare the persisted values.
+                var configuration = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(cloud)));
+                lock (gate)
                 {
-                    using var secret = protector.Unprotect(key, AnnouncementCloudSettings.AzureKeyPurpose);
-                    return Guard(CloudAnnouncementSpeechServices.CreateAzureWithKey(region, secret.Reveal(),
-                        provider.GetRequiredService<ILoggerFactory>().CreateLogger("WawiCallPro.Audio.AzureAnnouncementSpeech")));
+                    token.ThrowIfCancellationRequested();
+                    if (currentConfiguration != configuration)
+                    {
+                        adapters.Clear();
+                        currentConfiguration = configuration;
+                    }
+                    if (adapters.TryGetValue(selection, out var cached)) return cached;
+
+                    var protector = provider.GetRequiredService<WawiCallPro.Utilities.Security.ISecretProtector>();
+                    if (selection == AnnouncementSpeechProvider.AzureSpeech && cloud is { AzureRegion: { } region, AzureKey: { } key })
+                    {
+                        string ReadKey()
+                        {
+                            using var secret = protector.Unprotect(key, AnnouncementCloudSettings.AzureKeyPurpose);
+                            return secret.Reveal();
+                        }
+                        return Guard(CloudAnnouncementSpeechServices.CreateAzureWithKeyProvider(region, ReadKey,
+                            provider.GetRequiredService<ILoggerFactory>().CreateLogger("WawiCallPro.Audio.AzureAnnouncementSpeech")));
+                    }
+                    if (selection == AnnouncementSpeechProvider.GoogleCloud && cloud.GoogleProjectId is { } project)
+                    {
+                        if (cloud.GoogleCredential is not { } credential)
+                            return Guard(CloudAnnouncementSpeechServices.CreateGoogleForProject(project, null));
+                        using var secret = protector.Unprotect(credential, AnnouncementCloudSettings.GoogleCredentialPurpose);
+                        return Guard(CloudAnnouncementSpeechServices.CreateGoogleForProject(project,
+                            CloudAnnouncementSpeechServices.ReadGoogleServiceAccount(secret.Reveal())));
+                    }
+                    return Guard(selection switch
+                    {
+                        AnnouncementSpeechProvider.AzureSpeech => provider.GetKeyedService<IAnnouncementSpeech>(CloudAnnouncementSpeechServices.AzureSpeech),
+                        AnnouncementSpeechProvider.GoogleCloud => provider.GetKeyedService<IAnnouncementSpeech>(CloudAnnouncementSpeechServices.GoogleCloud),
+                        _ => null
+                    });
                 }
-                if (selection == AnnouncementSpeechProvider.GoogleCloud && cloud.GoogleProjectId is { } project)
-                {
-                    if (cloud.GoogleCredential is not { } credential)
-                        return Guard(CloudAnnouncementSpeechServices.CreateGoogleForProject(project, null));
-                    using var secret = protector.Unprotect(credential, AnnouncementCloudSettings.GoogleCredentialPurpose);
-                    return Guard(CloudAnnouncementSpeechServices.CreateGoogleForProject(project,
-                        CloudAnnouncementSpeechServices.ReadGoogleServiceAccount(secret.Reveal())));
-                }
-                return Guard(selection switch
-                {
-                    AnnouncementSpeechProvider.AzureSpeech => provider.GetKeyedService<IAnnouncementSpeech>(CloudAnnouncementSpeechServices.AzureSpeech),
-                    AnnouncementSpeechProvider.GoogleCloud => provider.GetKeyedService<IAnnouncementSpeech>(CloudAnnouncementSpeechServices.GoogleCloud),
-                    _ => null
-                });
 
                 IAnnouncementSpeech? Guard(IAnnouncementSpeech? speech)
                 {
                     token.ThrowIfCancellationRequested();
-                    return speech is null ? null : new QuotaProtectedAnnouncementSpeech(speech, quota, selection, cloud);
+                    if (speech is null) return null;
+                    var quota = provider.GetRequiredService<AnnouncementCloudQuota>();
+                    var guarded = new QuotaProtectedAnnouncementSpeech(speech, quota, selection, cloud);
+                    adapters[selection] = guarded;
+                    return guarded;
                 }
             }, token);
         });

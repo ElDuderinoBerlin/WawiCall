@@ -4,6 +4,7 @@ using WawiCallPro.App.Hosting;
 using WawiCallPro.Audio;
 using WawiCallPro.Utilities.Configuration;
 using WawiCallPro.Utilities.Diagnostics;
+using WawiCallPro.Utilities.Security;
 
 namespace WawiCallPro.App.Tests;
 
@@ -104,6 +105,23 @@ public sealed partial class AppShellTests
             Assert.AreEqual(1, azure.Calls);
             Assert.AreEqual(1, google.Calls);
             Assert.AreEqual((5, 6, 0), quota.Read());
+
+            var previous = await settings.LoadAsync();
+            var devices = previous.Options.Devices;
+            var cloud = devices.Announcements.Cloud with
+            {
+                AzureRegion = "westeurope",
+                AzureKey = new WindowsUserSecretProtector().Protect("synthetic-resource-key", AnnouncementCloudSettings.AzureKeyPurpose)
+            };
+            await settings.SaveAsync(previous.Options with
+            {
+                Devices = devices with { Announcements = devices.Announcements with { Cloud = cloud } }
+            }, previous);
+            var configured = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => resolve(AnnouncementSpeechProvider.AzureSpeech, default)));
+            Assert.IsNotNull(configured[0]);
+            Assert.AreNotSame(azureSpeech, configured[0]);
+            foreach (var adapter in configured) Assert.AreSame(configured[0], adapter);
+            Assert.AreSame(configured[0], await resolve(AnnouncementSpeechProvider.AzureSpeech, default));
         }
         finally { profile.Delete(recursive: true); }
     });

@@ -455,7 +455,7 @@ Befundnummern: `<Kürzel>-NN`.
 | ThirdParty/DtmfDetection (nur Anbindung/Änderungen) | DT | ~1 100 | ✅ (B13) |
 | Testprojekte (Qualität, Isolation, Lücken) | TE | ~40 000 | ✅ (B14) |
 
-## B1 – WawiCallPro.Audio ✅ gelesen (64 Dateien, Stand 27.11.2026)
+## B1 – WawiCallPro.Audio ✅ abgeschlossen (AU-01 bis AU-07)
 
 Insgesamt sehr defensiv gebaut: begrenzte Warteschlangen, atomare Veröffentlichung von Dateien
 (`CreateNew` mit anschließendem `Move` ohne Überschreiben), Prüfung auf Reparse-Points im Aufnahmepfad,
@@ -505,10 +505,15 @@ keine Payloads oder Gerätedetails im Log, klare Besitzregeln beim Dispose.
   Architekturbeschreibung. 115 gezielte Pro-Debug-Konsolentests bestanden, darunter die
   Inventur mit unbestätigtem Abschluss und die Rettung einer PCM-WAV über die echte Konsole.
   [Aufnahmeinventur und WAV-Rettung](Architektur.md#explizite-aufnahmeinventur-in-der-diagnosekonsole-19112026)
-- ⬜ **AU-07 · Niedrig · Cloud-Stimmenkatalog** – `CloudAnnouncementSpeech._loadedVoices` wird pro
-  Instanz zwischengespeichert. Die Factory in `AppCompositionRoot.cs:129–147` erzeugt aber bei jeder
-  Auflösung eine neue Azure- oder Google-Instanz. Dadurch wird der Katalog jedes Mal neu geladen, und die
-  Zwischenspeicherung ist nicht threadsicher. → Instanz je Konfigurationsstand wiederverwenden (siehe auch R-13).
+- ✅ **AU-07 · Niedrig · Cloud-Stimmenkatalog** – Der Desktop-Resolver verwendet Azure- und
+  Google-Adapter je Konfigurationsstand erneut und verwirft sie bei einer Änderung der
+  Cloud-Einstellungen. Azure-Schlüssel bleiben im Adapter verschlüsselt gebunden und werden erst
+  beim Öffnen einer SDK-Sitzung entschlüsselt. Pro Adapter lädt jeweils ein Aufruf den Katalog.
+  Wartende Aufrufe können unabhängig abbrechen. Erfolgreiche Ergebnisse werden unveränderlich
+  veröffentlicht. Pro Debug für Any CPU mit 0 Warnungen und 0 Fehlern gebaut. Sechs gezielte
+  Tests bestanden, darunter parallele Auflösung, Wiederverwendung nach Konfigurationsneuladen,
+  Katalogabruf und Abbruch eines wartenden Aufrufs. Die Prüfungen verwendeten Testdaten ohne
+  echte Cloud-Abrufe. [Katalogtests](../WawiCallPro.App.Tests/CloudAnnouncementSpeechTests.cs)
 
 ## B2 – WawiCallPro.Telephony.Sip / WawiCallPro.Telephony ✅ gelesen (20 Dateien, Stand 27.11.2026)
 

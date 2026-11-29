@@ -67,6 +67,43 @@ public sealed class CloudAnnouncementSpeechTests
     }
 
     [TestMethod]
+    public async Task ConcurrentCatalogReadersShareTheResultAndWaitingCanBeCancelled()
+    {
+        var catalog = new PausedCatalog();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        var first = catalog.LoadVoicesAsync(timeout.Token);
+        await catalog.Entered.Task.WaitAsync(timeout.Token);
+        using var cancellation = new CancellationTokenSource();
+        var cancelled = catalog.LoadVoicesAsync(cancellation.Token);
+        var second = catalog.LoadVoicesAsync(timeout.Token);
+        cancellation.Cancel();
+        await Assert.ThrowsAsync<OperationCanceledException>(() => cancelled);
+        catalog.Resume.TrySetResult();
+        var snapshot = await first;
+        Assert.AreSame(snapshot, await second);
+        Assert.AreSame(snapshot, catalog.GetVoices());
+        Assert.AreEqual(1, catalog.Requests);
+    }
+
+    private sealed class PausedCatalog() : CloudAnnouncementSpeech([new("preset", "Vorauswahl", "de-DE")])
+    {
+        internal readonly TaskCompletionSource Entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal readonly TaskCompletionSource Resume = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal int Requests;
+
+        protected override async Task<IEnumerable<AnnouncementVoice>> QueryVoicesAsync(CancellationToken token)
+        {
+            Interlocked.Increment(ref Requests);
+            Entered.TrySetResult();
+            await Resume.Task.WaitAsync(token);
+            return [new("remote", "Anbieter", "de-DE")];
+        }
+
+        protected override Task<byte[]> SynthesizeAsync(string text, AnnouncementVoice voice, CancellationToken token) =>
+            throw new AssertFailedException("Only the catalog should be requested.");
+    }
+
+    [TestMethod]
     public async Task GoogleVoiceCatalogAddsOnlyGermanVoicesWithSupportedBudgets()
     {
         var client = new GoogleSpeechDouble((_, _) => Task.FromResult(TestWave()));

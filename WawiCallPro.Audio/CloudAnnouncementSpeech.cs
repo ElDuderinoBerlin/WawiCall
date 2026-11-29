@@ -8,20 +8,26 @@ internal abstract class CloudAnnouncementSpeech(IReadOnlyList<AnnouncementVoice>
     protected const int SampleRate = 16000;
     protected const string GermanLocale = "de-DE";
     private IReadOnlyList<AnnouncementVoice>? _loadedVoices;
+    private readonly SemaphoreSlim _catalogGate = new(1);
 
-    public IReadOnlyList<AnnouncementVoice> GetVoices() => _loadedVoices ?? voices;
+    public IReadOnlyList<AnnouncementVoice> GetVoices() => Volatile.Read(ref _loadedVoices) ?? voices;
 
     public async Task<IReadOnlyList<AnnouncementVoice>> LoadVoicesAsync(CancellationToken token)
     {
-        if (_loadedVoices is { } cached) return cached;
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
-        deadline.CancelAfter(TimeSpan.FromSeconds(8));
+        token.ThrowIfCancellationRequested();
+        if (Volatile.Read(ref _loadedVoices) is { } cached) return cached;
+        await _catalogGate.WaitAsync(token).ConfigureAwait(false);
         try
         {
+            if (_loadedVoices is { } loaded) return loaded;
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+            deadline.CancelAfter(TimeSpan.FromSeconds(8));
             var catalog = await QueryVoicesAsync(deadline.Token).ConfigureAwait(false);
-            _loadedVoices = Array.AsReadOnly(voices.Concat(catalog.OrderBy(voice => voice.DisplayName, StringComparer.OrdinalIgnoreCase))
+            deadline.Token.ThrowIfCancellationRequested();
+            var merged = Array.AsReadOnly(voices.Concat(catalog.OrderBy(voice => voice.DisplayName, StringComparer.OrdinalIgnoreCase))
                 .DistinctBy(voice => voice.Id).ToArray());
-            return _loadedVoices;
+            Volatile.Write(ref _loadedVoices, merged);
+            return merged;
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
         catch (Exception)
@@ -29,6 +35,7 @@ internal abstract class CloudAnnouncementSpeech(IReadOnlyList<AnnouncementVoice>
             token.ThrowIfCancellationRequested();
             throw new AnnouncementSpeechException("Stimmen konnten beim Anbieter nicht geladen werden. Zugang und Verbindung prüfen.");
         }
+        finally { _catalogGate.Release(); }
     }
 
     public async Task<AnnouncementVoice> WriteWaveAsync(string text, string? voiceId, string destination, CancellationToken token)
