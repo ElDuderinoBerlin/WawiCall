@@ -22,9 +22,15 @@ public partial class MainForm
     {
         if (_workspace is null || _operation is null || _closing || _databaseBusy || _operation.IsRunning) return;
         _databaseBusy = true;
-        outputDock.Show();
-        UpdateDatabaseActions();
-        try { await _operation.RunAsync(action); }
+        try
+        {
+            await _operation.RunAsync(token =>
+            {
+                outputDock.Show();
+                UpdateDatabaseActions();
+                return action(token);
+            });
+        }
         finally
         {
             _databaseBusy = false;

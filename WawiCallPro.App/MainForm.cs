@@ -306,6 +306,7 @@ public partial class MainForm : RibbonForm
     {
         if (tabbedView.ActiveDocument is not { } page) return;
         try { await CloseDocumentAsync(page); }
+        catch (OperationCanceledException) { }
         catch (Exception exception) { connectionLabel.Text = PageOperation.Describe(exception); }
     }
     private async Task CloseDocumentAsync(BaseDocument page)
@@ -342,6 +343,7 @@ public partial class MainForm : RibbonForm
         if (_removingDocument) return;
         e.Cancel = true;
         try { await CloseDocumentAsync(e.Document); }
+        catch (OperationCanceledException) { }
         catch (Exception exception) { connectionLabel.Text = PageOperation.Describe(exception); }
     }
     private void MainForm_SizeChanged(object? sender, EventArgs e)
@@ -392,6 +394,7 @@ public partial class MainForm : RibbonForm
             }
             if (!_closing && !IsDisposed && FindModalWindow() is null) dialog.ShowDialog(this);
         }
+        catch (OperationCanceledException) { }
         catch (Exception)
         {
             if (!_closing && !IsDisposed) AppendOutput("Der Über-Dialog konnte nicht geöffnet werden.");

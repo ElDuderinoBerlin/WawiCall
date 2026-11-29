@@ -249,13 +249,17 @@ gegen HEAD und gegen jeden einzelnen Arbeitsbaum-Commit, vor allem die Paketupda
   Die Audio-/RTP-Fälle (`SipRtpAudioReceiver`, `DuplexPcmRecording*`, `LiveRecording*`) sind kommentiert und
   bewusst (Timer-/Callback-Grenzen). → In den App-/Plugin-Fällen mindestens eine Kategorie ohne Quell- oder
   Zugangsdaten protokollieren (AGENTS.md: Quellfehler, Zugangsdaten und Mandantennamen auslassen).
-- ⬜ **R-16 · Niedrig · `async void`-Handler** – 115 `async void`-Methoden (Schwerpunkte `MailPage`,
-  `FrmAnnouncements`, `FrmAudioSelfTest`, `CallControlPanel`, `FrmDial`). `AppExceptionBoundary` hängt an
-  `Application.ThreadException`, `TaskScheduler.UnobservedTaskException` und `AppDomain.UnhandledException`;
-  Ausnahmen aus UI-`async void` landen damit im zentralen Fehlerpfad. Handler ohne eigenes `try` u. a.
-  `MainForm.Mail.cs:14–15`, `MainForm.Database.cs:55`, `MainForm.cs:304/339/378`.
-  → Stichprobenweise sicherstellen, dass erwartbare Fehler (Abbruch, Datenbank nicht bereit, Plugin nicht
-  verfügbar) lokal behandelt werden und nicht als Absturzdialog/Crash-Ursprung „UiThread“ enden.
+- ✅ **R-16 · Niedrig · Erwartbare Fehler bleiben bei der jeweiligen UI-Aktion** –
+  Die Stichprobe aus Mail, Datenbank, Dokument- und Über-Dialog wurde bis zur eigentlichen
+  asynchronen Aktion verfolgt. [`PageOperation`](../WawiCallPro.App/Hosting/PageOperation.cs)
+  behandelt auch Abbrüche durch die aufgerufene Aktion lokal und umfasst den Start der
+  Datenbankaktion. Der Datenbank-Busy-Zustand wird im `finally` zurückgesetzt.
+  Das Mail-Ribbon protokolliert einen fehlgeschlagenen Statusabruf lokal und hält die
+  übrigen Mailaktionen bedienbar. Abbrüche beim Schließen von Dokumenten oder beim Öffnen
+  des Über-Dialogs werden als Abbruch behandelt. AP-01 bleibt die zentrale Absicherung.
+  Pro Debug: regulärer Build mit 0 Warnungen und 0 Fehlern. Sieben gezielte App-Tests
+  bestanden, darunter Abbruch, fehlende Datenbank, fehlende Plugin-Funktion und die nächste
+  ausführbare Aktion sowie die vorhandenen Mail-Ribbon-Tests.
 
 ## Phase 5 – WinForms/DevExpress-Regelkonformität
 
@@ -912,7 +916,7 @@ Commit erstellen und den Punkt nach Fix und Prüfung auf ✅ setzen.
 | 2 | ✅ OF-03 | Bestehende Trennung der Nachrichtenidentität mit Regressionstests bestätigt |
 | 3 | ✅ CI-02, ✅ CI-03 | Adapter-Pin und Bootstrap mit wechselnden Pins geprüft |
 | 4 | ✅ DB-01, ✅ DB-02 | Geteilte Sperren und Transaktionswiederholung in Pro Debug geprüft |
-| 5 | ✅ AP-01, R-16 offen | UI-Fehlerbehandlung zentral geprüft. Lokale Handler verbleiben in R-16. |
+| 5 | ✅ AP-01, ✅ R-16 | Zentrale UI-Absicherung und lokale Behandlung erwartbarer Fehler geprüft |
 | 6 | AU-01, TS-02, TS-03 | Echtzeitpfad entkoppeln, Wettlauf beim Auflegen beheben und Aufnahmestart aus der SIP-Ereignisschleife lösen |
 | 7 | OF-04, OF-05, UT-05 | Importlimit, Offline-Zugriffe und Konvertierungsdiagnose verbessern |
 | 8 | AP-02, AU-02, OF-01, LX-01, UT-01 | Rechts- und Datenschutzhinweise sowie Schutz von Zugangsdaten |

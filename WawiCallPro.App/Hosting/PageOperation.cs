@@ -32,11 +32,20 @@ internal sealed class PageOperation : IDisposable
 
     private async Task RunCoreAsync(Func<CancellationToken, Task> operation)
     {
-        using var waiting = useWaitCursor ? new UiWaitCursor(owner) : null;
-        if (report is not null) report(WawiCallPro.Utilities.Operations.OperationEvent.SettingsWaiting);
-        else if (showWaiting) showStatus!("Bitte warten …");
-        try { await operation(_stopping.Token); }
+        try
+        {
+            using var waiting = useWaitCursor ? new UiWaitCursor(owner) : null;
+            if (report is not null) report(WawiCallPro.Utilities.Operations.OperationEvent.SettingsWaiting);
+            else if (showWaiting) showStatus!("Bitte warten …");
+            await operation(_stopping.Token);
+        }
         catch (OperationCanceledException) when (_stopping.IsCancellationRequested) { }
+        catch (OperationCanceledException)
+        {
+            if (owner.IsDisposed) return;
+            if (report is not null) report(WawiCallPro.Utilities.Operations.OperationEvent.SettingsCancelled);
+            else showStatus!("Die Aktion wurde abgebrochen.");
+        }
         catch (Exception exception)
         {
             if (!owner.IsDisposed)

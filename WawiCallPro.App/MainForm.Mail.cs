@@ -28,7 +28,15 @@ public partial class MainForm
             mailCacheCancelItem.Enabled = running;
         }
         catch (OperationCanceledException) when (_mailStopping.IsCancellationRequested) { }
-        catch (Exception) { if (!IsDisposed) mailCacheRebuildItem.Enabled = false; }
+        catch (Exception exception)
+        {
+            if (IsDisposed || _closing || _mailDisposed) return;
+            var running = !_mailOperation.IsCompleted;
+            mailRefreshItem.Enabled = mailSettingsItem.Enabled = _workspace?.Mail is not null && !running;
+            mailCacheRebuildItem.Enabled = false;
+            mailCacheCancelItem.Enabled = running;
+            _workspace?.LogWindow?.LogWarning("Der Status des Mailcaches konnte nicht geladen werden.", exception);
+        }
     }
     private async void MailRefresh_Click(object sender, ItemClickEventArgs e) => await RunMailOperationAsync(async token =>
     {
@@ -81,8 +89,20 @@ public partial class MainForm
             if (!IsDisposed && !_closing)
             {
                 mailRefreshItem.Enabled = mailSettingsItem.Enabled = _workspace?.Mail is not null; mailCacheCancelItem.Enabled = false;
-                try { mailCacheRebuildItem.Enabled = await _workspace!.Mail.Cache.IsEnabledAsync(_mailStopping.Token); }
-                catch (Exception) { mailCacheRebuildItem.Enabled = false; }
+                try
+                {
+                    var enabled = _workspace?.Mail is { } mail && await mail.Cache.IsEnabledAsync(_mailStopping.Token);
+                    if (!IsDisposed && !_closing) mailCacheRebuildItem.Enabled = enabled;
+                }
+                catch (OperationCanceledException) when (_mailStopping.IsCancellationRequested) { }
+                catch (Exception exception)
+                {
+                    if (!IsDisposed && !_closing)
+                    {
+                        mailCacheRebuildItem.Enabled = false;
+                        _workspace?.LogWindow?.LogWarning("Der Status des Mailcaches konnte nicht geladen werden.", exception);
+                    }
+                }
             }
         }
     }
