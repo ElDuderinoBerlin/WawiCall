@@ -117,7 +117,9 @@ public enum OperationEvent
     StartupSplashLoopFailed,
     StartupSplashCloseTimedOut,
     StartupSplashCloseFailed,
-    UiMessage
+    UiMessage,
+    RingtoneSettingsUnavailable,
+    RingtonePlaybackFailed
 }
 
 internal enum RecordingConversionPhase { Start, Execution, Disposal }
@@ -154,6 +156,7 @@ public static class OperationEvents
             or OperationEvent.SipRegistrationDatabaseNotReady or OperationEvent.SipRegistrationAccountMissing
             or OperationEvent.SipRegistrationAccountInUse or OperationEvent.SipRegistrationRetry
             or OperationEvent.SipRegistrationFailed or OperationEvent.SipRegistrationConnectionFailed
+            or OperationEvent.RingtoneSettingsUnavailable or OperationEvent.RingtonePlaybackFailed
             or OperationEvent.StartupSplashOpenFailed or OperationEvent.StartupSplashLoopFailed
             or OperationEvent.StartupSplashCloseTimedOut or OperationEvent.StartupSplashCloseFailed ? LogLevel.Warning
             : exception is null ? LogLevel.Information : LogLevel.Error;

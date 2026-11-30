@@ -1,4 +1,5 @@
-using Microsoft.Extensions.Logging;
+using WawiCallPro.Utilities.Configuration;
+using WawiCallPro.Utilities.Operations;
 
 namespace WawiCallPro.Telephony.Sip;
 
@@ -7,16 +8,20 @@ public sealed partial class SipTelephonyService
     // The call event loop owns both start and stop. The sound device runs independently of SIP.
     private void StartRingtone(Agent agent)
     {
-        if (_ringtone is not { } player || _devices.RingVolumePercent == 0 || agent.ShutdownRequested) return;
+        if (_ringtone is not { } player || agent.ShutdownRequested) return;
 
         var cancellation = new CancellationTokenSource();
         var token = cancellation.Token;
-        var settings = _devices;
         var playback = Task.Run(async () =>
         {
-            try { await player.PlayAsync(settings, token).ConfigureAwait(false); }
+            try
+            {
+                var settings = (await _settings.LoadAsync(token).ConfigureAwait(false)).Options.Devices;
+                if (settings.RingVolumePercent > 0) await player.PlayAsync(settings, token).ConfigureAwait(false);
+            }
             catch (OperationCanceledException) when (token.IsCancellationRequested) { }
-            catch { _log.LogWarning("Der Klingelton konnte nicht ausgegeben werden. Bitte prüfen Sie die Klingelausgabe."); }
+            catch (ConfigurationException error) { OperationEvents.Write(_log, OperationEvent.RingtoneSettingsUnavailable, error); }
+            catch (Exception error) { OperationEvents.Write(_log, OperationEvent.RingtonePlaybackFailed, error); }
         }, token);
         agent.Ringtone = (cancellation, playback);
     }

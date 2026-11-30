@@ -588,6 +588,14 @@ public sealed partial class SipRuntimeTests
             var saved = await _settings.LoadAsync();
             await _settings.SaveAsync(saved.Options with { IncomingCalls = rule }, saved);
         }
+        internal async Task SetRingtoneOutputAsync(string deviceId, int volume)
+        {
+            var saved = await _settings.LoadAsync();
+            await _settings.SaveAsync(saved.Options with
+            {
+                Devices = saved.Options.Devices with { RingDeviceId = deviceId, RingVolumePercent = volume }
+            }, saved);
+        }
         internal async Task SetAutomaticRecordingAsync(bool enabled)
         {
             var saved = await _settings.LoadAsync();

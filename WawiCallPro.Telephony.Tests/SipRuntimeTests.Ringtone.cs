@@ -63,6 +63,26 @@ public sealed partial class SipRuntimeTests
     }
 
     [TestMethod]
+    public async Task IncomingRingtoneUsesDeviceAndVolumeSavedAfterRegistration()
+    {
+        var ringtone = new RingtoneDouble();
+        ringtone.AllowRelease.SetResult();
+        await using var fixture = await Fixture.CreateAsync(false, ringtone, ringVolume: 0);
+        await fixture.Runtime.ConnectAsync();
+        await UntilAsync(() => fixture.Runtime.Registration.State == RegistrationState.Registered);
+        await fixture.SetRingtoneOutputAsync("replacement-headset", 97);
+
+        using var peer = new SIPUserAgent();
+        using var peerMedia = new TestMedia();
+        var outgoing = peer.Call(fixture.Destination, "caller", "synthetic", peerMedia.Session, 15);
+        Assert.AreEqual(("replacement-headset", 97), await ringtone.Started.Task.WaitAsync(TimeSpan.FromSeconds(3)));
+        await UntilAsync(() => fixture.Runtime.GetCalls().SingleOrDefault()?.State == CallState.Ringing);
+        await fixture.Runtime.RejectAsync(fixture.Runtime.GetCalls().Single().Id);
+        Assert.IsFalse(await outgoing.WaitAsync(TimeSpan.FromSeconds(8)));
+        Assert.AreEqual(1, ringtone.Releases);
+    }
+
+    [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
     public async Task MutedOrUnavailableRingtoneDoesNotPreventAnswering(bool failingDevice)
