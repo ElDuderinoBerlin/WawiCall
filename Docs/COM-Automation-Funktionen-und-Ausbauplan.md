@@ -16,7 +16,7 @@ Für die laufende Installation liefert `GetViewsJson()` die verfügbaren View-ID
 | `history`, `call` | Gesprächshistorie bzw. ein aktives oder gespeichertes Gespräch. `call` benötigt `{"callId":"…"}`. |
 | `parties` | Gemeinsame Kunden- und Lieferantensuche, sofern das Plugin diesen Arbeitsbereich unterstützt. |
 | `ShowCustomer(companyKey, customerNumber)`, `ShowSupplier(companyKey, supplierNumber)` | Stammdaten des eindeutigen Geschäftspartners im passenden Mandanten öffnen. Nummern als Strings mit führenden Nullen übergeben. |
-| `plugin:<id>` | Pluginansicht aus dem Viewkatalog mit `companyKey` und `customerNumber` oder `supplierNumber`. Die aktuellen Lexware-Plugins Pro und FinOffice liefern über diesen Vertrag keine zusätzlichen View-IDs. Der Stammdatenaufruf oben steht unabhängig davon bereit. |
+| `plugin:<id>` | Pluginansicht aus dem Viewkatalog mit `companyKey` und genau einer Kunden- oder Lieferantennummer. Die Fachansichten aus Phase 6 öffnen zunächst Platzhalter. |
 | `settings`, `plugin`, `settings-wawi` | Zentraler `FrmSettings`, Pluginverwaltung bzw. Warenwirtschaftszugang. `settings-wawi` wird angeboten, wenn das Plugin eine Einstellungsseite bereitstellt. |
 | `settings-general`, `settings-hotkeys`, `settings-sip`, `settings-sip-advanced`, `settings-database` | Allgemein, Tastenkürzel, SIP-Konto, erweiterte SIP-Optionen und Datenbankeinstellungen. |
 | `settings-audio`, `settings-audio-levels`, `settings-phone-cache`, `settings-cache-sources`, `settings-phone-matching`, `settings-auto-answer`, `number-diagnostics`, `settings-mail` | Audiogeräte, Aufnahme/Lautstärken, Telefon-Cache, Cachequellen, Stammnummernabgleich, Autoabnahme, Nummerndiagnostik und Office/Mail. |
@@ -78,7 +78,31 @@ In Pro lautet die ProgID `WawiCallPro.Pro.Application.1`, in FinOffice `WawiCall
 
 - [ ] Für den aufrufenden Client eine konkrete, bereinigte Diagnose der SIP-Bereitschaft vorsehen. V1 bündelt fehlende Registrierung, fehlendes Konto und nicht bereite Datenbank unter `NotReady`. Bei Bedarf in einer Vertragserweiterung die Gründe als stabile Codes liefern. [Telefonieadapter](../WawiCallPro.App/Hosting/AppAutomationTelephony.cs)
 - [ ] Bei konkretem Bedarf Gesprächshistorie nach Zeitraum und freigegebenem Mandanten abfragen. Mit begrenzten Ergebnisseiten und direktem Sprung per Call-ID beginnen.
-- [ ] Den Bedarf für Fachansichten wie Belege je Lexware-Edition prüfen. Nur tatsächlich vom aktiven Plugin angebotene Ansichten veröffentlichen.
 - [ ] Einstellungen, Datenbankmigration und Pluginverwaltung als bedienbare Ansichten anbieten. Änderungen an Zugangsdaten, Datenbankschema, Mailversand oder Aufnahmeexport jeweils als eigenständige Fachfunktion mit eigener Berechtigungs- und Fehlerprüfung bewerten.
+
+### Phase 6 – Kunden- und Lieferantenansichten per COM öffnen
+
+- [x] ✅ Acht Platzhalter über den vorhandenen Viewkatalog veröffentlicht. Isolierte App-Tests in Debug/Pro öffnen alle Ansichten per COM-Fassade für beide Rollen, mit explizitem Mandanten und führenden Nullen. Erneuter Aufruf aktiviert den vorhandenen Tab. Designerprüfung und gezielte Renderprüfung mit heller und dunkler Darstellung, großer Schrift und simulierter Skalierung bestanden.
+
+Die IDs gelten für beide Rollen. Der Client ermittelt den Mandantenschlüssel über `GetCompaniesJson()` und prüft die verfügbaren Ansichten über `GetViewsJson()`. Der Aufruf aus einem anderen lokalen Windows-Programm öffnet den passenden Tab in WawiCallPro. Die Platzhalter liefern über COM den Auftragszustand.
+
+| View-ID | Vorgemerkter Inhalt |
+|---|---|
+| `plugin:orders` | Master-Detail von Aufträgen zu den darin enthaltenen Artikeln. |
+| `plugin:purchases` | Einkäufe beim Lieferanten bzw. einem Kunden zuordenbare Einkäufe, soweit die Quelle sie verknüpft. |
+| `plugin:master-data` | Vollständige Stammdaten der jeweiligen Rolle. Die bestehenden lesenden Einstiege `ShowCustomer` und `ShowSupplier` bleiben verfügbar. |
+| `plugin:top-items` | Master-Detail von Top-Artikeln zu den zugehörigen Aufträgen. |
+| `plugin:projects` | Zugeordnete Projekte und deren Status. |
+| `plugin:open-items` | Offene Forderungen oder Verbindlichkeiten nach Rolle. |
+| `plugin:payment-behavior` | Zahlungshistorie und Zahlungsverhalten der jeweiligen Rolle. |
+| `plugin:revenue-trend` | Umsatzentwicklung beim Kunden bzw. Einkaufsvolumen beim Lieferanten. |
+
+COM-Kontext für einen Kunden ist `{"companyKey":"<Schlüssel>","customerNumber":"00123"}`. Für einen Lieferanten `supplierNumber` mit dessen Nummer einsetzen. Mit `GetOperation(operationId)` den Öffnungsauftrag bis zum Ergebnis abfragen.
+
+- [ ] Fachlogik und Datenzugriffe pro View, Rolle und Edition definieren. Quellen, Mandantengrenzen, Berechtigungen und belegbare Verknüpfungen insbesondere für Einkäufe und Projekte klären.
+- [ ] Auftrags- und Artikelansichten mit beiden Master-Detail-Richtungen anbinden. Top-Artikel-Kennzahl und Betrachtungszeitraum festlegen.
+- [ ] Einkäufe, Stammdaten und Projekte anbinden. Fehlende Fähigkeiten und fehlende Zuordnungen fachlich verständlich anzeigen.
+- [ ] Offene Posten, Zahlungsverhalten und Umsatzentwicklung anbinden. Je Rolle Definitionen für Beträge, Zahlungsstatus und Zeitaggregation festlegen und mit isolierten Testdaten prüfen.
+- [ ] Die Platzhalter aus den vorgesehenen nativen COM-Clients mit einer isolierten Fachquelle und im sichtbaren Desktop abnehmen.
 
 Für Vertragserweiterungen bleiben bestehende V1-Signaturen, IIDs und Dispatch-IDs stabil. Neue Methoden und Fehlersemantik vor Umsetzung versionieren und dokumentieren. Registrierung weiterhin benutzerbezogen unter HKCU. Pro abgeschlossenen Punkt den Nachweis und das ✅ im selben Commit erfassen. Codeänderungen regulär in Debug/Pro auf der gewählten Plattform bauen. Neue COM-Verträge gezielt aus x86- und x64-Clients prüfen. [Bisheriger COM-Phasenplan](COM-Automation-Studie-und-Phasenplan.md)

@@ -16,6 +16,57 @@ namespace WawiCallPro.App.Tests;
 public sealed partial class AppShellTests
 {
     [TestMethod]
+    public Task AutomationBusinessPlaceholdersRenderAtSmallWidthAndLargeFont() => RunStaAsync(() =>
+    {
+        AppUiStartup.Apply();
+        var lookAndFeel = DevExpress.LookAndFeel.UserLookAndFeel.Default;
+        var oldSkin = lookAndFeel.ActiveSkinName;
+        var oldPalette = lookAndFeel.ActiveSvgPaletteName;
+        var oldFont = WindowsFormsSettings.DefaultFont;
+        var oldAppearanceFont = DevExpress.Utils.AppearanceObject.DefaultFont;
+        var output = Path.Combine(RenderOutput(), "com-business-placeholders");
+        Directory.CreateDirectory(output);
+        try
+        {
+            var company = new PartySource().Row().Key.Company;
+            foreach (var (skin, width, points, scale) in new[] { ("Basic", 640, 10F, 1F), ("Office 2019 Black", 280, 16F, 1.5F) })
+            {
+                lookAndFeel.SetSkinStyle(skin);
+                using var font = new Font("Segoe UI", points);
+                WindowsFormsSettings.DefaultFont = DevExpress.Utils.AppearanceObject.DefaultFont = font;
+                foreach (var (id, role, detail) in new[] { ("orders", PartyKind.Customer, "Artikel zum Auftrag"),
+                    ("top-items", PartyKind.Supplier, "Aufträge zum Artikel"), ("projects", PartyKind.Supplier, "") })
+                {
+                    using var lease = PartyBusinessViews.CreatePlaceholder(id, new PartyKey(company, role, "test"));
+                    var page = lease.View;
+                    page.Font = font;
+                    if (scale != 1F) page.Scale(new SizeF(scale, scale));
+                    page.Size = new Size(width, 240);
+                    CreateHandles(page);
+                    page.PerformLayout();
+                    var detailLabel = (LabelControl)page.Controls.Find("detailLabel", true).Single();
+                    Assert.AreEqual(detail, detailLabel.Text);
+                    Assert.AreEqual(detail.Length > 0, detailLabel.Visible);
+                    foreach (var label in page.Controls[0].Controls.OfType<LabelControl>().Where(label => label.Visible))
+                        Assert.IsTrue(label.Height >= label.GetPreferredSize(new Size(label.Width, 0)).Height, label.Text);
+                    CheckTableBounds(page);
+                    using var bitmap = new Bitmap(page.Width, page.Height);
+                    page.DrawToBitmap(bitmap, new Rectangle(Point.Empty, page.Size));
+                    bitmap.Save(Path.Combine(output, id + "-" + width + ".png"), System.Drawing.Imaging.ImageFormat.Png);
+                }
+            }
+        }
+        finally
+        {
+            WindowsFormsSettings.DefaultFont = oldFont;
+            DevExpress.Utils.AppearanceObject.DefaultFont = oldAppearanceFont;
+            if (string.IsNullOrEmpty(oldPalette)) lookAndFeel.SetSkinStyle(oldSkin);
+            else lookAndFeel.SetSkinStyle(oldSkin, oldPalette);
+        }
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
     public Task AutomationRecordEntryRendersAcrossFontDpiAndSkins() => RunStaAsync(async () =>
     {
         AppUiStartup.Apply();
@@ -164,6 +215,30 @@ public sealed partial class AppShellTests
         Assert.AreSame(active, view.ActiveDocument, "Show activates the window without navigating away from the current view.");
         await Assert.ThrowsAsync<UnsavedPluginChangesException>(() => form.PrepareToCloseAsync());
         foreach (var control in plugin.CreatedControls) control.Tag = false;
+
+        plugin.ViewDescriptors = PartyBusinessViews.Descriptors;
+        plugin.CreateAsync = (id, party, _) => Task.FromResult(PartyBusinessViews.CreatePlaceholder(id, party));
+        await catalog.RefreshAsync(default);
+        using var views = System.Text.Json.JsonDocument.Parse(app.GetViewsJson());
+        var ids = views.RootElement.GetProperty("Items").EnumerateArray()
+            .Select(item => item.GetProperty("Id").GetString()).ToArray();
+        var customerStubContext = System.Text.Json.JsonSerializer.Serialize(new { companyKey = keys[1], customerNumber = "00123" });
+        var supplierContext = System.Text.Json.JsonSerializer.Serialize(new { companyKey = keys[0], supplierNumber = "00123" });
+        foreach (var descriptor in PartyBusinessViews.Descriptors)
+        {
+            var id = "plugin:" + descriptor.Id;
+            CollectionAssert.Contains(ids, id);
+            Assert.AreEqual("Succeeded", (await AutomationDone(app, app.ShowView(id, customerStubContext))).State);
+            Assert.AreEqual(descriptor.DisplayName + " · Kunde 00123", view.ActiveDocument.Caption);
+            Assert.AreEqual("Succeeded", (await AutomationDone(app, app.ShowView(id, supplierContext))).State);
+            Assert.AreEqual(descriptor.DisplayName + " · Lieferant 00123", view.ActiveDocument.Caption);
+        }
+        var count = pages.Count;
+        Assert.AreEqual("Succeeded", (await AutomationDone(app, app.ShowView("plugin:master-data", customerStubContext))).State);
+        Assert.AreEqual(count, pages.Count, "Der COM-Aufruf soll den vorhandenen Fach-Tab aktivieren.");
+        Assert.AreEqual("Succeeded", (await AutomationDone(app, app.ShowCustomer(keys[1], "00123"))).State);
+        Assert.IsInstanceOfType<PartySearchPage>(form.GetActiveDocumentView());
+        Assert.AreEqual("InvalidArgument", (await AutomationDone(app, app.ShowView("plugin:top-items", ""))).ErrorCode);
         await catalog.StopAsync(default); await form.PrepareToCloseAsync();
         Assert.AreEqual(0, Field<Dictionary<(PartyKey Party, string View), DevExpress.XtraBars.Docking2010.Views.BaseDocument>>(form, "_automationParties").Count);
     });

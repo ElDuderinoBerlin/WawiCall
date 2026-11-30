@@ -3954,7 +3954,8 @@ public sealed partial class AppShellTests
         public void Configure(IWawiCallHostServices services) { }
         public void Execute() => throw new NotSupportedException();
         public void Shutdown() { }
-        public IReadOnlyList<PluginViewDescriptor> GetViews() => [new("master", "Stammdaten"), new("orders", "Aufträge")];
+        internal IReadOnlyList<PluginViewDescriptor>? ViewDescriptors;
+        public IReadOnlyList<PluginViewDescriptor> GetViews() => ViewDescriptors ?? [new("master", "Stammdaten"), new("orders", "Aufträge")];
         public IPluginViewLease CreateView(string id, PartyKey party)
         { Created++; var panel = new Panel(); CreatedControls.Add(panel); CreatedParties.Add(party); return new Lease(panel, () => Disposed++); }
         public Task<IPluginViewLease> CreateViewAsync(string id, PartyKey party, CancellationToken cancellationToken) =>

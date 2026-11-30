@@ -30,7 +30,7 @@ public sealed partial class AppShellTests
             "FrmAudioMix", "FrmAudioSelfTest", "FrmCallerLookup", "FrmDatabaseSetup", "FrmDial", "FrmRecordingInventory", "FrmSettings", "FrmUeber", "FunctionPluginsPage",
             "FrmStartupSplashScreen", "FrmToast", "HistoryPage", "HomeDashboard", "LogPanel", "MailPage", "MailSettingsPage",
             "PhoneNumberDiagnosticsPage", "PluginPage", "SettingsPage", "StartPage", "UcDbStep1DbType", "UcDbStep2Connection",
-            "UcDbStep3Migration", "UcConMyPg", "UcConSqlite", "UcConSqlServer", "PartySearchPage", "PluginCompanySettingsPage" }, surfaces.Select(type => type.Name).ToArray(),
+            "UcDbStep3Migration", "UcConMyPg", "UcConSqlite", "UcConSqlServer", "PartySearchPage", "PluginCompanySettingsPage", "PartyBusinessPage" }, surfaces.Select(type => type.Name).ToArray(),
             "Neue direkte oder indirekte Oberflächen auch in die Nachweismatrix aufnehmen.");
         var searchableLookups = new HashSet<string>
         {

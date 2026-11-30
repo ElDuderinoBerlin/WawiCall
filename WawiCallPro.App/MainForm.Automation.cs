@@ -122,12 +122,11 @@ public partial class MainForm
     private async Task OpenAutomationPartyAsync(PartyKey party, string number, string? pluginView, CancellationToken token)
     {
         var sourcePlugin = (_workspace!.Plugins as Interfaces.Plugins.IProductPluginSelection)?.ActivePluginId;
-        var key = (party, pluginView ?? "master-data");
+        var key = (party, pluginView is null ? "master-data" : "plugin:" + pluginView);
         if (_automationParties.TryGetValue(key, out var existing) && _pluginPages.TryGetValue(existing, out var existingHandle)
             && (existingHandle.View is not PartySearchPage existingPage || existingPage.DisplayedParty == party))
         { ActivateDocument(existing); return; }
-        var plugin = await _workspace!.GetPluginAsync(token);
-        if (pluginView is not null && !plugin.Views.Any(view => view.Id == pluginView)) throw new AutomationFault(AutomationFailure.NotSupported);
+        PluginViewDescriptor? descriptor = null;
         IPluginViewHandle handle;
         if (pluginView is null)
         {
@@ -140,7 +139,13 @@ public partial class MainForm
             }
             catch { await handle.DisposeAsync(); throw; }
         }
-        else handle = await _workspace.Views.OpenAsync(pluginView, party, token);
+        else
+        {
+            var plugin = await _workspace.GetPluginAsync(token);
+            descriptor = plugin.Views.FirstOrDefault(view => view.Id == pluginView)
+                ?? throw new AutomationFault(AutomationFailure.NotSupported);
+            handle = await _workspace.Views.OpenAsync(pluginView, party, token);
+        }
         try
         {
             token.ThrowIfCancellationRequested();
@@ -149,6 +154,7 @@ public partial class MainForm
             var host = new Panel { Dock = DockStyle.Fill }; handle.View.Dock = DockStyle.Fill; host.Controls.Add(handle.View);
             var document = tabbedView.AddDocument(host);
             document.Caption = (party.Kind == PartyKind.Customer ? "Kunde " : "Lieferant ") + number;
+            if (descriptor is not null) document.Caption = descriptor.DisplayName + " · " + document.Caption;
             _pluginPages.Add(document, handle); _automationParties[key] = document; ActivateDocument(document);
         }
         catch { await handle.DisposeAsync(); throw; }

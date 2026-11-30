@@ -2,13 +2,14 @@ using Quantarix.Plugin.Abstractions;
 using WawiCallPro.Interfaces.Companies;
 using WawiCallPro.Interfaces.Directory;
 using WawiCallPro.Interfaces.Hosting;
+using WawiCallPro.Interfaces.Parties;
 using WawiCallPro.Interfaces.Plugins;
 using WawiCallPro.Plugin.Windows;
 
 namespace WawiCallPro.Plugins.Lexware.FinOffice;
 
 [PluginServices(typeof(FinOfficePluginServices))]
-public sealed class LexwarePlugin(IWawiCallHostServices services, IBusinessDirectory directory) : IWawiCallPlugin, IWawiCallPluginWorkspaces, IWawiCallPluginSettings, IWawiCallPluginShell
+public sealed class LexwarePlugin(IWawiCallHostServices services, IBusinessDirectory directory) : IWawiCallPlugin, IWawiCallPluginWorkspaces, IWawiCallPluginSettings, IWawiCallPluginShell, IWawiCallPluginViews
 {
     private bool _initialized;
     private bool _configured;
@@ -38,6 +39,9 @@ public sealed class LexwarePlugin(IWawiCallHostServices services, IBusinessDirec
     }
     public IPluginLifetimeResource CreatePartySearch(IPartySearchWorkspaceFactory factory) => _configured
         ? factory.Create() : throw new InvalidOperationException("Plugin is not configured.");
+    public IReadOnlyList<PluginViewDescriptor> GetViews() => PartyBusinessViews.Descriptors;
+    public IPluginViewLease CreateView(string id, PartyKey party) => _configured && party.Company.ProductLine == ProductLine
+        ? PartyBusinessViews.CreatePlaceholder(id, party) : throw new InvalidOperationException("Plugin context is not available.");
     public void Execute() => throw new NotSupportedException("Fachoperationen werden über den Datenadapter ausgeführt.");
     public void Shutdown() { _configured = false; _initialized = false; }
 }
