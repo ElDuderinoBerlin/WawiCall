@@ -9,10 +9,16 @@ namespace WawiCallPro.Office;
 public sealed class GmailConnector(MailAccountSettings account, MailHttp http) : IMailConnector
 {
     private static readonly Uri Root = new("https://gmail.googleapis.com/gmail/v1/users/me/");
+    private const string FolderPolicy = "gmail-folders-v2:";
     public Guid AccountId => account.Id;
     public string Provider => "gmail";
     private MailFolderKey FolderKey(string id) => new(Provider, account.Id.ToString("N"), id);
     private MailMessageKey MessageKey(string id) => new(Provider, account.Id.ToString("N"), id);
+    private static bool IsSpamOrTrash(string label) => label is "SPAM" or "TRASH";
+    internal static ImmutableArray<string> ApplyFolderPolicy(ImmutableArray<string> labels) =>
+        labels.Any(IsSpamOrTrash) ? [.. labels.Where(IsSpamOrTrash)] : labels;
+    private static string ListRoute(string folderId) =>
+        "messages?maxResults=100&includeSpamTrash=" + (IsSpamOrTrash(folderId) ? "true" : "false") + "&labelIds=" + MailJson.Encode(folderId);
     private Task<JsonElement?> Get(string path, CancellationToken token, bool missing = false, bool cursor = false) => http.GetAsync(account, Root, path, token, missing, cursor);
     public async Task<string> GetMailboxAsync(CancellationToken token) => (await Get("profile", token))!.Value.Required("emailAddress");
     private async Task VerifyAsync(CancellationToken token)
@@ -32,7 +38,7 @@ public sealed class GmailConnector(MailAccountSettings account, MailHttp http) :
         await VerifyAsync(cancellationToken);
         var query = search;
         if (account.ImportDays > 0) query = "newer_than:" + account.ImportDays + "d " + query;
-        var route = "messages?maxResults=100&includeSpamTrash=true&labelIds=" + MailJson.Encode(folderId) + "&q=" + MailJson.Encode(query);
+        var route = ListRoute(folderId) + "&q=" + MailJson.Encode(query);
         var result = new Dictionary<string, MailListItem>(); var seen = new HashSet<string>(); string? page = "";
         do
         {
@@ -40,7 +46,8 @@ public sealed class GmailConnector(MailAccountSettings account, MailHttp http) :
             var data = (await Get(route + (page.Length == 0 ? "" : "&pageToken=" + MailJson.Encode(page)), cancellationToken))!.Value;
             foreach (var item in data.Items("messages"))
             {
-                var id = item.Required("id"); var message = await ReadAsync(id, cancellationToken); if (message is null) continue;
+                var id = item.Required("id"); var message = await ReadAsync(id, cancellationToken);
+                if (message is null || !message.FolderIds.Contains(folderId)) continue;
                 var content = message.Content;
                 result[id] = new(content.Key, FolderKey(folderId), content.From, content.Subject, content.Date, content.Text.Length > 200 ? content.Text[..200] : content.Text,
                     message.Revision.EndsWith(":read", StringComparison.Ordinal), content.Attachments.Length);
@@ -56,6 +63,9 @@ public sealed class GmailConnector(MailAccountSettings account, MailHttp http) :
     {
         var message = await Get("messages/" + MailJson.Encode(id) + "?format=full", token, missing: true); if (message is null) return null;
         var data = message.Value; var payload = data.Child("payload");
+        var labels = data.Items("labelIds").Select(item => item.GetString()!).ToImmutableArray();
+        var folders = ApplyFolderPolicy(labels);
+        if (folders.Any(IsSpamOrTrash) && !folders.Any(account.FolderIds.Contains)) return null;
         var headers = payload.Items("headers").GroupBy(item => item.Text("name"), StringComparer.OrdinalIgnoreCase).ToDictionary(group => group.Key, group => string.Join(", ", group.Select(item => item.Text("value"))), StringComparer.OrdinalIgnoreCase);
         string Header(string name) => MailMime.Header(headers.GetValueOrDefault(name, ""));
         var text = new StringBuilder(); var html = new StringBuilder(); var attachments = new List<MailAttachmentInfo>();
@@ -76,24 +86,30 @@ public sealed class GmailConnector(MailAccountSettings account, MailHttp http) :
             foreach (var child in part.Items("parts")) ReadPart(child, depth + 1);
         }
         ReadPart(payload, 0);
-        var labels = data.Items("labelIds").Select(item => item.GetString()!).ToImmutableArray();
         if (!long.TryParse(data.Text("internalDate"), out var timestamp)) throw new MailException(MailFailure.InvalidResponse);
         var recipients = new[] { (Header("To"), "to"), (Header("Cc"), "cc"), (Header("Bcc"), "bcc") }.SelectMany(item => ParseAddresses(item.Item1, item.Item2)).ToImmutableArray();
         var sender = ParseAddresses(Header("From"), "from").FirstOrDefault()?.Address ?? "";
         var content = new MailContent(MessageKey(data.Required("id")), Header("Subject"), Header("From"), Header("To"), Header("Cc"), DateTimeOffset.FromUnixTimeMilliseconds(timestamp), text.Length > 0 ? text.ToString() : data.Text("snippet"), html.Length > 0 ? html.ToString() : null, [.. attachments]);
-        return new(content, Header("Message-ID"), sender, recipients, labels, data.Text("historyId") + (labels.Contains("UNREAD") ? ":unread" : ":read")) { IsRead = !labels.Contains("UNREAD"), Preview = data.Text("snippet") };
+        return new(content, Header("Message-ID"), sender, recipients, folders, data.Text("historyId") + (labels.Contains("UNREAD") ? ":unread" : ":read")) { IsRead = !labels.Contains("UNREAD"), Preview = data.Text("snippet") };
     }
     public async Task<MailChangePage> GetChangesAsync(string folderId, string? checkpoint, string? nextPage, CancellationToken cancellationToken = default)
     {
         await VerifyAsync(cancellationToken);
-        var initial = checkpoint is null; var history = checkpoint; var page = "";
+        // Rebuild old snapshots in place. Gmail list cursors must use the same parameters as their first page.
+        if (checkpoint is not null && !checkpoint.StartsWith(FolderPolicy, StringComparison.Ordinal)) return new([], [], null, null, true);
+        var initial = checkpoint is null; var history = checkpoint?[FolderPolicy.Length..]; var page = "";
         if (nextPage is not null)
         {
-            try { var cursor = JsonSerializer.Deserialize<Cursor>(Encoding.UTF8.GetString(Convert.FromBase64String(nextPage)))!; initial = cursor.Initial; history = cursor.History; page = cursor.Page; }
+            try
+            {
+                var cursor = JsonSerializer.Deserialize<Cursor>(Encoding.UTF8.GetString(Convert.FromBase64String(nextPage)))!;
+                if (cursor.Policy != FolderPolicy) return new([], [], null, null, true);
+                initial = cursor.Initial; history = cursor.History; page = cursor.Page;
+            }
             catch (Exception) { throw new MailException(MailFailure.InvalidResponse); }
         }
         if (initial && history is null) history = (await Get("profile", cancellationToken))!.Value.Required("historyId");
-        var route = initial ? "messages?maxResults=100&includeSpamTrash=true&labelIds=" + MailJson.Encode(folderId) : "history?maxResults=100&startHistoryId=" + MailJson.Encode(history!);
+        var route = initial ? ListRoute(folderId) : "history?maxResults=100&startHistoryId=" + MailJson.Encode(history!);
         if (initial && account.ImportDays > 0) route += "&q=" + MailJson.Encode("newer_than:" + account.ImportDays + "d");
         if (page.Length > 0) route += "&pageToken=" + MailJson.Encode(page);
         JsonElement data;
@@ -105,8 +121,8 @@ public sealed class GmailConnector(MailAccountSettings account, MailHttp http) :
         var changed = new List<MailEnvelope>(); var removed = new List<string>();
         foreach (var id in ids.Distinct()) { var message = await ReadAsync(id, cancellationToken); if (message is null) removed.Add(id); else changed.Add(message); }
         var following = data.Text("nextPageToken");
-        return new([.. changed], [.. removed], following.Length == 0 ? null : Convert.ToBase64String(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new Cursor(initial, history!, following)))),
-            following.Length == 0 ? initial ? history : data.Text("historyId", history!) : null);
+        return new([.. changed], [.. removed], following.Length == 0 ? null : Convert.ToBase64String(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new Cursor(initial, history!, following) { Policy = FolderPolicy }))),
+            following.Length == 0 ? FolderPolicy + (initial ? history : data.Text("historyId", history!)) : null);
     }
     public async Task<byte[]> GetAttachmentAsync(string messageId, string attachmentId, CancellationToken cancellationToken = default)
     {
@@ -139,5 +155,8 @@ public sealed class GmailConnector(MailAccountSettings account, MailHttp http) :
         try { if (text.Length > 0) addresses.Add(text); } catch (FormatException) { return []; }
         return addresses.Select(item => new MailRecipient(item.Address, item.DisplayName, kind)).ToArray();
     }
-    private sealed record Cursor(bool Initial, string History, string Page);
+    private sealed record Cursor(bool Initial, string History, string Page)
+    {
+        public string? Policy { get; init; }
+    }
 }

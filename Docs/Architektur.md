@@ -947,6 +947,12 @@ und [Application Access Policies für Bestandskonfigurationen](https://learn.mic
 Für Gmail/Google Workspace die Gmail API und einen OAuth-Desktop-Client im eigenen Google-Projekt
 einrichten. **Google-Client importieren** liest die Client-JSON, **Verbinden** öffnet die Google-Anmeldung
 mit `gmail.readonly`. Im Testbetrieb muss das Konto für den Zustimmungsbildschirm freigegeben sein.
+Spam und Papierkorb sind in regulären Gmail-Ordnern ausgeschlossen. Wer eines der beiden Systemlabels
+unter **Importordner** ausdrücklich auswählt, kann die Nachrichten dort anzeigen. Das gilt auch bei
+einem späteren Verschieben in Spam oder Papierkorb. Die Offline-Ansicht wendet diese Regel auch auf
+bereits importierte Nachrichten an. Ältere Gmail-Cursor lösen beim nächsten Abgleich einmalig einen
+vollständigen Durchlauf aus. Der Import aktualisiert die Cache-Zuordnungen seitenweise.
+[Gmail-Listenparameter](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/list)
 Für Outlook Desktop ein klassisches Outlook-Profil voraussetzen; ein Store kann über dessen Namen
 ausgewählt werden. Das neue Outlook ersetzt diesen COM-Zugriff nicht;
 [Microsofts Funktionsvergleich](https://support.microsoft.com/en-us/outlook/getstarted/feature-comparison-between-new-outlook-and-classic-outlook)

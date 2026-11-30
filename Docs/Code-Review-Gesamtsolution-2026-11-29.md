@@ -805,7 +805,7 @@ Log nur strukturiert ohne fremde Meldungen; Einstellungen mit Hash-Konfliktschut
     erfolgreich mit isolierten Diagnoseprofilen.
     [Regressionstest](../WawiCallPro.Utilities.Tests/RecordingConversionQueueTests.cs)
 
-## B8 – WawiCallPro.Office ✅ gelesen (16 Dateien, Stand 27.11.2026)
+## B8 – WawiCallPro.Office ✅ abgeschlossen (OF-01 bis OF-05)
 
 Gut gelöst: Tokens und Client-Secrets liegen DPAPI-geschützt im `MailTokenStore`. Interaktive Anmeldung gibt
 es nur bei „Verbinden“. Konto und Identität werden bei stillen Abrufen erneut geprüft (`RemoteIdentity`).
@@ -818,11 +818,12 @@ URLs sind gegen Host, UserInfo, Fragment und Länge abgesichert (`MailHttp`), Ab
   und [CRA-Voranalyse](CRA-Voranalyse.md) dokumentiert. Fünf App-Tests einschließlich fensterloser
   Renderprüfung bestanden. Die tatsächliche Berechtigung eines Microsoft-365-Mandanten wird vom
   Administrator mit Testpostfächern geprüft.
-- ⬜ **OF-02 · Niedrig · Gmail-Import übernimmt Spam und Papierkorb** – `GmailConnector`
-  ([Z. 35](../WawiCallPro.Office/GmailConnector.cs)) fragt mit `includeSpamTrash=true` ab. Spam- und
-  gelöschte Nachrichten landen damit im lokalen Mail-Cache und in der Kundenansicht. Das erhöht das Risiko
-  durch Phishing-Inhalte und widerspricht der Datensparsamkeit für bewusst gelöschte Mails.
-  → Standardmäßig `false` setzen und höchstens pro Ordner gezielt zulassen.
+- ✅ **OF-02 · Niedrig · Gmail-Import übernimmt Spam und Papierkorb** – Normale Gmail-Ordner
+  verwenden `includeSpamTrash=false`. Die beiden Systemlabels lassen sich einzeln als Importordner
+  auswählen. Die Regel gilt auch beim Delta-Abgleich und für ältere Offline-Einträge. Vergangene
+  Gmail-Cursor werden beim nächsten Abgleich einmalig durch einen neuen Snapshot ersetzt.
+  Debug/Pro: Alle 96 Office-Tests bestanden. Vier zusätzliche Fälle prüfen beide Systemlabels,
+  frühere Cursor und die Offline-Ansicht mit vorhandenen Nachrichten.
 
 - ✅ **OF-03 · Info · Mailimport unterscheidet Nachrichten mit fehlender oder gleicher Message-ID** –
   Die Nachprüfung korrigiert den ursprünglichen Befund. [Gmail](../WawiCallPro.Office/GmailConnector.cs#L53-L84)

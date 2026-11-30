@@ -146,7 +146,62 @@ public sealed class MailConnectorTests
             request.RequestUri!.Query.Contains("pageToken", StringComparison.Ordinal) ? Json("{\"messages\":[]}") : Json("{\"messages\":[],\"nextPageToken\":\"next\"}"));
         var connector = new GmailConnector(GmailAccount(), new(client, new Tokens())); var first = await connector.GetChangesAsync("INBOX", null, null);
         Assert.IsNull(first.Checkpoint); Assert.IsNotNull(first.NextPage);
-        var last = await connector.GetChangesAsync("INBOX", null, first.NextPage); Assert.AreEqual("100", last.Checkpoint); Assert.IsNull(last.NextPage);
+        var last = await connector.GetChangesAsync("INBOX", null, first.NextPage); Assert.IsNotNull(last.Checkpoint); Assert.IsNull(last.NextPage);
+        Assert.EndsWith(":100", last.Checkpoint);
+    }
+
+    [TestMethod]
+    [DataRow("SPAM")]
+    [DataRow("TRASH")]
+    public async Task GmailRestrictedLabelsAreIncludedOnlyThroughExplicitFolderSelection(string label)
+    {
+        var queries = new List<string>();
+        using var client = Client(request =>
+        {
+            var uri = request.RequestUri!;
+            if (uri.AbsolutePath.EndsWith("/profile", StringComparison.Ordinal))
+                return Json("""{"emailAddress":"owner@example.test","historyId":"100"}""");
+            queries.Add(uri.Query);
+            if (uri.AbsolutePath.EndsWith("/messages", StringComparison.Ordinal))
+                return Json("""{"messages":[{"id":"g1"}]}""");
+            if (uri.AbsolutePath.EndsWith("/history", StringComparison.Ordinal))
+                return Json("""{"history":[{"labelsAdded":[{"message":{"id":"g1"}}]}],"historyId":"101"}""");
+            return Json(GmailMessage.Replace("\"UNREAD\"", "\"" + label + "\",\"UNREAD\"", StringComparison.Ordinal));
+        });
+        var account = GmailAccount() with { FolderIds = ["INBOX"] };
+        var normal = new GmailConnector(account, new(client, new Tokens()));
+        Assert.IsEmpty(await normal.GetMessagesAsync("INBOX", "in:anywhere"));
+        Assert.IsNull(await normal.GetMessageAsync("g1"));
+        var initial = await normal.GetChangesAsync("INBOX", null, null);
+        Assert.IsEmpty(initial.Messages);
+        var delta = await normal.GetChangesAsync("INBOX", initial.Checkpoint, null);
+        Assert.IsEmpty(delta.Messages);
+        CollectionAssert.AreEqual(new[] { "g1" }, delta.RemovedIds.ToArray());
+        Assert.AreEqual(2, queries.Count(query => query.Contains("includeSpamTrash=false&labelIds=INBOX", StringComparison.Ordinal)));
+        Assert.IsTrue(queries.Any(query => query.Contains("startHistoryId=100", StringComparison.Ordinal)));
+
+        var optedIn = new GmailConnector(account with { FolderIds = ["INBOX", label] }, new(client, new Tokens()));
+        Assert.IsEmpty(await optedIn.GetMessagesAsync("INBOX", ""));
+        Assert.HasCount(1, await optedIn.GetMessagesAsync(label, ""));
+        var explicitSnapshot = await optedIn.GetChangesAsync(label, null, null);
+        CollectionAssert.AreEqual(new[] { label }, explicitSnapshot.Messages.Single().FolderIds.ToArray());
+        var explicitDelta = await optedIn.GetChangesAsync("INBOX", explicitSnapshot.Checkpoint, null);
+        CollectionAssert.AreEqual(new[] { label }, explicitDelta.Messages.Single().FolderIds.ToArray());
+        Assert.AreEqual(2, queries.Count(query => query.Contains("includeSpamTrash=true&labelIds=" + label, StringComparison.Ordinal)));
+    }
+
+    [TestMethod]
+    public async Task GmailRestartsLegacySnapshotsAndDeltaCursorsForTheNewFolderPolicy()
+    {
+        using var client = Client(request =>
+        {
+            Assert.EndsWith("/profile", request.RequestUri!.AbsolutePath);
+            return Json("""{"emailAddress":"owner@example.test","historyId":"100"}""");
+        });
+        var connector = new GmailConnector(GmailAccount(), new(client, new Tokens()));
+        Assert.IsTrue((await connector.GetChangesAsync("INBOX", "100", null)).Reset);
+        var oldPage = Convert.ToBase64String(Encoding.UTF8.GetBytes("""{"Initial":true,"History":"100","Page":"old"}"""));
+        Assert.IsTrue((await connector.GetChangesAsync("INBOX", null, oldPage)).Reset);
     }
     internal static MailAccountSettings GraphAccount() => new() { Id = Guid.NewGuid(), Provider = MailProviderKind.Microsoft365, ClientId = Guid.NewGuid().ToString(), RemoteIdentity = "account" };
     private static MailAccountSettings GmailAccount() => new() { Id = Guid.NewGuid(), Provider = MailProviderKind.Gmail, RemoteIdentity = "owner@example.test", ImportDays = 0 };

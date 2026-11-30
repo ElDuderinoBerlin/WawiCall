@@ -173,6 +173,7 @@ public sealed class ImportedMailViewSource(MailAccounts accounts, IMailImportRep
                     if (!seen.Add(record.Id)) continue;
                     if (seen.Count > MaximumScannedMessages) throw new MailException(MailFailure.LimitExceeded);
                     var envelope = MailImportService.Decode(record, account, encryption); var content = envelope.Content;
+                    if (account.Provider == MailProviderKind.Gmail && !GmailConnector.ApplyFolderPolicy(envelope.FolderIds).Contains(folder.Id)) continue;
                     if (account.ImportDays != 0 && content.Date < DateTimeOffset.UtcNow.AddDays(-account.ImportDays)) continue;
                     if (search.Length > 0 && !string.Join("\n", content.Subject, content.From, content.To, content.Cc, content.Text, content.Html).Contains(search, StringComparison.CurrentCultureIgnoreCase)) continue;
                     result.Add(new(content.Key, folder, content.From, content.Subject, content.Date, envelope.Preview, envelope.IsRead, content.Attachments.Length));
@@ -190,13 +191,15 @@ public sealed class ImportedMailViewSource(MailAccounts accounts, IMailImportRep
         // Source ID alone is never authority: re-check current folder and optional customer scopes.
         var record = await repository.GetAsync(account.Id, MailIdentity.Hash(message.Id), token); if (record is null) return null;
         var envelope = MailImportService.Decode(record, account, encryption);
-        if (!envelope.FolderIds.Intersect(account.FolderIds).Any() || account.ImportDays != 0 && envelope.Content.Date < DateTimeOffset.UtcNow.AddDays(-account.ImportDays)) return null;
+        var folders = account.Provider == MailProviderKind.Gmail ? GmailConnector.ApplyFolderPolicy(envelope.FolderIds) : envelope.FolderIds;
+        var allowedFolder = folders.FirstOrDefault(account.FolderIds.Contains);
+        if (allowedFolder is null || account.ImportDays != 0 && envelope.Content.Date < DateTimeOffset.UtcNow.AddDays(-account.ImportDays)) return null;
         if (party is not null)
         {
             var allowed = Addresses(party)!.Value;
             if (!envelope.Recipients.Select(item => item.Address).Append(envelope.SenderAddress).Select(MailImportService.CanonicalAddress).Where(item => item is not null).Select(item => MailIdentity.Hash(item!)).Intersect(allowed).Any()) return null;
         }
-        await repository.GetStateAsync(MailImportService.Binding(account), MailIdentity.Hash(envelope.FolderIds.Intersect(account.FolderIds).First()), token);
+        await repository.GetStateAsync(MailImportService.Binding(account), MailIdentity.Hash(allowedFolder), token);
         await MailAccountScope.VerifyAsync(accounts, account, token);
         return envelope.Content;
     }

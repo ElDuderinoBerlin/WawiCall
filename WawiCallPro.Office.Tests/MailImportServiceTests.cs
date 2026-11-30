@@ -184,37 +184,64 @@ public sealed class MailImportServiceTests
         Assert.AreEqual(MailFailure.SignInRequired, missingConnection.Failure);
     }
 
+    [TestMethod]
+    public async Task OfflineGmailViewsHideLegacyCachedTrashAndSpamFromRegularFolders()
+    {
+        var account = new MailAccountSettings
+        {
+            Id = Guid.NewGuid(), Provider = MailProviderKind.Gmail, DisplayName = "Synthetic",
+            ClientId = "test.apps.googleusercontent.com", RemoteIdentity = "owner@example.test", ImportDays = 0, FolderIds = ["INBOX", "SPAM"]
+        };
+        await using var fixture = await Fixture.Create(account);
+        var spam = fixture.Message("spam", "customer@example.test") with { FolderIds = ["INBOX", "SPAM"] };
+        var trash = fixture.Message("trash", "customer@example.test") with { FolderIds = ["INBOX", "TRASH"] };
+        var regular = fixture.Message("regular", "customer@example.test") with { FolderIds = ["INBOX"] };
+        fixture.Connector.Changes = (_, _, _, _) => Task.FromResult(new MailChangePage([spam, trash, regular], [], null, "legacy"));
+        await fixture.Sync.SynchronizeAsync(account.Id);
+
+        var inbox = await fixture.Source.GetMessagesAsync(fixture.Folder, "");
+        Assert.AreEqual(regular.Content.Key, inbox.Single().Key);
+        var selectedSpam = await fixture.Source.GetMessagesAsync(fixture.Folder with { Id = "SPAM" }, "");
+        Assert.AreEqual(spam.Content.Key, selectedSpam.Single().Key);
+        Assert.IsNotNull(await fixture.Source.GetMessageAsync(spam.Content.Key));
+        Assert.IsNull(await fixture.Source.GetMessageAsync(trash.Content.Key));
+    }
+
     private sealed class Fixture : IAsyncDisposable
     {
         internal string Root { get; } = Path.Combine(Path.GetTempPath(), "wcp-mail-sync-" + Guid.NewGuid().ToString("N"));
-        internal MailAccountSettings Account { get; } = new() { Id = Guid.NewGuid(), Provider = MailProviderKind.OutlookDesktop, DisplayName = "Synthetic", FolderIds = ["inbox"], FolderNames = ImmutableDictionary<string, string>.Empty.Add("inbox", "Posteingang"), ImportDays = 0, Company = new(LexwareProductLine.Pro, "test", "company") };
+        internal MailAccountSettings Account { get; private set; } = new() { Id = Guid.NewGuid(), Provider = MailProviderKind.OutlookDesktop, DisplayName = "Synthetic", FolderIds = ["inbox"], FolderNames = ImmutableDictionary<string, string>.Empty.Add("inbox", "Posteingang"), ImportDays = 0, Company = new(LexwareProductLine.Pro, "test", "company") };
         internal ConfigurationStore Store { get; private set; } = null!;
         internal DatabaseTarget Target { get; private set; } = null!;
         internal DapperMailImportRepository Repository { get; private set; } = null!;
         internal Connector Connector { get; private set; } = null!;
         internal MailImportService Sync { get; private set; } = null!;
         internal ImportedMailViewSource Source { get; private set; } = null!;
-        internal MailFolderKey Folder => new("outlook", Account.Id.ToString("N"), "inbox");
-        internal static async Task<Fixture> Create()
+        internal MailFolderKey Folder => new(Connector.Provider, Account.Id.ToString("N"), Account.FolderIds[0]);
+        internal static Task<Fixture> Create() => Create(null);
+        internal static async Task<Fixture> Create(MailAccountSettings? account)
         {
             var result = new Fixture(); Directory.CreateDirectory(result.Root);
             var secrets = new WindowsUserSecretProtector(); var validator = new ApplicationOptionsValidator(secrets);
+            if (account is not null) result.Account = account.Provider == MailProviderKind.Gmail
+                ? account with { GoogleClientSecret = secrets.Protect("synthetic", MailAccountSettings.GoogleSecretPurpose) } : account;
             result.Store = new(new(result.Root), validator); await result.Store.SaveAsync(new() { MailAccounts = [result.Account] }, await result.Store.LoadAsync());
             result.Target = DatabaseTarget.Sqlite(Path.Combine(result.Root, "mail.db"));
             await new DatabaseProvisioner(new()).CreateAsync(result.Target); await new DatabaseMigrator(new(), new FluentMigratorEngine(DatabaseType.Sqlite)).MigrateAsync(result.Target);
-            result.Repository = new(new(result.Target, new())); result.Connector = new(result.Account.Id);
+            result.Repository = new(new(result.Target, new())); result.Connector = new(result.Account.Id)
+                { Provider = result.Account.Provider == MailProviderKind.Gmail ? "gmail" : "outlook" };
             var http = new MailHttp(new HttpClient(new NoNetwork()), new Authentication());
             var accounts = new MailAccounts(result.Store, validator, secrets, new Authentication(), new Factory(result.Connector), http);
             result.Sync = new(accounts, new Factory(result.Connector), result.Repository, new(secrets)); result.Source = new(accounts, result.Repository, new(secrets)); return result;
         }
-        internal MailEnvelope Message(string id, string address) => new(new(new("outlook", Account.Id.ToString("N"), id), "Synthetic subject", address, "owner@example.test", "", DateTimeOffset.UtcNow, "private body", null, []), null, address, [], ["inbox"], id) { IsRead = true };
+        internal MailEnvelope Message(string id, string address) => new(new(new(Connector.Provider, Account.Id.ToString("N"), id), "Synthetic subject", address, "owner@example.test", "", DateTimeOffset.UtcNow, "private body", null, []), null, address, [], ["inbox"], id) { IsRead = true };
         internal Party Party(string? email) => new() { Key = new(Account.Company!, PartyKind.Customer, "1"), DisplayName = "Synthetic customer", Email = email };
         public ValueTask DisposeAsync() { Directory.Delete(Root, true); return ValueTask.CompletedTask; }
     }
     private sealed class Factory(Connector connector) : IMailConnectorFactory { public IMailConnector Create(MailAccountSettings account) => connector; }
     private sealed class Connector(Guid id) : IMailConnector
     {
-        public Guid AccountId => id; public string Provider => "outlook";
+        public Guid AccountId => id; public string Provider { get; init; } = "outlook";
         internal Func<string, string?, string?, CancellationToken, Task<MailChangePage>> Changes { get; set; } = null!;
         public Task<MailChangePage> GetChangesAsync(string folderId, string? checkpoint, string? nextPage, CancellationToken cancellationToken = default) => Changes(folderId, checkpoint, nextPage, cancellationToken);
         public Task<MailFolderCatalog> GetFoldersAsync(CancellationToken cancellationToken = default) => Task.FromResult(new MailFolderCatalog([], ""));
