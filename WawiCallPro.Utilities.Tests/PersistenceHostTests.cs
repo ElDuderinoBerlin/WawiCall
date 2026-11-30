@@ -132,10 +132,9 @@ public sealed class PersistenceHostTests
         using (var blocked = new FileStream(Path.Combine(_root, "workstation.local.json"), FileMode.Open, FileAccess.Read, FileShare.None))
         {
             read = identity.GetAsync();
-            await Task.Delay(30);
-            Assert.IsFalse(read.IsCompleted);
+            Assert.IsFalse(read.IsCompleted, "The read must wait while the file is exclusively open.");
         }
-        Assert.AreEqual(expected, await read);
+        Assert.AreEqual(expected, await read.WaitAsync(TimeSpan.FromSeconds(5)));
         Assert.AreEqual(expected, await identity.InitializeAsync());
     }
 

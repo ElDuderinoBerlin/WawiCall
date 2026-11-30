@@ -127,16 +127,19 @@ wird dadurch nicht ersetzt. Unveränderte Ansichten müssen nicht nach jedem rei
 
 ### Fensterlose Tests
 
-`scripts/test-headless.ps1` führt alle Testprojekte ohne Fenster in Debug für die gewählte Produktlinie aus.
-Dazu gehören Core, Interfaces, Telephony, Utilities, Database, Office, Automation, Console,
-StripDxLicenseInformation und der Lexware-Adapter der Produktlinie. `WawiCallPro.App.Tests` erzeugt Formulare
-und bleibt ein separat abgesprochener GUI-Lauf. Logs liegen unter `.artifacts/tests`, und schon ein einziges
-rotes Projekt lässt das Skript fehlschlagen. Der interne CI-Job ruft es nach `build-debug.ps1`
-mit `-NoBuild` auf. Pull Requests erhalten auf einem GitHub-gehosteten Runner eine Prüfung des
-Merge-Diffs mit `git diff --check`. Den Pro-Build und die Tests für einen Pull Request lokal ausführen.
+`scripts/test-headless.ps1` führt die fensterlosen Testprojekte der Hauptsolution für die gewählte
+Produktlinie in Debug aus. Dazu gehören Core, Interfaces, Telephony, Utilities, Database, Office,
+Automation, Console, StripDxLicenseInformation und der Lexware-Adapter der Produktlinie.
+`WawiCallPro.App.Tests` hat einen separaten Prüfablauf. Das Skript unterbindet die automatische
+Debug-COM-Registrierung bei seinen Test-Builds. Mit `-NoBuild` nutzt es vorhandene Ausgaben.
+Logs liegen unter `.artifacts/tests`. Ein fehlgeschlagenes Projekt lässt das Skript fehlschlagen.
+Der interne CI-Job ruft es nach `build-debug.ps1` mit `-NoBuild` auf. Für Pull Requests prüft ein
+GitHub-gehosteter Runner den Merge-Diff mit `git diff --check`. Den Pro-Build und die Tests für
+einen Pull Request lokal ausführen.
 
 ```powershell
 .\scripts\test-headless.ps1 -ProductLine Pro
+.\scripts\test-headless.ps1 -ProductLine Pro -NoBuild
 ```
 
 ### App direkt für einen Ansichtstest starten

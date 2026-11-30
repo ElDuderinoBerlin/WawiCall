@@ -32,7 +32,8 @@ foreach ($selectedProductLine in $ProductLine) {
     foreach ($relativeProject in $projects) {
         $project = Join-Path $repositoryRoot $relativeProject
         $name = [IO.Path]::GetFileNameWithoutExtension($project)
-        $arguments = @('test', $project, '-c', 'Debug', "-p:LexwareProductLine=$selectedProductLine", '--nologo')
+        $arguments = @('test', $project, '-c', 'Debug', "-p:LexwareProductLine=$selectedProductLine",
+            '-p:WawiRegisterDebugCom=false', '--nologo', '--no-progress')
         if ($NoBuild) { $arguments += '--no-build' }
         & dotnet @arguments | Tee-Object -FilePath (Join-Path $artifactDirectory "$selectedProductLine-$name.log")
         if ($LASTEXITCODE -ne 0) { $failures += "$selectedProductLine/$name" }

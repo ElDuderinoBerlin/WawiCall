@@ -15,6 +15,12 @@ public sealed partial class SipRuntimeTests
         string caller, string pattern, bool registeredProxy, bool shouldAnswer)
     {
         await using var fixture = await Fixture.CreateAsync();
+        var clock = new AutoAnswerClock();
+        if (shouldAnswer)
+        {
+            fixture.Clock = clock;
+            await fixture.RestartAsync();
+        }
         await fixture.SetIncomingCallsAsync(new() { RingsBeforeAnswer = 1, CallerPatterns = [pattern] });
         await fixture.Runtime.ConnectAsync();
         await UntilAsync(() => fixture.Runtime.Registration.State == RegistrationState.Registered);
@@ -23,9 +29,11 @@ public sealed partial class SipRuntimeTests
         using var media = new TestMedia();
         var incoming = peer.Call(fixture.Destination, caller, "synthetic", media.Session, 5);
         await UntilAsync(() => fixture.Runtime.GetCalls().SingleOrDefault()?.State == CallState.Ringing);
-        Assert.IsFalse(incoming.IsCompleted, "Auto-answer must wait for the first ring cycle.");
         if (shouldAnswer)
         {
+            var completeRing = await clock.RingElapsed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.IsFalse(incoming.IsCompleted, "Auto-answer must wait for the first ring cycle.");
+            completeRing();
             Assert.IsTrue(await incoming.WaitAsync(TimeSpan.FromSeconds(5)));
             await UntilAsync(() => fixture.Runtime.GetCalls().Single().State == CallState.Connected);
             var connected = fixture.Runtime.GetCalls().Single();
@@ -35,9 +43,33 @@ public sealed partial class SipRuntimeTests
         }
         else
         {
+            Assert.IsFalse(incoming.IsCompleted, "The call should still be ringing.");
             await Task.Delay(TimeSpan.FromSeconds(IncomingCallSettings.SecondsPerRing) + TimeSpan.FromMilliseconds(350));
             Assert.AreEqual(CallState.Ringing, fixture.Runtime.GetCalls().Single().State);
             await fixture.Runtime.RejectAsync(fixture.Runtime.GetCalls().Single().Id);
+        }
+    }
+
+    private sealed class AutoAnswerClock : TimeProvider
+    {
+        private static readonly TimeSpan RingCycle = TimeSpan.FromSeconds(IncomingCallSettings.SecondsPerRing);
+        private long _utcTicks = DateTimeOffset.UtcNow.UtcTicks;
+        internal readonly TaskCompletionSource<Action> RingElapsed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public override DateTimeOffset GetUtcNow() => new(Interlocked.Read(ref _utcTicks), TimeSpan.Zero);
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            if (dueTime != RingCycle || period != Timeout.InfiniteTimeSpan)
+                return base.CreateTimer(callback, state, dueTime, period);
+
+            var timer = base.CreateTimer(callback, state, Timeout.InfiniteTimeSpan, period);
+            RingElapsed.TrySetResult(() =>
+            {
+                Interlocked.Add(ref _utcTicks, dueTime.Ticks);
+                callback(state);
+            });
+            return timer;
         }
     }
 }

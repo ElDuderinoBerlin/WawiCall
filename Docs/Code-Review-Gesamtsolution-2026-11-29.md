@@ -953,7 +953,7 @@ Details stehen unter [DTMF-Portierung](DTMF-Portierung.md#projekte-aus-der-alten
 Debug/Pro, .NET 11. 15 Vertragstests, drei fensterlose Audio-DTMF-Tests und zwei SIP-Loopback-Tests
 bestanden mit vorhandenen Testausgaben. Beide Host-Publish-Ausgaben und das Archiv wurden geprüft.
 
-## B14 – Testprojekte ✅ geprüft (11 Projekte, ca. 1 440 Testmethoden, Stand 27.11.2026)
+## B14 – Testprojekte ✅ abgeschlossen (fensterlose Debug-Prüfung, .NET 11)
 
 Gut: Registry-Tests verwenden zufällige, isolierte Pfade unter `Software\WawiCallPro\Tests\…` und räumen
 gezielt auf, mit Präfixprüfung vor `DeleteSubKeyTree`. Hardware- und Audiotests sind ausdrücklich opt-in
@@ -972,11 +972,19 @@ Zugriffe auf echte Profile unter `%LocalAppData%`.
   `Task.Delay`/`Thread.Sleep` auf mögliche Zeitabhängigkeit (Flakiness) prüfen und, wo möglich, auf
   `TimeProvider` umstellen.
   - ✅ Erledigt 28.11.2026: Neues Skript [`scripts/test-headless.ps1`](../scripts/test-headless.ps1) führt alle
-    fensterlosen Testprojekte der gewählten Produktlinie in Debug aus und schlägt fehl, sobald ein Projekt rot
-    ist (Logs unter `.artifacts/tests`). `debug.yml` ruft es nach dem Build mit `-NoBuild` auf und läuft zusätzlich
-    bei `pull_request`. Das Skript ist unter „Scripts“ in der Solution eingetragen und in `Docs/Build.md`
-    beschrieben. Lokaler Nachweis Pro: 10 Projekte, 1 632 Tests bestanden. FinOffice prüft nur die CI-Matrix.
-    Der Punkt `Task.Delay`/`Thread.Sleep` auf `TimeProvider` umstellen bleibt als Verbesserung offen (kein roter Test).
+    fensterlosen Testprojekte der gewählten Produktlinie in Debug aus und meldet alle fehlgeschlagenen
+    Projekte nach dem Lauf (Logs unter `.artifacts/tests`). Der interne Job in `debug.yml` ruft es nach dem Build mit
+    `-NoBuild` auf. Bei Pull Requests prüft der Workflow gemäß CI-01 den Merge-Diff. Das Skript ist
+    unter „Scripts“ in der Solution eingetragen und in `Docs/Build.md` beschrieben. Seine Test-Builds
+    deaktivieren die automatische Debug-COM-Registrierung.
+  - ✅ Zeitabhängigkeiten geprüft. Die positiven SIP-Auto-Answer-Fälle lösen den Klingelzyklus über
+    den injizierten `TimeProvider` von Hand aus und prüfen den Zustand vor und nach der Frist.
+    Bei der Windows-Dateisperre prüft der Test den laufenden Lesevorgang direkt vor Freigabe der Sperre.
+    Reale SIP-/Prozessabläufe behalten begrenzte Wartefenster; unbefristete Delays in Test-Doubles
+    modellieren den Abbruch. Die GUI-Suite liegt außerhalb dieses Prüflaufs.
+  - ✅ Lokaler Nachweis mit `test-headless.ps1 -ProductLine Pro -NoBuild` auf .NET 11. Alle
+    1 695 Tests in zehn Projekten bestanden. Ein isolierter Skripttest bestätigt den Fehlerstatus
+    bei einem fehlschlagenden Testprojekt. Keine neuen `ComDebug`- oder .NET-10-Buildordner.
 - ✅ **AP-06 · Niedrig · Einstellungsdialog verwirft Änderungen ohne Rückfrage** – „Abbrechen“ und
   Fenster-X prüfen offene Entwürfe und bieten Speichern, Verwerfen oder Rückkehr zum Dialog an.
   Fehlgeschlagenes Speichern lässt den Dialog offen. Fehler beim Beenden von Hintergrundarbeit
