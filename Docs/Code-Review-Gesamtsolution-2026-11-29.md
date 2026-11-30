@@ -692,12 +692,10 @@ Arbeitsbereich angepasst. Browse-Dialoge laufen über `XtraOpen/SaveFileDialog` 
   werden als Warnung protokolliert. Der Host startet ohne Splash weiter. Ein verspäteter Splash
   wird verworfen. Die normale Vordergrundübergabe folgt weiterhin der Reihenfolge Erfassen, aktivieren,
   schließen. Debug/Pro: simulierter Threadfehler, verborgener STA-Lauf und Übergabereihenfolge geprüft.
-- ⬜ **AP-05 · Niedrig · Idle-Shutdown hängt vom Garbage Collector ab** – `AppAutomationState.Track`
-  zählt COM-Clients über einen Finalizer in `ConditionalWeakTable` (Z. 76–79, `~Lease` mit `lock`).
-  `TryIdleShutdown` wartet auf `_clients == 0`. Ein per COM gestarteter, verborgener Server bleibt deshalb
-  laufen, bis zufällig eine GC die Fassaden finalisiert hat. Zusätzlich wird im Finalizer-Thread ein
-  Lock genommen. → Clients über das deterministische native `Release` (`AutomationDispatch`/`ServerLock`)
-  zählen und auf den Finalizer verzichten.
+- ✅ **AP-05 · Niedrig · Idle-Shutdown hängt vom Garbage Collector ab** – Die Lebensdauer des
+  verborgenen COM-Hosts richtet sich nach den nativen COM-Referenzen und Serversperren. Die Freigabe
+  der letzten Referenz startet die 30-sekündige Leerlauffrist. Debug/Pro: 59 COM-App-Tests und
+  18 fensterlose native Prüfungen, darunter Freigaben von 32- und 64-Bit-Clients sowie Client-Abbruch.
 - ✅ **AP-99 · Abgeschlossen · Restliche Views und `MainForm.*`** – Ebenfalls gelesen:
   `MainForm.cs` (Start, Schließpfad `PrepareToCloseAsync`), `CallerLookupPage` (AP-07), `HistoryPage.LoadCallsAsync` (AP-08),
   `FrmDatabaseSetup` (Freigabe leerer Datenbanken, geordnetes Schließen), `MainForm.PluginShell`/`.Companies` (abgesicherte

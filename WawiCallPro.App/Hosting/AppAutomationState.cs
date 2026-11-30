@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using System.Runtime.CompilerServices;
 using WawiCallPro.Automation;
 using WawiCallPro.Interfaces.Companies;
 using WawiCallPro.Utilities.Hosting;
@@ -12,8 +11,7 @@ namespace WawiCallPro.App.Hosting;
 internal sealed class AppAutomationState(ApplicationDescriptor application, TimeProvider clock) : IAutomationEnvironment
 {
     private readonly object _gate = new();
-    private readonly ConditionalWeakTable<AutomationApplication, Lease> _leases = new();
-    private int _clients, _locks;
+    private int _locks;
     private DateTimeOffset _changed = clock.GetUtcNow();
     private string _state = "Starting";
     private bool _visible, _owned, _stopping, _userMode;
@@ -47,16 +45,16 @@ internal sealed class AppAutomationState(ApplicationDescriptor application, Time
     internal void Visible() { lock (_gate) { _visible = true; _owned = true; } }
     internal void UpdateVisibility(bool visible) { lock (_gate) _visible = visible; }
     internal void Stopping() { lock (_gate) { _stopping = true; _state = "Stopping"; } }
-    internal void Track(AutomationApplication instance)
+    internal void RequireClientActivation()
     {
         lock (_gate)
         {
             if (_stopping) throw new AutomationFault(AutomationFailure.Stopping);
-            _clients++; _changed = clock.GetUtcNow(); _leases.Add(instance, new Lease(this));
         }
     }
     internal void ServerLock(bool acquire)
     {
+        // Native dispatch exports and LockServer keep the host alive until their matching release.
         lock (_gate)
         {
             if (acquire && _stopping) throw new AutomationFault(AutomationFailure.Stopping);
@@ -71,16 +69,12 @@ internal sealed class AppAutomationState(ApplicationDescriptor application, Time
         {
             if (_stopping) return false;
             if (Telephony?.GetCalls().Any(AppTelephonyService.IsActive) == true) { _changed = clock.GetUtcNow(); return false; }
-            if (_state == "Starting" || _owned || _clients != 0 || _locks != 0 || hasWork
+            if (_state == "Starting" || _owned || _locks != 0 || hasWork
                 || clock.GetUtcNow() - _changed < TimeSpan.FromSeconds(30)) return false;
             _stopping = true; _state = "Stopping"; return true;
         }
     }
-    private sealed class Lease(AppAutomationState owner)
-    {
-        ~Lease() { lock (owner._gate) { owner._clients--; owner._changed = owner.clockNow(); } }
-    }
-    private DateTimeOffset clockNow() => clock.GetUtcNow();
+
     public ImmutableArray<Company> GetCompanies() { lock (_gate) return _companies; }
     public ImmutableArray<AutomationView> GetViews()
     {
@@ -117,5 +111,9 @@ internal sealed class AppAutomationState(ApplicationDescriptor application, Time
 
 internal sealed class AppAutomationFactory(IAutomationApplicationFactory inner, AppAutomationState state) : IAutomationApplicationFactory
 {
-    public AutomationApplication Create() { var instance = inner.Create(); state.Track(instance); return instance; }
+    public AutomationApplication Create()
+    {
+        state.RequireClientActivation();
+        return inner.Create();
+    }
 }

@@ -18,6 +18,7 @@ public sealed class AppComLifetimeTests
         clock.Advance(2); Assert.IsTrue(state.TryIdleShutdown(false));
         Assert.AreEqual("Stopping", state.GetStatus().State);
         Assert.AreEqual(AutomationFailure.Stopping, Assert.Throws<AutomationFault>(() => state.ServerLock(true)).Failure);
+        Assert.AreEqual(AutomationFailure.Stopping, Assert.Throws<AutomationFault>(state.RequireClientActivation).Failure);
     }
     [TestMethod]
     public void ReleasesDuringExplicitShutdownSucceedAndLateStartupCannotResurrectTheHost()
