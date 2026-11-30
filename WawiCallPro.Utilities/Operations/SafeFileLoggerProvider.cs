@@ -24,10 +24,11 @@ public sealed class SafeFileLoggerProvider : ILoggerProvider
     private long _sequence;
     private static readonly MessageTemplate Template = new MessageTemplateParser().Parse("{Event}");
 
-    public SafeFileLoggerProvider(ApplicationPaths paths, RuntimeFailureState failures, long maximumBytes = 4194304)
+    public SafeFileLoggerProvider(ApplicationPaths paths, RuntimeFailureState failures, long maximumBytes = OperationLogRecord.MaximumFileBytes)
         : this(paths, failures, new RuntimeLoggingSettings(paths), maximumBytes) { }
 
-    public SafeFileLoggerProvider(ApplicationPaths paths, RuntimeFailureState failures, RuntimeLoggingSettings settings, long maximumBytes = 4194304)
+    public SafeFileLoggerProvider(ApplicationPaths paths, RuntimeFailureState failures, RuntimeLoggingSettings settings,
+        long maximumBytes = OperationLogRecord.MaximumFileBytes)
     {
         _settings = settings;
         _failures = failures;
@@ -100,16 +101,16 @@ public sealed class SafeFileLoggerProvider : ILoggerProvider
 
     private void Persist(LogEvent logEvent)
     {
-        var entry = new
+        var entry = new OperationLogRecord
         {
             TimestampUtc = logEvent.Timestamp.ToUniversalTime(),
             Sequence = (long)((ScalarValue)logEvent.Properties["Sequence"]).Value!,
             RunId = _runId,
             ProcessId = Environment.ProcessId,
-            Level = ((ScalarValue)logEvent.Properties["Level"]).Value,
-            Event = ((ScalarValue)logEvent.Properties["Event"]).Value,
-            EventId = ((ScalarValue)logEvent.Properties["EventId"]).Value,
-            ExceptionType = ((ScalarValue)logEvent.Properties["ExceptionType"]).Value,
+            Level = (string)((ScalarValue)logEvent.Properties["Level"]).Value!,
+            Event = (string)((ScalarValue)logEvent.Properties["Event"]).Value!,
+            EventId = (int)((ScalarValue)logEvent.Properties["EventId"]).Value!,
+            ExceptionType = (string?)((ScalarValue)logEvent.Properties["ExceptionType"]).Value,
             Details = (string?)((ScalarValue)logEvent.Properties["Details"]).Value
         };
         byte[] bytes;

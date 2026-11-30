@@ -15,6 +15,13 @@ internal sealed record LogEntry(DateTimeOffset TimestampUtc, Guid RunId, int Pro
 /// <summary>Reads a byte snapshot of completed records, sharing the file with live writers.</summary>
 internal static class DiagnosticLogReader
 {
+    private static readonly string[] MetadataFields =
+    [
+        nameof(OperationLogRecord.TimestampUtc), nameof(OperationLogRecord.RunId), nameof(OperationLogRecord.ProcessId),
+        nameof(OperationLogRecord.Level), nameof(OperationLogRecord.Event), nameof(OperationLogRecord.EventId),
+        nameof(OperationLogRecord.ExceptionType)
+    ];
+
     internal static LogSnapshot Read(ApplicationPaths paths)
     {
         try
@@ -26,7 +33,7 @@ internal static class DiagnosticLogReader
             {
                 using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
                 var length = stream.Length;
-                if (length > 4194304) throw InvalidLog();
+                if (length > OperationLogRecord.MaximumFileBytes) throw InvalidLog();
                 var bytes = new byte[(int)length];
                 stream.ReadExactly(bytes);
                 var completedLength = Array.LastIndexOf(bytes, (byte)'\n') + 1;
@@ -48,26 +55,25 @@ internal static class DiagnosticLogReader
         using var json = JsonDocument.Parse(line, new JsonDocumentOptions { MaxDepth = 4 });
         var root = json.RootElement;
         var properties = root.EnumerateObject().ToArray();
-        string[] expected = ["TimestampUtc", "RunId", "ProcessId", "Level", "Event", "EventId", "ExceptionType"];
         // Current records also carry the run sequence and optional file-backed details; older logs stay readable.
-        var current = root.TryGetProperty("Sequence", out var sequence);
-        var count = expected.Length + (current ? 2 : 0);
+        var current = root.TryGetProperty(nameof(OperationLogRecord.Sequence), out var sequence);
+        var count = MetadataFields.Length + (current ? 2 : 0);
         if (properties.Length != count || properties.Select(property => property.Name).Distinct().Count() != count
-            || expected.Any(name => !root.TryGetProperty(name, out _))) throw InvalidLog();
-        if (current && (!root.TryGetProperty("Details", out var details) || sequence.GetInt64() <= 0
+            || MetadataFields.Any(name => !root.TryGetProperty(name, out _))) throw InvalidLog();
+        if (current && (!root.TryGetProperty(nameof(OperationLogRecord.Details), out var details) || sequence.GetInt64() <= 0
             || details.ValueKind is not (JsonValueKind.Null or JsonValueKind.String))) throw InvalidLog();
-        var timestamp = root.GetProperty("TimestampUtc").GetDateTimeOffset();
-        var run = root.GetProperty("RunId").GetGuid();
-        var process = root.GetProperty("ProcessId").GetInt32();
-        var severity = root.GetProperty("Level").GetString();
-        var code = root.GetProperty("Event").GetString();
-        var type = root.GetProperty("ExceptionType").GetString();
+        var timestamp = root.GetProperty(nameof(OperationLogRecord.TimestampUtc)).GetDateTimeOffset();
+        var run = root.GetProperty(nameof(OperationLogRecord.RunId)).GetGuid();
+        var process = root.GetProperty(nameof(OperationLogRecord.ProcessId)).GetInt32();
+        var severity = root.GetProperty(nameof(OperationLogRecord.Level)).GetString();
+        var code = root.GetProperty(nameof(OperationLogRecord.Event)).GetString();
+        var type = root.GetProperty(nameof(OperationLogRecord.ExceptionType)).GetString();
         if (timestamp.Offset != TimeSpan.Zero || run == Guid.Empty || process <= 0
             || !Enum.TryParse<LogLevel>(severity, out var level) || !Enum.IsDefined(level) || level.ToString() != severity
             || !Enum.TryParse<OperationEvent>(code, out var operation) || !Enum.IsDefined(operation) || operation.ToString() != code
             || type is not null && (type.Length is 0 or > 128 || type.Any(character => !char.IsLetterOrDigit(character) && character is not '_' and not '`')))
             throw InvalidLog();
-        return new LogEntry(timestamp, run, process, level, operation, root.GetProperty("EventId").GetInt32(), type);
+        return new LogEntry(timestamp, run, process, level, operation, root.GetProperty(nameof(OperationLogRecord.EventId)).GetInt32(), type);
     }
 
     private static DiagnosticException InvalidLog() => new("Betriebsprotokoll konnte nicht vollständig gelesen werden. Format und Dateizugriff prüfen.");

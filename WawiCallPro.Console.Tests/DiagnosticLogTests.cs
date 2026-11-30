@@ -42,6 +42,24 @@ public sealed class DiagnosticLogTests
     }
 
     [TestMethod]
+    public void CurrentWarningKeepsDetailsInTheFileAndDisplaysMetadataInTheConsole()
+    {
+        var paths = new ApplicationPaths(new ConfigurationLocation(_root));
+        using var provider = new SafeFileLoggerProvider(paths, new RuntimeFailureState());
+        const string detail = "synthetic-warning-detail";
+        var reference = provider.WriteDisplayWarning(LogLevel.Warning, detail, new IOException("private-raw-message"));
+        Assert.IsNotNull(reference);
+        Assert.Contains(detail, reference.ReadDetails()!);
+
+        var snapshot = DiagnosticLogReader.Read(paths);
+        Assert.AreEqual(OperationEvent.UiFailed, snapshot.Entries.Single().Event);
+        Assert.AreEqual(nameof(IOException), snapshot.Entries[0].ExceptionType);
+        var output = string.Join("\n", DiagnosticTables.Logs(snapshot).Rows.Select(row => row.Value));
+        Assert.DoesNotContain(detail, output);
+        Assert.DoesNotContain("private-raw-message", output);
+    }
+
+    [TestMethod]
     public void SnapshotReportsPartialTailAndPreservesEveryMetadataField()
     {
         var paths = new ApplicationPaths(new ConfigurationLocation(_root));

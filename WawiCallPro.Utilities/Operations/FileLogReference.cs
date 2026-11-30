@@ -25,10 +25,10 @@ public sealed class FileLogReference
             stream.ReadExactly(bytes);
             using var record = JsonDocument.Parse(bytes);
             var root = record.RootElement;
-            if (!root.TryGetProperty("RunId", out var run) || run.GetGuid() != _run
-                || !root.TryGetProperty("Sequence", out var sequence) || sequence.GetInt64() != _sequence)
+            if (!root.TryGetProperty(nameof(OperationLogRecord.RunId), out var run) || run.GetGuid() != _run
+                || !root.TryGetProperty(nameof(OperationLogRecord.Sequence), out var sequence) || sequence.GetInt64() != _sequence)
                 return null;
-            return root.TryGetProperty("Details", out var details) ? details.GetString() : null;
+            return root.TryGetProperty(nameof(OperationLogRecord.Details), out var details) ? details.GetString() : null;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or FormatException)
         {

@@ -888,21 +888,20 @@ FinOffice-Zugriffe laufen nur lesend, Redirects sind deaktiviert. Siehe auch T-0
   darunter parallele Zugriffe, Ablauf, Lesefehler und das Verschwinden einer Mandantendatei.
   Die Debug-Ausgaben für Pro und FinOffice wurden in beiden Wechselrichtungen geprüft.
 
-## B10 – WawiCallPro.Console ✅ gelesen (15 Dateien, Stand 27.11.2026)
+## B10 – WawiCallPro.Console ✅ abgeschlossen (CN-01)
 
 Gut gelöst: Zugangsdaten werden nur interaktiv und verdeckt erfasst, niemals über Argumente oder Umleitung.
 Die N/P/G/Q-Navigation passt sich der Terminalgröße an, und umgeleitete Ausgaben werden vollständig ohne
 Tastaturabfragen geschrieben (AGENTS.md-konform). Leere Tabellen sind abgefangen.
 
 - ✅ **CN-01 · Mittel · Console kann aktuelle Betriebsprotokolle nicht mehr lesen** –
-  [`DiagnosticLogReader.Parse`](../WawiCallPro.Console/Diagnostics/DiagnosticLogReader.cs) (Z. 51–53)
-  verlangt **genau** sieben Eigenschaften (`TimestampUtc, RunId, ProcessId, Level, Event, EventId,
-  ExceptionType`). `SafeFileLoggerProvider` schreibt seit `230af10` („Show exact file-backed diagnostics…“,
-  27.11.2026) zusätzlich `Sequence` und `Details` (Z. 103–114). Jede aktuelle Zeile führt damit zu
-  „Betriebsprotokoll konnte nicht vollständig gelesen werden“: Die Diagnose-Logauswertung der Console ist
-  ausgefallen. Das erklärt den roten Test `DiagnosticLogTests.ReaderSharesFilesWithActiveWritersAndReturnsAllCompletedRecords` (T-02).
-  → Leser auf das neue Schema anheben, `Sequence` prüfen und `Details` begrenzt zulassen. Schreiber und
-  Leser über einen gemeinsamen Schema-Vertrag in `WawiCallPro.Utilities` koppeln und mit einem Test absichern.
+  Der [Konsolenleser](../WawiCallPro.Console/Diagnostics/DiagnosticLogReader.cs) akzeptiert
+  das alte Sieben-Felder-Format und das aktuelle Format mit positiver `Sequence` und
+  `Details` als Zeichenkette oder `null`. Schreiber, Dateiverweis und Konsolenleser
+  verwenden denselben [Feldvertrag](../WawiCallPro.Utilities/Operations/OperationLogRecord.cs).
+  Die Konsole zeigt Metadaten. Details bleiben in der Datei. Debug/Pro: 414 Console-Tests
+  einschließlich Pagination und paralleler Schreib- und Lesezugriffe sowie 26 gezielte
+  Utilities-Tests bestanden. Umgeleitetes `--logs` wurde mit isolierten Daten in beiden Formaten geprüft.
 
 ## B11 – Plugin.Windows, PhoneMenu, Plugins.JtlWawi, Functions.Dummy* ✅ gelesen (Stand 27.11.2026)
 
@@ -910,9 +909,6 @@ Tastaturabfragen geschrieben (AGENTS.md-konform). Leere Tabellen sind abgefangen
 erzeugt und entsorgt, Registrierungen sind begrenzt (32 Sitzungen, 1024 Nutzer), Fehlertexte fest.
 `WawiCallPro.PhoneMenu` enthält derzeit keinen Code, nur eine Projektreferenz.
 
-  - ✅ Erledigt 28.11.2026: `DiagnosticLogReader` akzeptiert das aktuelle Schema (`Sequence` > 0 und `Details`
-    als Zeichenkette oder `null`) und weiterhin das alte Schema mit sieben Feldern. Unvollständige oder falsch
-    typisierte neue Zeilen werden mit fester Meldung abgelehnt (drei zusätzliche DataRows). `DiagnosticLogTests` 9/9.
 - ⬜ **KL-01 · Mittel · Test- und Beispielplugins werden mit ausgeliefert** – `WawiCallPro.App.csproj`
   (Z. 28–30) referenziert `Plugins.JtlWawi` (nur lokale Beispieldaten „JTL-Wawi – Beispielkunde“),
   `Functions.DummyStatus` und `Functions.DummyClock`. `GetWawiPluginDeploymentFiles`
