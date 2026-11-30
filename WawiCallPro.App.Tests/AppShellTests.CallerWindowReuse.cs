@@ -173,7 +173,8 @@ public sealed partial class AppShellTests
         {
             await SeedCallerCachesAsync(workspace, services);
             using var main = new MainForm(workspace.Application, workspace.Configuration, workspace, services.GetRequiredService<AppUiState>());
-            main.PrepareForBackgroundRun();
+            var visible = Environment.GetEnvironmentVariable("WCP_VERIFY_VISIBLE_CALLER_REUSE") == "1";
+            if (!visible) main.PrepareForBackgroundRun();
             main.Show();
 
             var first = await RingAsync(firstNumber);
@@ -191,6 +192,7 @@ public sealed partial class AppShellTests
             if (firstNumber != nextNumber) original.WindowState = FormWindowState.Minimized;
             Assert.IsTrue(SetWindowPos(otherWindow.Handle, IntPtr.Zero, 0, 0, 0, 0, 0x0213));
             Assert.IsTrue(IsAbove(otherWindow, original));
+            if (visible) Quantarix.Windows.Win32.User32.SetForegroundWindow(otherWindow.Handle);
             var hiddenDuringReuse = false;
             original.VisibleChanged += (_, _) => hiddenDuringReuse |= !original.Visible;
             var repeat = await RingAsync(nextNumber);
@@ -200,6 +202,12 @@ public sealed partial class AppShellTests
             Assert.IsTrue(original.Visible);
             Assert.IsFalse(hiddenDuringReuse);
             Assert.IsTrue(IsAbove(original, otherWindow));
+            if (visible)
+            {
+                var foreground = Quantarix.Windows.Win32.User32.GetForegroundWindow() == original.Handle;
+                Assert.IsTrue(foreground || original.TopMost);
+                Console.WriteLine($"Wiederholter Anruf, minimiert: {firstNumber != nextNumber}, Vordergrund: {foreground}, über anderen Fenstern: {original.TopMost}");
+            }
             Assert.AreEqual(FormWindowState.Normal, original.WindowState);
             Assert.Contains(nextNumber, original.Text);
             Assert.Contains(repeat.StartedAtUtc.LocalDateTime.ToString("T"), original.Text);
@@ -211,6 +219,7 @@ public sealed partial class AppShellTests
             await WaitForDialStateAsync(() => phone.Commands.Count == 1);
             Assert.AreEqual(("Answer", repeat.Id), phone.Commands.Single());
             await EndAsync(repeat);
+            Assert.IsFalse(original.TopMost);
             await main.PrepareToCloseAsync();
             Assert.AreEqual("Notiz zum ersten Anruf", (await workspace.History.GetCallAsync(first.Id))!.Notes.Single().Text);
             Assert.IsTrue((await workspace.History.GetCallAsync(repeat.Id))!.Notes.IsEmpty);

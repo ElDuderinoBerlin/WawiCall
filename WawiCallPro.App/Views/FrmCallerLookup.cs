@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using DevExpress.XtraEditors;
+using Quantarix.Windows.Win32;
 using WawiCallPro.App.Hosting;
 using WawiCallPro.Interfaces.Telephony;
 
@@ -13,6 +14,7 @@ public partial class FrmCallerLookup : XtraForm
     private bool _passive;
     private bool _ended;
     private bool _reused;
+    private bool _aboveOtherWindowsWhileRinging;
     private AppWorkspace? _workspace;
     private AppUiState? _state;
     private WawiCallPro.Interfaces.Telephony.ITelephonyService? _telephony;
@@ -78,6 +80,11 @@ public partial class FrmCallerLookup : XtraForm
     internal void ObserveCall(WawiCallPro.Interfaces.Telephony.CallSnapshot call)
     {
         if (CallId != call.Id) return;
+        if (call.State != CallState.Ringing && _aboveOtherWindowsWhileRinging)
+        {
+            _aboveOtherWindowsWhileRinging = false;
+            TopMost = false;
+        }
         callerPage.ObserveCallAddress(call);
         callControls.Observe(call);
         UpdateCaption(call);
@@ -152,8 +159,15 @@ public partial class FrmCallerLookup : XtraForm
                 if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
                 Show(owner);
             }
-            if (_reused)
+            if (_reused && _backgroundRun)
                 SetWindowPos(Handle, IntPtr.Zero, 0, 0, 0, 0, NoSize | NoMove | NoActivate | NoOwnerZOrder);
+            else if (_reused && !User32.SetForegroundWindow(Handle))
+            {
+                // Windows may reserve the keyboard focus for another application.
+                // Keep the new call visible until it leaves the ringing state.
+                _aboveOtherWindowsWhileRinging = true;
+                TopMost = true;
+            }
         }
         finally { _passive = _reused = false; }
     }
