@@ -8,6 +8,7 @@ using WawiCallPro.App.Views;
 using WawiCallPro.Interfaces.Hosting;
 using WawiCallPro.Utilities.Configuration;
 using WawiCallPro.Utilities.Diagnostics;
+using WawiCallPro.Utilities.Operations;
 
 namespace WawiCallPro.App.Hosting;
 
@@ -35,6 +36,7 @@ internal sealed class StartupSplash : IAsyncDisposable
     }
 
     internal nint WindowHandle => Volatile.Read(ref _handle);
+    internal bool HasStarted => _thread is not null || Volatile.Read(ref _closeRequested) != 0;
 
     internal bool ShouldPreserveForeground()
     {
@@ -134,6 +136,21 @@ internal sealed class StartupSplash : IAsyncDisposable
     internal async Task UpdateAsync(string text, int step, CancellationToken cancellationToken = default)
         => await UpdateDetailedAsync(text, Math.Clamp(step, 0, 5) * 20, null, cancellationToken);
 
+    internal async Task<bool> SetArchiveSkipAsync(Action? skip)
+    {
+        if (!_ready.Task.IsCompletedSuccessfully || WindowHandle == 0) return false;
+        var form = await _ready.Task.ConfigureAwait(false);
+        try
+        {
+            await form.InvokeAsync(() => form.SetArchiveSkip(skip), CancellationToken.None).ConfigureAwait(false);
+            return true;
+        }
+        catch (InvalidOperationException) when (form.IsDisposed || form.Disposing || _stopped.Task.IsCompleted)
+        {
+            return false;
+        }
+    }
+
     internal Task UpdateDetailedAsync(string text, int percent, string? plugins = null, CancellationToken cancellationToken = default)
     {
         if (_thread is null || Volatile.Read(ref _closeRequested) != 0) return Task.CompletedTask;
@@ -193,11 +210,38 @@ internal sealed class StartupSplashHost(StartupSplash splash, AppUiState state, 
         await dispatcher.InvokeAsync(() =>
         {
             state.RestoreAppearance();
-            if (!mode.SuppressNetwork && !mode.ComActivated && !window.Hidden && !configuration.Current.Options.User.StartMinimized)
+            if (!splash.HasStarted && !mode.SuppressNetwork && !mode.ComActivated && !window.Hidden && !configuration.Current.Options.User.StartMinimized)
                 showing = splash.ShowAsync(cancellationToken);
         }, cancellationToken);
         await showing;
     }
 
     public Task StopAsync(CancellationToken cancellationToken) => splash.CloseAsync();
+}
+
+/// <summary>Shows an actionable transfer status on the existing splash STA.</summary>
+internal sealed class StartupArchiveProgress(StartupSplash splash, IUiDispatcher dispatcher,
+    AppUiState appearance, AppWindowOptions window) : IRecordingArchiveTransferProgress
+{
+    public async Task<bool> StartAsync(Action skip, UserSettings settings, CancellationToken token)
+    {
+        if (window.Hidden || settings.StartMinimized) return false;
+        Task showing = Task.CompletedTask;
+        await dispatcher.InvokeAsync(() =>
+        {
+            AppUiStartup.Apply();
+            appearance.RestoreAppearance();
+            showing = splash.ShowAsync(token);
+        }, token).ConfigureAwait(false);
+        await showing.ConfigureAwait(false);
+        if (!await splash.SetArchiveSkipAsync(skip).ConfigureAwait(false)) return false;
+        await splash.UpdateDetailedAsync("Aufnahmeordner wird geprüft …", 0).ConfigureAwait(false);
+        return true;
+    }
+
+    public Task ReportAsync(int completedFiles, int totalFiles) =>
+        splash.UpdateDetailedAsync($"Aufnahmeordner wird vorbereitet. Dateien {completedFiles:N0} von {totalFiles:N0}",
+            totalFiles == 0 ? 100 : (int)(100L * completedFiles / totalFiles));
+
+    public Task StopAsync() => splash.SetArchiveSkipAsync(null);
 }

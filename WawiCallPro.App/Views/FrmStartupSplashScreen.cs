@@ -9,10 +9,12 @@ public sealed partial class FrmStartupSplashScreen : XtraForm
 {
     private bool _backgroundRun;
     private bool _sizing;
+    private Action? _skipArchive;
 
     public FrmStartupSplashScreen()
     {
         InitializeComponent();
+        UiButtonSizing.Attach(this);
         AppIconHelper.Apply(this);
         lblVersion.Text = "v" + ApplicationVersion.Display;
         LookAndFeel.StyleChanged += LookAndFeel_StyleChanged;
@@ -43,6 +45,19 @@ public sealed partial class FrmStartupSplashScreen : XtraForm
         progressBar.Position = (int)Math.Round(Math.Clamp(step, 0, total) * 100d / total);
     }
     public void SetLoadedPlugins(string text) => lblPlugins.Text = text;
+
+    internal void SetArchiveSkip(Action? skip)
+    {
+        _skipArchive = skip;
+        skipArchiveButton.Visible = skipArchiveButton.Enabled = skip is not null;
+        PerformLayout();
+    }
+
+    private void SkipArchive_Click(object? sender, EventArgs e)
+    {
+        skipArchiveButton.Enabled = false;
+        _skipArchive?.Invoke();
+    }
 
     private void LookAndFeel_StyleChanged(object? sender, EventArgs e) => ApplySplashPalette();
 

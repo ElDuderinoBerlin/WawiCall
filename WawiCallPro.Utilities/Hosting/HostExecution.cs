@@ -31,7 +31,7 @@ public static class HostExecution
         {
             OperationEvents.Write(logger, OperationEvent.HostStarting);
             services = host.Services.GetServices<IHostedService>().ToArray();
-            // Copying an archive can take longer than the hosted-service startup deadline.
+            // Prepare archive paths before recording services can open files. The desktop transfer has its own progress and skip action.
             if (host.Services.GetService<RecordingArchive>() is { } archive)
                 await archive.OpenAsync(cancellationToken);
             await host.StartAsync(cancellationToken);

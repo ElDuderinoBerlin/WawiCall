@@ -19,6 +19,7 @@ internal static class AppStartupServices
         services.AddProductLicensing();
         services.AddSingleton<IAppLicensePrompt, AppLicensePrompt>();
         services.AddSingleton<StartupSplash>();
+        services.AddSingleton<IRecordingArchiveTransferProgress, StartupArchiveProgress>();
         services.AddHostedService<AppUiStartup>();
         services.AddHostedService<StartupSplashHost>();
         services.AddHostedService<LicenseStartupGate>();

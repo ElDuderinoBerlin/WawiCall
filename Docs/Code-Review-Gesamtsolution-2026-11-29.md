@@ -761,7 +761,7 @@ Integritäts- und FK-Prüfung und werden ohne Überschreiben veröffentlicht.
   für SQLite, SQL Server, PostgreSQL, MySQL und MariaDB bestanden.
 - ✅ **DB-04 · Verweis** – Die direkten ADO.NET-Abfragen wurden in **R-07** auf Dapper umgestellt.
 
-## B7 – WawiCallPro.Utilities ✅ gelesen (Kernpfade, Stand 27.11.2026)
+## B7 – WawiCallPro.Utilities ✅ abgeschlossen (UT-01 bis UT-05)
 
 Gelesen: `ConfigurationStore`, `ClientKeyEncryptor`, `ProductLicenseService` (Aktivierung/Validierung),
 `CrashReporting`/`CrashReportUploader`, `SafeFileLoggerProvider`, `ProductPluginRuntime`, `PluginTrust`,
@@ -784,14 +784,13 @@ Log nur strukturiert ohne fremde Meldungen; Einstellungen mit Hash-Konfliktschut
   Die Metadatenprüfung überspringt beschädigte oder nicht lesbare DLLs pro Eintrag. Verfügbare
   Plugins bleiben auswählbar und durchlaufen die vorhandene Vertrauensprüfung. Debug/Pro:
   49 Tests, darunter Start und Wechsel mit einer zusätzlichen defekten DLL.
-- ⬜ **UT-04 · Niedrig · Wechsel des Aufnahmeordners blockiert den Start** – Ein vorgemerkter Wechsel
-  (`RecordingStorage.PendingDirectory`) wird in `RecordingArchive.OpenAsync`
-  ([Z. 16–55](../WawiCallPro.Utilities/Operations/RecordingArchive.cs)) während `HostExecution.RunAsync`
-  (Z. 35–36) ausgeführt. Dabei wird **der gesamte bisherige Aufnahmeordner kopiert**, bevor der Host
-  startet: ohne Fortschrittsanzeige, ohne Abbruchmöglichkeit in der UI und bei Gigabytes an Aufnahmen
-  über viele Minuten. Ein Fehler setzt nur `RecordingArchiveSwitchPending` und wiederholt die komplette
-  Kopie beim nächsten Start. → Kopie im Hintergrund mit Fortschritt und Abbruch ausführen. Bereits
-  kopierte, verifizierte Dateien beim Fortsetzen überspringen.
+- ✅ **UT-04 · Niedrig · Wechsel des Aufnahmeordners blockiert den Start** – Die exklusive Kopie
+  läuft im Hintergrund mit Dateifortschritt auf der Startanzeige. „Kopie überspringen“ setzt den
+  Start mit dem bisherigen Archiv fort. Beim nächsten sichtbaren Start werden vorhandene Zieldateien
+  nach Inhaltsprüfung wiederverwendet. Der Wechsel wird erst nach vollständiger Prüfung veröffentlicht.
+  Minimierte, verborgene und COM-Starts der App lassen den Wechsel vorgemerkt.
+  Debug/Pro: 470 Utilities-Tests und sechs gezielte Splash-Tests bestanden. Kleine Fenster,
+  große Schrift, dunkler Skin und 150 % Skalierung wurden ohne sichtbares Fenster geprüft.
 
 - ✅ **UT-05 · Niedrig · Konvertierungsfehler pro Auftrag nachvollziehbar** –
   Die Warnung `RecordingConversionJobFailed` enthält in den Protokolldetails die interne

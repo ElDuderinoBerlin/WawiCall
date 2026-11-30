@@ -9,6 +9,7 @@ using WawiCallPro.Interfaces.Companies;
 using WawiCallPro.Interfaces.Hosting;
 using WawiCallPro.Utilities.Configuration;
 using WawiCallPro.Utilities.Hosting;
+using WawiCallPro.Utilities.Operations;
 using WawiCallPro.Utilities.Security;
 
 namespace WawiCallPro.Utilities.Tests;
@@ -54,6 +55,67 @@ public sealed class SettingsVersionTests
         Assert.AreEqual("original", await File.ReadAllTextAsync(migratedPaths.ResolveRecordingPath(relative)));
         Assert.AreEqual("original", await File.ReadAllTextAsync(oldFile));
         await migrated.StopAsync(CancellationToken.None);
+    }
+
+    [TestMethod]
+    public async Task SkippingArchiveCopyStartsWithOldRootAndResumesVerifiedFiles()
+    {
+        using var directory = new SettingsDirectory();
+        var paths = new ApplicationPaths(directory.Location);
+        var destination = Path.Combine(directory.Path, "new-archive");
+        Directory.CreateDirectory(paths.RecordingsDirectory);
+        foreach (var file in new[] { "first.wav", "second.wav" })
+            await File.WriteAllTextAsync(paths.ResolveRecordingPath(file), file);
+        var snapshot = await directory.Store.LoadAsync();
+        await directory.Store.SaveAsync(snapshot.Options with { RecordingStorage = new() { PendingDirectory = destination } }, snapshot);
+
+        var logger = Microsoft.Extensions.Logging.Abstractions.NullLogger<RecordingArchive>.Instance;
+        var progress = new ArchiveProgress(skipAfterFirst: true);
+        using (var archive = new RecordingArchive(paths, directory.Store, logger, new(), progress))
+        {
+            var started = await archive.OpenAsync(default);
+            Assert.AreEqual(destination, started.Options.RecordingStorage.PendingDirectory);
+            Assert.AreEqual(paths.DefaultRecordingsDirectory, paths.RecordingsDirectory);
+            CollectionAssert.AreEqual(new[] { (0, 2), (1, 2) }, progress.Reports.ToArray());
+            Assert.IsTrue(progress.Stopped);
+        }
+
+        var copied = Directory.EnumerateFiles(destination, "*.wav").Single();
+        var preservedWriteTime = new DateTime(2024, 1, 2, 3, 4, 0, DateTimeKind.Utc);
+        File.SetLastWriteTimeUtc(copied, preservedWriteTime);
+        using var existing = File.Open(copied, FileMode.Open, FileAccess.Read, FileShare.Read);
+        var resumed = new ArchiveProgress(skipAfterFirst: false);
+        using var next = new RecordingArchive(paths, directory.Store, logger, new(), resumed);
+        var switched = await next.OpenAsync(default);
+        Assert.IsNull(switched.Options.RecordingStorage.PendingDirectory);
+        Assert.AreEqual(destination, paths.RecordingsDirectory);
+        Assert.AreEqual(preservedWriteTime, File.GetLastWriteTimeUtc(copied));
+        Assert.HasCount(2, Directory.GetFiles(destination, "*.wav"));
+        Assert.HasCount(2, Directory.GetFiles(paths.DefaultRecordingsDirectory, "*.wav"));
+        CollectionAssert.AreEqual(new[] { (0, 2), (1, 2), (2, 2) }, resumed.Reports.ToArray());
+    }
+
+    private sealed class ArchiveProgress(bool skipAfterFirst) : IRecordingArchiveTransferProgress
+    {
+        private Action? _skip;
+        internal List<(int, int)> Reports { get; } = [];
+        internal bool Stopped { get; private set; }
+        public Task<bool> StartAsync(Action skip, UserSettings settings, CancellationToken token)
+        {
+            _skip = skip;
+            return Task.FromResult(true);
+        }
+        public Task ReportAsync(int completedFiles, int totalFiles)
+        {
+            Reports.Add((completedFiles, totalFiles));
+            if (skipAfterFirst && completedFiles == 1) _skip?.Invoke();
+            return Task.CompletedTask;
+        }
+        public Task StopAsync()
+        {
+            Stopped = true;
+            return Task.CompletedTask;
+        }
     }
 
     [TestMethod]

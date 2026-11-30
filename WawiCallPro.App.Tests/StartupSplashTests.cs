@@ -125,6 +125,16 @@ public sealed class StartupSplashTests
                     form.Scale(new SizeF(1.5F, 1.5F));
                     form.PerformLayout(); CheckBounds(form);
                     Save(form, name + "-scale150");
+                    form.SetArchiveSkip(() => { });
+                    form.SetStatus("Aufnahmeordner wird vorbereitet. Dateien 2 von 10", 2, 10);
+                    form.PerformLayout();
+                    CheckBounds(form);
+                    var skip = Field<SimpleButton>(form, "skipArchiveButton");
+                    Assert.IsTrue(skip.Visible);
+                    Assert.IsTrue(skip.Parent!.ClientRectangle.Contains(skip.Bounds));
+                    Assert.IsGreaterThanOrEqualTo(skip.CalcBestSize().Width, skip.Width);
+                    Save(form, name + "-archive-scale150");
+                    form.SetArchiveSkip(null);
                 }
                 form.SetStatus("Bereit", 10, 5);
                 Assert.AreEqual(100, Field<PulsingProgressBarControl>(form, "progressBar").Position);
@@ -152,6 +162,20 @@ public sealed class StartupSplashTests
         Assert.AreNotEqual(nint.Zero, splash.WindowHandle);
         Assert.AreNotEqual(splash.WindowHandle, User32.GetForegroundWindow());
         var splashForm = await Field<TaskCompletionSource<FrmStartupSplashScreen>>(splash, "_ready").Task;
+        var skips = 0;
+        Assert.IsTrue(await splash.SetArchiveSkipAsync(() => skips++));
+        await splashForm.InvokeAsync(() =>
+        {
+            var button = Field<SimpleButton>(splashForm, "skipArchiveButton");
+            Assert.IsTrue(button.Visible);
+            splashForm.SetStatus("Aufnahmeordner wird vorbereitet. Dateien 2 von 10", 2, 10);
+            Save(splashForm, "SplashArchiveCopy");
+            button.PerformClick();
+            Assert.IsFalse(button.Enabled);
+        }, CancellationToken.None);
+        Assert.AreEqual(1, skips);
+        Assert.IsTrue(await splash.SetArchiveSkipAsync(null));
+        Assert.IsFalse(await splashForm.InvokeAsync(() => Field<SimpleButton>(splashForm, "skipArchiveButton").Visible, CancellationToken.None));
         using var resumeSplash = new ManualResetEventSlim();
         var splashBlocked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var blockingRender = splashForm.InvokeAsync(() =>

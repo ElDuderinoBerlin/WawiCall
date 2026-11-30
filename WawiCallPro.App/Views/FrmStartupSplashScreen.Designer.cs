@@ -23,6 +23,7 @@ partial class FrmStartupSplashScreen
         lblStatus = new DevExpress.XtraEditors.LabelControl();
         lblVersion = new DevExpress.XtraEditors.LabelControl();
         lblPlugins = new DevExpress.XtraEditors.LabelControl();
+        skipArchiveButton = new DevExpress.XtraEditors.SimpleButton();
         progressBar = new Quantarix.DevExpressExtensions.Controls.PulsingProgressBarControl();
         ((System.ComponentModel.ISupportInitialize)splashArtwork).BeginInit();
         rootLayout.SuspendLayout();
@@ -50,7 +51,7 @@ partial class FrmStartupSplashScreen
         contentLayout.Dock = System.Windows.Forms.DockStyle.Fill;
         contentLayout.ColumnCount = 1;
         contentLayout.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F));
-        contentLayout.RowCount = 7;
+        contentLayout.RowCount = 8;
         contentLayout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
         contentLayout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
         contentLayout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100F));
@@ -64,6 +65,14 @@ partial class FrmStartupSplashScreen
         contentLayout.Controls.Add(lblStatus, 0, 4);
         contentLayout.Controls.Add(lblPlugins, 0, 5);
         contentLayout.Controls.Add(lblVersion, 0, 6);
+        contentLayout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
+        contentLayout.Controls.Add(skipArchiveButton, 0, 7);
+        skipArchiveButton.Name = "skipArchiveButton";
+        skipArchiveButton.Text = "Kopie überspringen";
+        skipArchiveButton.AutoSize = true;
+        skipArchiveButton.Anchor = System.Windows.Forms.AnchorStyles.Left;
+        skipArchiveButton.Visible = false;
+        skipArchiveButton.Click += SkipArchive_Click;
         lblTitle.Name = "lblTitle";
         lblTitle.Text = "WawiCallPro";
         lblTitle.Appearance.FontSizeDelta = 8;
@@ -129,5 +138,6 @@ partial class FrmStartupSplashScreen
     private DevExpress.XtraEditors.LabelControl lblStatus;
     private DevExpress.XtraEditors.LabelControl lblVersion;
     private DevExpress.XtraEditors.LabelControl lblPlugins;
+    private DevExpress.XtraEditors.SimpleButton skipArchiveButton;
     private Quantarix.DevExpressExtensions.Controls.PulsingProgressBarControl progressBar;
 }

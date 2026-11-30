@@ -111,7 +111,8 @@ public enum OperationEvent
     AzureSpeechCancellationCleanupFailed,
     RecordingConversionJobFailed,
     AnnouncementRecordingLimitReached,
-    SettingsCloseFailed
+    SettingsCloseFailed,
+    RecordingArchiveSwitchSkipped
 }
 
 internal enum RecordingConversionPhase { Start, Execution, Disposal }

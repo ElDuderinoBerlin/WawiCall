@@ -5,13 +5,28 @@ using WawiCallPro.Utilities.Diagnostics;
 
 namespace WawiCallPro.Utilities.Operations;
 
+/// <summary>Optional presentation for a pending archive transfer before recording services start.</summary>
+public interface IRecordingArchiveTransferProgress
+{
+    Task<bool> StartAsync(Action skip, UserSettings settings, CancellationToken token);
+    Task ReportAsync(int completedFiles, int totalFiles);
+    Task StopAsync();
+}
+
 /// <summary>Coordinates an archive switch with cooperating hosts using the same profile.</summary>
 public sealed class RecordingArchive(ApplicationPaths paths, ConfigurationStore store, ILogger<RecordingArchive> logger, StartupExecutionMode? mode = null)
     : IDisposable
 {
     private FileStream? _lease;
     private ConfigurationSnapshot? _prepared;
+    private readonly IRecordingArchiveTransferProgress? _progress;
     private string LockPath => Path.Combine(paths.RootDirectory, ".recording-archive.lock");
+
+    public RecordingArchive(ApplicationPaths paths, ConfigurationStore store, ILogger<RecordingArchive> logger,
+        StartupExecutionMode mode, IRecordingArchiveTransferProgress progress) : this(paths, store, logger, mode)
+    {
+        _progress = progress;
+    }
 
     internal async Task<ConfigurationSnapshot> OpenAsync(CancellationToken token)
     {
@@ -21,7 +36,8 @@ public sealed class RecordingArchive(ApplicationPaths paths, ConfigurationStore 
         {
             _lease = OpenShared();
             var snapshot = await store.LoadAsync(token).ConfigureAwait(false);
-            if (snapshot.Options.RecordingStorage.PendingDirectory is not null && mode is not { SuppressNetwork: true } and not { IsolatedProfile: true })
+            if (snapshot.Options.RecordingStorage.PendingDirectory is not null
+                && mode is not { SuppressNetwork: true } and not { IsolatedProfile: true } and not { ComActivated: true })
             {
                 _lease.Dispose();
                 _lease = null;
@@ -32,10 +48,27 @@ public sealed class RecordingArchive(ApplicationPaths paths, ConfigurationStore 
                     var settings = snapshot.Options.RecordingStorage;
                     if (settings.PendingDirectory is { } destination)
                     {
-                        await CopyAsync(paths.GetRecordingDirectory(settings.Directory), destination, settings.Directory is not null, token).ConfigureAwait(false);
-                        var directory = string.Equals(destination, paths.DefaultRecordingsDirectory, StringComparison.OrdinalIgnoreCase) ? null : destination;
-                        await store.SaveAsync(snapshot.Options with { RecordingStorage = settings with { Directory = directory, PendingDirectory = null } },
-                            snapshot, token).ConfigureAwait(false);
+                        using var skip = CancellationTokenSource.CreateLinkedTokenSource(token);
+                        try
+                        {
+                            if (_progress is null || await _progress.StartAsync(skip.Cancel, snapshot.Options.User, token).ConfigureAwait(false))
+                            {
+                                await Task.Run(() => CopyAsync(paths.GetRecordingDirectory(settings.Directory), destination,
+                                    settings.Directory is not null, _progress, skip.Token), skip.Token).ConfigureAwait(false);
+                                skip.Token.ThrowIfCancellationRequested();
+                                var directory = string.Equals(destination, paths.DefaultRecordingsDirectory, StringComparison.OrdinalIgnoreCase) ? null : destination;
+                                await store.SaveAsync(snapshot.Options with { RecordingStorage = settings with { Directory = directory, PendingDirectory = null } },
+                                    snapshot, skip.Token).ConfigureAwait(false);
+                            }
+                        }
+                        catch (OperationCanceledException) when (skip.IsCancellationRequested && !token.IsCancellationRequested)
+                        {
+                            OperationEvents.Write(logger, OperationEvent.RecordingArchiveSwitchSkipped);
+                        }
+                        finally
+                        {
+                            if (_progress is not null) await _progress.StopAsync().ConfigureAwait(false);
+                        }
                     }
                 }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException or ConfigurationException or FormatException)
@@ -123,7 +156,8 @@ public sealed class RecordingArchive(ApplicationPaths paths, ConfigurationStore 
         }
     }
 
-    private static async Task CopyAsync(string source, string destination, bool requireExistingSource, CancellationToken token)
+    private static async Task CopyAsync(string source, string destination, bool requireExistingSource,
+        IRecordingArchiveTransferProgress? progress, CancellationToken token)
     {
         source = NormalizeDirectory(source);
         destination = NormalizeDirectory(destination);
@@ -153,6 +187,9 @@ public sealed class RecordingArchive(ApplicationPaths paths, ConfigurationStore 
                 if (isDirectory) pending.Push((entry, target));
             }
         }
+        var totalFiles = entries.Count(entry => !entry.IsDirectory);
+        var completedFiles = 0;
+        if (progress is not null) await progress.ReportAsync(completedFiles, totalFiles).ConfigureAwait(false);
         // Finish enumerating before publication so no destination file can enter the source traversal.
         foreach (var entry in entries)
         {
@@ -165,6 +202,7 @@ public sealed class RecordingArchive(ApplicationPaths paths, ConfigurationStore 
                 if ((File.GetAttributes(entry.Source) & FileAttributes.ReparsePoint) != 0)
                     throw new IOException("Die Quelldatei ist eine Verknüpfung.");
                 await CopyFileAsync(entry.Source, entry.Destination, token).ConfigureAwait(false);
+                if (progress is not null) await progress.ReportAsync(++completedFiles, totalFiles).ConfigureAwait(false);
             }
         }
     }
