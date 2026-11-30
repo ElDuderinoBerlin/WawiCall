@@ -1048,8 +1048,8 @@ aus B14 nicht enthalten.
   einen älteren Pin desselben Git-Test-Repositories. `-CheckOnly -RequireClean` bestätigte
   jeweils beide Ablageformen. Der erste Workspace war beim zweiten Lauf noch vorhanden.
   Ein Pinwechsel im selben Checkout wurde ohne Änderung von `HEAD` abgelehnt. Beim Aufräumen
-  blieben der jeweils andere Job und eine Datei im Runner-Stamm erhalten. Die Abnahme auf einem
-  privaten Windows-Runner gehört zur Einrichtung des internen Build-Repositorys.
+  blieben der jeweils andere Job und eine Datei im Runner-Stamm erhalten. Für B15 ist als
+  Abnahmeweg der lokale Windows-Checkout von `ElDuderinoBerlin/WawiCall` festgelegt.
 
 Abschlussnachweis B15. Alle 54 Solution-Projektpfade sind vorhanden. Alle 15 Manifest-Pins bestanden
 `bootstrap.ps1 -CheckOnly -RequireClean` in isolierten Checkouts. Die zwei Git-Bundles wurden vom
@@ -1058,6 +1058,11 @@ Check des Entwickler-Workspaces erkannte sieben abweichende Revisionen und vier 
 lokalen Änderungen. Zwei isolierte CI-Testjobs bestätigten Wechsel der Pins und gezieltes Aufräumen.
 Mit vorhandenen Pro-Debug-Ausgaben unter .NET 11 bestanden beide Hostdiagnosen, acht Migrations- und
 Sperrtests sowie 21 Outlook-Importtests. Die Prüfung hat keinen Build gestartet.
+
+Die lokale Windows-Abnahme mit `./scripts/test-headless.ps1 -ProductLine Pro -NoBuild` bestätigte
+1 695 bestandene Tests in zehn Projekten ohne Fehler oder übersprungene Tests. Die 21 separaten
+Outlook-Importtests bestanden ebenfalls mit `--no-build`. Es entstanden keine `ComDebug`- oder
+.NET-10-Buildordner.
 
 ---
 

@@ -571,9 +571,10 @@ vorab konfigurierte DevExpress-Paketberechtigungen. Der Checkout verwendet die d
 [GitHub-Checkout-Action](https://github.com/actions/checkout), ohne Git-Zugangsdaten im Checkout zu persistieren.
 
 Beim geprüften Push im öffentlichen Repository war der interne Windows-Job übersprungen.
-Die Abnahme dieses Jobs gehört zur Einrichtung des privaten Build-Repositorys. Lokal bestätigt
-`bootstrap.ps1 -CheckOnly -RequireClean` alle 15 Manifest-Pins in isolierten Checkouts. Die beiden
-Git-Bundles wurden zusätzlich aus lokalen Basisrevisionen eingespielt.
+Die B15-Abnahme erfolgt auf dem Windows-Rechner im vorhandenen WawiCallPro-Checkout mit
+`./scripts/test-headless.ps1 -ProductLine Pro -NoBuild`. Die Prüfung nutzt die vorhandenen Pro-Debug-Ausgaben.
+`bootstrap.ps1 -CheckOnly -RequireClean` bestätigte alle 15 Manifest-Pins in isolierten Checkouts.
+Die beiden Git-Bundles wurden zusätzlich aus lokalen Basisrevisionen eingespielt.
 [Geprüfter GitHub-Lauf](https://github.com/ElDuderinoBerlin/WawiCall/actions/runs/46424908941).
 
 Buildprotokolle und erzeugte Solution-Filter liegen unter `.artifacts/build` und werden nicht eingecheckt.
