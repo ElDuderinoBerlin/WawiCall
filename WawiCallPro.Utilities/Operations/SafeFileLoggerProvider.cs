@@ -127,12 +127,10 @@ public sealed class SafeFileLoggerProvider : ILoggerProvider
         {
             using var writer = new StringWriter(System.Globalization.CultureInfo.InvariantCulture);
             new Serilog.Formatting.Display.MessageTemplateTextFormatter(template).Format(logEvent, writer);
-            if (details is not null)
-            {
-                writer.WriteLine();
-                writer.WriteLine(details);
-            }
-            bytes = System.Text.Encoding.UTF8.GetBytes(writer.ToString());
+            // AppendRecord owns the final line break. The template can already end with {NewLine}.
+            var text = writer.ToString().TrimEnd('\r', '\n');
+            if (details is not null) text += Environment.NewLine + details;
+            bytes = System.Text.Encoding.UTF8.GetBytes(text);
         }
         else bytes = JsonSerializer.SerializeToUtf8Bytes(entry);
         Exception? logFailure = null;

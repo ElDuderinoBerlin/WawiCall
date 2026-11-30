@@ -40,8 +40,16 @@ public sealed class TemplateSettingsTests
             var microsoft = provider.CreateLogger("Microsoft.Example"); Assert.IsFalse(microsoft.IsEnabled(LogLevel.Information));
             var application = provider.CreateLogger("WawiCallPro.Settings"); Assert.IsTrue(application.IsEnabled(LogLevel.Debug));
             application.LogInformation(new InvalidOperationException("synthetic-private-exception"), "synthetic-private-message");
+            OperationEvents.Write(application, OperationEvent.SipRegistrationFailed);
+            OperationEvents.Write(application, OperationEvent.HostStarted);
             var file = Directory.GetFiles(runtime.Directory, "*.log").Single(); var text = await File.ReadAllTextAsync(file);
             Assert.Contains("FrameworkMessage", text); Assert.DoesNotContain("synthetic-private", text);
+            var lines = await File.ReadAllLinesAsync(file);
+            Assert.IsFalse(lines.Any(string.IsNullOrWhiteSpace));
+            Assert.StartsWith("INF FrameworkMessage", lines[0]);
+            Assert.StartsWith("WRN ", lines[1]);
+            Assert.StartsWith("Ereignis: SipRegistrationFailed", lines[3]);
+            Assert.AreEqual("INF HostStarted", lines[^1]);
             var structured = await File.ReadAllTextAsync(Directory.GetFiles(runtime.Directory, "operations-*.jsonl").Single());
             Assert.Contains("FrameworkMessage", structured); Assert.DoesNotContain("synthetic-private", structured);
             var foreign = Path.Combine(runtime.Directory, "WawiCallPro-foreign.log"); await File.WriteAllTextAsync(foreign, "retain");
