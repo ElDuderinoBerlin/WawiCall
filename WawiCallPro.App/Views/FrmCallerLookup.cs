@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using DevExpress.XtraEditors;
 using WawiCallPro.App.Hosting;
 using WawiCallPro.Interfaces.Telephony;
@@ -11,6 +12,7 @@ public partial class FrmCallerLookup : XtraForm
     private bool _canClose;
     private bool _passive;
     private bool _ended;
+    private bool _reused;
     private AppWorkspace? _workspace;
     private AppUiState? _state;
     private WawiCallPro.Interfaces.Telephony.ITelephonyService? _telephony;
@@ -52,7 +54,7 @@ public partial class FrmCallerLookup : XtraForm
         if (!CanReuse) throw new InvalidOperationException("Das Anruffenster gehört noch zu einem laufenden Gespräch.");
         _ended = false;
         CallId = null;
-        Hide();
+        _reused = true;
         layout.SuspendLayout();
         try
         {
@@ -137,14 +139,35 @@ public partial class FrmCallerLookup : XtraForm
     }
     internal void ShowForIncoming(IWin32Window owner)
     {
+        if (Visible && !_reused) return;
         _passive = true;
         try
         {
-            if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
-            Show(owner);
+            if (Visible)
+            {
+                if (WindowState == FormWindowState.Minimized) ShowWindow(Handle, ShowNoActivate);
+            }
+            else
+            {
+                if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+                Show(owner);
+            }
+            if (_reused)
+                SetWindowPos(Handle, IntPtr.Zero, 0, 0, 0, 0, NoSize | NoMove | NoActivate | NoOwnerZOrder);
         }
-        finally { _passive = false; }
+        finally { _passive = _reused = false; }
     }
+
+    private const int ShowNoActivate = 4;
+    private const uint NoSize = 0x0001, NoMove = 0x0002, NoActivate = 0x0010, NoOwnerZOrder = 0x0200;
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool ShowWindow(IntPtr window, int command);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetWindowPos(IntPtr window, IntPtr insertAfter, int x, int y, int width, int height, uint flags);
     internal Task StopAsync() => Task.WhenAll(callerPage.StopAsync(), callControls.StopAsync());
     internal void PrepareForBackgroundRun() { _backgroundRun = true; ShowInTaskbar = false; Opacity = 0; }
     protected override bool ShowWithoutActivation => _backgroundRun || _passive || base.ShowWithoutActivation;

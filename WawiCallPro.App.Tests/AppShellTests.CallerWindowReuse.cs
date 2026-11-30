@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using DevExpress.XtraBars;
 using DevExpress.XtraEditors;
 using Microsoft.Extensions.DependencyInjection;
@@ -186,12 +187,19 @@ public sealed partial class AppShellTests
             Assert.AreNotSame(original, otherWindow);
             await EndAsync(other);
 
-            original.WindowState = FormWindowState.Minimized;
+            // Cover both an open window behind another window and a minimized window.
+            if (firstNumber != nextNumber) original.WindowState = FormWindowState.Minimized;
+            Assert.IsTrue(SetWindowPos(otherWindow.Handle, IntPtr.Zero, 0, 0, 0, 0, 0x0213));
+            Assert.IsTrue(IsAbove(otherWindow, original));
+            var hiddenDuringReuse = false;
+            original.VisibleChanged += (_, _) => hiddenDuringReuse |= !original.Visible;
             var repeat = await RingAsync(nextNumber);
             Assert.AreSame(original, Window(repeat.Id));
             Assert.AreSame(otherWindow, Window(other.Id));
             Assert.HasCount(2, main.OwnedForms.OfType<FrmCallerLookup>().ToArray());
             Assert.IsTrue(original.Visible);
+            Assert.IsFalse(hiddenDuringReuse);
+            Assert.IsTrue(IsAbove(original, otherWindow));
             Assert.AreEqual(FormWindowState.Normal, original.WindowState);
             Assert.Contains(nextNumber, original.Text);
             Assert.Contains(repeat.StartedAtUtc.LocalDateTime.ToString("T"), original.Text);
@@ -227,6 +235,21 @@ public sealed partial class AppShellTests
             }
         }, phone);
     }
+
+    private static bool IsAbove(Form first, Form second)
+    {
+        const uint previousWindow = 3;
+        for (var window = GetWindow(second.Handle, previousWindow); window != IntPtr.Zero; window = GetWindow(window, previousWindow))
+            if (window == first.Handle) return true;
+        return false;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetWindow(IntPtr window, uint command);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetWindowPos(IntPtr window, IntPtr insertAfter, int x, int y, int width, int height, uint flags);
 
     [TestMethod]
     [DataRow(false)]

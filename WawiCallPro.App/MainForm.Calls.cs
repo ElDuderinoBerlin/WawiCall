@@ -123,7 +123,7 @@ public partial class MainForm
                 try { ShowIncomingCallToast(page, lookup); }
                 catch (Exception) { _workspace!.LogWindow?.LogWarning("Anruf-Toast konnte nicht angezeigt werden."); }
             }
-            if (settings.Options.User.ShowCallNotifications && lookup is { Visible: false }) lookup.ShowForIncoming(this);
+            if (settings.Options.User.ShowCallNotifications) lookup?.ShowForIncoming(this);
         }
         catch (OperationCanceledException) when (_closing || IsDisposed) { }
         catch (Exception exception) { if (!_closing && !IsDisposed) connectionLabel.Text = PageOperation.Describe(exception); }
