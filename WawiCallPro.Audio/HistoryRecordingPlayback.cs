@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using CSCore;
 using CSCore.CoreAudioAPI;
+using CSCore.SoundOut;
 using WawiCallPro.Database.Contracts;
 using WawiCallPro.Database.Repositories;
 using WawiCallPro.Interfaces.Telephony;
@@ -24,6 +25,9 @@ public interface IHistoryRecordingOutput
 
     Task PlayAsync(IWaveSource source, AudioDeviceSettings settings, CancellationToken token) =>
         Task.Run(() => Play(source, settings, token), token);
+
+    Task PlayRingtoneAsync(IWaveSource source, AudioDeviceSettings settings, CancellationToken token) =>
+        PlayAsync(source, settings, token);
 
     void Play(IWaveSource source, AudioDeviceSettings settings, AudioPlaybackVolume volume, CancellationToken token) =>
         Play(source, settings with { PlaybackVolumePercent = volume.Percent }, token);
@@ -128,6 +132,18 @@ public sealed class RecordingPlaybackDeviceUnavailableException : Exception
 
 internal sealed class WasapiHistoryRecordingOutput : IHistoryRecordingOutput
 {
+    public Task PlayRingtoneAsync(IWaveSource source, AudioDeviceSettings settings, CancellationToken token) =>
+        RingtoneEndpointPlayback.RunAsync(() => WindowsAudioDeviceNames.ResolveAvailablePlaybackId(settings), async (endpoint, stop) =>
+        {
+            using var device = OpenDevice(endpoint);
+            using var output = new WaveSourcePlayer(source, device, settings.PlaybackBufferMilliseconds, StreamRoutingOptions.Disabled);
+            output.Volume = settings.PlaybackVolumePercent / 100F;
+            stop.ThrowIfCancellationRequested();
+            output.Play();
+            try { await output.Completion.WaitAsync(stop).ConfigureAwait(false); }
+            finally { output.Stop(); }
+        }, token);
+
     public void Play(IWaveSource source, AudioDeviceSettings settings, CancellationToken token) => PlayCore(source, settings, null, token);
 
     public Task PlayAsync(IWaveSource source, AudioDeviceSettings settings, CancellationToken token) =>

@@ -99,11 +99,11 @@ public sealed class WindowsIncomingRingtone : IIncomingRingtone
         using var fading = new RingtoneFadeOut(normalized ?? source, token) { DisposeBaseSource = false };
         try
         {
-            try { await _output.PlayAsync(fading, playback, hardStop.Token).ConfigureAwait(false); }
+            try { await _output.PlayRingtoneAsync(fading, playback, hardStop.Token).ConfigureAwait(false); }
             catch (RecordingPlaybackDeviceUnavailableException) when (!token.IsCancellationRequested && !playback.PlaybackDeviceHistory.IsEmpty)
             {
                 // Reopen against the current endpoint list without restarting the ringing cadence.
-                await _output.PlayAsync(fading, playback, hardStop.Token).ConfigureAwait(false);
+                await _output.PlayRingtoneAsync(fading, playback, hardStop.Token).ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }

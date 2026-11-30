@@ -1,5 +1,6 @@
 using CSCore;
 using CSCore.Codecs.WAV;
+using System.Threading.Channels;
 using Microsoft.Extensions.DependencyInjection;
 using WawiCallPro.Audio;
 using WawiCallPro.Database.Contracts;
@@ -52,6 +53,30 @@ public sealed class IncomingRingtoneTests
         var output = new CadenceProbe();
         await new WindowsIncomingRingtone(output).PlayAsync("ring-output", 35, CancellationToken.None);
         Assert.IsTrue(output.Played);
+    }
+
+    [TestMethod]
+    public async Task PlayingRingtoneMovesToFallbackAndBackAfterReleasingEachOutput()
+    {
+        string? endpoint = "preferred";
+        var active = 0;
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+        var starts = Channel.CreateUnbounded<string>();
+        var ringing = RingtoneEndpointPlayback.RunAsync(() => Volatile.Read(ref endpoint), async (id, token) =>
+        {
+            Assert.AreEqual(1, Interlocked.Increment(ref active));
+            starts.Writer.TryWrite(id);
+            try { await Task.Delay(Timeout.InfiniteTimeSpan, token); }
+            finally { Interlocked.Decrement(ref active); }
+        }, stop.Token);
+        Assert.AreEqual("preferred", await starts.Reader.ReadAsync(stop.Token));
+        Volatile.Write(ref endpoint, "fallback");
+        Assert.AreEqual("fallback", await starts.Reader.ReadAsync(stop.Token));
+        Volatile.Write(ref endpoint, "preferred");
+        Assert.AreEqual("preferred", await starts.Reader.ReadAsync(stop.Token));
+        await stop.CancelAsync();
+        await Assert.ThrowsAsync<OperationCanceledException>(() => ringing);
+        Assert.AreEqual(0, active);
     }
 
     [TestMethod]

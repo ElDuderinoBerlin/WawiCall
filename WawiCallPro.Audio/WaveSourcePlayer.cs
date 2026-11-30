@@ -12,9 +12,13 @@ internal sealed class WaveSourcePlayer : IDisposable
 
     // The caller owns the device and source, including across a seek or endpoint retry.
     internal WaveSourcePlayer(IWaveSource source, MMDevice device, int bufferMilliseconds)
+        : this(source, device, bufferMilliseconds, null) { }
+
+    internal WaveSourcePlayer(IWaveSource source, MMDevice device, int bufferMilliseconds, StreamRoutingOptions? routing)
     {
         _output = new WasapiOut(bufferMilliseconds == 0, AudioClientShareMode.Shared,
             bufferMilliseconds == 0 ? 100 : bufferMilliseconds) { Device = device };
+        if (routing is { } options) _output.StreamRoutingOptions = options;
         _output.Stopped += (_, args) =>
         {
             if (args.Exception is { } error) _completion.TrySetException(error);

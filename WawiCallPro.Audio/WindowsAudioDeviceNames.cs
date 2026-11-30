@@ -40,6 +40,18 @@ public sealed class WindowsAudioDeviceNames(StartupExecutionMode? mode = null) :
 
     internal static string? ResolveId(string? id, string? name, DataFlow flow) => ResolveId(id, name, flow, []);
 
+    internal static string? ResolveAvailablePlaybackId(AudioDeviceSettings settings)
+    {
+        var id = ResolveId(settings.PlaybackDeviceId, settings.PlaybackDeviceName, DataFlow.Render, settings.PlaybackDeviceHistory);
+        try
+        {
+            using var enumerator = new MMDeviceEnumerator();
+            using var device = id is null ? enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia) : enumerator.GetDevice(id);
+            return device.DeviceState == DeviceState.Active ? device.DeviceID : null;
+        }
+        catch (COMException) { return null; }
+    }
+
     internal static string? ResolveId(string? id, string? name, DataFlow flow, ImmutableArray<AudioDeviceInfo> history)
     {
         if (id is null || (name is null && history.IsDefaultOrEmpty)) return id;
