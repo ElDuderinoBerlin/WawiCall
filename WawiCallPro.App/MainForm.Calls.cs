@@ -75,16 +75,18 @@ public partial class MainForm
         }
         using var waiting = new UiWaitCursor(this);
         FrmCallerLookup? reusable = null;
-        if (incoming && page.Call.Direction == CallDirection.Incoming)
+        if (incoming && page.Call.Direction == CallDirection.Incoming
+            && OwnedForms.OfType<FrmCallerLookup>().Any(form => form.CanReuse))
         {
-            reusable = OwnedForms.OfType<FrmCallerLookup>().LastOrDefault(form => form.CanReuse);
-            if (reusable is not null)
+            var settings = await _workspace!.Settings.LoadAsync(_telephonyUiLifetime.Token);
+            if (_closing || page.IsDisposed || page.Call.State is CallState.Ended or CallState.Failed
+                || FindCallLookup(page.Call.Id) is not null) return;
+            if (settings.Options.User.ShowCallNotifications)
             {
-                var settings = await _workspace!.Settings.LoadAsync(_telephonyUiLifetime.Token);
-                if (_closing || page.IsDisposed || page.Call.State is CallState.Ended or CallState.Failed
-                    || OwnedForms.OfType<FrmCallerLookup>().Any(form => form.CallId == page.Call.Id && !form.IsDisposed)) return;
-                if (!settings.Options.User.ReuseCallDialog || !settings.Options.User.ShowCallNotifications || !reusable.CanReuse)
-                    reusable = null;
+                var candidates = OwnedForms.OfType<FrmCallerLookup>().Where(form => form.CanReuse).ToArray();
+                reusable = candidates.LastOrDefault(form => form.Page.MatchesIncomingNumber(page.Call));
+                if (reusable is null && settings.Options.User.ReuseCallDialog)
+                    reusable = candidates.LastOrDefault();
             }
         }
         reusable?.PrepareForReuse();

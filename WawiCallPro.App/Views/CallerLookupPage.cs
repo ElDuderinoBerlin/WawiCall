@@ -99,6 +99,32 @@ public partial class CallerLookupPage : XtraUserControl
         return _workspace?.PhoneInterpreter.InterpretIncoming(address, _boundLine);
     }
 
+    internal bool MatchesIncomingNumber(CallSnapshot call)
+    {
+        if (_workspace is null || _boundCall is not { Direction: CallDirection.Incoming } previous
+            || previous.RemoteAddress.Presentation != NumberPresentation.Available
+            || call.RemoteAddress.Presentation != NumberPresentation.Available) return false;
+
+        var incomingLine = (_workspace.Telephony as ICallLineContextProvider)?.GetLineContext(call.Id);
+        var previousNumber = InterpretAddress(previous.RemoteAddress)?.Address;
+        var incomingAddress = call.RemoteAddress;
+        var incomingNumber = _workspace.PhoneInterpreter.InterpretIncoming(incomingAddress with
+        {
+            OriginalValue = string.IsNullOrWhiteSpace(incomingAddress.OriginalValue) ? incomingAddress.E164 : incomingAddress.OriginalValue
+        }, incomingLine).Address;
+        var previousE164 = previousNumber?.E164 ?? previous.RemoteAddress.E164;
+        var incomingE164 = incomingNumber.E164 ?? incomingAddress.E164;
+        if (previousE164 is not null || incomingE164 is not null)
+            return previousE164 is not null && previousE164 == incomingE164
+                && (previousNumber?.Extension ?? previous.RemoteAddress.Extension) == (incomingNumber.Extension ?? incomingAddress.Extension);
+
+        // An unresolved number only identifies a repeat on the same line.
+        return Equals(_boundLine, incomingLine) && (_boundLine is not null || previous.LocalAddress == call.LocalAddress)
+            && previous.RemoteAddress.OriginalValue?.Trim() is { Length: > 0 } number
+            && number == incomingAddress.OriginalValue?.Trim()
+            && previous.RemoteAddress.Extension == incomingAddress.Extension;
+    }
+
     internal string? DescribeIncomingRegion(CallAddress address)
     {
         if (InterpretAddress(address) is { Kind: PhoneNumberAddressKind.Public } interpreted)

@@ -34,7 +34,7 @@ public partial class FrmCallerLookup : XtraForm
     }
     internal CallerLookupPage Page => callerPage;
     internal Guid? CallId { get; private set; }
-    internal bool CanReuse => _ended && Visible && !_closing && !IsDisposed && _workspace is not null;
+    internal bool CanReuse => _ended && Visible && !_closing && !_canClose && !IsDisposed && _workspace is not null;
 
     internal void BindCall(WawiCallPro.Interfaces.Telephony.CallSnapshot call, Func<WawiCallPro.Interfaces.PhoneNumbers.CallerMatchDecision, CancellationToken, Task> accept)
     {

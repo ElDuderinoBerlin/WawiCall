@@ -163,6 +163,72 @@ public sealed partial class AppShellTests
     }
 
     [TestMethod]
+    [DataRow("0301234567", "0301234567")]
+    [DataRow("+49301234567", "+49 30 1234567")]
+    public Task RepeatIncomingNumberReusesItsOwnEndedWindow(string firstNumber, string nextNumber)
+    {
+        var phone = new CommandTelephony();
+        return WithWorkspace(async (workspace, services, _) =>
+        {
+            await SeedCallerCachesAsync(workspace, services);
+            using var main = new MainForm(workspace.Application, workspace.Configuration, workspace, services.GetRequiredService<AppUiState>());
+            main.PrepareForBackgroundRun();
+            main.Show();
+
+            var first = await RingAsync(firstNumber);
+            var original = Window(first.Id);
+            var originalNotes = Field<CallNotesPanel>(original.Page, "notesPanel");
+            Field<MemoEdit>(originalNotes, "draftEdit").Text = "Notiz zum ersten Anruf";
+            await EndAsync(first);
+
+            var other = await RingAsync("+49401234567");
+            var otherWindow = Window(other.Id);
+            Assert.AreNotSame(original, otherWindow);
+            await EndAsync(other);
+
+            original.WindowState = FormWindowState.Minimized;
+            var repeat = await RingAsync(nextNumber);
+            Assert.AreSame(original, Window(repeat.Id));
+            Assert.AreSame(otherWindow, Window(other.Id));
+            Assert.HasCount(2, main.OwnedForms.OfType<FrmCallerLookup>().ToArray());
+            Assert.IsTrue(original.Visible);
+            Assert.AreEqual(FormWindowState.Normal, original.WindowState);
+            Assert.Contains(nextNumber, original.Text);
+            Assert.Contains(repeat.StartedAtUtc.LocalDateTime.ToString("T"), original.Text);
+            Assert.AreEqual("", Field<MemoEdit>(Field<CallNotesPanel>(original.Page, "notesPanel"), "draftEdit").Text);
+
+            var answer = Field<SimpleButton>(Field<CallControlPanel>(original, "callControls"), "answerButton");
+            Assert.IsTrue(answer.Enabled);
+            answer.PerformClick();
+            await WaitForDialStateAsync(() => phone.Commands.Count == 1);
+            Assert.AreEqual(("Answer", repeat.Id), phone.Commands.Single());
+            await EndAsync(repeat);
+            await main.PrepareToCloseAsync();
+            Assert.AreEqual("Notiz zum ersten Anruf", (await workspace.History.GetCallAsync(first.Id))!.Notes.Single().Text);
+            Assert.IsTrue((await workspace.History.GetCallAsync(repeat.Id))!.Notes.IsEmpty);
+
+            FrmCallerLookup Window(Guid callId) => main.OwnedForms.OfType<FrmCallerLookup>().Single(window => window.CallId == callId);
+
+            async Task<CallSnapshot> RingAsync(string number)
+            {
+                var call = (await CreateWorkspaceCallAsync(services)) with
+                {
+                    Revision = 2, State = CallState.Ringing, RemoteAddress = new(NumberPresentation.Available, number)
+                };
+                phone.Current = call;
+                await main.ObserveCallAsync(call);
+                return call;
+            }
+
+            async Task EndAsync(CallSnapshot call)
+            {
+                phone.Current = call with { Revision = 3, State = CallState.Ended, EndedAtUtc = DateTimeOffset.UtcNow, EndReason = CallEndReason.Completed };
+                await main.ObserveCallAsync(phone.Current);
+            }
+        }, phone);
+    }
+
+    [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
     public Task CallerWindowPreferenceReusesOnlyEndedWindows(bool reuse) => WithWorkspace(async (workspace, services, _) =>

@@ -457,8 +457,8 @@ partial class SettingsPage
         generalLayout.Controls.Add(notificationsEdit, 1, 3);
         generalLayout.SetColumnSpan(notificationsEdit, 2);
         reuseCallDialogEdit.Name = "reuseCallDialogEdit";
-        reuseCallDialogEdit.Text = "Anruffenster nach Gesprächsende wiederverwenden";
-        reuseCallDialogEdit.ToolTip = "Ein laufendes Gespräch behält sein eigenes Fenster.";
+        reuseCallDialogEdit.Text = "Anruffenster auch für andere Anrufer wiederverwenden";
+        reuseCallDialogEdit.ToolTip = "Dieselbe Rufnummer nutzt automatisch ihr offenes Fenster nach Gesprächsende.";
         reuseCallDialogEdit.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
         reuseCallDialogEdit.Margin = new System.Windows.Forms.Padding(6);
         reuseCallDialogEdit.Properties.AutoHeight = true;
