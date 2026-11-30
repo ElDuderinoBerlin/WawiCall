@@ -13,10 +13,12 @@ public partial class FrmAudioSelfTest : XtraForm
     private readonly Func<AudioDeviceSettings, CancellationToken, Task>? _save;
     private readonly AudioDeviceSettings _initial = new();
     private readonly AudioPlaybackVolume _liveVolume = new(100);
+    private readonly AudioPlaybackVolume _monitorVolume = new(0);
     private AudioSelfTestSample? _sample;
     private CancellationTokenSource? _operation;
     private int _step;
     private bool _saving;
+    private bool _monitoring;
     private bool _closeRequested;
     private bool _tonePlayed;
     private bool _accepted;
@@ -81,16 +83,19 @@ public partial class FrmAudioSelfTest : XtraForm
         nextButton.Enabled = ready;
         nextButton.Text = _step == 3 ? "Übernehmen" : "Weiter";
         toneButton.Enabled = ready;
-        monitorButton.Enabled = ready;
+        var monitoring = _monitoring && _operation is { IsCancellationRequested: false };
+        monitorButton.Enabled = ready || monitoring;
+        monitorButton.Text = _monitoring ? "Mithören beenden" : "Mikrofon live mithören";
         bufferButton.Enabled = ready;
         heardEdit.Enabled = ready && _tonePlayed;
         recordButton.Enabled = ready;
         sampleButton.Enabled = ready && _sample is not null;
         codecButton.Enabled = ready && _sample is not null;
-        captureBufferEdit.Enabled = playbackBufferEdit.Enabled = microphoneVolume.Enabled = _operation is null;
+        captureBufferEdit.Enabled = playbackBufferEdit.Enabled = _operation is null;
+        microphoneVolume.Enabled = _operation is null || monitoring;
         headphonesVolume.Enabled = !_saving;
         cancelButton.Enabled = !_saving;
-        cancelButton.Text = _operation is not null && !_saving ? "Stopp" : "Abbrechen";
+        cancelButton.Text = _operation is not null && !_saving && !_monitoring ? "Stopp" : "Abbrechen";
     }
 
     private void Back_Click(object? sender, EventArgs e) { _step--; UpdateStep(); }
@@ -111,10 +116,20 @@ public partial class FrmAudioSelfTest : XtraForm
 
     private async void Monitor_Click(object? sender, EventArgs e)
     {
-        var draft = Draft;
-        var gain = draft.MicrophoneMuted ? 0 : draft.MicrophoneVolumePercent * draft.PlaybackVolumePercent / 100;
+        if (_operation is { } operation)
+        {
+            if (_monitoring)
+            {
+                operation.Cancel();
+                UpdateActions();
+            }
+            return;
+        }
+        if (_audio is not { } audio) return;
+        UpdateMonitorVolume();
+        _monitoring = true;
         await RunAsync("Mikrofon wird live wiedergegeben …", "Mithören fehlgeschlagen. Mikrofon und Ausgabe prüfen.",
-            token => _audio!.MonitorAsync(draft, new(gain), token));
+            token => audio.MonitorAsync(Draft, _monitorVolume, token));
     }
 
     private Task MeasureBuffersAsync()
@@ -230,6 +245,7 @@ public partial class FrmAudioSelfTest : XtraForm
         {
             _operation = null;
             _saving = false;
+            _monitoring = false;
             spectrum.SetSpectrum(AudioSpectrum.Silence.AsSpan());
             UpdateActions();
         }
@@ -239,7 +255,7 @@ public partial class FrmAudioSelfTest : XtraForm
 
     private void Cancel_Click(object? sender, EventArgs e)
     {
-        if (_operation is { } action) action.Cancel();
+        if (!_monitoring && _operation is { } action) action.Cancel();
         else { DialogResult = DialogResult.Cancel; Close(); }
     }
 
@@ -266,6 +282,11 @@ public partial class FrmAudioSelfTest : XtraForm
     }
 
     private void HeadphonesVolume_Changed(object? sender, EventArgs e) => _liveVolume.Percent = headphonesVolume.Value;
+
+    private void MicrophoneVolume_Changed(object? sender, EventArgs e) => UpdateMonitorVolume();
+
+    private void UpdateMonitorVolume() =>
+        _monitorVolume.Percent = _initial.MicrophoneMuted ? 0 : microphoneVolume.Value * headphonesVolume.Value / 100;
 
     private void Volume_ToolTip(object? sender, TrackBarValueToolTipEventArgs e)
     {

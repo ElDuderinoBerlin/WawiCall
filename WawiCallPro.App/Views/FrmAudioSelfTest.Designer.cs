@@ -253,6 +253,7 @@ partial class FrmAudioSelfTest
         microphoneVolume.Properties.SmallChange = 1;
         microphoneVolume.Properties.LargeChange = 10;
         microphoneVolume.BeforeShowValueToolTip += Volume_ToolTip;
+        microphoneVolume.EditValueChanged += MicrophoneVolume_Changed;
         headphonesVolume.EditValueChanged += HeadphonesVolume_Changed;
         playbackBufferEdit.Name = "playbackBufferEdit";
         playbackBufferEdit.AccessibleName = "Ausgabepuffer (ms)";

@@ -39,7 +39,11 @@ public sealed partial class AppShellTests
             settings.Show();
             var page = Field<SettingsPage>(settings, "settingsPage");
             var initial = (await workspace.Settings.LoadAsync()).Options;
-            var draft = initial.Devices with { CaptureDeviceId = "self-test-mic", PlaybackDeviceId = "self-test-headset" };
+            var draft = initial.Devices with
+            {
+                CaptureDeviceId = "self-test-mic", CaptureDeviceName = "Sony INZONE Buds – Mikrofon",
+                PlaybackDeviceId = "self-test-headset", PlaybackDeviceName = "Sony INZONE Buds – Kopfhörer"
+            };
             foreach (var (width, fontSize, scale, apply) in new[] { (760, 10F, 1F, false), (560, 15F, 1F, false), (800, 10F, 1.5F, true) })
             {
                 var font = fontSize == 15F ? largeFont : regularFont;
@@ -55,6 +59,7 @@ public sealed partial class AppShellTests
                 wizard.ClientSize = new(width, 510);
                 if (scale != 1F) wizard.Scale(new SizeF(scale, scale));
                 Field<SpinEdit>(wizard, "playbackBufferEdit").Value = 110;
+                Field<TrackBarControl>(wizard, "headphonesVolume").Value = 80;
                 var tone = Field<SimpleButton>(wizard, "toneButton");
                 tone.PerformClick();
                 Assert.AreEqual(1, audio.Playbacks);
@@ -62,6 +67,20 @@ public sealed partial class AppShellTests
                 Render("headphones");
                 Field<SimpleButton>(wizard, "nextButton").PerformClick();
                 Field<SpinEdit>(wizard, "captureBufferEdit").Value = 70;
+                var live = Field<SimpleButton>(wizard, "monitorButton");
+                var microphone = Field<TrackBarControl>(wizard, "microphoneVolume");
+                live.PerformClick();
+                Assert.AreEqual(wizard.Draft, audio.MonitorSettings);
+                Assert.AreEqual("Mithören beenden", live.Text);
+                Assert.AreEqual("Abbrechen", Field<SimpleButton>(wizard, "cancelButton").Text);
+                Assert.IsTrue(live.Enabled && microphone.Enabled);
+                Assert.IsFalse(Field<SimpleButton>(wizard, "recordButton").Enabled);
+                microphone.Value = 50;
+                Assert.AreEqual(40, audio.MonitorVolume?.Percent);
+                Render("microphone-live");
+                live.PerformClick();
+                await WaitForDialStateAsync(() => live.Enabled);
+                Assert.AreEqual("Mikrofon live mithören", live.Text);
                 await wizard.RecordAsync();
                 Assert.AreEqual(70, audio.LastCaptureBuffer);
                 Field<SimpleButton>(wizard, "sampleButton").PerformClick();
@@ -101,11 +120,14 @@ public sealed partial class AppShellTests
                 }
             }
             var saved = (await workspace.Settings.LoadAsync()).Options;
-            Assert.AreEqual(initial.Devices with
+            Assert.AreEqual(draft with
             {
-                CaptureDeviceId = "self-test-mic", PlaybackDeviceId = "self-test-headset",
-                CaptureBufferMilliseconds = 70, PlaybackBufferMilliseconds = 110
+                CaptureBufferMilliseconds = 70, PlaybackBufferMilliseconds = 110,
+                MicrophoneVolumePercent = 50, PlaybackVolumePercent = 80
             }, saved.Devices);
+            using var reopened = new FrmAudioSelfTest(new AudioSelfTestProbe(), saved.Devices, saved.Devices.CaptureDeviceName!,
+                saved.Devices.PlaybackDeviceName!, page.SaveAudioSelfTestAsync);
+            Assert.AreEqual(saved.Devices, reopened.Draft);
             Assert.AreEqual(42, Field<TrackBarControl>(page, "ringVolumeSlider").Value);
             var button = Field<SimpleButton>(page, "audioSelfTestButton");
             Assert.IsTrue(button.Visible && button.Enabled);
@@ -121,7 +143,7 @@ public sealed partial class AppShellTests
             Assert.AreEqual(70, probe.MonitorSettings?.CaptureBufferMilliseconds);
             Assert.AreEqual(110, probe.MonitorSettings?.PlaybackBufferMilliseconds);
             Field<TrackBarControl>(page, "playVolumeSlider").Value = 27;
-            Assert.AreEqual(27, probe.MonitorVolume?.Percent);
+            Assert.AreEqual(13, probe.MonitorVolume?.Percent);
             Field<SimpleButton>(page, "microphoneMonitorButton").PerformClick();
             await Field<Task>(page, "_microphoneMonitorTask");
             Assert.AreEqual("Mithören", monitor.Text);

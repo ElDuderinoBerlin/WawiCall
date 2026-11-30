@@ -396,7 +396,8 @@ public partial class SettingsPage
             CaptureBufferMilliseconds = draft.CaptureBufferMilliseconds,
             PlaybackBufferMilliseconds = draft.PlaybackBufferMilliseconds,
             MicrophoneVolumePercent = draft.MicrophoneVolumePercent,
-            PlaybackVolumePercent = draft.PlaybackVolumePercent
+            PlaybackVolumePercent = draft.PlaybackVolumePercent,
+            MicrophoneMuted = draft.MicrophoneMuted
         };
         await _workspace!.Settings.SaveAsync(snapshot.Options with { Devices = devices }, snapshot, token);
         _snapshot = await _workspace.Settings.LoadAsync(token);
@@ -406,6 +407,7 @@ public partial class SettingsPage
         playbackBufferEdit.Value = devices.PlaybackBufferMilliseconds;
         micVolumeSlider.Value = devices.MicrophoneVolumePercent;
         playVolumeSlider.Value = devices.PlaybackVolumePercent;
+        mutedEdit.Checked = devices.MicrophoneMuted;
     }
 
     private void SetDeviceEditorsEnabled(bool enabled)
