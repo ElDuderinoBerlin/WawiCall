@@ -248,6 +248,7 @@ partial class HistoryPage
         numberColumn.FieldName = "Rufnummer";
         numberColumn.OptionsColumn.AllowEdit = false;
         numberColumn.Caption = "Rufnummer";
+        numberColumn.Width = 150;
         numberColumn.Visible = true;
         numberColumn.VisibleIndex = 2;
         companyColumn.Name = "companyColumn";

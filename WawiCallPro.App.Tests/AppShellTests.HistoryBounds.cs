@@ -130,6 +130,12 @@ public sealed partial class AppShellTests
                 var view = Field<GridView>(page, "view");
                 Assert.IsTrue(view.OptionsMenu.EnableColumnMenu);
                 Assert.IsTrue(view.OptionsCustomization.AllowColumnMoving);
+                Assert.IsTrue(view.OptionsCustomization.AllowColumnResizing);
+                var number = view.Columns["Rufnummer"];
+                Assert.IsTrue(number.OptionsColumn.AllowSize);
+                var narrowNumberWidth = page.LogicalToDeviceUnits(64);
+                number.Width = narrowNumberWidth;
+                Assert.AreEqual(narrowNumberWidth, number.Width);
                 view.Columns["LocalE164"].VisibleIndex = 1;
                 view.Columns["LocalE164"].Width = 219;
                 view.Columns["Rechner"].Visible = false;
@@ -154,6 +160,13 @@ public sealed partial class AppShellTests
             var restored = Field<GridView>(reopened, "view");
             Assert.AreEqual(1, restored.Columns["LocalE164"].VisibleIndex);
             Assert.AreEqual(219, restored.Columns["LocalE164"].Width);
+            var numberWidth = reopened.LogicalToDeviceUnits(64);
+            Assert.AreEqual(numberWidth, restored.Columns["Rufnummer"].Width);
+            using var enlargedFont = new Font(reopened.Font.FontFamily, 15);
+            reopened.Font = enlargedFont;
+            restored.Columns["Rufnummer"].Width = numberWidth;
+            host.ClientSize = new Size(920, 600);
+            Assert.AreEqual(numberWidth, restored.Columns["Rufnummer"].Width);
             Assert.IsFalse(restored.Columns["Rechner"].Visible);
             Assert.IsTrue(restored.Columns["Rechner"].OptionsColumn.ShowInCustomizationForm);
             var playback = restored.Columns["Playback"];
@@ -167,6 +180,7 @@ public sealed partial class AppShellTests
             Assert.IsTrue(string.IsNullOrEmpty(restored.ActiveFilterString));
             Assert.IsTrue(string.IsNullOrEmpty(restored.FindFilterText));
             Assert.AreEqual(0, restored.DataRowCount);
+            restored.Columns["Rufnummer"].VisibleIndex = 0;
             var output = Path.Combine(RenderOutput(), "history-layout");
             Directory.CreateDirectory(output);
             using var bitmap = new Bitmap(reopened.Width, reopened.Height);

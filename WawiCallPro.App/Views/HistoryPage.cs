@@ -15,6 +15,7 @@ namespace WawiCallPro.App.Views;
 public partial class HistoryPage : XtraUserControl
 {
     private const int PlaybackColumnLogicalWidth = 28;
+    private const int NumberColumnLogicalMinimumWidth = 32;
     private ICallHistoryService? _history;
     private IHistoryRecordingPlayback? _playback;
     private HistoryRecordingFiles? _recordingFiles;
@@ -120,7 +121,7 @@ public partial class HistoryPage : XtraUserControl
     {
         SetMinimum(startedColumn, new DateTime(2000, 12, 28, 23, 59, 0).ToString("g"));
         SetMinimum(directionColumn, "Ausgehend");
-        SetMinimum(numberColumn, "+49 30 123456789");
+        numberColumn.MinWidth = LogicalToDeviceUnits(NumberColumnLogicalMinimumWidth);
         SetMinimum(companyColumn, "Beispielmandant");
         SetMinimum(machineColumn, "DESKTOP-1234567");
         SetMinimum(stateColumn, "Verbunden");
