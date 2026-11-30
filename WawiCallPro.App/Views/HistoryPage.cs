@@ -1,4 +1,5 @@
 using DevExpress.XtraEditors;
+using DevExpress.XtraGrid.Columns;
 using WawiCallPro.Audio;
 using WawiCallPro.App.Hosting;
 using WawiCallPro.Database.Contracts;
@@ -15,7 +16,6 @@ namespace WawiCallPro.App.Views;
 public partial class HistoryPage : XtraUserControl
 {
     private const int PlaybackColumnLogicalWidth = 28;
-    private const int NumberColumnLogicalMinimumWidth = 32;
     private ICallHistoryService? _history;
     private IHistoryRecordingPlayback? _playback;
     private HistoryRecordingFiles? _recordingFiles;
@@ -66,6 +66,8 @@ public partial class HistoryPage : XtraUserControl
         ConfigurePlayer();
         playEditor.Buttons[0].ImageOptions.SvgImage = RibbonIconHelper.Load("PlaybackPlay");
         grid.DataSource = Array.Empty<HistoryRow>();
+        AllowFreeColumnWidths();
+        FitColumns();
         UiButtonSizing.Attach(this);
         UiButtonSizing.UseNativeHeight(refreshButton);
         fromEdit.DateTime = DateTime.Today.AddDays(-30);
@@ -92,7 +94,6 @@ public partial class HistoryPage : XtraUserControl
             UiButtonSizing.Apply(refreshButton);
             UiButtonSizing.Apply(saveNoteButton);
             UiButtonSizing.Apply(exportRecordingButton, convertRecordingButton);
-            FitColumns();
             var fromWidth = fromLabel.GetPreferredSize(Size.Empty).Width + fromLabel.Margin.Horizontal
                 + Math.Max(editorWidth, fromEdit.Width) + fromEdit.Margin.Horizontal + fromGroup.Margin.Horizontal;
             var toWidth = toLabel.GetPreferredSize(Size.Empty).Width + toLabel.Margin.Horizontal
@@ -119,26 +120,34 @@ public partial class HistoryPage : XtraUserControl
     }
     private void FitColumns()
     {
-        SetMinimum(startedColumn, new DateTime(2000, 12, 28, 23, 59, 0).ToString("g"));
-        SetMinimum(directionColumn, "Ausgehend");
-        numberColumn.MinWidth = LogicalToDeviceUnits(NumberColumnLogicalMinimumWidth);
-        SetMinimum(companyColumn, "Beispielmandant");
-        SetMinimum(machineColumn, "DESKTOP-1234567");
-        SetMinimum(stateColumn, "Verbunden");
-        SetMinimum(durationColumn, "00:00:00");
-        var playbackWidth = LogicalToDeviceUnits(PlaybackColumnLogicalWidth);
-        playbackColumn.MinWidth = Math.Min(playbackColumn.MinWidth, playbackWidth);
-        playbackColumn.MaxWidth = playbackWidth;
-        playbackColumn.MinWidth = playbackWidth;
-        playbackColumn.Width = playbackWidth;
+        // Fit defaults before restoring the user's layout. Later layout changes must leave widths alone.
+        SetInitialWidth(startedColumn, new DateTime(2000, 12, 28, 23, 59, 0).ToString("g"));
+        SetInitialWidth(directionColumn, "Ausgehend");
+        SetInitialWidth(companyColumn, "Beispielmandant");
+        SetInitialWidth(machineColumn, "DESKTOP-1234567");
+        SetInitialWidth(stateColumn, "Verbunden");
+        SetInitialWidth(durationColumn, "00:00:00");
+        playbackColumn.Width = LogicalToDeviceUnits(PlaybackColumnLogicalWidth);
 
-        void SetMinimum(DevExpress.XtraGrid.Columns.GridColumn column, string sample)
+        void SetInitialWidth(DevExpress.XtraGrid.Columns.GridColumn column, string sample)
         {
             var header = TextRenderer.MeasureText(column.Caption, view.Appearance.HeaderPanel.Font).Width;
             var cell = TextRenderer.MeasureText(sample, view.Appearance.Row.Font).Width;
-            column.MinWidth = Math.Max(header, cell) + LogicalToDeviceUnits(24);
-            if (column.Width < column.MinWidth) column.Width = column.MinWidth;
+            column.Width = Math.Max(column.Width, Math.Max(header, cell) + LogicalToDeviceUnits(24));
         }
+    }
+
+    private void AllowFreeColumnWidths()
+    {
+        foreach (GridColumn column in view.Columns)
+        {
+            column.MaxWidth = 0;
+            column.MinWidth = 10;
+            column.OptionsColumn.AllowSize = true;
+            column.OptionsColumn.FixedWidth = false;
+        }
+        view.AutoFillColumn = null;
+        playbackColumn.Fixed = FixedStyle.None;
     }
 
     internal void Bind(AppWorkspace workspace, AppUiState? state)
@@ -151,8 +160,7 @@ public partial class HistoryPage : XtraUserControl
         BindHistory(workspace.History, workspace.CallNotes);
         state?.AttachTabs(historyTabs, "History");
         _state?.Restore(view, "CallHistory-v2");
-        playbackColumn.Fixed = DevExpress.XtraGrid.Columns.FixedStyle.Right;
-        FitColumns();
+        AllowFreeColumnWidths();
     }
     public HistoryPage(ICallHistoryService history, CallNotesSessionFactory notesFactory) : this() => BindHistory(history, notesFactory);
     internal HistoryPage(ICallHistoryService history, CallNotesSessionFactory notesFactory, ILogWindowService log)

@@ -49,8 +49,8 @@ public sealed partial class AppShellTests
         var grid = view.GridControl;
         var column = view.Columns["Playback"];
         Assert.AreEqual(page.LogicalToDeviceUnits(28), column.VisibleWidth);
-        Assert.IsTrue(column.OptionsColumn.FixedWidth);
-        Assert.IsFalse(column.OptionsColumn.AllowSize);
+        Assert.IsTrue(column.OptionsColumn.AllowSize);
+        column.Width = page.LogicalToDeviceUnits(64);
         var recordedRow = view.LocateByValue("Id", available);
         var otherRow = view.LocateByValue("Id", unavailable);
         Assert.IsTrue(recordedRow >= 0 && otherRow >= 0);
@@ -237,7 +237,7 @@ public sealed partial class AppShellTests
                 Assert.IsTrue(closeBounds.Width > 0 && closeBounds.Right <= grid.ClientSize.Width,
                     $"Close button {closeBounds} exceeds grid width {grid.ClientSize.Width} at {width}/{fontSize}/{scale}.");
                 Assert.IsGreaterThan(60, trackBounds.Width);
-                Assert.AreEqual(page.LogicalToDeviceUnits(28), column.VisibleWidth);
+                Assert.AreEqual(column.Width, column.VisibleWidth);
                 page.Font = originalFont;
                 WindowsFormsSettings.DefaultFont = defaultFont;
                 DevExpress.Utils.AppearanceObject.DefaultFont = defaultAppearance;
@@ -251,6 +251,7 @@ public sealed partial class AppShellTests
             if (string.IsNullOrEmpty(originalPalette)) look.SetSkinStyle(originalSkin);
             else look.SetSkinStyle(originalSkin, originalPalette);
         }
+        view.MakeColumnVisible(column);
         view.FocusedColumn = column;
         view.ShowEditor();
         Assert.IsInstanceOfType<ButtonEdit>(view.ActiveEditor);
@@ -281,8 +282,9 @@ public sealed partial class AppShellTests
         void ClickPlaybackCell(int rowHandle)
         {
             view.MakeRowVisible(rowHandle);
+            view.MakeColumnVisible(column);
             var bounds = ((GridViewInfo)view.GetViewInfo()).GetGridCellInfo(rowHandle, column).Bounds;
-            Assert.AreEqual(column.MaxWidth, bounds.Width);
+            Assert.AreEqual(column.VisibleWidth, bounds.Width);
             Assert.IsTrue(bounds.Width > 0 && bounds.Height > 0);
             ClickGrid(new Point(bounds.Left + bounds.Width / 2, bounds.Top + bounds.Height / 2));
         }
@@ -290,9 +292,10 @@ public sealed partial class AppShellTests
         void ClickDetailButton(int rowHandle)
         {
             view.MakeRowVisible(rowHandle);
-            var bounds = ((GridViewInfo)view.GetViewInfo()).GetGridCellInfo(rowHandle, column).Bounds;
+            view.LeftCoord = 0;
+            var bounds = ((GridViewInfo)view.GetViewInfo()).GetGridCellInfo(rowHandle, view.VisibleColumns[0]).Bounds;
             var y = bounds.Top + bounds.Height / 2;
-            var x = Enumerable.Range(0, bounds.Left).FirstOrDefault(x =>
+            var x = Enumerable.Range(0, bounds.Right).FirstOrDefault(x =>
             {
                 var hit = view.CalcHitInfo(new Point(x, y));
                 return hit.RowHandle == rowHandle && hit.HitTest == GridHitTest.CellButton;
@@ -304,7 +307,9 @@ public sealed partial class AppShellTests
         void DoubleClickCallRow(int rowHandle)
         {
             view.MakeRowVisible(rowHandle);
-            var bounds = ((GridViewInfo)view.GetViewInfo()).GetGridCellInfo(rowHandle, view.Columns["Rufnummer"]).Bounds;
+            var number = view.Columns["Rufnummer"];
+            view.MakeColumnVisible(number);
+            var bounds = ((GridViewInfo)view.GetViewInfo()).GetGridCellInfo(rowHandle, number).Bounds;
             Assert.IsTrue(bounds.Width > 0 && bounds.Height > 0);
             var target = new Point(bounds.Left + bounds.Width / 2, bounds.Top + bounds.Height / 2);
             var hit = view.CalcHitInfo(target);

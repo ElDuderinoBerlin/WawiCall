@@ -1,6 +1,8 @@
 using System.Collections.Immutable;
 using DevExpress.XtraEditors;
+using DevExpress.XtraGrid.Columns;
 using DevExpress.XtraGrid.Views.Grid;
+using DevExpress.XtraGrid.Views.Grid.ViewInfo;
 using Microsoft.Extensions.DependencyInjection;
 using WawiCallPro.App.Hosting;
 using WawiCallPro.App.Views;
@@ -131,21 +133,27 @@ public sealed partial class AppShellTests
                 Assert.IsTrue(view.OptionsMenu.EnableColumnMenu);
                 Assert.IsTrue(view.OptionsCustomization.AllowColumnMoving);
                 Assert.IsTrue(view.OptionsCustomization.AllowColumnResizing);
-                var number = view.Columns["Rufnummer"];
-                Assert.IsTrue(number.OptionsColumn.AllowSize);
-                var narrowNumberWidth = page.LogicalToDeviceUnits(64);
-                number.Width = narrowNumberWidth;
-                Assert.AreEqual(narrowNumberWidth, number.Width);
+                const int narrowWidth = 48;
+                foreach (GridColumn column in view.Columns)
+                {
+                    Assert.IsTrue(column.OptionsColumn.AllowSize, column.FieldName);
+                    Assert.IsFalse(column.OptionsColumn.FixedWidth, column.FieldName);
+                    Assert.AreEqual(0, column.MaxWidth, column.FieldName);
+                    Assert.AreEqual(10, column.MinWidth, column.FieldName);
+                    column.Width = narrowWidth;
+                    Assert.AreEqual(narrowWidth, column.Width, column.FieldName);
+                }
                 view.Columns["LocalE164"].VisibleIndex = 1;
                 view.Columns["LocalE164"].Width = 219;
                 view.Columns["Rechner"].Visible = false;
                 view.ActiveFilterString = "[Richtung] = 'Eingehend'";
                 view.ApplyFindFilter("Sitzung");
-                var legacyPlayback = view.Columns["Playback"];
-                legacyPlayback.MaxWidth = 0;
-                legacyPlayback.MinWidth = 20;
-                legacyPlayback.Width = 120;
-                Assert.AreEqual(120, legacyPlayback.Width);
+                view.Columns["Mandant"].MinWidth = 90;
+                view.Columns["Mandant"].Width = 110;
+                view.Columns["Playback"].MinWidth = 28;
+                view.Columns["Playback"].MaxWidth = 120;
+                view.Columns["Playback"].Width = 120;
+                Assert.AreEqual(120, view.Columns["Playback"].Width);
             }
 
             using var host = new FrmSettings();
@@ -160,27 +168,36 @@ public sealed partial class AppShellTests
             var restored = Field<GridView>(reopened, "view");
             Assert.AreEqual(1, restored.Columns["LocalE164"].VisibleIndex);
             Assert.AreEqual(219, restored.Columns["LocalE164"].Width);
-            var numberWidth = reopened.LogicalToDeviceUnits(64);
-            Assert.AreEqual(numberWidth, restored.Columns["Rufnummer"].Width);
+            Assert.IsNull(restored.AutoFillColumn);
+            foreach (GridColumn column in restored.Columns)
+            {
+                var expected = column.FieldName switch { "LocalE164" => 219, "Mandant" => 110, "Playback" => 120, _ => 48 };
+                Assert.AreEqual(expected, column.Width, column.FieldName);
+                Assert.AreEqual(10, column.MinWidth, column.FieldName);
+                Assert.AreEqual(0, column.MaxWidth, column.FieldName);
+            }
             using var enlargedFont = new Font(reopened.Font.FontFamily, 15);
             reopened.Font = enlargedFont;
-            restored.Columns["Rufnummer"].Width = numberWidth;
+            foreach (GridColumn column in restored.Columns) column.Width = 48;
             host.ClientSize = new Size(920, 600);
-            Assert.AreEqual(numberWidth, restored.Columns["Rufnummer"].Width);
+            foreach (GridColumn column in restored.Columns) Assert.AreEqual(48, column.Width, column.FieldName);
+            foreach (GridColumn column in restored.VisibleColumns) Assert.AreEqual(48, column.VisibleWidth, column.FieldName);
             Assert.IsFalse(restored.Columns["Rechner"].Visible);
             Assert.IsTrue(restored.Columns["Rechner"].OptionsColumn.ShowInCustomizationForm);
             var playback = restored.Columns["Playback"];
-            var playbackWidth = reopened.LogicalToDeviceUnits(28);
-            Assert.AreEqual(playbackWidth, playback.Width);
-            Assert.AreEqual(playbackWidth, playback.MinWidth);
-            Assert.AreEqual(playbackWidth, playback.MaxWidth);
-            Assert.AreEqual(playbackWidth, playback.VisibleWidth);
-            playback.Width = 120;
-            Assert.AreEqual(playbackWidth, playback.VisibleWidth);
+            Assert.AreEqual(FixedStyle.None, playback.Fixed);
+            playback.Width = 75;
+            Assert.AreEqual(75, playback.VisibleWidth);
+            var gridWidth = restored.GridControl.ClientSize.Width;
+            var hasPlaybackResizeEdge = Enumerable.Range(1, 50).Any(y =>
+                Enumerable.Range(0, gridWidth).Any(x =>
+                    restored.CalcHitInfo(new Point(x, y)) is { HitTest: GridHitTest.ColumnEdge } hit && hit.Column == playback));
+            Assert.IsTrue(hasPlaybackResizeEdge, "Die Aufnahmespalte muss einen erreichbaren Ziehgriff haben.");
             Assert.IsTrue(string.IsNullOrEmpty(restored.ActiveFilterString));
             Assert.IsTrue(string.IsNullOrEmpty(restored.FindFilterText));
             Assert.AreEqual(0, restored.DataRowCount);
-            restored.Columns["Rufnummer"].VisibleIndex = 0;
+            restored.Columns["Beginn"].Width = 205;
+            restored.Columns["Rufnummer"].Width = 80;
             var output = Path.Combine(RenderOutput(), "history-layout");
             Directory.CreateDirectory(output);
             using var bitmap = new Bitmap(reopened.Width, reopened.Height);

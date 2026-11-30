@@ -368,14 +368,9 @@ partial class HistoryPage
         playbackColumn.FieldName = "Playback";
         playbackColumn.Caption = "Aufnahme";
         playbackColumn.ToolTip = "Gesprächsaufnahme";
-        playbackColumn.Fixed = DevExpress.XtraGrid.Columns.FixedStyle.Right;
         playbackColumn.Visible = true;
         playbackColumn.VisibleIndex = 7;
-        playbackColumn.MinWidth = 28;
-        playbackColumn.MaxWidth = 28;
         playbackColumn.Width = 28;
-        playbackColumn.OptionsColumn.AllowSize = false;
-        playbackColumn.OptionsColumn.FixedWidth = true;
         playbackColumn.OptionsColumn.ShowCaption = false;
         playbackColumn.OptionsColumn.AllowSort = DevExpress.Utils.DefaultBoolean.False;
         playbackColumn.OptionsColumn.AllowGroup = DevExpress.Utils.DefaultBoolean.False;
@@ -406,7 +401,6 @@ partial class HistoryPage
         view.ShowingEditor += View_ShowingEditor;
         view.MouseDown += View_PlaybackMouseDown;
         view.DoubleClick += View_PlaybackDoubleClick;
-        view.AutoFillColumn = numberColumn;
         view.FocusedRowChanged += View_FocusedRowChanged;
         detailsEdit.Dock = System.Windows.Forms.DockStyle.Fill;
         detailsEdit.Properties.ReadOnly = true;
