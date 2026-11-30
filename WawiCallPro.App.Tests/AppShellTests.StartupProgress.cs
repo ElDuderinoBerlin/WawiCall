@@ -5,6 +5,8 @@ using Microsoft.Extensions.Hosting;
 using WawiCallPro.App.Hosting;
 using WawiCallPro.App.Views;
 using WawiCallPro.Interfaces.Plugins;
+using WawiCallPro.Interfaces.Telephony;
+using WawiCallPro.Utilities.Configuration;
 using WawiCallPro.Utilities.Diagnostics;
 using Quantarix.DevExpressExtensions.Controls;
 
@@ -12,6 +14,67 @@ namespace WawiCallPro.App.Tests;
 
 public sealed partial class AppShellTests
 {
+    [TestMethod]
+    public Task DesktopStartupDefersSipAndCompanyCatalogUntilWindowIsShown() => WithWorkspace(async (workspace, services, _) =>
+    {
+        var saved = await workspace.Settings.LoadAsync();
+        await workspace.Settings.SaveAsync(saved.Options with
+        {
+            SipAccount = new()
+            {
+                Server = "fixture.invalid",
+                Username = "fixture",
+                Password = workspace.Secrets.Protect("synthetic", SipAccountOptions.PasswordPurpose),
+                RegisterOnStartup = true
+            }
+        }, saved);
+        var configuration = new ApplicationConfigurationService(workspace.Settings);
+        await configuration.StartAsync(default);
+        var milestone = new AppWindowStartup();
+        var state = new AppAutomationState(workspace.Application, TimeProvider.System);
+        var catalogStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var directory = new TestDirectory(workspace.Application)
+        {
+            ReadCatalog = async token =>
+            {
+                catalogStarted.TrySetResult();
+                await Task.Delay(Timeout.Infinite, token);
+                return [];
+            }
+        };
+        var connection = new DeferredStartupConnection();
+        using var sip = new AppSipStartup(milestone, configuration, connection);
+        await using var catalog = new AppAutomationCatalog(services.GetRequiredService<IProductPluginRuntime>(), directory,
+            workspace.Dispatcher, state, new LogWindowService(), milestone);
+        try
+        {
+            await sip.StartAsync(default);
+            await catalog.StartAsync(default);
+            Assert.IsFalse(connection.Started.Task.IsCompleted);
+            Assert.IsFalse(catalogStarted.Task.IsCompleted);
+            milestone.Complete();
+            await Task.WhenAll(connection.Started.Task, catalogStarted.Task).WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        finally
+        {
+            await catalog.StopAsync(default);
+            await sip.StopAsync(default);
+            await configuration.StopAsync(default);
+        }
+    });
+
+    private sealed class DeferredStartupConnection : ITelephonyConnection
+    {
+        internal TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public string? LastFailureCode => null;
+        public Task ConnectAsync(CancellationToken cancellationToken)
+        {
+            Started.TrySetResult();
+            return Task.Delay(Timeout.Infinite, cancellationToken);
+        }
+        public Task DisconnectAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    }
+
     [TestMethod]
     public Task StartupProgressReportsActualServiceBoundariesAndOnlyTheLoadedPlugin() => RunStaAsync(async () =>
     {

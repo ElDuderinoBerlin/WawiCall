@@ -13,6 +13,12 @@ namespace WawiCallPro.App.Hosting;
 internal sealed class AppAutomationCatalog(IProductPluginRuntime runtime, IBusinessDirectory directory,
     IUiDispatcher dispatcher, AppAutomationState state, ILogWindowService logs) : IHostedService, IAsyncDisposable
 {
+    private readonly AppWindowStartup? _windowStartup;
+
+    public AppAutomationCatalog(IProductPluginRuntime runtime, IBusinessDirectory directory,
+        IUiDispatcher dispatcher, AppAutomationState state, ILogWindowService logs, AppWindowStartup windowStartup)
+        : this(runtime, directory, dispatcher, state, logs) => _windowStartup = windowStartup;
+
     internal static ImmutableArray<AutomationView> BaseViews { get; } = [
         new("home", "Startseite"), new("history", "Gesprächshistorie"), new("mail", "E-Mails"),
         new("help", "Hilfe"), new("about", "Über WawiCallPro"), new("log", "Log-Fenster"),
@@ -37,8 +43,26 @@ internal sealed class AppAutomationCatalog(IProductPluginRuntime runtime, IBusin
     public async Task StartAsync(CancellationToken cancellationToken)
     {
         state.Runtime = runtime;
+        if (_windowStartup is { } startup)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            state.PublishCatalog([], BaseViews, PluginId, false);
+            _watch = WatchAfterWindowAsync(startup);
+            return;
+        }
         await RefreshAsync(cancellationToken);
         _watch = WatchAsync();
+    }
+
+    private async Task WatchAfterWindowAsync(AppWindowStartup startup)
+    {
+        try
+        {
+            await startup.WaitAsync(_stopping.Token).ConfigureAwait(false);
+            await RefreshAsync(_stopping.Token).ConfigureAwait(false);
+            await WatchAsync().ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (_stopping.IsCancellationRequested) { }
     }
     private async Task WatchAsync()
     {

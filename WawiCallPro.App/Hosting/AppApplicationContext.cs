@@ -137,6 +137,7 @@ internal sealed class AppApplicationContext : ApplicationContext
                 _automation.Visible();
                 _automation.Telephony = _host.Services.GetRequiredService<WawiCallPro.Interfaces.Telephony.ITelephonyService>();
                 OnActivationRequested(this, EventArgs.Empty);
+                _host.Services.GetService<AppWindowStartup>()?.Complete();
 #if WAWI_APP_TEST_HOOKS
                 DocumentationView?.Open(_form);
 #endif

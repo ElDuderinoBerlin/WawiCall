@@ -98,13 +98,18 @@ internal static class AppCompositionRoot
                 services.AddSingleton<HistoryRecordingFiles>();
                 services.AddSingleton<WawiCallPro.Interfaces.Audio.IAudioDeviceCatalog, WindowsAudioDeviceCatalog>();
                 if (!mode.SuppressNetwork) services.AddHostedService<AudioDeviceAvailabilityMonitor>();
-                services.AddSipTelephony(!mode.SuppressNetwork);
+                services.AddSipTelephony(!mode.SuppressNetwork && mode.ComActivated);
                 services.AddSingleton<AppTelephonyAccess>();
                 services.AddSingleton(provider => new AppTelephonyService(provider.GetRequiredService<SipTelephonyService>(),
                     provider.GetRequiredService<SipTelephonyService>(), provider.GetRequiredService<AppTelephonyAccess>(),
                     provider.GetRequiredService<WawiCallPro.Database.Contracts.ICompanyRepository>(), provider.GetRequiredService<TimeProvider>()));
                 services.Replace(ServiceDescriptor.Singleton<WawiCallPro.Interfaces.Telephony.ITelephonyService>(provider => provider.GetRequiredService<AppTelephonyService>()));
                 services.Replace(ServiceDescriptor.Singleton<WawiCallPro.Interfaces.Telephony.ITelephonyConnection>(provider => provider.GetRequiredService<AppTelephonyService>()));
+                if (!mode.SuppressNetwork && !mode.ComActivated)
+                {
+                    services.AddSingleton<AppWindowStartup>();
+                    services.AddHostedService<AppSipStartup>();
+                }
                 services.Replace(ServiceDescriptor.Singleton<WawiCallPro.Interfaces.Telephony.IDtmfReceiver>(provider => provider.GetRequiredService<AppTelephonyService>()));
                 services.Replace(ServiceDescriptor.Singleton<WawiCallPro.Interfaces.Audio.ICallRecordingService>(provider => provider.GetRequiredService<AppTelephonyService>()));
                 services.Replace(ServiceDescriptor.Singleton<WawiCallPro.Interfaces.Audio.ILiveCallRecordingService>(provider => provider.GetRequiredService<AppTelephonyService>()));
