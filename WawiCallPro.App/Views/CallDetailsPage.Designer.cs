@@ -65,6 +65,7 @@ partial class CallDetailsPage
         notesPanel.Dock = System.Windows.Forms.DockStyle.Fill;
         notesTab.Controls.Add(notesPanel);
         tabs.TabPages.Add(notesTab);
+        tabs.SelectedPageChanged += NotesTab_Changed;
         actions.AutoSize = true;
         actions.ColumnCount = 2;
         actions.RowCount = 1;

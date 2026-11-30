@@ -2,6 +2,17 @@ namespace WawiCallPro.App.Views;
 
 public partial class CallDetailsPage
 {
+    private void NotesTab_Changed(object? sender, EventArgs e)
+    {
+        var showAssociation = tabs.SelectedTabPage != notesTab;
+        layout.SuspendLayout();
+        try
+        {
+            selectionLabel.Visible = statusLabel.Visible = actions.Visible = showAssociation;
+        }
+        finally { layout.ResumeLayout(); }
+    }
+
     protected override void OnLayout(LayoutEventArgs e)
     {
         base.OnLayout(e);

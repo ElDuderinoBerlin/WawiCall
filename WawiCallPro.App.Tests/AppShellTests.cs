@@ -1237,9 +1237,17 @@ public sealed partial class AppShellTests
                 }
                 host.Show(); if (scale != 1F) host.Scale(new SizeF(scale, scale)); host.PerformLayout(); Application.DoEvents();
                 CheckTableBounds(host);
-                Assert.IsTrue(Field<MemoEdit>(panel, "draftEdit").Height >= 25, "The draft must keep usable space.");
-                Assert.AreEqual(Field<SimpleButton>(panel, "saveButton").Size, Field<SimpleButton>(panel, "discardButton").Size);
                 using var shot = UiAudit.Capture(host); shot.Save(Path.Combine(output, $"notes-{popup}-{filled}-{width}-{fontSize:0}-{scale:0.0}-{skin}.png"), ImageFormat.Png);
+                var draft = Field<MemoEdit>(panel, "draftEdit");
+                Assert.IsTrue(draft.Height >= Math.Max(25, draft.Font.Height * 2),
+                    $"Draft height {draft.Height}px in a {panel.Width} × {panel.Height}px panel ({(popup ? "caller window" : "call details")}, {fontSize}pt, scale {scale}).");
+                Assert.AreEqual(Field<SimpleButton>(panel, "saveButton").Size, Field<SimpleButton>(panel, "discardButton").Size);
+                var tabOwner = popup ? (Control)host.Page : detail;
+                var associationActions = Field<TableLayoutPanel>(tabOwner, "actions");
+                Assert.IsFalse(associationActions.Visible);
+                var tabs = Field<XtraTabControl>(tabOwner, "tabs");
+                tabs.SelectedTabPage = tabs.TabPages[0];
+                Assert.IsTrue(associationActions.Visible);
                 detail.Notes.DiscardDraft(); if (popup) await host.StopAsync(); await detail.StopAsync();
             }
         }

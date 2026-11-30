@@ -75,6 +75,9 @@ public partial class CallerLookupPage : XtraUserControl
         notesTab.PageVisible = true;
         _state?.RestoreTab(tabs, "CallerLookup");
     }
+
+    private void NotesTab_Changed(object? sender, EventArgs e) => actions.Visible = tabs.SelectedTabPage != notesTab;
+
     internal void BindCall(CallSnapshot call, Func<CallerMatchDecision, CancellationToken, Task> accept)
     {
         _boundCall = call;

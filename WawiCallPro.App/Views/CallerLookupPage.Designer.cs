@@ -119,6 +119,7 @@ partial class CallerLookupPage
         notesPanel.Dock = System.Windows.Forms.DockStyle.Fill;
         notesTab.Controls.Add(notesPanel);
         tabs.TabPages.Add(notesTab);
+        tabs.SelectedPageChanged += NotesTab_Changed;
         resultsTab.Controls.Add(grid);
         scopeTab.Controls.Add(scopeScroll);
         detailsTab.Controls.Add(detailsScroll);
