@@ -247,12 +247,11 @@ public partial class CallerLookupPage : XtraUserControl
     {
         chooseButton.Enabled = _workspace?.CanUseBusinessDirectory == true && !_callEnded && _decision is not null && _operation?.IsRunning != true && view.GetFocusedRow() is CandidateRow;
         if (view.GetFocusedRow() is not CandidateRow row) { detailsLabel.Text = "Treffer markieren, um Rufnummer, Durchwahl, Herkunft und Cachestand zu sehen."; return; }
-        detailsLabel.Text = "Installation: " + row.Candidate.Party.Company.InstallationId + " · " + row.Rolle + " · " + row.Name
+        detailsLabel.Text = "Mandant: " + row.Firma + " · " + row.Rolle + " · " + row.Name
             + (row.Candidate.OwnerDisplayName is { } owner ? " · Kontakt gehört zu: " + owner + " (" + row.Candidate.OwnerNumber + ")" : "")
             + "\n" + string.Join("\n", row.Candidate.Evidence.Select(item => MatchText(item.Match.Kind) + ": " + (item.Match.MatchedE164 ?? "Nummernblock")
                 + " · Apparat: " + (item.Match.ApparatusNumber ?? "–") + " · Extension: " + (item.RegisteredExtension ?? "–")
-                + " · Quelle: " + (item.Match.Source?.FieldName ?? "Regel")
-                + " · Cache-/Regelrevision: " + item.Match.CacheRevision + "/" + item.Match.RuleRevision));
+                + " · Quelle: " + (item.Match.Source?.FieldName ?? "Regel")));
     }
     private static string DecisionText(CallerMatchDecisionKind kind) => kind switch
     {

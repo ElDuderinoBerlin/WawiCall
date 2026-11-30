@@ -2253,19 +2253,31 @@ public sealed partial class AppShellTests
                 var page = form.Page;
                 Field<TextEdit>(page, "numberEdit").Text = "+49 30 1234567";
                 var context = new CallerMatchContext(null, new(new("fixture", "line", "DE"), new(result.Index.Companies[0].Company.ProductLine, "unavailable", "1"), "Zentrale", true));
-                page.Display(workspace.CallerDecisions.Evaluate(filled ? result : result with { Candidates = [] }, context));
+                var decision = workspace.CallerDecisions.Evaluate(filled ? result : result with { Candidates = [] }, context);
+                page.Display(decision);
+                if (filled)
+                {
+                    var results = Field<DevExpress.XtraGrid.Views.Grid.GridView>(page, "view");
+                    results.FocusedRowHandle = 0;
+                    var details = Field<LabelControl>(page, "detailsLabel").Text;
+                    StringAssert.StartsWith(details, "Mandant: " + decision.Groups.First(group => !group.Candidates.IsEmpty).Company.DisplayName);
+                    foreach (var group in decision.Groups)
+                        Assert.DoesNotContain(group.Company.Company.InstallationId, details);
+                    Assert.DoesNotContain("Cache-/Regelrevision", details);
+                }
                 if (scale != 1F) form.Scale(new SizeF(scale, scale));
                 form.PerformLayout(); Application.DoEvents();
                 using var image = UiAudit.Capture(form);
                 image.Save(Path.Combine(output, $"caller-{width}-{fontSize:0}-{scale:0.0}-{skin}-{filled}.png"), ImageFormat.Png);
-                if (filled && width == 720)
+                if (filled)
                 {
-                    foreach (var tabName in new[] { "scopeTab", "detailsTab" })
+                    foreach (var tabName in width == 720 ? new[] { "scopeTab", "detailsTab" } : new[] { "detailsTab" })
                     {
                         Field<XtraTabControl>(page, "tabs").SelectedTabPage = Field<XtraTabPage>(page, tabName);
                         form.PerformLayout(); Application.DoEvents();
                         using var detailImage = UiAudit.Capture(form);
-                        detailImage.Save(Path.Combine(output, "caller-" + tabName + ".png"), ImageFormat.Png);
+                        var name = width == 720 ? $"caller-{tabName}.png" : $"caller-{tabName}-{width}-{fontSize:0}-{scale:0.0}-{skin}.png";
+                        detailImage.Save(Path.Combine(output, name), ImageFormat.Png);
                     }
                     Field<XtraTabControl>(page, "tabs").SelectedTabPage = Field<XtraTabPage>(page, "resultsTab");
                 }

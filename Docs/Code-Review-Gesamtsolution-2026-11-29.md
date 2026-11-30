@@ -994,12 +994,11 @@ Zugriffe auf echte Profile unter `%LocalAppData%`.
   Fehlgeschlagenes Speichern lässt den Dialog offen. Fehler beim Beenden von Hintergrundarbeit
   werden im Log-Fenster und in der Logdatei gemeldet. Debug/Pro: 16 gezielte Tests einschließlich
   Modalablauf mit simulierter Entscheidung, Entwürfen auf mehreren Tabs und Renderprüfung.
-- ⬜ **AP-07 · Niedrig · Technische Installations-ID in der Anrufzuordnung sichtbar** –
-  `CallerLookupPage.UpdateFocusedDetails` ([Z. 251](../WawiCallPro.App/Views/CallerLookupPage.cs)) zeigt
-  `"Installation: " + Party.Company.InstallationId`, also z. B. `lexware-pro/<sha256>` bzw. eine
-  benutzerdefinierte ID, sowie interne Cache- und Regelrevisionen an. AGENTS.md: „Nur den Mandantennamen
-  anzeigen; technische IDs bleiben intern.“ → Firmenname aus der Gruppe anzeigen. Technische Angaben nur
-  im Log oder in der Diagnoseansicht (`PhoneNumberDiagnosticsPage`) ausgeben.
+- ✅ **AP-07 · Niedrig · Technische Installations-ID in der Anrufzuordnung sichtbar** – Die
+  Trefferdetails zeigen den Mandantennamen aus der Treffergruppe und verständliche Angaben zur
+  Rufnummernherkunft. Installations-ID und interne Revisionsnummern bleiben im Datenmodell.
+  Debug/Pro: vier gezielte Tests; Trefferdetails bei kleinen Fenstern, großer Schrift, dunklem Skin
+  und 150 % Skalierung ohne sichtbare Fenster geprüft.
 - ⬜ **AP-08 · Niedrig · Doppelte Einträge in der Gesprächshistorie beim Laden** – `HistoryPage.LoadCallsAsync`
   ([Z. 207–214](../WawiCallPro.App/Views/HistoryPage.cs)) lädt den ganzen Zeitraum per
   **OFFSET**-Paging in 500er-Seiten (Reihenfolge `startedatutc DESC, id ASC` im
