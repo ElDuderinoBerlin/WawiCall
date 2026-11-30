@@ -1,0 +1,84 @@
+# WawiCallPro per COM bedienen und erweitern
+
+Stand 30.11.2026, Quellstand a1df28e. ✅ kennzeichnet abgeschlossene Bestandsaufnahme oder nachgewiesene Arbeit. Offene Punkte bleiben als Checkbox stehen und erhalten nach bestandener Abnahme ein ✅.
+
+Der größte Nutzen liegt in der Anrufsteuerung aus einem anderen Programm. WawiCallPro kann per COM bereits eine Nummer im Wähldialog vorbelegen, sie direkt wählen, den Gesprächszustand abfragen und auflegen. Für eine Telefonintegration im CRM wären als Nächstes eingehende Anrufe, die Anrufannahme und der direkte Sprung zum passenden Vorgang sinnvoll.
+
+## ✅ Welche Formulare und Ansichten sind heute aufrufbar?
+
+Für die laufende Installation liefert `GetViewsJson()` die verfügbaren View-IDs. `ShowView(viewId, contextJson)` öffnet eine Ansicht als Auftrag. Ohne Kontext kann der zweite Parameter leer bleiben.
+
+| Aufruf oder View-ID | Anzeige und erforderlicher Kontext |
+|---|---|
+| `Show()`, `home` | Hauptfenster anzeigen bzw. Startseite aufrufen. |
+| `ShowDial(number, companyKey)`, `dial` | `FrmDial` mit Mandant öffnen. `ShowDial` belegt zusätzlich die Nummer vor. Der Benutzer startet den Anruf im Dialog. `ShowView("dial", …)` erwartet `companyKey` im JSON. |
+| `caller` | Anrufersuche. Optional `{"callId":"…"}` für ein aktives Gespräch. |
+| `history`, `call` | Gesprächshistorie bzw. ein aktives oder gespeichertes Gespräch. `call` benötigt `{"callId":"…"}`. |
+| `parties` | Gemeinsame Kunden- und Lieferantensuche, sofern das Plugin diesen Arbeitsbereich unterstützt. |
+| `ShowCustomer(companyKey, customerNumber)`, `ShowSupplier(companyKey, supplierNumber)` | Stammdaten des eindeutigen Geschäftspartners im passenden Mandanten öffnen. Nummern als Strings mit führenden Nullen übergeben. |
+| `plugin:<id>` | Pluginansicht aus dem Viewkatalog mit `companyKey` und `customerNumber` oder `supplierNumber`. Die aktuellen Lexware-Plugins Pro und FinOffice liefern über diesen Vertrag keine zusätzlichen View-IDs. Der Stammdatenaufruf oben steht unabhängig davon bereit. |
+| `settings`, `plugin`, `settings-wawi` | Zentraler `FrmSettings`, Pluginverwaltung bzw. Warenwirtschaftszugang. `settings-wawi` wird angeboten, wenn das Plugin eine Einstellungsseite bereitstellt. |
+| `settings-general`, `settings-hotkeys`, `settings-sip`, `settings-sip-advanced`, `settings-database` | Allgemein, Tastenkürzel, SIP-Konto, erweiterte SIP-Optionen und Datenbankeinstellungen. |
+| `settings-audio`, `settings-audio-levels`, `settings-phone-cache`, `settings-cache-sources`, `settings-phone-matching`, `settings-auto-answer`, `number-diagnostics`, `settings-mail` | Audiogeräte, Aufnahme/Lautstärken, Telefon-Cache, Cachequellen, Stammnummernabgleich, Autoabnahme, Nummerndiagnostik und Office/Mail. |
+| `database` | `FrmDatabaseSetup`. Öffnet den Einrichtungsassistenten zur interaktiven Bedienung. |
+| `mail`, `log`, `help`, `about` | E-Mail-Ansicht, Log-Fenster, Hilfe und `FrmUeber`. |
+
+COM stößt hier die Navigation an. Eingaben, Speichern, Assistentenschritte und andere Aktionen in den Ansichten bedient der Benutzer. Bei einem blockierenden Dialog kann ein konkurrierender Aufruf `Busy` liefern. Fachansichten setzen die jeweilige Lizenz-, Plugin- und Mandantenfreigabe voraus. [Viewkatalog](../WawiCallPro.App/Hosting/AppAutomationCatalog.cs) · [Fensterrouting](../WawiCallPro.App/MainForm.Automation.cs) · [COM-Anleitung](COM-Automation-Anleitung.md)
+
+## ✅ Welche Funktionen sind heute fernsteuerbar?
+
+| Funktion | COM-V1-Aufruf und Ergebnis |
+|---|---|
+| App- und SIP-Status lesen | `GetStatus()` liefert unter anderem Startzustand, Sichtbarkeit, SIP-Zustand und Fehlercode. Aktivierung und Statusabfrage können fensterlos erfolgen. |
+| Mandanten und Ansichten ermitteln | `GetCompaniesJson()` und `GetViewsJson()` liefern die Kataloge. Mandantenschlüssel aus dem Katalog übernehmen. |
+| SIP anmelden | `ConnectTelephony()` startet einen Auftrag. Erfolg setzt die SIP-Registrierung voraus. |
+| Anrufen | `Dial(number, companyKey, requestId)` startet den Rufaufbau fensterlos. Der erfolgreiche Auftrag liefert die `CallId`. Ob die Gegenstelle angenommen hat, zeigt der Gesprächszustand. Bei unklarem Ergebnis den bestehenden Auftrag prüfen und für dieselbe Wählabsicht dieselbe Request-ID verwenden. |
+| Gesprächszustand lesen | `GetCall(callId)` liefert ID und Zustand eines bekannten Gesprächs. |
+| Auflegen | `HangUp(callId)` beendet ein aktives Gespräch per Auftrag. |
+| Aufträge prüfen | `GetOperation(operationId)` liefert Zustand, Fehlercode, Meldung und gegebenenfalls `CallId`. Auftrags-ID und Gesprächs-ID haben unterschiedliche Aufgaben. |
+
+In Pro lautet die ProgID `WawiCallPro.Pro.Application.1`, in FinOffice `WawiCallPro.FinOffice.Application.1`. SIP-Anmeldung und direktes Wählen benötigen die standardmäßig ausgeschaltete Profilfreigabe unter **Einstellungen → Allgemein**. Die technische COM-Abnahme mit Test-Doubles und nativen x86-/x64-Clients ist dokumentiert. Diese Bestandsaufnahme beruht auf Quellcode und vorhandenen Nachweisen. Die Live-Abnahme mit Fachquelle, SIP-Gegenstelle und Audio ist als eigener Prüfschritt eingeplant. [V1-Vertrag](../WawiCallPro.Automation.Contracts/Contract/Automation.idl) · [Telefonieadapter](../WawiCallPro.App/Hosting/AppAutomationTelephony.cs) · [Technische Abnahme](COM-Automation-Phase8-Abnahme.md)
+
+## Ausbauphasen
+
+### Phase 0 – ✅ Bestand und Lücken erfasst
+
+- [x] ✅ V1-Methoden und registrierte View-IDs mit App-Routing und dokumentierter Abnahme abgeglichen.
+- [x] ✅ Vorhandene, über COM noch nicht aufrufbare Dialoge und fehlende Telefonieoperationen erfasst und priorisiert.
+
+### Phase 1 – Anrufen aus dem vorgesehenen Fremdprogramm abnehmen
+
+- [ ] Die gemeldete Kommunikationsdatenbank unter **Datenbank → Status prüfen** kontrollieren. Bei erforderlichem Schema-Update die vorhandene Datenbank unter **Datenbank → Datenbank einrichten** aktualisieren. Dort auch die Arbeitsplatzzuordnung prüfen.
+- [ ] SIP-Anmeldung und Gesprächshistorie danach erneut prüfen. Die Meldung zur Prüfung früherer Aufnahmekonvertierungen steht für einen erforderlichen Schemawechsel. Die Meldung „Die SIP-Anmeldung wurde nicht gestartet“ steht für `DatabaseNotReady`. Bei anhaltendem Historienfehler die Logdatei zum Zeitpunkt der Aktion auswerten. „Die Aktion in der Gesprächshistorie ist fehlgeschlagen“ und „Anwendungsmeldung“ sind Sammelmeldungen. [Konvertierungsdiagnose](../WawiCallPro.Utilities/Operations/RecordingConversionMessages.cs) · [SIP-Diagnose](../WawiCallPro.Utilities/Operations/SipRegistrationMessages.cs) · [Historie](../WawiCallPro.App/Views/HistoryPage.cs) · [Log-Fenster](../WawiCallPro.App/Hosting/LogWindowService.cs)
+- [ ] Im tatsächlichen Client den fensterlosen Statusabruf und den sichtbaren Wähldialog mit vorbelegter Nummer prüfen. Kunden- oder Lieferantenstammdaten im richtigen Mandanten öffnen.
+- [ ] Mit freigegebener Testgegenstelle in Debug/Pro direkt wählen. Auftrags-ID, Call-ID und Zustände bis zum Auflegen prüfen. In beiden Richtungen Sprache prüfen und die gespeicherten Gesprächsdetails öffnen.
+- [ ] Fehlende Profilfreigabe, falschen Mandanten, fehlende SIP-Registrierung, laufendes Gespräch und Wiederholung derselben Request-ID prüfen. Bestehende Live-Nachweise für den konkreten Fall wiederverwenden. [Bestehender Neuaufbauplan](Neuaufbau-Plan.md)
+
+### Phase 2 – Eingehende Gespräche erkennen und bedienen
+
+- [ ] Einen lesenden Abruf für aktuell klingelnde und aktive Gespräche ergänzen. Mit minimalen Feldern starten, etwa Call-ID, Richtung und Zustand. Rufnummer und Mandantenbezug nur bei Bedarf und entsprechend der Freigabe liefern. Damit kann der Client das richtige Gespräch öffnen, auch wenn er dessen ID vorher nicht kennt.
+- [ ] Annehmen und Ablehnen per Call-ID ergänzen. Den vorhandenen Telefoniedienst verwenden. Für Fremdsteuerung von eingehenden Gesprächen eine explizite Profilfreigabe vorsehen und nach konkurrierenden UI-/COM-Aktionen einen eindeutigen Zustand zurückmelden.
+- [ ] Das Polling im vorgesehenen Client erproben. COM-Ereignisse erst einplanen, falls der Client damit eine konkrete Anforderung besser erfüllt.
+- [ ] Mit Test-Doubles und nativen Clients nachweisen, dass parallele Annahme, bereits beendete Gespräche und unbekannte IDs kontrolliert behandelt werden. Einen eingehenden Testanruf nach Absprache mit der Gegenstelle abnehmen.
+
+### Phase 3 – Funktionen während eines Gesprächs ergänzen
+
+- [ ] DTMF für Sprachmenüs und Mikrofon gezielt stummschalten bzw. freigeben. Pro Call-ID zulässige Zustände prüfen. Den vorhandenen `AppTelephonyService` verwenden.
+- [ ] Halten, Fortsetzen und Weiterleiten nach Bedarf des Fremdprogramms ergänzen. Weiterleitungsziel, Zustand und Berechtigung prüfen. Zustandswechsel und Fehler im COM-Auftrag auswertbar machen.
+- [ ] SIP-Abmeldung nur für einen konkreten Anwendungsfall ergänzen. Das Verhalten bei laufenden Gesprächen und paralleler UI-Nutzung vorher festlegen.
+
+### Phase 4 – Direkteinstiege für Aufnahmen und Audio
+
+- [ ] Zuerst `FrmRecordingInventory` und `FrmAnnouncements` über eigene View-IDs zugänglich machen. Typischer Einsatz ist der Sprung aus einer Support- oder Integrationsanwendung in den Aufnahmebestand oder die Ansagenverwaltung.
+- [ ] `FrmAudioConvert` und `FrmAudioMix` ergänzen, wenn ein externer Arbeitsablauf diese Werkzeuge regelmäßig öffnet. Vorhandene Dialogfabriken und Modalitätsprüfungen wiederverwenden. `FrmAudioSelfTest` bei Bedarf als gezielten Einstieg aus dem Audiotab anbieten.
+- [ ] Aufruf zunächst auf das Anzeigen beschränken. Automatisierten Export oder Start/Stopp von Aufnahmen als eigenen Anwendungsfall behandeln. Einwilligung, Zuordnung und Dateizugriff aus dem vorhandenen Ablauf erhalten.
+- [ ] Bei blockierendem Dialog, fehlendem Dienst und wiederholtem Aufruf das Ergebnis prüfen. Geänderte Ansichten nach Absprache gezielt im sichtbaren Desktop prüfen. [Dialogfabriken](../WawiCallPro.App/MainForm.AudioFiles.cs) · [Audioeinstellungen](../WawiCallPro.App/Views/SettingsPage.Audio.cs)
+
+### Phase 5 – Bedarf aus CRM oder Warenwirtschaft aufnehmen
+
+- [ ] Für den aufrufenden Client eine konkrete, bereinigte Diagnose der SIP-Bereitschaft vorsehen. V1 bündelt fehlende Registrierung, fehlendes Konto und nicht bereite Datenbank unter `NotReady`. Bei Bedarf in einer Vertragserweiterung die Gründe als stabile Codes liefern. [Telefonieadapter](../WawiCallPro.App/Hosting/AppAutomationTelephony.cs)
+- [ ] Bei konkretem Bedarf Gesprächshistorie nach Zeitraum und freigegebenem Mandanten abfragen. Mit begrenzten Ergebnisseiten und direktem Sprung per Call-ID beginnen.
+- [ ] Den Bedarf für Fachansichten wie Belege je Lexware-Edition prüfen. Nur tatsächlich vom aktiven Plugin angebotene Ansichten veröffentlichen.
+- [ ] Einstellungen, Datenbankmigration und Pluginverwaltung als bedienbare Ansichten anbieten. Änderungen an Zugangsdaten, Datenbankschema, Mailversand oder Aufnahmeexport jeweils als eigenständige Fachfunktion mit eigener Berechtigungs- und Fehlerprüfung bewerten.
+
+Für Vertragserweiterungen bleiben bestehende V1-Signaturen, IIDs und Dispatch-IDs stabil. Neue Methoden und Fehlersemantik vor Umsetzung versionieren und dokumentieren. Registrierung weiterhin benutzerbezogen unter HKCU. Pro abgeschlossenen Punkt den Nachweis und das ✅ im selben Commit erfassen. Codeänderungen regulär in Debug/Pro auf der gewählten Plattform bauen. Neue COM-Verträge gezielt aus x86- und x64-Clients prüfen. [Bisheriger COM-Phasenplan](COM-Automation-Studie-und-Phasenplan.md)
