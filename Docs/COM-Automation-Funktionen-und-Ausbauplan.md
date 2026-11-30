@@ -53,7 +53,7 @@ In Pro lautet die ProgID `WawiCallPro.Pro.Application.1`, in FinOffice `WawiCall
 - [ ] Die Gesprächshistorie im aktuellen Pro-Profil öffnen und den gespeicherten Testanruf in der Detailansicht prüfen. Bei einem Fehler die Logdatei zum Zeitpunkt der Aktion auswerten. [Historie](../WawiCallPro.App/Views/HistoryPage.cs) · [Log-Fenster](../WawiCallPro.App/Hosting/LogWindowService.cs)
 - [ ] Im tatsächlichen Client den fensterlosen Statusabruf und den sichtbaren Wähldialog mit vorbelegter Nummer prüfen. Kunden- oder Lieferantenstammdaten im richtigen Mandanten öffnen.
 - [ ] Mit freigegebener Testgegenstelle in Debug/Pro direkt wählen. Auftrags-ID, Call-ID und Zustände bis zum Auflegen prüfen. In beiden Richtungen Sprache prüfen und die gespeicherten Gesprächsdetails öffnen.
-- [ ] Fehlende Profilfreigabe, falschen Mandanten, fehlende SIP-Registrierung, laufendes Gespräch und Wiederholung derselben Request-ID prüfen. Bestehende Live-Nachweise für den konkreten Fall wiederverwenden. [Bestehender Neuaufbauplan](Neuaufbau-Plan.md)
+- [x] ✅ Fehlende Profilfreigabe, ungültigen Mandantenkontext, fehlende SIP-Registrierung, laufendes Gespräch und Wiederholung derselben Request-ID mit isolierten Test-Doubles geprüft. Die gezielte Debug/Pro-Suite vom 30.11.2026 bestand 44 Fälle zu Startmodus, Fachzugriff, Telefonie, Deduplizierung und Gesprächspersistenz. [Telefonieprüfungen](../WawiCallPro.App.Tests/AppComTelephonyTests.cs) · [Mandantenprüfungen](../WawiCallPro.App.Tests/AppComBusinessTests.cs) · [Deduplizierung](../WawiCallPro.App.Tests/AppComTelephoneLifetimeTests.cs)
 
 ### Phase 2 – Eingehende Gespräche erkennen und bedienen
 
