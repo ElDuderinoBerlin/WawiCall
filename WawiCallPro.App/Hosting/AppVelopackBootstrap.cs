@@ -12,9 +12,12 @@ internal static class AppVelopackBootstrap
         .OnAfterInstallFastCallback(version => Installed(version.ToString(), false))
         .OnAfterUpdateFastCallback(version => Installed(version.ToString(), true))
         .OnBeforeUninstallFastCallback(version => Removing(version.ToString()))
+#if WAWI_APP_TEST_HOOKS
         .OnFirstRun(version => IsolatedFirstRun(version.ToString()))
+#endif
         .Run();
 
+#if WAWI_APP_TEST_HOOKS
     private static void IsolatedFirstRun(string version)
     {
         if (!File.Exists(Path.Combine(AppContext.BaseDirectory, "wawicallpro.com-fixture.json"))) return;
@@ -28,6 +31,7 @@ internal static class AppVelopackBootstrap
         catch (Exception) { Environment.Exit(1); }
     }
 
+#endif
     private static void Installed(string version, bool allowRollback) => Execute(version, true, allowRollback);
     private static void Removing(string version) => Execute(version, false, false);
     private static void Execute(string version, bool register, bool allowRollback)
@@ -54,12 +58,16 @@ internal static class AppVelopackBootstrap
             || !SamePath(locator.AppContentDir, AppContext.BaseDirectory)) throw new InvalidOperationException("Installed app identity required.");
         var fixtureFile = Path.Combine(AppContext.BaseDirectory, "wawicallpro.com-fixture.json");
         string? profile = null; string? fixturePackage = null;
+#if WAWI_APP_TEST_HOOKS
         if (File.Exists(fixtureFile))
         {
             using var fixture = JsonDocument.Parse(File.ReadAllText(fixtureFile));
             profile = fixture.RootElement.GetProperty("Profile").GetString() ?? throw new InvalidOperationException("Fixture profile missing.");
             fixturePackage = fixture.RootElement.GetProperty("PackageId").GetString();
         }
+#else
+        if (File.Exists(fixtureFile)) throw new InvalidOperationException("Fixture packages are disabled.");
+#endif
         var identity = AppComDeployment.Current(profile, locator.RootAppDir);
         var packageId = profile is null ? "WawiCallPro." + identity.ProductLine : "WawiCallPro.ComFixture.p" + identity.ClassId.ToString("N");
         if (profile is not null && fixturePackage != packageId || locator.AppId != packageId

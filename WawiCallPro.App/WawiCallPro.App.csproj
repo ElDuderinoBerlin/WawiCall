@@ -12,6 +12,14 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <ForceDesignerDpiUnaware>false</ForceDesignerDpiUnaware>
   </PropertyGroup>
+  <PropertyGroup>
+    <AppTestHooksIncluded>false</AppTestHooksIncluded>
+    <AppTestHooksIncluded Condition="'$(Configuration)' == 'Debug' and '$(EnableAppTestHooks)' != 'false'">true</AppTestHooksIncluded>
+    <DefineConstants Condition="'$(AppTestHooksIncluded)' == 'true'">$(DefineConstants);WAWI_APP_TEST_HOOKS</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(AppTestHooksIncluded)' != 'true'">
+    <Compile Remove="Diagnostics/NativeTrayAudit.cs;Diagnostics/UiAudit.cs" />
+  </ItemGroup>
   <ItemGroup>
     <Compile Update="MainForm.cs">
       <SubType>Form</SubType>

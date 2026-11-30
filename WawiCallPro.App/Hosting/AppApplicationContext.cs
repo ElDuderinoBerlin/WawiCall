@@ -1,7 +1,9 @@
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+#if WAWI_APP_TEST_HOOKS
 using WawiCallPro.App.Diagnostics;
+#endif
 using WawiCallPro.Utilities.Hosting;
 using WawiCallPro.Utilities.Operations;
 using Microsoft.Extensions.Logging;
@@ -32,7 +34,9 @@ internal sealed class AppApplicationContext : ApplicationContext
     private readonly AutomationOperations _operations;
     private AutomationClassRegistration? _registration;
     private readonly System.Windows.Forms.Timer _idleTimer = new() { Interval = 1000 };
+#if WAWI_APP_TEST_HOOKS
     private readonly string? _fixtureDirectory;
+#endif
 
     internal AppApplicationContext(IHost host, bool diagnostics, string? auditDirectory)
     {
@@ -53,7 +57,9 @@ internal sealed class AppApplicationContext : ApplicationContext
         _automation.PresentRequested = PresentAutomationAsync;
         if (!_mode.ComActivated) _automation.EnterUserMode();
         var identity = host.Services.GetRequiredService<AppComIdentity>();
+#if WAWI_APP_TEST_HOOKS
         _fixtureDirectory = identity.FixtureDirectory;
+#endif
         if (!_mode.SuppressNetwork && identity.Enabled)
         {
             _registration = new(identity.ClassId, host.Services.GetRequiredService<IAutomationApplicationFactory>(), _automation.ServerLock);
@@ -87,6 +93,7 @@ internal sealed class AppApplicationContext : ApplicationContext
                     await CompleteAutomationAsync();
                     return;
                 }
+#if WAWI_APP_TEST_HOOKS
                 if (_auditDirectory is not null)
                 {
                     if (DocumentationView is null && NativeTrayAudit.IsRequested)
@@ -106,6 +113,7 @@ internal sealed class AppApplicationContext : ApplicationContext
                     return;
                 }
 
+#endif
                 // The context owns the form so DI can never dispose a WinForms control on a worker thread.
                 if (_splash is not null) await _splash.UpdateDetailedAsync("Hauptfenster wird vorbereitet …", 95, cancellationToken: stoppingToken);
                 _form = CreateMainForm();
@@ -129,7 +137,9 @@ internal sealed class AppApplicationContext : ApplicationContext
                 _automation.Visible();
                 _automation.Telephony = _host.Services.GetRequiredService<WawiCallPro.Interfaces.Telephony.ITelephonyService>();
                 OnActivationRequested(this, EventArgs.Empty);
+#if WAWI_APP_TEST_HOOKS
                 DocumentationView?.Open(_form);
+#endif
                 if (_diagnostics)
                 {
                     var diagnostics = _host.Services.GetRequiredService<HostDiagnostics>();
@@ -176,13 +186,19 @@ internal sealed class AppApplicationContext : ApplicationContext
             }
             finally
             {
+#if WAWI_APP_TEST_HOOKS
                 try
                 {
                     if (_fixtureDirectory is { } directory)
                         System.IO.File.WriteAllText(System.IO.Path.Combine(directory, "com-stopped.json"),
                             JsonSerializer.Serialize(new { Success = Failure is null, Revoked = _registration is null }));
                 }
-                finally { _activationStopping.Dispose(); ExitThread(); }
+                finally
+#endif
+                {
+                    _activationStopping.Dispose();
+                    ExitThread();
+                }
             }
         }
     }
@@ -214,6 +230,7 @@ internal sealed class AppApplicationContext : ApplicationContext
     private async Task CompleteAutomationAsync()
     {
         RevokeAutomation();
+#if WAWI_APP_TEST_HOOKS
         if (_fixtureDirectory is { } directory)
         {
             var delayFile = System.IO.Path.Combine(directory, "shutdown-delay.request");
@@ -226,11 +243,13 @@ internal sealed class AppApplicationContext : ApplicationContext
                 await Task.Delay(delay);
             }
         }
+#endif
         await _operations.DisposeAsync();
     }
 
     private void CheckIdle(object? sender, EventArgs args)
     {
+#if WAWI_APP_TEST_HOOKS
         if (_fixtureDirectory is { } directory)
         {
             System.IO.File.WriteAllText(System.IO.Path.Combine(directory, "com-runtime.json"), JsonSerializer.Serialize(new
@@ -267,6 +286,7 @@ internal sealed class AppApplicationContext : ApplicationContext
                 finally { System.Runtime.InteropServices.Marshal.FinalReleaseComObject(shell); }
             }
         }
+#endif
         if (_automation.TryIdleShutdown(_operations.HasPendingOperations)) _closeRequested.TrySetResult();
     }
 

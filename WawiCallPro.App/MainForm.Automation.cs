@@ -10,6 +10,7 @@ namespace WawiCallPro.App;
 
 public partial class MainForm
 {
+#if WAWI_APP_TEST_HOOKS
     internal object AutomationDiagnostics() => new
     {
         Documents = _documents.Count + _pluginPages.Count,
@@ -19,6 +20,7 @@ public partial class MainForm
         ModalViews = OwnedForms.Where(form => form is { Modal: true, Visible: true }).Select(form => form.GetType().Name).ToArray()
     };
 
+#endif
     private readonly Dictionary<(PartyKey Party, string View), BaseDocument> _automationParties = [];
     private readonly Dictionary<FrmDial, (Interfaces.Companies.CompanyKey Company, string Number)> _automationDials = [];
 

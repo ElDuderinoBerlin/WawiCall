@@ -11,6 +11,7 @@ internal sealed record AppStartArguments(AppStartKind Kind, string? Path = null)
     internal AppDocumentationView? DocumentationView { get; init; }
     internal static AppStartArguments Parse(string[] arguments)
     {
+#if WAWI_APP_TEST_HOOKS
         if (arguments.Length > 0 && (EqualsOption(arguments[0], "--automation-docs") || EqualsOption(arguments[0], "/automation-docs")))
             return ParseDocumentation(arguments);
         if (arguments.Length is 2 or 3 && EqualsOption(arguments[0], "--com-fixture")
@@ -21,6 +22,7 @@ internal sealed record AppStartArguments(AppStartKind Kind, string? Path = null)
                 : throw new ArgumentException("Invalid COM fixture mode.");
             return new(kind) { FixtureDirectory = arguments[1] };
         }
+#endif
         if (arguments.Length == 0) return new(AppStartKind.Interactive);
         if (arguments.Length == 1)
         {
@@ -30,8 +32,10 @@ internal sealed record AppStartArguments(AppStartKind Kind, string? Path = null)
         }
         if (arguments.Length == 2)
         {
+#if WAWI_APP_TEST_HOOKS
             if (EqualsOption(arguments[0], "--ui-audit") && !string.IsNullOrWhiteSpace(arguments[1]))
                 return new(AppStartKind.UiAudit, arguments[1]);
+#endif
             if (EqualsOption(arguments[0], "--activate-existing") && System.IO.Path.IsPathFullyQualified(arguments[1]))
                 return new(AppStartKind.ActivateExisting, arguments[1]);
             if (EqualsOption(arguments[0], "--import-license") && System.IO.Path.IsPathFullyQualified(arguments[1]))
@@ -40,6 +44,7 @@ internal sealed record AppStartArguments(AppStartKind Kind, string? Path = null)
         throw new ArgumentException("Ungültige oder widersprüchliche Startargumente.");
     }
 
+#if WAWI_APP_TEST_HOOKS
     private static AppStartArguments ParseDocumentation(string[] arguments)
     {
         AppDocumentationView? view = null;
@@ -57,11 +62,14 @@ internal sealed record AppStartArguments(AppStartKind Kind, string? Path = null)
         return new(AppStartKind.Documentation, output) { DocumentationView = view ?? AppDocumentationView.Parse("home") };
     }
 
+#endif
     internal string[] ToInteractiveArguments() => Kind switch
     {
         AppStartKind.Interactive => [],
         AppStartKind.Diagnostics => ["--diagnostics"],
+#if WAWI_APP_TEST_HOOKS
         AppStartKind.UiAudit => ["--ui-audit", Path!],
+#endif
         AppStartKind.ActivateExisting => ["--activate-existing", Path!],
         _ => throw new InvalidOperationException("COM requires its own host startup path.")
     };

@@ -683,13 +683,11 @@ Arbeitsbereich angepasst. Browse-Dialoge laufen über `XtraOpen/SaveFileDialog` 
   Datenschutz und betriebliche Vorgaben. Drei Hintergrundtests prüften Zustimmen, Ablehnen,
   Speichern und Neuladen sowie das Layout bei Schrift- und Skalierungswechsel. Die Antwort wurde
   simuliert. Debug/Pro für Any CPU baute mit 0 Warnungen und 0 Fehlern. [Aufnahmedokumentation](Architektur.md)
-- ⬜ **AP-03 · Niedrig · Test- und Fixture-Pfade im Produktbinary** – `--com-fixture`, `--ui-audit`,
-  `--automation-docs`, `NativeTrayAudit` und die dateibasierte Steuerung in
-  `AppApplicationContext.CheckIdle` (Z. 228–265: `stop.request`, `close-dialog.request`, `launch.request`
-  mit `Shell.Application.ShellExecute`) sind auch in Release-Builds aktiv. Außer `AppComDeployment` ist
-  nichts mit `#if DEBUG` abgegrenzt. Das betrifft zwar nur denselben Benutzer, vergrößert aber die
-  Angriffs- und Prüffläche (CRA: keine unnötigen Funktionen). → Test-Hooks nur in Debug- oder
-  Test-Konfigurationen kompilieren oder per Build-Schalter entfernen.
+- ✅ **AP-03 · Niedrig · Test- und Fixture-Pfade im Produktbinary** – Startoptionen für COM-Fixtures,
+  UI-Audit und Dokumentationsautomation sowie Auditcode und dateibasierte COM-Steuerung werden nur
+  in Debug mit aktivierten Test-Hooks kompiliert. Debug/Pro mit `EnableAppTestHooks=false` hat die
+  Testoptionen einschließlich Fixture-Registrierung mit Exitcode 2 abgewiesen. `--diagnostics`
+  hat mit einem isolierten Profil den Host erfolgreich gestartet.
 - ⬜ **AP-04 · Niedrig · Splash-Fehler bricht den Start ab** – `StartupSplash.ShowAsync` (Z. 61–62) und
   `CloseAsync` (Z. 142–149) werfen bei einem Fehler des Splash-Threads oder nach 10 s Zeitüberschreitung. Weil
   `StartupSplashHost.StartAsync` den Fehler weiterreicht, startet die App dann gar nicht, etwa auf einer
@@ -1083,5 +1081,5 @@ Commit erstellen und den Punkt nach Fix und Prüfung auf ✅ setzen.
 | 6 | ✅ AU-01, ✅ TS-02, ✅ TS-03 | Echtzeitpfad entkoppeln, Wettlauf beim Auflegen beheben und Aufnahmestart aus der SIP-Ereignisschleife lösen |
 | 7 | ✅ OF-04, ✅ OF-05, ✅ UT-05 | Importlimit, Offline-Zugriffe und Konvertierungsdiagnose korrigiert |
 | 8 | ✅ AP-02, ✅ AU-02, OF-01, LX-01, UT-01 | Rechts- und Datenschutzhinweise sowie Schutz von Zugangsdaten |
-| 9 | KL-01, TL-01, AP-03 | Auslieferungsumfang, Lizenzattribute und Test-Hooks |
+| 9 | KL-01, TL-01, AP-03 ✅ | Auslieferungsumfang, Lizenzattribute und Test-Hooks |
 | 10 | übrige Mittel/Niedrig | Nach Projekt bündeln, je Punkt ein Commit |

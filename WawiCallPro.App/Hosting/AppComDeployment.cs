@@ -27,13 +27,26 @@ internal static class AppComDeployment
             catch (Exception) { Console.Error.WriteLine("WawiCallPro: COM-Debug-Ausgabe konnte nicht registriert werden."); return 1; }
         }
 #endif
+#if WAWI_APP_TEST_HOOKS
         var fixture = args.Length == 3 && args[0].Equals("--com-fixture", StringComparison.OrdinalIgnoreCase) ? args[1] : null;
         var command = fixture is null ? args.FirstOrDefault() : args[2];
+#else
+        var command = args.FirstOrDefault();
+#endif
         if (command is null || !IsCommand(command)) return null;
-        if (fixture is null && (args.Length is < 1 or > 2 || args.Length == 2 && !args[1].Equals("/user", StringComparison.OrdinalIgnoreCase))) return 2;
+#if WAWI_APP_TEST_HOOKS
+        if (fixture is null)
+#endif
+        {
+            if (args.Length is < 1 or > 2 || args.Length == 2 && !args[1].Equals("/user", StringComparison.OrdinalIgnoreCase)) return 2;
+        }
         try
         {
+#if WAWI_APP_TEST_HOOKS
             var identity = Current(fixture);
+#else
+            var identity = Current();
+#endif
             var registration = new UserComRegistration(new WindowsUserComRegistry());
             if (command.TrimStart('/', '-').Equals("regserver", StringComparison.OrdinalIgnoreCase)) registration.Register(identity);
             else registration.Unregister(identity);
@@ -69,6 +82,7 @@ internal static class AppComDeployment
         var clsid = new Guid(AutomationIds.FinOfficeClass); var progId = AutomationIds.FinOfficeProgId;
 #endif
         var arguments = "";
+#if WAWI_APP_TEST_HOOKS
         if (fixture is not null)
         {
             if (!Path.IsPathFullyQualified(fixture) || fixture.Contains('"') || fixture.Any(char.IsControl)) throw new ArgumentException("Invalid fixture path.");
@@ -79,6 +93,9 @@ internal static class AppComDeployment
                 || progId != "WCP.p" + clsid.ToString("N")) throw new ArgumentException("Invalid fixture identity.");
             arguments = " --com-fixture \"" + fixture + "\"";
         }
+#else
+        if (fixture is not null) throw new InvalidOperationException("Fixture registration is disabled.");
+#endif
         var content = directory.TrimEnd(Path.DirectorySeparatorChar);
         var parent = Path.GetDirectoryName(content);
         if (installationRoot is null && Path.GetFileName(content).Equals("current", StringComparison.OrdinalIgnoreCase)
