@@ -770,15 +770,10 @@ Persistence-Dienste per Musterprüfung (gekapselte Fehlercodes, keine verschluck
 Positiv: Crash-Reports ohne Meldungstexte/Argumente/Pfade, Upload nur bei aktivierter Produktkonfiguration;
 Log nur strukturiert ohne fremde Meldungen; Einstellungen mit Hash-Konfliktschutz.
 
-- ⬜ **UT-01 · Mittel · Client-Key-„Verschlüsselung“ mit eingebautem Schlüssel** –
-  [`ClientKeyEncryptor`](../WawiCallPro.Utilities/Configuration/ClientKeyEncryptor.cs) (Z. 13–14) leitet den
-  AES-128-Schlüssel aus der Konstante `"LxTranslate.LexwareClientKey.AES128.v1"` ab. Jeder, der die DLL
-  hat, kann damit jeden „verschlüsselten“ `LexwareApi.ClientKey` aus `appsettings.json` entschlüsseln. CBC
-  ohne MAC bietet außerdem keinen Integritätsschutz, und der Seed stammt erkennbar aus LxTranslate. Die
-  UI und AGENTS.md sprechen von „verschlüsselt“ (`ClientKeyExitPrompt`, Debug-Pro-Buildaktion).
-  → Ehrlich als Verschleierung dokumentieren oder echten Schutz einführen: DPAPI `CurrentUser` bzw.
-  `LocalMachine` je Installationsart oder Bereitstellung über den Lizenzserver. Den produktspezifischen
-  Seed nicht aus LxTranslate übernehmen. Die Abwägung in der CRA-Akte festhalten.
+- ✅ **UT-01 · Mittel · Client-Key-Format als Verschleierung ausgewiesen** – Beenden-Dialog,
+  Wartungsschalter und Build-Anleitung benennen die Kompatibilitätsgrenze des bestehenden
+  Dateiformats. Die Abwägung steht in der [CRA-Voranalyse](CRA-Voranalyse.md). Debug/Pro-Build
+  und vier Tests zum Beenden und zum Wartungsschalter bestanden.
 - ⬜ **UT-02 · Niedrig · Einstellungsdatei nicht dauerhaft gespeichert vor dem Ersetzen** –
   `ConfigurationStore.SaveCoreAsync` ([Z. 172–176](../WawiCallPro.Utilities/Configuration/ConfigurationStore.cs))
   schreibt die temporäre Datei mit `File.WriteAllBytesAsync` **ohne** `Flush(flushToDisk: true)` und
@@ -1075,6 +1070,6 @@ Commit erstellen und den Punkt nach Fix und Prüfung auf ✅ setzen.
 | 5 | ✅ AP-01, ✅ R-16 | Zentrale UI-Absicherung und lokale Behandlung erwartbarer Fehler geprüft |
 | 6 | ✅ AU-01, ✅ TS-02, ✅ TS-03 | Echtzeitpfad entkoppeln, Wettlauf beim Auflegen beheben und Aufnahmestart aus der SIP-Ereignisschleife lösen |
 | 7 | ✅ OF-04, ✅ OF-05, ✅ UT-05 | Importlimit, Offline-Zugriffe und Konvertierungsdiagnose korrigiert |
-| 8 | ✅ AP-02, ✅ AU-02, OF-01, LX-01, UT-01 | Rechts- und Datenschutzhinweise sowie Schutz von Zugangsdaten |
+| 8 | ✅ AP-02, ✅ AU-02, OF-01, LX-01, ✅ UT-01 | Rechts- und Datenschutzhinweise sowie Schutz von Zugangsdaten |
 | 9 | KL-01, TL-01, ✅ AP-03 | Auslieferungsumfang, Lizenzattribute und Test-Hooks |
 | 10 | übrige Mittel/Niedrig | Nach Projekt bündeln, je Punkt ein Commit |

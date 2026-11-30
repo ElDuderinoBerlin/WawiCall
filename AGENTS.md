@@ -372,7 +372,7 @@ Quellen: [WinForms Coding Style](https://github.com/dotnet/winforms/blob/main/do
   Ereignisse an Log-Fenster und Logdatei schreiben; Quellfehler, Zugangsdaten und Mandantennamen auslassen.
 - Pro nutzt `Quantarix.Lexware.APIService.LexwareApiUrlResolver`; keine API-URL-Textbox und keinen
   parallelen Resolver implementieren. Service-Installation, Service-Programmverzeichnis, localhost-Fallback.
-- `LexwareApiClientKeyPro` ausschließlich per Debug-Pro-Build-Aktion aus `Solution.props` verschlüsselt
+- `LexwareApiClientKeyPro` ausschließlich per Debug-Pro-Build-Aktion aus `Solution.props` im kompatiblen Verschleierungsformat
   in Ausgabe-appsettings übernehmen. Release provisioniert keinen Build-Key; neutrale Velopack-Ausgabe
   entfernt LexwareApi vollständig. Andere Vorlagenabschnitte und ausdrücklich gesetzte Benutzerkeys erhalten.
 

@@ -15,12 +15,12 @@ internal static class AppSettingsCommand
         {
             var file = args.Length == 2 ? args[1] : Path.Combine(AppContext.BaseDirectory, "appsettings.json");
             var changed = new ProductAppSettings(file).EncryptClientKey();
-            Console.WriteLine(changed ? "Lokaler Client-Key verschlüsselt." : "Lokaler Client-Key ist bereits verschlüsselt.");
+            Console.WriteLine(changed ? "Lokaler Client-Key verschleiert." : "Lokaler Client-Key liegt bereits im verschleierten Format vor.");
             return 0;
         }
         catch (Exception)
         {
-            Console.Error.WriteLine("Client-Key konnte nicht verschlüsselt werden. appsettings.json und Zugriffsrechte prüfen.");
+            Console.Error.WriteLine("Client-Key konnte nicht verschleiert werden. appsettings.json und Zugriffsrechte prüfen.");
             return 1;
         }
     }

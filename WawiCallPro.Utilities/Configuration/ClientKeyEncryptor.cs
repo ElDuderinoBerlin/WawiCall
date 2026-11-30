@@ -4,7 +4,8 @@ using System.Text;
 namespace WawiCallPro.Utilities.Configuration;
 
 /// <summary>
-/// AES-128-CBC-Verschlüsselung für den Lexware API Client-Key.
+/// Kompatibles Verschleierungsformat für den Lexware-API-Client-Key. Die feste Schlüsselableitung
+/// und das AES-CBC-Format ohne Authentifizierung bieten weder Vertraulichkeit noch Integritätsschutz.
 /// IV (16 Bytes) wird dem Geheimtext vorangestellt und das Ergebnis Base64-kodiert.
 /// </summary>
 public static class ClientKeyEncryptor

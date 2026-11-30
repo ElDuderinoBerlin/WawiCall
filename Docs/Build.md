@@ -837,11 +837,12 @@ Level und Verzeichnis bearbeitbar; Abschalten erhält Level/Pfad, sperrt deren E
 beim nächsten Start für den vorhandenen Serilog-Dateiprotokollierer. Loggingfehler werden weiterhin
 gesondert gemeldet. Der portable Export enthält keine persönlichen Logpfade oder Zugänge.
 
-Der Client-Key verwendet wie LxTranslate AES-128-CBC mit zufälligem IV und Base64-Hülle. Dies ist
-portable Verschleierung mit der kompatiblen festen Produktableitung, kein persönlicher Secret-Tresor.
+Der Client-Key verwendet das mit LxTranslate kompatible Verschleierungsformat mit AES-128-CBC,
+zufälligem IV und Base64-Hülle. Es bietet mit der eingebauten Schlüsselableitung und fehlender
+Authentifizierung weder Vertraulichkeit noch Integritätsschutz.
 Benutzerkennwörter bleiben DPAPI-CurrentUser-geschützt. Neue Key-Eingaben werden erst beim Speichern
 in die Produktdatei geschrieben; alte geschützte Profilkeys werden dabei übernommen. Bei einem
-Klartext-Key fragt die interaktive App beim Beenden nach Zustimmung zur Verschlüsselung. „Nein“
+Klartext-Key fragt die interaktive App beim Beenden nach Zustimmung zur Verschleierung. „Nein“
 erhält den Wert; ein Schreibfehler verhindert das Beenden. Fensterlose COM-Starts zeigen keine Nachfrage.
 Die Datei muss für den gewählten Benutzer beschreibbar sein. Alternativ ohne Fenster/Hoststart:
 

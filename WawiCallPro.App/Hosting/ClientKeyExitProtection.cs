@@ -12,11 +12,11 @@ public interface IClientKeyExitPrompt
 internal sealed class ClientKeyExitPrompt : IClientKeyExitPrompt
 {
     public bool Confirm(IWin32Window owner) => XtraMessageBox.Show(owner,
-        "Der Client-Key steht unverschlüsselt in der lokalen appsettings.json. Soll er vor dem Beenden verschlüsselt werden?",
-        "Client-Key schützen", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
+        "Der Client-Key steht im Klartext in der lokalen appsettings.json. Soll er vor dem Beenden verschleiert werden? Das Format bietet keinen Schutz vor Auslesen oder Manipulation.",
+        "Client-Key verschleiern", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
     public void ReportFailure(IWin32Window owner) => XtraMessageBox.Show(owner,
-        "Die lokale appsettings.json konnte nicht geschützt werden. Zugriffsrechte prüfen. Die Anwendung bleibt geöffnet.",
-        "Client-Key schützen", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        "Der verschleierte Client-Key konnte nicht in die lokale appsettings.json geschrieben werden. Zugriffsrechte prüfen. Die Anwendung bleibt geöffnet.",
+        "Client-Key verschleiern", MessageBoxButtons.OK, MessageBoxIcon.Warning);
 }
 
 internal sealed class ClientKeyExitProtection(ProductAppSettings settings, IClientKeyExitPrompt prompt)

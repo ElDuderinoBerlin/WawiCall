@@ -65,6 +65,14 @@ anders zu bewerten als ein authentifizierendes Geheimnis. Der Wert wird hier nic
 
 ## Vorhandene technische Grundlagen
 
+UT-01 bewertet das lokale Format für `LexwareApi.ClientKey` als portable Verschleierung.
+Eine eingebaute Schlüsselableitung ermöglicht das Lesen durch Personen mit Zugriff auf Datei
+und Programmcode. Das CBC-Format kann Manipulationen nicht zuverlässig erkennen. Der Beenden-Dialog,
+der Wartungsschalter und die Build-Dokumentation benennen das Format entsprechend. Die Entscheidung
+erhält bestehende Einstellungen und die LxTranslate-Kompatibilität. Vertraulich zu provisionierende
+Client-Zugangsdaten erfordern einen gesonderten Bereitstellungsweg. Die Textkorrektur kann unabhängig
+vom Dateiformat zurückgenommen werden.
+
 | Maßnahme im Quellcode | Beleg | Grenze dieses Nachweises |
 |---|---|---|
 | DPAPI mit CurrentUser und Zweckbindung; kein Klartext-Fallback | `WawiCallPro.Utilities/Security/WindowsUserSecretProtector.cs:18` | Keine erneute Ausführung der vorhandenen Konfigurations-/Migrationstests |
