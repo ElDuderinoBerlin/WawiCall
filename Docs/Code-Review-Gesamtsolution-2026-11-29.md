@@ -687,7 +687,7 @@ Arbeitsbereich angepasst. Browse-Dialoge laufen über `XtraOpen/SaveFileDialog` 
   UI-Audit und Dokumentationsautomation sowie Auditcode und dateibasierte COM-Steuerung werden nur
   in Debug mit aktivierten Test-Hooks kompiliert. Debug/Pro mit `EnableAppTestHooks=false` hat die
   Testoptionen einschließlich Fixture-Registrierung mit Exitcode 2 abgewiesen. `--diagnostics`
-  hat mit einem isolierten Profil den Host erfolgreich gestartet.
+  hat mit einem isolierten Profil den Host erfolgreich gestartet. Die Solution kompiliert auch ohne Test-Hooks, und die Startargumente wurden in beiden Debug-Varianten getestet.
 - ✅ **AP-04 · Niedrig · Splash-Fehler bricht den Start ab** – Öffnungs-, Thread- und Schließfehler
   werden als Warnung protokolliert. Der Host startet ohne Splash weiter. Ein verspäteter Splash
   wird verworfen. Die normale Vordergrundübergabe folgt weiterhin der Reihenfolge Erfassen, aktivieren,

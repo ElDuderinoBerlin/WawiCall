@@ -5,6 +5,7 @@ namespace WawiCallPro.App.Tests;
 [TestClass]
 public sealed class AppStartArgumentsTests
 {
+#if WAWI_APP_TEST_HOOKS
     [TestMethod]
     public void IsolatedComIdentityUsesAnExplicitAbsoluteFixturePath()
     {
@@ -14,6 +15,7 @@ public sealed class AppStartArgumentsTests
         Assert.Throws<ArgumentException>(() => AppStartArguments.Parse(["--com-fixture", "relative", "-Embedding"]));
         Assert.Throws<ArgumentException>(() => AppStartArguments.Parse(["--com-fixture", @"D:\test", "--diagnostics"]));
     }
+#endif
     [TestMethod]
     public void InteractiveAndDiagnosticArgumentsRetainTheirMeaning()
     {
@@ -23,7 +25,9 @@ public sealed class AppStartArgumentsTests
             AppStartArguments.Parse(["--import-license", @"D:\test license.xml"]));
         Assert.Throws<ArgumentException>(() => AppStartArguments.Parse(["--import-license", "relative.xml"]));
         CollectionAssert.AreEqual(new[] { "--diagnostics" }, AppStartArguments.Parse(["--DIAGNOSTICS"]).ToInteractiveArguments());
+#if WAWI_APP_TEST_HOOKS
         CollectionAssert.AreEqual(new[] { "--ui-audit", "audit directory" }, AppStartArguments.Parse(["--UI-AUDIT", "audit directory"]).ToInteractiveArguments());
+#endif
         CollectionAssert.AreEqual(new[] { "--activate-existing", @"D:\isolated profile" }, AppStartArguments.Parse(["--ACTIVATE-EXISTING", @"D:\isolated profile"]).ToInteractiveArguments());
     }
 
@@ -44,6 +48,7 @@ public sealed class AppStartArgumentsTests
         foreach (var arguments in invalid) Assert.Throws<ArgumentException>(() => AppStartArguments.Parse(arguments));
     }
 
+#if WAWI_APP_TEST_HOOKS
     [TestMethod]
     public void DocumentationStartupSelectsAViewAndAnOptionalAuditDirectory()
     {
@@ -67,4 +72,15 @@ public sealed class AppStartArgumentsTests
         Assert.Throws<ArgumentException>(() => AppStartArguments.Parse(["--automation-docs", option, value]));
         Assert.Throws<ArgumentException>(() => AppStartArguments.Parse(["--automation-docs", "--automation-open", "home", "--automation-open", "mail"]));
     }
+#else
+    [TestMethod]
+    public void BuildWithoutTestHooksRejectsFixtureAndAuditEntryPoints()
+    {
+        Assert.Throws<ArgumentException>(() => AppStartArguments.Parse(["--com-fixture", @"D:\test", "-Embedding"]));
+        Assert.Throws<ArgumentException>(() => AppStartArguments.Parse(["--ui-audit", @"D:\test"]));
+        Assert.Throws<ArgumentException>(() => AppStartArguments.Parse(["--automation-docs"]));
+        Assert.Throws<ArgumentException>(() => AppStartArguments.Parse(["/automation-docs"]));
+        Assert.IsNull(AppComDeployment.TryRun(["--com-fixture", @"D:\test", "/regserver"]));
+    }
+#endif
 }

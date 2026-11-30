@@ -22,6 +22,7 @@ public sealed class AppComIdentityTests
         finally { Environment.SetEnvironmentVariable("WAWICALLPRO_CONFIG_DIR", saved); }
     }
 
+#if WAWI_APP_TEST_HOOKS
     [TestMethod]
     public void IsolatedFixtureRequiresARandomMatchingClassAndProgId()
     {
@@ -52,4 +53,5 @@ public sealed class AppComIdentityTests
             File.Delete(file); Directory.Delete(directory);
         }
     }
+#endif
 }

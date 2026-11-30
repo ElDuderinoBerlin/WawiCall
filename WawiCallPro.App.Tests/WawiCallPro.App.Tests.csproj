@@ -4,6 +4,12 @@
     <UseWindowsForms>true</UseWindowsForms>
     <TestingExtensionsProfile>None</TestingExtensionsProfile>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Debug' and '$(EnableAppTestHooks)' != 'false'">
+    <DefineConstants>$(DefineConstants);WAWI_APP_TEST_HOOKS</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(Configuration)' != 'Debug' or '$(EnableAppTestHooks)' == 'false'">
+    <Compile Include="..\WawiCallPro.App\Diagnostics\UiAudit.cs" Link="UiAudit.cs" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\WawiCallPro.App\WawiCallPro.App.csproj" />
     <ProjectReference Include="..\ThirdParty\DtmfDetection\DtmfDetection.CSCore\DtmfDetection.CSCore.csproj" />

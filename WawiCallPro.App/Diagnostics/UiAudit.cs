@@ -7,6 +7,7 @@ namespace WawiCallPro.App.Diagnostics;
 
 internal static class UiAudit
 {
+#if WAWI_APP_TEST_HOOKS
     internal static Task Render(string outputDirectory) => Render(outputDirectory, () => new MainForm());
 
     internal static Task Render(string outputDirectory, Func<MainForm> createForm) => Render(outputDirectory, createForm, null);
@@ -185,6 +186,7 @@ internal static class UiAudit
         _ = control.Handle;
         foreach (Control child in control.Controls) CreateHandles(child);
     }
+#endif
 
     internal static Bitmap Capture(Form form)
     {
