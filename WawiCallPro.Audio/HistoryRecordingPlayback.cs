@@ -91,6 +91,7 @@ public sealed class HistoryRecordingPlayback(RecordingPlaybackCatalog catalog, I
             {
                 PlaybackDeviceId = committed.PlaybackId,
                 PlaybackDeviceName = committed.PlaybackName,
+                PlaybackDeviceHistory = committed.PlaybackHistory,
                 PlaybackVolumePercent = committed.PlaybackVolumePercent ?? initial.PlaybackVolumePercent,
                 PlaybackBufferMilliseconds = committed.PlaybackBufferMilliseconds ?? initial.PlaybackBufferMilliseconds
             };
@@ -132,7 +133,7 @@ internal sealed class WasapiHistoryRecordingOutput : IHistoryRecordingOutput
     public Task PlayAsync(IWaveSource source, AudioDeviceSettings settings, CancellationToken token) =>
         PlayWithDeviceRecoveryAsync(settings.PlaybackDeviceId, async deviceId =>
         {
-            using var device = OpenDevice(WindowsAudioDeviceNames.ResolveId(deviceId, settings.PlaybackDeviceName, DataFlow.Render));
+            using var device = OpenDevice(WindowsAudioDeviceNames.ResolveId(deviceId, settings.PlaybackDeviceName, DataFlow.Render, settings.PlaybackDeviceHistory));
             return await PlaySegmentAsync(device, source, settings.PlaybackVolumePercent, null, null, token,
                 settings.PlaybackBufferMilliseconds).ConfigureAwait(false);
         }, token);
@@ -166,7 +167,7 @@ internal sealed class WasapiHistoryRecordingOutput : IHistoryRecordingOutput
             if (measured.CanSeek && measured.Position >= measured.Length) return;
             if (PlayWithDeviceRecovery(settings.PlaybackDeviceId, deviceId =>
             {
-                using var device = OpenDevice(WindowsAudioDeviceNames.ResolveId(deviceId, settings.PlaybackDeviceName, DataFlow.Render));
+                using var device = OpenDevice(WindowsAudioDeviceNames.ResolveId(deviceId, settings.PlaybackDeviceName, DataFlow.Render, settings.PlaybackDeviceHistory));
                 return PlaySegment(device, measured, settings.PlaybackVolumePercent, null, transport, token, settings.PlaybackBufferMilliseconds);
             }, token)) return;
         }
@@ -240,7 +241,7 @@ internal sealed class WasapiHistoryRecordingOutput : IHistoryRecordingOutput
     {
         PlayWithDeviceRecovery(settings.PlaybackDeviceId, deviceId =>
         {
-            using var device = OpenDevice(WindowsAudioDeviceNames.ResolveId(deviceId, settings.PlaybackDeviceName, DataFlow.Render));
+            using var device = OpenDevice(WindowsAudioDeviceNames.ResolveId(deviceId, settings.PlaybackDeviceName, DataFlow.Render, settings.PlaybackDeviceHistory));
             return PlaySegment(device, source, settings.PlaybackVolumePercent, volume, null, token, settings.PlaybackBufferMilliseconds);
         }, token);
     }

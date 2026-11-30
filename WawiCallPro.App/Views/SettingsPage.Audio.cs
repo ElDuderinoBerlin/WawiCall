@@ -115,7 +115,7 @@ public partial class SettingsPage
     {
         if (!previewRingtoneButton.Enabled || _microphoneMonitor is not null || _ringtones is not { } player) return;
         var volume = ringVolumeSlider.Value;
-        var settings = new AudioDeviceSettings
+        var settings = (_snapshot?.Options.Devices ?? new()) with
         {
             WindowsRingtoneFile = SelectedWindowsRingtone, CustomRingtonePath = SelectedCustomRingtone,
             RingDeviceId = ReadDevice(ringDeviceEdit), RingDeviceName = ReadDeviceName(ringDeviceEdit), RingVolumePercent = volume,
@@ -171,7 +171,7 @@ public partial class SettingsPage
         MicrophoneMonitorLevel_Changed(this, EventArgs.Empty);
         microphoneMonitorButton.Text = "Stopp";
         audioStatus.Text = "";
-        var selected = new AudioDeviceSettings
+        var selected = (_snapshot?.Options.Devices ?? new()) with
         {
             CaptureDeviceId = ReadDevice(captureDeviceEdit),
             CaptureDeviceName = ReadDeviceName(captureDeviceEdit),

@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+using WawiCallPro.Interfaces.Audio;
 using WawiCallPro.Interfaces.Companies;
 using WawiCallPro.Utilities.Security;
 
@@ -82,6 +84,9 @@ public sealed record AudioDeviceSettings
     public string? PlaybackDeviceName { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? RingDeviceName { get; init; }
+    public ImmutableArray<AudioDeviceInfo> CaptureDeviceHistory { get; init; } = [];
+    public ImmutableArray<AudioDeviceInfo> PlaybackDeviceHistory { get; init; } = [];
+    public ImmutableArray<AudioDeviceInfo> RingDeviceHistory { get; init; } = [];
     public string? WindowsRingtoneFile { get; init; }
     public string? CustomRingtonePath { get; init; }
     public int MicrophoneVolumePercent { get; init; } = 100;

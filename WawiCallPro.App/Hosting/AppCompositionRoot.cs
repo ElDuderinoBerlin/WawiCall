@@ -97,6 +97,7 @@ internal static class AppCompositionRoot
                 services.AddSingleton<IHistoryRecordingPlayback, HistoryRecordingPlayback>();
                 services.AddSingleton<HistoryRecordingFiles>();
                 services.AddSingleton<WawiCallPro.Interfaces.Audio.IAudioDeviceCatalog, WindowsAudioDeviceCatalog>();
+                if (!mode.SuppressNetwork) services.AddHostedService<AudioDeviceAvailabilityMonitor>();
                 services.AddSipTelephony(!mode.SuppressNetwork);
                 services.AddSingleton<AppTelephonyAccess>();
                 services.AddSingleton(provider => new AppTelephonyService(provider.GetRequiredService<SipTelephonyService>(),

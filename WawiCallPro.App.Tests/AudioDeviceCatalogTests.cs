@@ -1,4 +1,6 @@
 using CSCore.CoreAudioAPI;
+using Microsoft.Extensions.Logging;
+using WawiCallPro.App.Hosting;
 using WawiCallPro.Audio;
 using WawiCallPro.Interfaces.Audio;
 using WawiCallPro.Utilities.Configuration;
@@ -45,6 +47,8 @@ public sealed class AudioDeviceCatalogTests
         Assert.AreEqual(output.DisplayName, saved.PlaybackDeviceName);
         Assert.AreEqual(output.DisplayName, saved.RingDeviceName);
         Assert.AreEqual(output.Id, WindowsAudioDeviceNames.ResolveId("previous-endpoint", output.DisplayName, DataFlow.Render));
+        Assert.AreEqual(output.Id, WindowsAudioDeviceNames.ResolveId("missing-device", null, DataFlow.Render, [output]));
+        Assert.IsNull(WindowsAudioDeviceNames.ResolveId(null, null, DataFlow.Render, [output]));
         Assert.IsNull(WindowsAudioDeviceNames.ResolveId(null, output.DisplayName, DataFlow.Render));
         var profile = Directory.CreateTempSubdirectory("Wcp-AudioDeviceNames-");
         try
@@ -68,6 +72,90 @@ public sealed class AudioDeviceCatalogTests
             await runtime.StopAsync(default);
         }
         finally { profile.Delete(true); }
+    }
+
+    [TestMethod]
+    public async Task PreviouslySelectedAudioDevicesAreStoredByRoleAndMostRecentFirst()
+    {
+        var profile = Directory.CreateTempSubdirectory("Wcp-AudioDeviceHistory-");
+        try
+        {
+            var store = new ConfigurationStore(new ConfigurationLocation(profile.FullName), new(new WindowsUserSecretProtector()));
+            await store.SaveAsync(new ApplicationOptions { Devices = new() { CaptureDeviceId = "mic-a", PlaybackDeviceId = "out-a", RingDeviceId = "ring-a" } });
+            var first = await store.LoadAsync();
+            await store.SaveAsync(first.Options with { Devices = new() { CaptureDeviceId = "mic-b", PlaybackDeviceId = "out-b", RingDeviceId = "ring-b" } }, first);
+            var second = await store.LoadAsync();
+            await store.SaveAsync(second.Options with { Devices = new() { CaptureDeviceId = "mic-c", PlaybackDeviceId = "out-c", RingDeviceId = "ring-c" } }, second);
+            var saved = (await store.LoadAsync()).Options.Devices;
+
+            var outputs = new AudioDeviceInfo[] { new("out-a", "Output A"), new("out-b", "Output B"), new("ring-a", "Ring A") };
+            CollectionAssert.AreEqual(new[] { "mic-b", "mic-a" }, saved.CaptureDeviceHistory.Select(device => device.Id).ToArray());
+            CollectionAssert.AreEqual(new[] { "out-b", "out-a" }, saved.PlaybackDeviceHistory.Select(device => device.Id).ToArray());
+            CollectionAssert.AreEqual(new[] { "ring-b", "ring-a" }, saved.RingDeviceHistory.Select(device => device.Id).ToArray());
+            Assert.AreEqual("out-b", AudioDevicePreference.FindAvailable(outputs, saved.PlaybackDeviceId, null, saved.PlaybackDeviceHistory)?.Id);
+            Assert.AreEqual("ring-a", AudioDevicePreference.FindAvailable(outputs, saved.RingDeviceId, null, saved.RingDeviceHistory)?.Id);
+        }
+        finally { profile.Delete(true); }
+    }
+
+    [TestMethod]
+    public async Task GlobalMonitorReportsFallbackAndReturnWithoutAnOpenSettingsWindow()
+    {
+        var profile = Directory.CreateTempSubdirectory("Wcp-AudioDeviceAvailability-");
+        try
+        {
+            var store = new ConfigurationStore(new ConfigurationLocation(profile.FullName), new(new WindowsUserSecretProtector()));
+            var fallback = new AudioDeviceInfo("out-old", "Frühere Ausgabe");
+            var preferred = new AudioDeviceInfo("out-current", "Bevorzugte Ausgabe");
+            await store.SaveAsync(new ApplicationOptions
+            {
+                Devices = new() { PlaybackDeviceId = preferred.Id, PlaybackDeviceHistory = [fallback] }
+            });
+            var catalog = new ObservableCatalog(new([], [fallback]));
+            var logWindow = new LogWindowService();
+            using var provider = new UiLogProvider(logWindow);
+            using var loggerFactory = LoggerFactory.Create(builder => builder.AddProvider(provider));
+            using var service = new AudioDeviceAvailabilityMonitor(catalog, store,
+                loggerFactory.CreateLogger<AudioDeviceAvailabilityMonitor>());
+            await service.StartAsync(CancellationToken.None);
+            try
+            {
+                await WaitForMessageAsync("Ersatzgerät");
+                catalog.Change(new([], [fallback, preferred]));
+                await WaitForMessageAsync("wieder verfügbar");
+            }
+            finally { await service.StopAsync(CancellationToken.None); }
+
+            async Task WaitForMessageAsync(string expected)
+            {
+                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                while (!logWindow.Drain().Any(entry => entry.Message.Contains(expected, StringComparison.Ordinal)))
+                    await Task.Delay(20, timeout.Token);
+            }
+        }
+        finally { profile.Delete(true); }
+    }
+
+    private sealed class ObservableCatalog(AudioDeviceCatalog initial) : IAudioDeviceCatalog, IAudioDeviceChanges, IDisposable
+    {
+        private AudioDeviceCatalog _current = initial;
+        private Action? _changed;
+
+        public Task<AudioDeviceCatalog> ReadAsync(CancellationToken cancellationToken) => Task.FromResult(Volatile.Read(ref _current));
+
+        public IDisposable Subscribe(Action onChanged)
+        {
+            _changed = onChanged;
+            return this;
+        }
+
+        internal void Change(AudioDeviceCatalog devices)
+        {
+            Volatile.Write(ref _current, devices);
+            _changed?.Invoke();
+        }
+
+        public void Dispose() => _changed = null;
     }
 
     [TestMethod]

@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using CSCore.CoreAudioAPI;
 using System.Runtime.InteropServices;
 using WawiCallPro.Interfaces.Audio;
@@ -37,9 +38,11 @@ public sealed class WindowsAudioDeviceNames(StartupExecutionMode? mode = null) :
         catch (COMException) { return remembered; }
     }
 
-    internal static string? ResolveId(string? id, string? name, DataFlow flow)
+    internal static string? ResolveId(string? id, string? name, DataFlow flow) => ResolveId(id, name, flow, []);
+
+    internal static string? ResolveId(string? id, string? name, DataFlow flow, ImmutableArray<AudioDeviceInfo> history)
     {
-        if (id is null || name is null) return id;
+        if (id is null || (name is null && history.IsDefaultOrEmpty)) return id;
         try
         {
             using var enumerator = new MMDeviceEnumerator();
@@ -56,7 +59,7 @@ public sealed class WindowsAudioDeviceNames(StartupExecutionMode? mode = null) :
             {
                 using (endpoint) devices.Add(new(endpoint.DeviceID, endpoint.FriendlyName));
             }
-            return AudioDevicePreference.Find(devices, id, name)?.Id ?? id;
+            return AudioDevicePreference.FindAvailable(devices, id, name, history)?.Id ?? id;
         }
         catch (COMException) { return id; }
     }

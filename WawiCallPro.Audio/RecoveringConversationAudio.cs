@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Net;
 using System.Threading.Channels;
 using Microsoft.Extensions.Logging;
@@ -283,7 +284,8 @@ internal sealed class RecoveringConversationAudio : IAudioSource, IAudioSink, IS
     private void RefreshCapture(string? preferred, AudioFormat format)
     {
         var selection = _selection();
-        var id = Resolve(preferred, preferred == selection.CaptureId ? selection.CaptureName : null, ConversationAudioDirection.Capture);
+        var id = ResolveWithHistory(preferred, preferred == selection.CaptureId ? selection.CaptureName : null,
+            selection.CaptureHistory, ConversationAudioDirection.Capture);
         if (!Healthy(_capture, id, format, ConversationAudioDirection.Capture, _capturePaused)) ReplaceCapture(null);
         if (_capture is { } current && current.Id == id)
         {
@@ -326,7 +328,8 @@ internal sealed class RecoveringConversationAudio : IAudioSource, IAudioSink, IS
     private void RefreshPlayback(string? preferred, AudioFormat format)
     {
         var selection = _selection();
-        var id = Resolve(preferred, preferred == selection.PlaybackId ? selection.PlaybackName : null, ConversationAudioDirection.Playback);
+        var id = ResolveWithHistory(preferred, preferred == selection.PlaybackId ? selection.PlaybackName : null,
+            selection.PlaybackHistory, ConversationAudioDirection.Playback);
         if (!Healthy(_playback, id, format, ConversationAudioDirection.Playback) && !ReplacePlayback(null, format)) return;
         if (_playback is { } current && current.Id == id)
         {
@@ -356,6 +359,18 @@ internal sealed class RecoveringConversationAudio : IAudioSource, IAudioSink, IS
         && (current.Id == desired || Resolve(current.Id, direction) == current.Id);
 
     private string? Resolve(string? id, ConversationAudioDirection direction) => Resolve(id, null, direction);
+
+    private string? ResolveWithHistory(string? preferred, string? name,
+        ImmutableArray<AudioDeviceInfo> history, ConversationAudioDirection direction)
+    {
+        var resolved = Resolve(preferred, name, direction);
+        if (resolved is not null || preferred is null) return resolved;
+        foreach (var previous in history)
+        {
+            if (Resolve(previous.Id, previous.DisplayName, direction) is { } available) return available;
+        }
+        return null;
+    }
 
     private string? Resolve(string? id, string? name, ConversationAudioDirection direction)
     {

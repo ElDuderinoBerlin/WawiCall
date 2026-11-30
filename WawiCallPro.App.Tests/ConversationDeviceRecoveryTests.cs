@@ -220,6 +220,40 @@ public sealed class ConversationDeviceRecoveryTests
     }
 
     [TestMethod]
+    public async Task ActiveConversationUsesSavedFallbackAndReturnsToPreferredDevice()
+    {
+        var hardware = new Hardware();
+        var selection = new ConversationDeviceSelection("mic-a", "speaker-a")
+        {
+            CaptureHistory = [new("mic-b", "Mic B")],
+            PlaybackHistory = [new("speaker-b", "Speaker B")]
+        };
+        await using var encoder = new PcmObservingAudioEncoder(new AudioEncoder());
+        await using var audio = new RecoveringConversationAudio(hardware, () => selection, encoder, new(), false,
+            TimeProvider.System, NullLogger.Instance);
+        audio.SetAudioSourceFormat(Pcmu);
+        audio.SetAudioSinkFormat(Pcmu);
+        await audio.StartAudio();
+        await audio.StartAudioSink();
+        audio.RefreshDevices();
+        hardware.MarkMissing("mic-a");
+        hardware.MarkMissing("speaker-a");
+        audio.RefreshDevices();
+        Assert.IsTrue(hardware.Current("mic-a")!.Closed);
+        Assert.IsTrue(hardware.Current("speaker-a")!.Closed);
+        Assert.IsTrue(hardware.Current("mic-b")!.Running);
+        Assert.IsTrue(hardware.Current("speaker-b")!.Running);
+
+        hardware.MarkAvailable("mic-a");
+        hardware.MarkAvailable("speaker-a");
+        audio.RefreshDevices();
+        Assert.IsTrue(hardware.Current("mic-b")!.Closed);
+        Assert.IsTrue(hardware.Current("speaker-b")!.Closed);
+        Assert.IsTrue(hardware.Current("mic-a")!.Running);
+        Assert.IsTrue(hardware.Current("speaker-a")!.Running);
+    }
+
+    [TestMethod]
     public async Task FailedReplacementKeepsWorkingDevicesAndHeldMicrophoneStaysStopped()
     {
         var hardware = new Hardware();

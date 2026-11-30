@@ -1,4 +1,6 @@
+using System.Collections.Immutable;
 using Microsoft.Extensions.Hosting;
+using WawiCallPro.Interfaces.Audio;
 
 namespace WawiCallPro.Utilities.Configuration;
 
@@ -56,6 +58,8 @@ public sealed class ApplicationConfigurationService : IHostedService
         {
             CaptureName = devices.CaptureDeviceName,
             PlaybackName = devices.PlaybackDeviceName,
+            CaptureHistory = devices.CaptureDeviceHistory,
+            PlaybackHistory = devices.PlaybackDeviceHistory,
             MicrophoneVolumePercent = devices.MicrophoneVolumePercent,
             PlaybackVolumePercent = devices.PlaybackVolumePercent,
             CaptureBufferMilliseconds = devices.CaptureBufferMilliseconds,
@@ -76,6 +80,8 @@ public sealed record ConversationDeviceSelection(string? CaptureId, string? Play
 {
     public string? CaptureName { get; init; }
     public string? PlaybackName { get; init; }
+    public ImmutableArray<AudioDeviceInfo> CaptureHistory { get; init; } = [];
+    public ImmutableArray<AudioDeviceInfo> PlaybackHistory { get; init; } = [];
     public int? MicrophoneVolumePercent { get; init; }
     public int? PlaybackVolumePercent { get; init; }
     public int? CaptureBufferMilliseconds { get; init; }

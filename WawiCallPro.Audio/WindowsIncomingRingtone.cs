@@ -71,7 +71,13 @@ public sealed class WindowsIncomingRingtone : IIncomingRingtone
             ? new LoopStream(wave) { DisposeBaseSource = false } : null;
         using var fallback = wave is null ? new RingtoneWaveSource() : null;
         var source = loop ?? wave ?? fallback!;
-        var playback = settings with { PlaybackDeviceId = settings.RingDeviceId, PlaybackDeviceName = settings.RingDeviceName, PlaybackVolumePercent = settings.RingVolumePercent };
+        var playback = settings with
+        {
+            PlaybackDeviceId = settings.RingDeviceId,
+            PlaybackDeviceName = settings.RingDeviceName,
+            PlaybackDeviceHistory = settings.RingDeviceHistory,
+            PlaybackVolumePercent = settings.RingVolumePercent
+        };
         try
         {
             if (!preview) await PlayUntilCancelledAsync(source, playback, token).ConfigureAwait(false);
@@ -91,7 +97,15 @@ public sealed class WindowsIncomingRingtone : IIncomingRingtone
             source.WaveFormat.WaveFormatTag is AudioEncoding.Pcm or AudioEncoding.Extensible ? null
             : new BorrowedRingtoneWave(source) { DisposeBaseSource = false }.ToSampleSource().ToWaveSource(16);
         using var fading = new RingtoneFadeOut(normalized ?? source, token) { DisposeBaseSource = false };
-        try { await _output.PlayAsync(fading, playback, hardStop.Token).ConfigureAwait(false); }
+        try
+        {
+            try { await _output.PlayAsync(fading, playback, hardStop.Token).ConfigureAwait(false); }
+            catch (RecordingPlaybackDeviceUnavailableException) when (!token.IsCancellationRequested && !playback.PlaybackDeviceHistory.IsEmpty)
+            {
+                // Reopen against the current endpoint list without restarting the ringing cadence.
+                await _output.PlayAsync(fading, playback, hardStop.Token).ConfigureAwait(false);
+            }
+        }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         token.ThrowIfCancellationRequested();
     }

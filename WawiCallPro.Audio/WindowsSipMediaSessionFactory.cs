@@ -45,7 +45,9 @@ public sealed class WindowsSipMediaSessionFactory(ISipRtpPcmBridgeFactory bridge
         var start = new ConversationDeviceSelection(devices.CaptureDeviceId, devices.PlaybackDeviceId)
         {
             CaptureName = devices.CaptureDeviceName,
-            PlaybackName = devices.PlaybackDeviceName
+            PlaybackName = devices.PlaybackDeviceName,
+            CaptureHistory = devices.CaptureDeviceHistory,
+            PlaybackHistory = devices.PlaybackDeviceHistory
         };
         var pcm = new PcmObservingAudioEncoder(new AudioEncoder());
         var connection = account.Connection;

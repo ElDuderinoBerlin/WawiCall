@@ -55,6 +55,31 @@ public sealed class IncomingRingtoneTests
     }
 
     [TestMethod]
+    public async Task IncomingRingtoneReopensOutputAfterDeviceLossWhenAFallbackWasSaved()
+    {
+        var output = new DisconnectedOutputProbe();
+        await new WindowsIncomingRingtone(output).PlayAsync(new AudioDeviceSettings
+        {
+            RingDeviceId = "preferred-output",
+            RingDeviceHistory = [new("previous-ring-output", "Earlier ringer")],
+            PlaybackDeviceHistory = [new("previous-conversation-output", "Earlier conversation output")]
+        }, CancellationToken.None);
+        Assert.AreEqual(2, output.Attempts);
+    }
+
+    private sealed class DisconnectedOutputProbe : IHistoryRecordingOutput
+    {
+        internal int Attempts { get; private set; }
+
+        public void Play(IWaveSource source, AudioDeviceSettings settings, CancellationToken token)
+        {
+            Assert.AreEqual("preferred-output", settings.PlaybackDeviceId);
+            Assert.AreEqual("previous-ring-output", settings.PlaybackDeviceHistory.Single().Id);
+            if (++Attempts == 1) throw new RecordingPlaybackDeviceUnavailableException(explicitDevice: true);
+        }
+    }
+
+    [TestMethod]
     public async Task EndingRingtoneFadesBothChannelsBeforeReleasingOutput()
     {
         var media = Directory.CreateTempSubdirectory("WawiCallPro-ring-fade-");

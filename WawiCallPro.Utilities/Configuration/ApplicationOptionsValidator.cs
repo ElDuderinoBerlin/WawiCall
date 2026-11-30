@@ -236,6 +236,9 @@ public sealed class ApplicationOptionsValidator(ISecretProtector secrets)
             issues.Add(new("devices.names", "Mindestens ein Audiogerätename ist ungültig."));
         if (!IsValidDeviceId(devices.CaptureDeviceId) || !IsValidDeviceId(devices.PlaybackDeviceId) || !IsValidDeviceId(devices.RingDeviceId))
             issues.Add(new("devices", "Gerätekennungen müssen null oder nichtleere Kennungen ohne Steuerzeichen sein."));
+        if (!ValidDeviceHistory(devices.CaptureDeviceHistory) || !ValidDeviceHistory(devices.PlaybackDeviceHistory)
+            || !ValidDeviceHistory(devices.RingDeviceHistory))
+            issues.Add(new("devices", "Die Liste früher verwendeter Audiogeräte ist ungültig."));
         if (devices.WindowsRingtoneFile is { } ringtone && !IsWindowsRingtoneFileName(ringtone))
             issues.Add(new("devices.windowsRingtoneFile", "Der Windows-Klingelton muss ein WAV-Dateiname ohne Pfad sein."));
         if (devices.CustomRingtonePath is { } custom && (!IsLocalRingtonePath(custom) || devices.WindowsRingtoneFile is not null))
@@ -276,6 +279,11 @@ public sealed class ApplicationOptionsValidator(ISecretProtector secrets)
         value is null || (value.Length >= minimum && value.Length <= maximum
             && char.IsAsciiLetterLower(value[0]) && char.IsAsciiLetterOrDigit(value[^1])
             && value.All(character => char.IsAsciiLetterLower(character) || char.IsAsciiDigit(character) || character == '-'));
+
+    private static bool ValidDeviceHistory(ImmutableArray<WawiCallPro.Interfaces.Audio.AudioDeviceInfo> devices) =>
+        !devices.IsDefault && devices.Length <= AudioDevicePreference.MaximumHistory
+        && devices.All(device => device is { Id: not null, DisplayName: not null }
+            && IsValidDeviceId(device.Id) && IsValidDeviceId(device.DisplayName));
 
     private void ValidateDatabase(CommunicationDatabaseSettings? database, ImmutableArray<ConfigurationIssue>.Builder issues)
     {

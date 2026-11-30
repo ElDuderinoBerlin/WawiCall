@@ -148,6 +148,8 @@ public sealed class ConfigurationStore(
         ArgumentNullException.ThrowIfNull(expected);
         if (!string.Equals(expected.SourceFile, location.FilePath, StringComparison.OrdinalIgnoreCase))
             throw ConfigurationException.FileError("Der Bearbeitungsstand gehört zu einer anderen Einstellungsdatei.");
+        if (options.Devices is { } devices)
+            options = options with { Devices = AudioDevicePreference.RememberPrevious(devices, expected.Options.Devices) };
         return SaveCoreAsync(options, expected.ContentHash, cancellationToken);
     }
 
