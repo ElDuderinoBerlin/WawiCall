@@ -162,10 +162,12 @@ public static class RecordingConversionAcceptance
         Assert.AreEqual(seed.Capture, await new DapperRecordingCaptureRepository(context).GetAsync(seed.Recording.Recording.Id));
         CollectionAssert.AreEqual(oldArtifacts.ToArray(), (await new DapperRecordingArtifactRepository(context).GetForRecordingAsync(seed.Recording.Recording.Id)).ToArray());
         var jobs = new DapperRecordingConversionRepository(context);
+        Assert.AreEqual(0, (await jobs.GetByIdsAsync([])).Count);
         Assert.AreEqual(originalJob, (await jobs.GetPageAsync(seed.Workstation)).Items.Single());
         CollectionAssert.AreEqual(status.AppliedVersions.ToArray(), (await migrator.MigrateAsync(target)).AppliedVersions.ToArray());
         await Assert.ThrowsExactlyAsync<DatabaseOperationException>(() => new DapperRecordingArtifactRepository(oldContext).GetAsync(seed.Wave.Id));
         var artifacts = new DapperRecordingArtifactRepository(context);
+        var expectedJobs = new List<StoredRecordingConversion> { originalJob };
         foreach (var format in new[] { RecordingArtifactFormat.OggVorbis, RecordingArtifactFormat.Wma })
         {
             var artifact = new RecordingArtifact(Guid.NewGuid(), seed.Wave.RecordingId, seed.Wave.CallId, format,
@@ -174,10 +176,14 @@ public static class RecordingConversionAcceptance
             var job = new RecordingConversionJob(Guid.NewGuid(), seed.Wave.Id, artifact.Id, originalJob.Job.Format, RecordingConversionState.Pending);
             var stored = await jobs.WriteAsync(new(job, null, Changed));
             Assert.AreEqual(stored, await jobs.GetForTargetAsync(artifact.Id));
+            expectedJobs.Add(stored);
         }
         Assert.AreEqual(4, (await artifacts.GetForRecordingAsync(seed.Wave.RecordingId)).Count);
         Assert.AreEqual(3, (await jobs.GetPageAsync(seed.Workstation)).Items.Length);
         Assert.AreEqual(originalJob, await jobs.GetForSourceAsync(seed.Wave.Id));
+        var missingIds = Enumerable.Range(0, 499).Select(_ => Guid.NewGuid());
+        var fetched = await jobs.GetByIdsAsync([originalJob.Job.Id, .. missingIds, .. expectedJobs.Select(job => job.Job.Id)]);
+        CollectionAssert.AreEquivalent(expectedJobs.ToArray(), fetched.Values.ToArray());
     }
 
     internal static async Task<Seed> SeedAsync(DatabaseRepositoryContext context,

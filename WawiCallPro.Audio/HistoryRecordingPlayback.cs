@@ -75,10 +75,12 @@ public sealed class HistoryRecordingPlayback(RecordingPlaybackCatalog catalog, I
             if (lease.HasPending) throw new RecordingOutboxException();
             if (artifact.Format != RecordingArtifactFormat.Wave)
             {
-                foreach (var jobId in conversions.GetPending())
+                var pendingIds = conversions.GetPending();
+                if (pendingIds.Count > 0)
                 {
-                    var job = await jobs.GetAsync(jobId, token).ConfigureAwait(false);
-                    if (job is null || job.Job.TargetArtifactId == artifact.Id) throw new RecordingOutboxException();
+                    var pendingJobs = await jobs.GetByIdsAsync(pendingIds, token).ConfigureAwait(false);
+                    if (pendingIds.Any(jobId => !pendingJobs.TryGetValue(jobId, out var job) || job.Job.TargetArtifactId == artifact.Id))
+                        throw new RecordingOutboxException();
                 }
             }
             await using var observed = await inspector.InspectAsync(artifact, token).ConfigureAwait(false);

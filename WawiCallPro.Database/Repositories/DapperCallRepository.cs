@@ -48,7 +48,8 @@ public sealed class DapperCallRepository(DatabaseRepositoryContext context) : IC
                 if (owner is null) return new Page<T>([], false);
                 companyId = owner.Text("id"); where.Add("c.companyid=@company");
             }
-            if (query.Party is not null) where.Add($"EXISTS(SELECT 1 FROM {db.T("callparties")} p WHERE p.callid=c.id AND p.partykeyhash=@hash)");
+            var partyHash = query.Party is null ? null : SourceIdentityHash.Party(query.Party);
+            if (partyHash is not null) where.Add($"EXISTS(SELECT 1 FROM {db.T("callparties")} p WHERE p.callid=c.id AND p.partykeyhash=@hash)");
             if (query.StartedFromUtc is not null) where.Add("c.startedatutc>=@from");
             if (query.StartedToUtc is not null) where.Add("c.startedatutc<@to");
             if (query.After is not null)
@@ -59,18 +60,22 @@ public sealed class DapperCallRepository(DatabaseRepositoryContext context) : IC
             if (query.WindowsUserName is not null) where.Add(db.Ordinal("c.windowsusername", "@user"));
             var order = query.OnlyUnfinished ? "c.state ASC,c.startedatutc DESC,c.id ASC" : "c.startedatutc DESC,c.id ASC";
             var rows = await db.PageRowsAsync($"SELECT c.* FROM {db.T("phonecalls")} c WHERE {string.Join(" AND ", where)}", order, query.Page,
-                new { company = companyId, hash = query.Party is null ? null : SourceIdentityHash.Party(query.Party), from = query.StartedFromUtc?.Ticks,
+                new { company = companyId, hash = partyHash, from = query.StartedFromUtc?.Ticks,
                     to = query.StartedToUtc?.Ticks, workstation = query.WorkstationId is { } key ? DatabaseId.Encode(key) : null, machine = query.MachineName, user = query.WindowsUserName,
                     unfinished = UnfinishedStates, afterStart = query.After?.StartedAtUtc.UtcTicks, afterId }).ConfigureAwait(false);
-            var result = new List<T>();
+            if (rows.Count == 0) return new Page<T>([], false);
+
+            var candidateRows = query.Party is null ? [] : await CandidateRowsAsync(db, rows.Select(row => row.Text("id")).ToArray()).ConfigureAwait(false);
+            var companies = await CompaniesAsync(db, rows.Select(row => row.OptionalText("companyid")).OfType<string>()
+                .Concat(candidateRows.Select(row => row.Text("companyid")))).ConfigureAwait(false);
+            var candidates = candidateRows.ToLookup(row => row.Text("callid"), row => Candidate(row, companies));
+            var result = new List<T>(rows.Count);
             foreach (var row in rows)
             {
-                if (query.Party is not null)
-                {
-                    var candidates = await CandidatesAsync(db, row.Text("id")).ConfigureAwait(false);
-                    if (!candidates.Any(candidate => candidate.Party == query.Party)) RepositoryData.Collision();
-                }
-                result.Add(project(await SnapshotAsync(db, row).ConfigureAwait(false), row));
+                if (query.Party is not null && !candidates[row.Text("id")].Any(candidate => candidate.Party == query.Party))
+                    RepositoryData.Collision();
+                var companyKey = row.OptionalText("companyid") is { } id ? RequireCompanyKey(companies, id) : null;
+                result.Add(project(Snapshot(row, companyKey), row));
             }
             return RepositorySession.Page(result, query.Page);
         }, cancellationToken);
@@ -204,9 +209,16 @@ public sealed class DapperCallRepository(DatabaseRepositoryContext context) : IC
         ["answeredatutc"] = call.AnsweredAtUtc?.Ticks, ["endedatutc"] = call.EndedAtUtc?.Ticks, ["endreason"] = (int?)call.EndReason
     };
 
-    private static async Task<CallSnapshot> SnapshotAsync(RepositorySession db, RepositoryRow row) => new()
+    private static async Task<CallSnapshot> SnapshotAsync(RepositorySession db, RepositoryRow row)
     {
-        Id = row.Id("id"), Company = row.OptionalText("companyid") is { } id ? (await RepositoryData.CompanyByIdAsync(db, id).ConfigureAwait(false)).Key : null,
+        var company = row.OptionalText("companyid") is { } id
+            ? (await RepositoryData.CompanyByIdAsync(db, id).ConfigureAwait(false)).Key : null;
+        return Snapshot(row, company);
+    }
+
+    private static CallSnapshot Snapshot(RepositoryRow row, CompanyKey? company) => new()
+    {
+        Id = row.Id("id"), Company = company,
         Revision = row.Long("revision"), Origin = new(row.Id("workstationid"), row.Text("machinename"), row.Text("windowsusername")),
         Direction = (CallDirection)checked((int)row.Long("direction")), State = (CallState)checked((int)row.Long("state")),
         LocalAddress = new((NumberPresentation)checked((int)row.Long("localpresentation")), row.OptionalText("localoriginalvalue"), row.OptionalText("locale164"), row.OptionalText("localextension")),
@@ -216,16 +228,44 @@ public sealed class DapperCallRepository(DatabaseRepositoryContext context) : IC
 
     private static async Task<ImmutableArray<CallPartySnapshot>> CandidatesAsync(RepositorySession db, string id)
     {
-        var rows = await db.RowsAsync($"SELECT * FROM {db.T("callparties")} WHERE callid=@id ORDER BY position", new { id }).ConfigureAwait(false);
-        var result = ImmutableArray.CreateBuilder<CallPartySnapshot>();
-        foreach (var row in rows)
+        var rows = await CandidateRowsAsync(db, [id]).ConfigureAwait(false);
+        var companies = await CompaniesAsync(db, rows.Select(row => row.Text("companyid"))).ConfigureAwait(false);
+        return rows.Select(row => Candidate(row, companies)).ToImmutableArray();
+    }
+
+    private static async Task<List<RepositoryRow>> CandidateRowsAsync(RepositorySession db, string[] callIds)
+    {
+        var result = new List<RepositoryRow>();
+        foreach (var batch in callIds.Chunk(500))
         {
-            var company = await RepositoryData.CompanyByIdAsync(db, row.Text("companyid")).ConfigureAwait(false);
-            var key = RepositoryData.PartyKey(row, company.Key);
-            if (SourceIdentityHash.Party(key) != row.Text("partykeyhash")) RepositoryData.Collision();
-            result.Add(new(key, row.Text("displayname"), row.OptionalText("number"), row.Bool("isselected")) { CompanyDisplayName = row.OptionalText("companydisplayname"), Match = RepositoryData.DecodeMatch(row) });
+            result.AddRange(await db.RowsAsync(
+                $"SELECT * FROM {db.T("callparties")} WHERE {db.In("callid", "@ids")} ORDER BY callid,position",
+                new { ids = batch }).ConfigureAwait(false));
         }
-        return result.ToImmutable();
+        return result;
+    }
+
+    private static async Task<Dictionary<string, CompanyKey>> CompaniesAsync(RepositorySession db, IEnumerable<string> ids)
+    {
+        var companies = new Dictionary<string, CompanyKey>(StringComparer.Ordinal);
+        foreach (var batch in ids.Distinct(StringComparer.Ordinal).Chunk(500))
+        {
+            var rows = await db.RowsAsync($"SELECT * FROM {db.T("companies")} WHERE {db.In("id", "@ids")}",
+                new { ids = batch }).ConfigureAwait(false);
+            foreach (var row in rows) companies.Add(row.Text("id"), RepositoryData.Company(row).Key);
+        }
+        return companies;
+    }
+
+    private static CompanyKey RequireCompanyKey(IReadOnlyDictionary<string, CompanyKey> companies, string id) =>
+        companies.TryGetValue(id, out var key) ? key : throw new DatabaseOperationException(DatabaseErrorCode.InvalidSchema);
+
+    private static CallPartySnapshot Candidate(RepositoryRow row, IReadOnlyDictionary<string, CompanyKey> companies)
+    {
+        var key = RepositoryData.PartyKey(row, RequireCompanyKey(companies, row.Text("companyid")));
+        if (SourceIdentityHash.Party(key) != row.Text("partykeyhash")) RepositoryData.Collision();
+        return new(key, row.Text("displayname"), row.OptionalText("number"), row.Bool("isselected"))
+        { CompanyDisplayName = row.OptionalText("companydisplayname"), Match = RepositoryData.DecodeMatch(row) };
     }
 
     private static CallEvent Event(RepositoryRow row) => new(row.Id("id"), row.Id("callid"), row.Long("sequence"), row.Utc("occurredatutc"), row.Text("code"), (CallState)checked((int)row.Long("state")));

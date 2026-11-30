@@ -63,6 +63,18 @@ public sealed record StoredRecordingConversion(RecordingConversionJob Job, long 
 public interface IRecordingConversionRepository
 {
     Task<StoredRecordingConversion?> GetAsync(Guid jobId, CancellationToken cancellationToken = default);
+    /// <summary>Returns the stored jobs keyed by ID. Missing IDs are omitted.</summary>
+    async Task<IReadOnlyDictionary<Guid, StoredRecordingConversion>> GetByIdsAsync(IReadOnlyCollection<Guid> jobIds,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(jobIds);
+        cancellationToken.ThrowIfCancellationRequested();
+        var jobs = new Dictionary<Guid, StoredRecordingConversion>();
+        foreach (var id in jobIds.Distinct())
+            if (await GetAsync(id, cancellationToken).ConfigureAwait(false) is { } job) jobs.Add(id, job);
+        return jobs;
+    }
+
     /// <summary>Looks up the MP3 job for a WAV, regardless of other targets.</summary>
     Task<StoredRecordingConversion?> GetForSourceAsync(Guid sourceArtifactId, CancellationToken cancellationToken = default);
     Task<StoredRecordingConversion?> GetForTargetAsync(Guid targetArtifactId, CancellationToken cancellationToken = default) =>

@@ -715,7 +715,7 @@ streng begrenzt und schlagen bei Unklarheit fehl statt zu raten (fail-closed): S
 Sequenzwechsel, Überlappungen, Puffergrenzen und unvollständige Suchbereiche führen zu definierten Fehlern
 statt zu stillen Reparaturen. Keine eigenständigen Befunde. Die roten Aufnahme-Tests werden unter T-02 verfolgt.
 
-## B6 – WawiCallPro.Database ✅ gelesen (Kernpfade, Stand 27.11.2026)
+## B6 – WawiCallPro.Database ✅ abgeschlossen (DB-01 bis DB-04)
 
 Gelesen: `DatabaseRepositoryContext`, `DatabaseTarget`, `DatabaseFactory`, `DatabaseMigrationLock`,
 `DatabaseMigrator`, `SqliteDatabaseBackup`, `DatabaseProvisioner`/`Permissions` (Ausschnitte),
@@ -752,9 +752,13 @@ Integritäts- und FK-Prüfung und werden ohne Überschreiben veröffentlicht.
   PostgreSQL-Instanz löste `40001` gezielt beim Commit aus. Die Wiederholung
   speicherte genau einen Datensatz. Ein unklassifizierter Commit-Fehler löste keine
   Wiederholung aus. App und Konsole bauten mit 0 Warnungen und 0 Fehlern.
-- ⬜ **DB-03 · Niedrig · N+1-Abfragen** – `DapperCallRepository.GetPageAsync` lädt mit Gesprächspartner-Filter
-  die Kandidaten zeilenweise nach (Z. 55–60). `HistoryRecordingPlayback.PlayCoreAsync` fragt jeden
-  offenen Konvertierungsauftrag einzeln ab. → Gesammelte Abfragen über `In(...)` bzw. `= ANY(...)`.
+- ✅ **DB-03 · Niedrig · N+1-Abfragen** – Gesprächsseiten laden zugeordnete Mandanten und die
+  Kandidaten für gefilterte Treffer in gebündelten Abfragen. Der Abgleich der vollständigen
+  Gesprächspartner-Identität bleibt aktiv. Die Wiedergabe liest offene Konvertierungsaufträge
+  ebenfalls gebündelt. Fehlende Aufträge und offene Konvertierungen für dieselbe Aufnahme
+  sperren die Wiedergabe weiterhin.
+  Debug/Pro: 171 Datenbanktests, sieben gezielte App-Tests und der isolierte Providerlauf
+  für SQLite, SQL Server, PostgreSQL, MySQL und MariaDB bestanden.
 - ✅ **DB-04 · Verweis** – Die direkten ADO.NET-Abfragen wurden in **R-07** auf Dapper umgestellt.
 
 ## B7 – WawiCallPro.Utilities ✅ gelesen (Kernpfade, Stand 27.11.2026)

@@ -139,7 +139,8 @@ public sealed partial class AppShellTests
         var nativeOutput = Environment.GetEnvironmentVariable("WCP_VERIFY_RECORDING_OUTPUT_DEVICE") == "1"
             ? services.GetRequiredService<IHistoryRecordingOutput>() : null;
         var output = new RecordingPcmOutput(nativeOutput);
-        var playback = new HistoryRecordingPlayback(catalog, workstation, pending, conversions, jobs, inspector,
+        var playbackOutbox = new PlaybackConversionOutbox();
+        var playback = new HistoryRecordingPlayback(catalog, workstation, pending, playbackOutbox, jobs, inspector,
             configuration, workspace.Settings, output);
         var requests = new RecordingConversionRequests(artifacts, captures, jobs, services.GetRequiredService<IRecordingConversionJournal>(),
             calls, workstation, pending, conversions, inspector, services.GetRequiredService<IRecordingFileProbe>(),
@@ -152,6 +153,7 @@ public sealed partial class AppShellTests
         var batch = new RecordingConversionBatch(jobs, workstation, services.GetRequiredService<IPersistedMp3ConversionFactory>(), automatic);
         var origin = new CallOrigin(local, "TEST", "TEST\\RecordingFormat");
         Directory.CreateDirectory(workspace.Paths.RecordingsDirectory);
+        var unrelatedJobs = new List<Guid>();
 
         foreach (var format in Enum.GetValues<RecordingArtifactFormat>())
         {
@@ -182,6 +184,18 @@ public sealed partial class AppShellTests
             Assert.AreEqual(format, (await catalog.FindAsync(local, [callId], preferredFormat: format))[callId].Format);
             Assert.IsTrue((await playback.FindAsync([callId], default)).Contains(callId));
             output.Reset();
+            if (format != RecordingArtifactFormat.Wave)
+            {
+                var currentJob = await jobs.GetForTargetAsync(created.Artifact.Id);
+                Assert.IsNotNull(currentJob);
+                playbackOutbox.Pending = [.. unrelatedJobs, Guid.NewGuid()];
+                await Assert.ThrowsExactlyAsync<RecordingOutboxException>(() => playback.PlayAsync(callId, default));
+                playbackOutbox.Pending = [.. unrelatedJobs, currentJob.Job.Id];
+                await Assert.ThrowsExactlyAsync<RecordingOutboxException>(() => playback.PlayAsync(callId, default));
+                Assert.AreEqual(0, output.Frames);
+                playbackOutbox.Pending = unrelatedJobs.ToArray();
+                unrelatedJobs.Add(currentJob.Job.Id);
+            }
             var transport = new HistoryPlaybackTransport();
             await playback.PlayAsync(callId, transport, default);
             Assert.AreEqual(nativeOutput is null ? "recording-output" : null, output.Settings?.PlaybackDeviceId);
@@ -249,6 +263,21 @@ public sealed partial class AppShellTests
         await calls.WriteAsync(new(stored.History.Call with { State = CallState.Ended, Revision = 1, StateChangedAtUtc = end,
             EndedAtUtc = end, EndReason = CallEndReason.Completed }, stored.Version, [], [], origin));
         return (call.Id, recording.Id);
+    }
+
+    private sealed class PlaybackConversionOutbox : IRecordingConversionOutbox
+    {
+        internal IReadOnlyList<Guid> Pending { get; set; } = [];
+        public IReadOnlyList<Guid> GetPending() => Pending;
+        public bool HasPending(Guid jobId) => throw new NotSupportedException();
+        public IAsyncDisposable AcquireEmpty(Guid jobId) => throw new NotSupportedException();
+        public void StagePrepared(RecordingArtifactWrite target, RecordingConversionWrite conversion, string temporaryRelativePath,
+            FileStream original, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<IRecordingConversionDelivery> StageAsync(RecordingArtifactWrite target, RecordingConversionWrite conversion,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<IRecordingConversionDelivery> OpenAsync(Guid jobId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<IRecordingConversionDelivery> ResumeAsync(StoredRecordingArtifact target, StoredRecordingConversion conversion,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }
 
     private sealed class RecordingPcmOutput(IHistoryRecordingOutput? device) : IHistoryRecordingOutput

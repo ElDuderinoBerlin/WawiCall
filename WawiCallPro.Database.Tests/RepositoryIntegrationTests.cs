@@ -250,12 +250,12 @@ public static class RepositoryAcceptance
         var sameStart = new[] { Guid.NewGuid(), Guid.NewGuid() }.Order().ToArray();
         var newest = Guid.NewGuid();
         var oldest = Guid.NewGuid();
-        async Task InsertAsync(Guid id, DateTimeOffset time) =>
-            await calls.WriteAsync(new(call with { Id = id, StartedAtUtc = time, StateChangedAtUtc = time }, null, [], [], cursorOrigin));
-        await InsertAsync(newest, Time.AddTicks(1));
-        await InsertAsync(sameStart[1], Time);
-        await InsertAsync(sameStart[0], Time);
-        await InsertAsync(oldest, Time.AddTicks(-1));
+        async Task InsertAsync(Guid id, DateTimeOffset time, params CallPartySnapshot[] parties) =>
+            await calls.WriteAsync(new(call with { Id = id, StartedAtUtc = time, StateChangedAtUtc = time }, null, [.. parties], [], cursorOrigin));
+        await InsertAsync(newest, Time.AddTicks(1), candidate, alternative);
+        await InsertAsync(sameStart[1], Time, candidate);
+        await InsertAsync(sameStart[0], Time, alternative, candidate);
+        await InsertAsync(oldest, Time.AddTicks(-1), alternative);
         var chronological = new CallHistoryQuery(new(0, 2), StartedFromUtc: Time.AddTicks(-1), StartedToUtc: Time.AddTicks(3))
             { WorkstationId = cursorOrigin.WorkstationId };
         var first = await calls.GetHistoryPageAsync(chronological);
@@ -265,6 +265,22 @@ public static class RepositoryAcceptance
         var next = await calls.GetHistoryPageAsync(chronological with { After = new(Time, sameStart[0]) });
         CollectionAssert.AreEqual(new[] { sameStart[1], oldest }, next.Items.Select(item => item.Call.Id).ToArray());
         Assert.IsFalse(next.HasMore);
+
+        var filtered = chronological with { Party = candidate.Party };
+        var matching = await calls.GetPageAsync(filtered);
+        CollectionAssert.AreEqual(new[] { newest, sameStart[0] }, matching.Items.Select(item => item.Id).ToArray());
+        Assert.IsTrue(matching.HasMore);
+        var remaining = await calls.GetHistoryPageAsync(filtered with { After = new(Time, sameStart[0]) });
+        Assert.AreEqual(sameStart[1], remaining.Items.Single().Call.Id);
+        Assert.IsFalse(remaining.HasMore);
+
+        // Keep the hash indexed while changing the stored identity. The page must fail closed.
+        Task ChangeCandidateIdentityAsync(string value) => context.RunAsync(true, db => db.ExecuteAsync(
+            $"UPDATE {db.T("callparties")} SET externalid=@changed WHERE callid=@id AND partykeyhash=@hash",
+            new { changed = value, id = DatabaseId.Encode(sameStart[0]), hash = SourceIdentityHash.Party(candidate.Party) }), default);
+        await ChangeCandidateIdentityAsync("different-contact");
+        try { await Conflict(() => calls.GetPageAsync(filtered), RepositoryConflictKind.IdentityCollision); }
+        finally { await ChangeCandidateIdentityAsync(candidate.Party.ExternalId); }
     }
 
     public static async Task RulesAsync(DatabaseTarget target)

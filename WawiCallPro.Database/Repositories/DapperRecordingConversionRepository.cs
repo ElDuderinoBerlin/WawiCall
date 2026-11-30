@@ -17,6 +17,32 @@ public sealed class DapperRecordingConversionRepository(DatabaseRepositoryContex
         }, cancellationToken);
     }
 
+    public Task<IReadOnlyDictionary<Guid, StoredRecordingConversion>> GetByIdsAsync(IReadOnlyCollection<Guid> jobIds,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(jobIds);
+        cancellationToken.ThrowIfCancellationRequested();
+        var ids = jobIds.Distinct().Select(DatabaseId.Encode).ToArray();
+        if (ids.Length == 0)
+            return Task.FromResult<IReadOnlyDictionary<Guid, StoredRecordingConversion>>(new Dictionary<Guid, StoredRecordingConversion>());
+
+        return context.RunAsync<IReadOnlyDictionary<Guid, StoredRecordingConversion>>(false, async db =>
+        {
+            var result = new Dictionary<Guid, StoredRecordingConversion>();
+            foreach (var batch in ids.Chunk(500))
+            {
+                var rows = await db.RowsAsync($"SELECT * FROM {db.T("recordingconversions")} WHERE {db.In("id", "@ids")}",
+                    new { ids = batch }).ConfigureAwait(false);
+                foreach (var row in rows)
+                {
+                    var job = Read(row);
+                    result.Add(job.Job.Id, job);
+                }
+            }
+            return result;
+        }, cancellationToken);
+    }
+
     public Task<StoredRecordingConversion?> GetForSourceAsync(Guid sourceArtifactId, CancellationToken cancellationToken = default)
     {
         var source = DatabaseId.Encode(sourceArtifactId);
