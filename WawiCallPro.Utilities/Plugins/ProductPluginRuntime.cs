@@ -50,7 +50,12 @@ public sealed class ProductPluginRuntime(
             if (id == ProductPluginIds.LegacyDummy) return null;
             var file = Path.Combine(directory, id + ".dll");
             if (!File.Exists(file)) return null;
-            var version = AssemblyName.GetAssemblyName(file).Version?.ToString() ?? "";
+            string version;
+            try { version = AssemblyName.GetAssemblyName(file).Version?.ToString() ?? ""; }
+            catch (Exception error) when (error is IOException or BadImageFormatException or UnauthorizedAccessException)
+            {
+                return null;
+            }
             var name = id == ProductPluginIds.JtlWawi ? "JTL-Wawi"
                 : id.EndsWith(".FinOffice", StringComparison.Ordinal) ? "Lexware Financial Office"
                 : id.EndsWith(".Pro", StringComparison.Ordinal) ? "Lexware Pro" : id;

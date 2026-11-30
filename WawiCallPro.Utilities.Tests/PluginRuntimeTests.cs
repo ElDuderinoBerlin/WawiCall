@@ -632,6 +632,8 @@ public sealed class PluginRuntimeTests
         TrustFixture(target);
         var retired = Directory.CreateDirectory(Path.Combine(directory, legacyId));
         File.Copy(Path.Combine(target, ProductPluginIds.JtlWawi + ".dll"), Path.Combine(retired.FullName, legacyId + ".dll"));
+        var damaged = Directory.CreateDirectory(Path.Combine(directory, "DamagedProductPlugin"));
+        File.WriteAllText(Path.Combine(damaged.FullName, "DamagedProductPlugin.dll"), "synthetic invalid assembly");
         var host = CreateHost();
         await HostExecution.RunAsync(host, async _ =>
         {

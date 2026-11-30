@@ -780,13 +780,10 @@ Log nur strukturiert ohne fremde Meldungen; Einstellungen mit Hash-Konfliktschut
   in die laufende Anwendung melden den bereits gespeicherten Stand. Die zwei Dateien bleiben
   getrennte Dateisystemoperationen. Debug/Pro: 20 Konfigurationstests einschließlich blockiertem
   Profilaustausch mit vorhandenem und neuem Client-Key sowie fehlgeschlagener Benachrichtigung.
-- ⬜ **UT-03 · Niedrig · Eine beschädigte Plugin-DLL blendet alle Produktplugins aus** –
-  `ProductPluginRuntime.GetAvailablePlugins` ([Z. 43–58](../WawiCallPro.Utilities/Plugins/ProductPluginRuntime.cs))
-  ruft `AssemblyName.GetAssemblyName` ohne Fehlerbehandlung auf. Eine beschädigte oder gesperrte DLL in
-  einem Unterordner von `plugins` (`BadImageFormatException`, `IOException`) lässt damit die gesamte
-  Pluginliste und den Pluginwechsel fehlschlagen. `FunctionPluginRuntime.ReadChoice` (Z. 136–149) fängt
-  dieselben Fehler dagegen pro Datei ab. → Fehler pro Eintrag abfangen und den Eintrag als nicht verfügbar
-  melden oder auslassen.
+- ✅ **UT-03 · Niedrig · Eine beschädigte Plugin-DLL blendet alle Produktplugins aus** –
+  Die Metadatenprüfung überspringt beschädigte oder nicht lesbare DLLs pro Eintrag. Verfügbare
+  Plugins bleiben auswählbar und durchlaufen die vorhandene Vertrauensprüfung. Debug/Pro:
+  49 Tests, darunter Start und Wechsel mit einer zusätzlichen defekten DLL.
 - ⬜ **UT-04 · Niedrig · Wechsel des Aufnahmeordners blockiert den Start** – Ein vorgemerkter Wechsel
   (`RecordingStorage.PendingDirectory`) wird in `RecordingArchive.OpenAsync`
   ([Z. 16–55](../WawiCallPro.Utilities/Operations/RecordingArchive.cs)) während `HostExecution.RunAsync`
