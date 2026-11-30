@@ -171,6 +171,11 @@ public partial class HistoryPage : XtraUserControl
         _notesFactory = notesFactory ?? throw new ArgumentNullException(nameof(notesFactory));
         _operation = new PageOperation(_ => _log?.LogWarning("Die Aktion in der Gesprächshistorie ist fehlgeschlagen."), this, showWaiting: false);
     }
+    internal void SavePendingNotes()
+    {
+        foreach (var notes in _notes.Values)
+            _ = notes.SavePendingAsync();
+    }
     internal Task StopAsync() => _stopTask ??= StopCoreAsync();
     private async Task StopCoreAsync()
     {
@@ -219,11 +224,8 @@ public partial class HistoryPage : XtraUserControl
         }
         token.ThrowIfCancellationRequested();
         var loadedIds = calls.Select(entry => entry.Call.Id).ToHashSet();
-        if (_notes.Values.Any(notes => notes.HasUnsavedChanges && !loadedIds.Contains(notes.CallId)))
-        {
-            _log?.LogWarning("Der Zeitraum würde Gespräche mit ungespeicherten Notizen ausblenden. Bitte zuerst speichern oder die Entwürfe leeren.");
-            return;
-        }
+        foreach (var notes in _notes.Values.Where(notes => !loadedIds.Contains(notes.CallId)))
+            _ = notes.SavePendingAsync();
         var companyNames = new Dictionary<CompanyKey, string?>();
         foreach (var key in calls.Select(entry => entry.Call.Company).OfType<CompanyKey>().Distinct())
             companyNames.Add(key, await ReadCompanyNameAsync(key, token));
@@ -292,7 +294,7 @@ public partial class HistoryPage : XtraUserControl
                 _notes.Add(row.Id, notes);
             }
             ActivateNotes(notes);
-            await notes.LoadAsync();
+            await notes.LoadAsync().WaitAsync(token);
             token.ThrowIfCancellationRequested();
             if (view.GetFocusedRow() is not HistoryRow current) return;
             if (current.Id != row.Id) continue;

@@ -29,7 +29,7 @@ public partial class CallDetailsPage : XtraUserControl
     internal Task PendingLoads => _pendingLoads;
     internal CallNotesSession Notes => _notes!;
     internal bool HasUnsavedNotes => _notes?.HasUnsavedChanges == true;
-    internal bool HasUnsavedChanges => HasUnsavedNotes || _views.Values.Any(view => view.HasUnsavedChanges);
+    internal bool HasUnsavedChanges => _views.Values.Any(view => view.HasUnsavedChanges);
     public CallDetailsPage()
     {
         InitializeComponent();

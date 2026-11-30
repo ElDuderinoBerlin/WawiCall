@@ -185,7 +185,7 @@ public partial class PluginPage : XtraUserControl
             {
                 _report?.Invoke(OperationEvent.SettingsProductPluginActiveCall);
             }
-            catch (Exception error) when (error is Plugin.Windows.UnsavedPluginChangesException or UnsavedCallNotesException)
+            catch (Plugin.Windows.UnsavedPluginChangesException)
             {
                 _report?.Invoke(OperationEvent.SettingsProductPluginUnsavedChanges);
             }

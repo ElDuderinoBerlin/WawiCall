@@ -6,11 +6,20 @@ namespace WawiCallPro.App.Hosting;
 /// <summary>Creates call-bound UI sessions; the owning call or history page stops and disposes them.</summary>
 public sealed class CallNotesSessionFactory(ICallHistoryService history)
 {
-    internal CallNotesSession Create(Guid callId) => new(history, callId);
+    private readonly PendingCallNotes? _pending;
+    private readonly ILogWindowService? _log;
+
+    internal CallNotesSessionFactory(ICallHistoryService history, PendingCallNotes pending, ILogWindowService log) : this(history)
+    {
+        _pending = pending;
+        _log = log;
+    }
+
+    internal CallNotesSession Create(Guid callId) => new(history, callId, _pending, _log);
 }
 
 /// <summary>Shared by the popup and call page on the UI thread, independently of the current ERP selection.</summary>
-internal sealed class CallNotesSession(ICallHistoryService history, Guid callId) : IDisposable
+internal sealed class CallNotesSession(ICallHistoryService history, Guid callId, PendingCallNotes? pending, ILogWindowService? log) : IDisposable
 {
     private readonly CancellationTokenSource _lifetime = new();
     private Guid _draftId = Guid.NewGuid();
@@ -48,7 +57,7 @@ internal sealed class CallNotesSession(ICallHistoryService history, Guid callId)
 
     internal Task LoadAsync() => RunAsync(async token =>
     {
-        var stored = await history.GetCallAsync(CallId, token);
+        var stored = await history.GetCallAsync(CallId, token).WaitAsync(token);
         token.ThrowIfCancellationRequested();
         if (stored is not null && (stored.Call.Id != CallId || stored.Notes.IsDefault || stored.Parties.IsDefault
             || stored.Notes.Any(note => note is null || note.CallId != CallId)
@@ -56,7 +65,11 @@ internal sealed class CallNotesSession(ICallHistoryService history, Guid callId)
             throw new InvalidOperationException("Unexpected call identity.");
         StoredCall = stored?.Call;
         StoredParties = stored?.Parties ?? [];
-        Notes = stored?.Notes.OrderBy(note => note.CreatedAtUtc).ThenBy(note => note.Id).ToImmutableArray() ?? [];
+        var notes = stored?.Notes ?? [];
+        if (stored is not null && pending is not null)
+            notes = await pending.DeliverAsync(history, stored, token).WaitAsync(token);
+        token.ThrowIfCancellationRequested();
+        Notes = notes.OrderBy(note => note.CreatedAtUtc).ThenBy(note => note.Id).ToImmutableArray();
         Status = stored is null ? "Gespräch noch nicht in der Historie verfügbar. Der Entwurf bleibt erhalten; bitte später erneut versuchen."
             : "Gesprächsnotizen geladen. Ein vorhandener Entwurf bleibt erhalten.";
     }, false);
@@ -70,12 +83,23 @@ internal sealed class CallNotesSession(ICallHistoryService history, Guid callId)
         {
             var note = await history.SaveNoteAsync(CallId, id, text, token);
             token.ThrowIfCancellationRequested();
-            if (note.CallId != CallId || note.Id != id) throw new InvalidOperationException("Unexpected note identity.");
-            Notes = Notes.Where(existing => existing.Id != id).Append(note).OrderBy(existing => existing.CreatedAtUtc).ThenBy(existing => existing.Id).ToImmutableArray();
-            Draft = "";
-            _draftId = Guid.NewGuid();
-            Status = "Gesprächsnotiz gespeichert.";
+            ConfirmSaved(id, note);
         }, true);
+    }
+
+    internal async Task SavePendingAsync()
+    {
+        if (IsBusy && !_saving) await _running;
+        await SaveAsync();
+    }
+
+    private void ConfirmSaved(Guid id, CallNote note)
+    {
+        if (note.CallId != CallId || note.Id != id) throw new InvalidOperationException("Unexpected note identity.");
+        Notes = Notes.Where(existing => existing.Id != id).Append(note).OrderBy(existing => existing.CreatedAtUtc).ThenBy(existing => existing.Id).ToImmutableArray();
+        Draft = "";
+        _draftId = Guid.NewGuid();
+        Status = "Gesprächsnotiz gespeichert.";
     }
 
     private Task RunAsync(Func<CancellationToken, Task> action, bool saving)
@@ -99,8 +123,37 @@ internal sealed class CallNotesSession(ICallHistoryService history, Guid callId)
     private async Task StopCoreAsync()
     {
         _stopping = true; Publish();
-        await _lifetime.CancelAsync();
-        await _running;
+        var text = Draft;
+        var id = _draftId;
+        // Stage first so an unreachable database cannot make closing lose the draft.
+        if (!string.IsNullOrWhiteSpace(text) && pending is not null)
+        {
+            try { await Task.Run(() => pending.Stage(CallId, id, text)).WaitAsync(TimeSpan.FromSeconds(2)); }
+            catch (Exception error) { log?.LogWarning("Die lokale Sicherung der Gesprächsnotiz konnte nicht bestätigt werden.", error); }
+        }
+
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+        var token = deadline.Token;
+        var cancellation = _saving ? Task.CompletedTask : _lifetime.CancelAsync();
+        try
+        {
+            await cancellation.WaitAsync(token);
+            await _running.WaitAsync(token);
+            if (string.IsNullOrWhiteSpace(Draft)) return;
+
+            var note = await Task.Run(() => history.SaveNoteAsync(CallId, id, text, token), token).WaitAsync(token);
+            ConfirmSaved(id, note);
+        }
+        catch (Exception error)
+        {
+            log?.LogWarning("Gesprächsnotiz konnte beim Schließen nicht in der Datenbank bestätigt werden.", error);
+        }
+        finally
+        {
+            if (string.IsNullOrWhiteSpace(Draft) && !string.IsNullOrWhiteSpace(text))
+                pending?.Acknowledge(CallId, id);
+            Publish();
+        }
     }
     public void Dispose()
     {
@@ -109,5 +162,3 @@ internal sealed class CallNotesSession(ICallHistoryService history, Guid callId)
         _lifetime.Cancel(); _lifetime.Dispose(); Changed = null;
     }
 }
-
-internal sealed class UnsavedCallNotesException() : Exception("Ungespeicherte Gesprächsnotizen vorhanden. Bitte Notizen speichern oder die Entwürfe leeren beziehungsweise verwerfen.");

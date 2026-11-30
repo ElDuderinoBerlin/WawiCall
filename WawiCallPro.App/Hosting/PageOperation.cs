@@ -69,7 +69,6 @@ internal sealed class PageOperation : IDisposable
         Interfaces.Office.MailException => exception.Message,
         Interfaces.Telephony.TelephonyException or ConfigurationException or DatabaseOperationException or RepositoryConflictException or SecretProtectionException or Interfaces.PhoneNumbers.PhoneCacheRefreshException => exception.Message,
         Plugin.Windows.UnsavedPluginChangesException => exception.Message,
-        UnsavedCallNotesException => exception.Message,
         ActiveCallCloseException => exception.Message,
         AutoStartException => exception.Message,
         Utilities.Plugins.LexwareUnavailableException => exception.Message,

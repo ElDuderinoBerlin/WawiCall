@@ -123,12 +123,11 @@ public sealed partial class AppShellTests
         await form.PresentAutomationAsync(new("call", ContextJson: context), default);
         Assert.AreEqual("COM-Entwurf erhalten", Field<MemoEdit>(page, "noteEdit").Text);
         Assert.AreEqual(1, documents.Keys.Count(id => id.StartsWith("call:", StringComparison.Ordinal)));
-        await Assert.ThrowsAsync<UnsavedCallNotesException>(() => form.PrepareToCloseAsync());
-        Field<MemoEdit>(page, "noteEdit").Text = "";
         var missing = System.Text.Json.JsonSerializer.Serialize(new { callId = Guid.NewGuid().ToString("D") });
         var error = await Assert.ThrowsAsync<AutomationFault>(() => form.PresentAutomationAsync(new("call", ContextJson: missing), default));
         Assert.AreEqual(AutomationFailure.NotFound, error.Failure);
         await form.PrepareToCloseAsync();
+        Assert.AreEqual("COM-Entwurf erhalten", (await workspace.History.GetCallAsync(call.Id))!.Notes.Single().Text);
     });
 
     [TestMethod]

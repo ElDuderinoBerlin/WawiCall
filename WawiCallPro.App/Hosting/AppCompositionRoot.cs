@@ -10,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using WawiCallPro.Core.Threading;
+using WawiCallPro.Interfaces.History;
 using WawiCallPro.Interfaces.Hosting;
 using WawiCallPro.Utilities.Hosting;
 using WawiCallPro.Utilities.Plugins;
@@ -60,7 +61,9 @@ internal static class AppCompositionRoot
                     Path.Combine(mode.DocumentationProfileDirectory ?? AppContext.BaseDirectory, "appsettings.json")));
                 services.AddSingleton<IClientKeyExitPrompt, ClientKeyExitPrompt>();
                 services.AddSingleton<ClientKeyExitProtection>();
-                services.AddSingleton<CallNotesSessionFactory>();
+                services.AddSingleton<PendingCallNotes>();
+                services.AddSingleton(provider => new CallNotesSessionFactory(provider.GetRequiredService<ICallHistoryService>(),
+                    provider.GetRequiredService<PendingCallNotes>(), provider.GetRequiredService<ILogWindowService>()));
                 services.AddMailConnectors();
                 services.AddSingleton<IAutoStartRegistry, AutoStartRegistry>();
                 services.AddSingleton(_ => AppStartupCommand.ForCurrentProcess());

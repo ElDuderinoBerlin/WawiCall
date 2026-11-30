@@ -190,7 +190,7 @@ public sealed partial class AppShellTests
     }
 
     [TestMethod]
-    public Task HistoryNotesKeepPerCallDraftsAcrossFocusRefreshAndRangeChanges() => RunStaAsync(async () =>
+    public Task HistoryNotesKeepPerCallDraftsAcrossFocusAndSaveWhenFilteredOut() => RunStaAsync(async () =>
     {
         var history = new HistoryNotesDouble();
         var log = new LogWindowService();
@@ -205,13 +205,11 @@ public sealed partial class AppShellTests
         Field<DateEdit>(page, "fromEdit").DateTime = DateTime.Today.AddDays(-10);
         Field<DateEdit>(page, "toEdit").DateTime = DateTime.Today.AddDays(-5);
         await InvokeActionAsync(page, "Refresh_Click");
-        Assert.AreEqual(2, Field<DevExpress.XtraGrid.Views.Grid.GridView>(page, "view").DataRowCount);
-        Assert.AreEqual("Entwurf eins · Ä 电话", editor.Text); Assert.Contains("ausblenden", log.Drain().Single().Message);
-        await FocusHistoryCallAsync(page, history.Calls[1].Id); Assert.AreEqual("Entwurf zwei", editor.Text); editor.Text = "";
-        await FocusHistoryCallAsync(page, history.Calls[0].Id); editor.Text = ""; Assert.IsFalse(page.HasUnsavedNotes);
-        await InvokeActionAsync(page, "Refresh_Click");
         Assert.AreEqual(0, Field<DevExpress.XtraGrid.Views.Grid.GridView>(page, "view").DataRowCount);
-        Assert.IsTrue(editor.Properties.ReadOnly); Assert.AreEqual(0, history.Stored.Count);
+        Assert.IsTrue(editor.Properties.ReadOnly);
+        Assert.AreEqual("Entwurf eins · Ä 电话", history.Stored.Values.Single(note => note.CallId == history.Calls[0].Id).Text);
+        Assert.AreEqual("Entwurf zwei", history.Stored.Values.Single(note => note.CallId == history.Calls[1].Id).Text);
+        Assert.IsFalse(page.HasUnsavedNotes);
         await page.StopAsync();
     });
 
@@ -259,7 +257,7 @@ public sealed partial class AppShellTests
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
-    public Task HistoryNotesShutdownCancelsAndAwaitsNonCooperativeStorage(bool saving) => RunStaAsync(async () =>
+    public Task HistoryNotesShutdownSavesDuringLoadOrInFlightSave(bool saving) => RunStaAsync(async () =>
     {
         var history = new HistoryNotesDouble();
         using var page = new HistoryPage(history, new CallNotesSessionFactory(history)); CreateHandles(page);
@@ -269,33 +267,39 @@ public sealed partial class AppShellTests
         async Task Block(CancellationToken token) { captured = token; entered.TrySetResult(); await release.Task; }
         if (saving) history.BeforeSave = Block; else history.BeforeRead = Block;
         var pending = InvokeActionAsync(page, saving ? "SaveNote_Click" : "Refresh_Click"); await entered.Task;
-        var stop = page.StopAsync(); Assert.IsTrue(captured.IsCancellationRequested); Assert.IsFalse(stop.IsCompleted);
+        var stop = page.StopAsync(); Assert.AreEqual(!saving, captured.IsCancellationRequested);
         Assert.IsTrue(editor.Properties.ReadOnly); release.SetResult(); await stop; await pending;
-        Assert.AreEqual("Entwurf bei Abbruch", editor.Text); Assert.IsTrue(page.HasUnsavedNotes);
+        Assert.IsFalse(page.HasUnsavedNotes);
+        Assert.AreEqual("Entwurf bei Abbruch", history.Stored.Values.Single().Text);
         Assert.IsFalse(Field<SimpleButton>(page, "saveNoteButton").Enabled);
     });
 
     [TestMethod]
-    public Task HistoryNotesBlockDocumentShutdownAndPluginSwitchUntilSavedOrCleared() => WithWorkspace(async (workspace, services, plugin) =>
+    [DataRow("shutdown")]
+    [DataRow("plugin")]
+    [DataRow("document")]
+    public Task HistoryNotesSaveOnDocumentShutdownAndPluginSwitch(string action) => WithWorkspace(async (workspace, services, plugin) =>
     {
         await workspace.Database.CreateAndMigrateAsync(); var call = await CreateWorkspaceCallAsync(services);
         using var form = new MainForm(workspace.Application, workspace.Configuration, workspace, services.GetRequiredService<AppUiState>());
         form.PrepareForBackgroundRun(); form.Show(); form.Navigate("history");
         var page = (HistoryPage)form.GetActiveDocumentView()!; await InvokeActionAsync(page, "Refresh_Click");
         var editor = Field<MemoEdit>(page, "noteEdit"); editor.Text = "Historienentwurf schützt Schließen";
-        Assert.ThrowsExactly<UnsavedCallNotesException>(form.EnsureViewsCanClose);
-        await Assert.ThrowsExactlyAsync<UnsavedCallNotesException>(() => form.PrepareToCloseAsync());
-        Assert.IsFalse(Field<bool>(form, "_closing")); Assert.IsFalse(page.IsDisposed);
-        await Assert.ThrowsExactlyAsync<UnsavedCallNotesException>(() =>
-            (Task)typeof(MainForm).GetMethod("PreparePluginSwitchAsync", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(form, null)!);
-        var document = Field<DevExpress.XtraBars.Docking2010.Views.Tabbed.TabbedView>(form, "tabbedView").ActiveDocument;
-        await Assert.ThrowsExactlyAsync<UnsavedCallNotesException>(() =>
-            (Task)typeof(MainForm).GetMethod("CloseDocumentAsync", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(form, [document])!);
-        Assert.AreEqual("Historienentwurf schützt Schließen", editor.Text);
-        await InvokeActionAsync(page, "SaveNote_Click"); Assert.IsFalse(page.HasUnsavedNotes); form.EnsureViewsCanClose();
+        form.EnsureViewsCanClose();
+        if (action == "shutdown")
+            await form.PrepareToCloseAsync();
+        else if (action == "plugin")
+        {
+            await (Task)typeof(MainForm).GetMethod("PreparePluginSwitchAsync", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(form, null)!;
+            await WaitForDialStateAsync(() => !page.HasUnsavedNotes);
+        }
+        else
+        {
+            var document = Field<DevExpress.XtraBars.Docking2010.Views.Tabbed.TabbedView>(form, "tabbedView").ActiveDocument;
+            await (Task)typeof(MainForm).GetMethod("CloseDocumentAsync", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(form, [document])!;
+            Assert.IsTrue(page.IsDisposed);
+        }
         Assert.AreEqual("Historienentwurf schützt Schließen", (await workspace.History.GetCallAsync(call.Id))!.Notes.Single().Text);
-        editor.Text = "Entwurf zum Leeren"; Assert.IsTrue(page.HasUnsavedNotes); editor.Text = "";
-        await form.PrepareToCloseAsync(); Assert.IsTrue(editor.Properties.ReadOnly);
     });
 
     private static async Task FocusHistoryCallAsync(HistoryPage page, Guid callId)
@@ -1076,7 +1080,7 @@ public sealed partial class AppShellTests
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
-    public Task CallNotesShutdownAwaitsIgnoringStorageAndPreventsLatePublication(bool saving) => RunStaAsync(async () =>
+    public Task CallNotesShutdownDoesNotWaitIndefinitelyForStorage(bool saving) => RunStaAsync(async () =>
     {
         var history = new NotesHistory(CommandCall());
         using var session = new CallNotesSessionFactory(history).Create(history.Call.Id);
@@ -1084,15 +1088,61 @@ public sealed partial class AppShellTests
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         CancellationToken captured = default;
-        history.Before = async token => { captured = token; entered.SetResult(); await release.Task; };
+        history.Before = async token =>
+        {
+            if (!entered.Task.IsCompleted) captured = token;
+            entered.TrySetResult();
+            await release.Task;
+            if (!saving) token.ThrowIfCancellationRequested();
+        };
         var pending = saving ? session.SaveAsync() : session.LoadAsync(); await entered.Task;
         var duplicate = saving ? session.SaveAsync() : session.LoadAsync(); Assert.AreSame(pending, duplicate);
         var stopping = session.StopAsync();
-        Assert.IsTrue(captured.IsCancellationRequested); Assert.IsFalse(stopping.IsCompleted);
-        Assert.AreEqual("Bleibt bei Abbruch erhalten", session.Draft);
-        release.SetResult(); await stopping; await pending;
-        Assert.AreEqual("Bleibt bei Abbruch erhalten", session.Draft); Assert.IsTrue(session.Notes.IsEmpty);
+        try
+        {
+            await stopping.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.AreEqual(!saving, captured.IsCancellationRequested);
+            Assert.AreEqual("Bleibt bei Abbruch erhalten", session.Draft);
+            Assert.IsTrue(session.Notes.IsEmpty);
+        }
+        finally { session.Dispose(); release.TrySetResult(); await pending; }
         if (saving) { Assert.HasCount(1, history.Attempts); Assert.HasCount(1, history.Stored); }
+    });
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public Task CallNotesShutdownRecoversEncryptedDraftWhenCallReopens(bool hasOlderVersion) => WithWorkspace(async (workspace, services, plugin) =>
+    {
+        var history = new HistoryNotesDouble
+        {
+            BeforeSave = _ => Task.FromException(new IOException("Simulated database outage."))
+        };
+        var paths = services.GetRequiredService<ApplicationPaths>();
+        var store = new PendingCallNotes(paths, new LogWindowService());
+        var call = history.Calls[0];
+        const string text = "Vertraulicher Testentwurf · Ä 电话";
+        var factory = new CallNotesSessionFactory(history, store, new LogWindowService());
+        using (var writer = factory.Create(call.Id))
+        {
+            writer.SetDraft(text);
+            await writer.StopAsync();
+        }
+        var file = Directory.EnumerateFiles(Path.Combine(paths.RootDirectory, "call-notes-pending"), "*.pending", SearchOption.AllDirectories).Single();
+        Assert.DoesNotContain(text, System.Text.Encoding.UTF8.GetString(await File.ReadAllBytesAsync(file)));
+        Assert.IsEmpty(history.Stored);
+        if (hasOlderVersion)
+        {
+            var id = history.Attempts.Single();
+            var now = DateTimeOffset.UtcNow;
+            history.Stored.Add(id, new CallNote(id, call.Id, "Älterer Stand", now, now));
+        }
+        history.BeforeSave = null;
+        using var reopened = factory.Create(call.Id);
+        await reopened.LoadAsync();
+        Assert.AreEqual(text, reopened.Notes.Single().Text);
+        Assert.AreEqual(history.Attempts[0], reopened.Notes.Single().Id);
+        Assert.IsFalse(File.Exists(file));
     });
 
     [TestMethod]
@@ -1108,10 +1158,7 @@ public sealed partial class AppShellTests
         var notes = Field<CallNotesPanel>(popup.Page, "notesPanel");
         Field<MemoEdit>(notes, "draftEdit").Text = "Nach Gesprächsende speichern · Ä 电话";
         Assert.AreEqual(page.Notes.Draft, Field<MemoEdit>(Field<CallNotesPanel>(page, "notesPanel"), "draftEdit").Text);
-        await Assert.ThrowsAsync<UnsavedCallNotesException>(() => form.PrepareToCloseAsync());
-        var document = Field<Dictionary<Guid, (DevExpress.XtraBars.Docking2010.Views.BaseDocument Document, CallDetailsPage Page)>>(form, "_callPages")[call.Id].Document;
-        await Assert.ThrowsAsync<UnsavedCallNotesException>(() => (Task)typeof(MainForm).GetMethod("CloseDocumentAsync", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(form, [document])!);
-        form.ReportUnsavedChanges(); StringAssert.Contains(Field<LabelControl>(form, "connectionLabel").Text, "Gesprächsnotizen");
+        form.EnsureViewsCanClose();
         popup.Close(); await WaitForDialStateAsync(() => popup.IsDisposed);
         Assert.IsTrue(page.HasUnsavedNotes);
         await form.ObserveCallAsync(call with { Revision = call.Revision + 1, State = CallState.Ended });
@@ -1119,9 +1166,9 @@ public sealed partial class AppShellTests
         var otherCall = await CreateWorkspaceCallAsync(services); await form.ObserveCallAsync(otherCall);
         var other = Field<Dictionary<Guid, (DevExpress.XtraBars.Docking2010.Views.BaseDocument Document, CallDetailsPage Page)>>(form, "_callPages")[otherCall.Id].Page;
         Assert.AreEqual("", other.Notes.Draft);
-        typeof(CallNotesPanel).GetMethod("Save_Click", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(Field<CallNotesPanel>(page, "notesPanel"), [null, EventArgs.Empty]);
-        await page.Notes.PendingOperation;
-        Assert.IsFalse(page.HasUnsavedNotes);
+        var document = Field<Dictionary<Guid, (DevExpress.XtraBars.Docking2010.Views.BaseDocument Document, CallDetailsPage Page)>>(form, "_callPages")[call.Id].Document;
+        await (Task)typeof(MainForm).GetMethod("CloseDocumentAsync", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(form, [document])!;
+        Assert.IsTrue(page.IsDisposed);
         Assert.AreEqual("Nach Gesprächsende speichern · Ä 电话", (await workspace.History.GetCallAsync(call.Id))!.Notes.Single().Text);
         Assert.IsTrue((await workspace.History.GetCallAsync(otherCall.Id))!.Notes.IsEmpty);
         using var reopened = workspace.CallNotes.Create(call.Id); await reopened.LoadAsync(); Assert.HasCount(1, reopened.Notes);

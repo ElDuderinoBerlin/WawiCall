@@ -311,13 +311,10 @@ public partial class MainForm : RibbonForm
     }
     private async Task CloseDocumentAsync(BaseDocument page)
     {
-        if (page.Control is Panel { Controls.Count: > 0 } host && host.Controls[0] is HistoryPage { HasUnsavedNotes: true })
-            throw new UnsavedCallNotesException();
         if (_pluginPages.TryGetValue(page, out var guarded) && guarded.HasUnsavedChanges) throw new UnsavedPluginChangesException();
         foreach (var call in _callPages.Where(pair => ReferenceEquals(pair.Value.Document, page)).ToArray())
         {
             EnsureCallsAreIdle(call.Key);
-            if (call.Value.Page.HasUnsavedNotes) throw new UnsavedCallNotesException();
             if (call.Value.Page.HasUnsavedChanges) throw new UnsavedPluginChangesException();
             await call.Value.Page.Notes.StopAsync();
             foreach (var lookup in OwnedForms.OfType<FrmCallerLookup>().Where(form => form.CallId == call.Key).ToArray()) { await lookup.StopAsync(); lookup.Close(); }
@@ -437,6 +434,9 @@ public partial class MainForm : RibbonForm
         var stopParties = StopPartyOpeningAsync();
         await Task.WhenAll(resetCompanies, stopParties);
         foreach (var dial in OwnedForms.OfType<FrmDial>().ToArray()) { await dial.StopAsync(); dial.Close(); }
+        foreach (var host in _documents.Values.Select(document => document.Control).OfType<Panel>())
+            foreach (var history in host.Controls.OfType<HistoryPage>())
+                history.SavePendingNotes();
         foreach (var call in _callPages.Values.ToArray()) await CloseDocumentAsync(call.Document);
         if (_workspace is not null) await _workspace.Companies.SelectAsync(null);
         await ClosePluginPagesAsync();
