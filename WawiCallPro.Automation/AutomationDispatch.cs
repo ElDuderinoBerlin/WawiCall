@@ -152,6 +152,7 @@ internal static unsafe class AutomationDispatch
     {
         try
         {
+            if (!AutomationCallerSecurity.IsCallerAllowed()) return AutomationCallerSecurity.AccessDenied;
             var entry = Get(self);
             var hr = ((delegate* unmanaged[Stdcall]<nint, int, Guid*, uint, ushort, nint, nint, nint, uint*, int>)VTable(entry.Inner)[6])
                 (entry.Inner, id, iid, locale, flags, args, result, error, argumentError);

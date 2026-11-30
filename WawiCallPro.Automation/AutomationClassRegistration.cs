@@ -41,6 +41,7 @@ internal sealed class AutomationClassFactory(IAutomationApplicationFactory facto
     public void CreateInstance(object pUnkOuter, ref Guid riid, out IntPtr ppvObject)
     {
         ppvObject = IntPtr.Zero;
+        if (!AutomationCallerSecurity.IsCallerAllowed()) throw new COMException("Access denied.", AutomationCallerSecurity.AccessDenied);
         if (pUnkOuter is not null) throw new COMException("Aggregation unsupported.", unchecked((int)0x80040110));
         if (riid != new Guid("00000000-0000-0000-C000-000000000046") && riid != new Guid("00020400-0000-0000-C000-000000000046")
             && riid != typeof(IApplicationV1).GUID) throw new COMException("Interface unsupported.", unchecked((int)0x80004002));
@@ -61,6 +62,7 @@ internal sealed class AutomationClassFactory(IAutomationApplicationFactory facto
     {
         lock (_gate)
         {
+            if (!AutomationCallerSecurity.IsCallerAllowed()) throw new COMException("Access denied.", AutomationCallerSecurity.AccessDenied);
             if (!fLock && _explicitLocks == 0)
                 throw new COMException(AutomationFault.MessageFor(AutomationFailure.Conflict), unchecked((int)0x8004A106));
             try { serverLock(fLock); }

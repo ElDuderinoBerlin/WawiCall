@@ -625,15 +625,17 @@ dem aktuellen, autorisierten Katalog aufgelöst, eine Deserialisierung fremder S
 Nach außen gehen nur feste Fehlertexte. Die `IDispatch`-Hülle hält die Referenzen nativ und exportiert keine
 CLR-Schnittstellen. Die Klassenfabrik schreibt keine Registry-Einträge.
 
-- ⬜ **AT-01 · Niedrig · COM-Zugriffsschutz nur implizit** – Es gibt keinen `CoInitializeSecurity`-Aufruf und
-  kein AppID-`AccessPermission`. Wer den laufenden Server per `CoRegisterClassObject`
-  ([`AutomationClassRegistration.cs:105–113`](../WawiCallPro.Automation/AutomationClassRegistration.cs))
-  aufrufen darf, bestimmen damit die Windows-Standardvorgaben. Laut
-  [COM-Studie](COM-Automation-Studie-und-Phasenplan.md) (Abschnitt Abnahme) wurden andere Konten,
-  RDP-Sitzungen und Prozesse niedrigerer Integrität nicht geprüft.
-  → Vor der ersten Marshalling-Aktion `CoInitializeSecurity` mit einem expliziten Security Descriptor
-  aufrufen (Benutzer-SID und SYSTEM, Mandatory Label Medium, `RPC_C_IMP_LEVEL_IDENTIFY`). Anschließend
-  den Zugriff durch einen Low-IL-Client und durch eine zweite Sitzung negativ testen und in der CRA-Akte festhalten.
+- 🟨 **AT-01 · Niedrig · Expliziter COM-Zugriffsschutz, zweite Sitzung offen** –
+  Vor der Veröffentlichung der Klassenfabrik setzt `CoInitializeSecurity` eine explizite
+  lokale DACL für die Windows-Anmeldung und SYSTEM sowie `RPC_C_IMP_LEVEL_IDENTIFY`.
+  Klassenfabrik und Dispatch prüfen die Anmelde-SID und verlangen mindestens Medium-Integrität.
+  COM verlangt für diesen Deskriptor eine leere SACL. Die Integritätsprüfung erfolgt deshalb
+  beim Aufruf. Debug/Pro für Any CPU baute mit 0 Warnungen und 0 Fehlern. 23 Automation-Tests
+  und 20 native Prüfungen bestanden. Ein verifizierter Low-Integrity-Client wurde abgewiesen.
+  Der Medium-Client sowie x86 und x64 in derselben Anmeldung funktionierten. Die native
+  Negativprüfung aus einer zweiten interaktiven Anmeldung bleibt offen.
+  [COM-Grenze](../WawiCallPro.Automation/AutomationCallerSecurity.cs)
+  [Microsoft zu CoInitializeSecurity](https://learn.microsoft.com/en-us/windows/win32/api/combaseapi/nf-combaseapi-coinitializesecurity)
 - ⬜ **AT-02 · Niedrig · Wählen per COM ohne Benutzerbestätigung** – `Dial` und `ConnectTelephony` prüfen
   nur Bereitschaft und Katalog (`AppAutomationState.RequireAccess`). Jeder Prozess desselben Benutzers kann
   damit ohne Rückfrage, Rufnummernrichtlinie oder Mengenbegrenzung beliebige Nummern wählen, etwa

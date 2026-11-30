@@ -11,6 +11,15 @@ namespace WawiCallPro.Automation.Tests;
 [TestClass]
 public sealed class AutomationDispatchTests
 {
+    [TestMethod]
+    [DataRow("S-1-16-0", false)]
+    [DataRow("S-1-16-4096", false)]
+    [DataRow("S-1-16-8192", true)]
+    [DataRow("S-1-16-12288", true)]
+    [DataRow("S-1-5-8192", false)]
+    public void CallerIntegrityRequiresMediumOrHigher(string integrity, bool allowed) =>
+        Assert.AreEqual(allowed, AutomationCallerSecurity.IsAllowedIntegrity(integrity));
+
     [TestMethod, DataRow(1), DataRow(2)]
     public async Task EverySnapshotOwnsANativeLeaseAndOnlyExposesItsVersionedDispatchContract(int product)
     {

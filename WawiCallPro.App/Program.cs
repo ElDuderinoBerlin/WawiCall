@@ -36,7 +36,6 @@ internal static class Program
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static int RunAfterInstaller(string[] args)
     {
-        WawiCallPro.Automation.AutomationClassRegistration.PrepareProcess();
         AppStartArguments start;
         try { start = AppStartArguments.Parse(args); }
         catch (ArgumentException)
@@ -48,6 +47,12 @@ internal static class Program
             return ActivateExisting(start.ToInteractiveArguments());
         if (start.Kind is AppStartKind.ImportLicense or AppStartKind.ResetLicense)
             return AppLicenseMaintenance.Run(start);
+        try { WawiCallPro.Automation.AutomationClassRegistration.PrepareProcess(); }
+        catch (Exception)
+        {
+            Console.Error.WriteLine("WawiCallPro: COM-Zugriffsschutz konnte nicht initialisiert werden.");
+            return 1;
+        }
         var result = RunApplication(args);
         if (result != AppRestartLauncher.RestartRequestedExitCode) return result;
         try { AppRestartLauncher.Start(); return 0; }

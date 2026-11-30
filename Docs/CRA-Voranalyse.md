@@ -140,3 +140,13 @@ Prüfansatz; eine verbindliche Einstufung wird daraus nicht abgeleitet.
 Der Berichtscommit enthält ausschließlich Dokumentation und deren Solution-Verweis.
 Rollback: diesen Dokumentationscommit beziehungsweise den separaten Regelcommit revertieren;
 kein Laufzeitverhalten wurde geändert.
+
+## COM-Zugriffsschutz (30.11.2026)
+
+Die Prozess-DACL erlaubt lokale COM-Aufrufe für die Anmelde-SID des gestarteten
+Windows-Profils und SYSTEM. An Klassenfabrik und Dispatch prüft die Anwendung zudem
+mindestens Medium-Integrität sowie die Anmelde-SID. Die Registrierung bleibt
+benutzerbezogen. Native Tests in der vorhandenen interaktiven Windows-Sitzung bestätigen
+die Zulassung für Medium bei x86 und x64 und die Ablehnung für Low. Der native Negativtest
+aus einer zweiten interaktiven Windows-Anmeldung steht aus.
+[Review AT-01](Code-Review-Gesamtsolution-2026-11-29.md#b3--wawicallproautomation--automationcontracts)

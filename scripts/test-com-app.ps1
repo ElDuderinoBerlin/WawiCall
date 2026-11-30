@@ -5,23 +5,36 @@ param(
     [switch]$AllowVisibleWindows,
     [switch]$Views,
     [switch]$Lifetime,
+    [switch]$CallerSecurity,
     [switch]$FromDesktop
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 if (-not $Lifetime -and -not $AllowVisibleWindows) { throw 'The native application test opens windows. Use -AllowVisibleWindows only after agreement.' }
 if ($Lifetime -and $Views) { throw 'Choose either the windowless lifetime tests or the visible view tests.' }
+if ($CallerSecurity -and -not $Lifetime) { throw 'Caller security checks require the windowless fixture.' }
 $repository = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 if (-not $OutputDirectory) { $OutputDirectory = Join-Path $repository "artifacts/com-app/$ProductLine/$([DateTime]::Now.ToString('yyyyMMdd-HHmmss'))" }
 $output = [IO.Path]::GetFullPath($OutputDirectory)
 if ((Test-Path -LiteralPath $output) -and @(Get-ChildItem -LiteralPath $output -Force).Count -gt 0) { throw 'Use a fresh result directory.' }
 [IO.Directory]::CreateDirectory($output) | Out-Null
+$lowClient = "$output-low-cscript.exe"
+if ($CallerSecurity -and -not $FromDesktop) {
+    if (Test-Path -LiteralPath $lowClient) { throw 'Use a fresh caller security probe path.' }
+    Copy-Item -LiteralPath (Join-Path $env:WINDIR 'System32/cscript.exe') -Destination $lowClient
+    & icacls $lowClient /setintegritylevel L | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        Remove-Item -LiteralPath $lowClient -ErrorAction SilentlyContinue
+        throw 'Could not assign Low integrity to the isolated client.'
+    }
+}
 $principal = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
 if ($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     if ($FromDesktop) { throw 'HKCU COM testing requires a normal desktop token.' }
     $arguments = '-NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -File "{0}" -ProductLine {1} -Configuration {2} -OutputDirectory "{3}" -AllowVisibleWindows -FromDesktop' -f $PSCommandPath,$ProductLine,$Configuration,$output
     if ($Views) { $arguments += ' -Views' }
     if ($Lifetime) { $arguments += ' -Lifetime' }
+    if ($CallerSecurity) { $arguments += ' -CallerSecurity' }
     $shell = New-Object -ComObject Shell.Application
     $desktopHandle = 0
     $desktop = $shell.Windows().FindWindowSW(0,0,8,[ref]$desktopHandle,1)
@@ -40,7 +53,10 @@ if ($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator))
         $proof = Get-Content -LiteralPath (Join-Path $output 'results.json') -Raw | ConvertFrom-Json
         if (-not $proof.Completed) { throw "Native application test failed: $($proof.Error). Results: $output" }
         Write-Output "Passed $($proof.Checks.Count) native application checks. Results: $output"
-    } finally { $child.Dispose() }
+    } finally {
+        $child.Dispose()
+        if ($CallerSecurity) { Remove-Item -LiteralPath $lowClient -ErrorAction SilentlyContinue }
+    }
     return
 }
 @{ Pid=$PID; Elevated=$false } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $output 'bootstrap.json')
@@ -56,6 +72,23 @@ public static class WawiComWindows {
     [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr window);
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr window, out uint pid);
     [DllImport("user32.dll")] static extern bool EnumWindows(WindowCallback callback, IntPtr parameter);
+    [DllImport("advapi32.dll", SetLastError = true)] static extern bool OpenProcessToken(IntPtr process, uint access, out Microsoft.Win32.SafeHandles.SafeAccessTokenHandle token);
+    [DllImport("advapi32.dll", SetLastError = true)] static extern bool GetTokenInformation(Microsoft.Win32.SafeHandles.SafeAccessTokenHandle token, int kind, IntPtr buffer, int length, out int required);
+    public static int IntegrityRid(System.Diagnostics.Process process) {
+        Microsoft.Win32.SafeHandles.SafeAccessTokenHandle token;
+        if (!OpenProcessToken(process.Handle, 8, out token)) throw new System.ComponentModel.Win32Exception();
+        using (token) {
+            int length;
+            GetTokenInformation(token, 25, IntPtr.Zero, 0, out length);
+            if (length <= 0) throw new System.ComponentModel.Win32Exception();
+            IntPtr buffer = Marshal.AllocHGlobal(length);
+            try {
+                if (!GetTokenInformation(token, 25, buffer, length, out length)) throw new System.ComponentModel.Win32Exception();
+                var sid = new System.Security.Principal.SecurityIdentifier(Marshal.ReadIntPtr(buffer)).Value;
+                return int.Parse(sid.Substring(sid.LastIndexOf('-') + 1), System.Globalization.CultureInfo.InvariantCulture);
+            } finally { Marshal.FreeHGlobal(buffer); }
+        }
+    }
     public static int VisibleCount(int process) {
         int count=0; EnumWindows((window, parameter) => { uint pid; GetWindowThreadProcessId(window, out pid); if(pid==process && IsWindowVisible(window)) count++; return true; }, IntPtr.Zero); return count;
     }
@@ -149,6 +182,44 @@ function Explorer-Start($Fixture) {
     $shell = New-Object -ComObject Shell.Application
     $shell.ShellExecute($executable, ('--com-fixture "{0}"' -f $Fixture.Profile), (Split-Path $executable -Parent), 'open', 1)
 }
+function Test-CallerSecurity($Fixture) {
+    $systemClient = Join-Path $env:WINDIR 'System32/cscript.exe'
+    $script = Join-Path $Fixture.Profile 'caller-security.js'
+    @'
+WScript.Sleep(1500);
+try {
+    var app = new ActiveXObject(WScript.Arguments.Item(0));
+    WScript.StdOut.WriteLine("status:" + app.GetStatus().State);
+} catch (error) {
+    WScript.StdOut.WriteLine("error:" + error.number);
+}
+'@ | Set-Content -LiteralPath $script -Encoding ascii
+    try {
+        foreach ($client in @($systemClient, $lowClient)) {
+            $start = [Diagnostics.ProcessStartInfo]::new($client)
+            $start.UseShellExecute = $false; $start.CreateNoWindow = $true; $start.RedirectStandardOutput = $true
+            foreach ($arg in @('//nologo','//B','//E:JScript',$script,$Fixture.ProgId)) { $start.ArgumentList.Add($arg) }
+            $process = [Diagnostics.Process]::Start($start)
+            try {
+                $rid = [WawiComWindows]::IntegrityRid($process)
+                if ($client -eq $lowClient -and $rid -ne 4096) { throw "Expected a Low-integrity process, got RID $rid." }
+                if (-not $process.WaitForExit(45000)) { throw 'Caller integrity probe timed out.' }
+                $answer = $process.StandardOutput.ReadToEnd().Trim()
+                if ($answer -notmatch '^(status:Ready|error:-?\d+)$') { throw "Invalid caller probe output (exit $($process.ExitCode), integrity RID $rid)." }
+                if ($client -eq $lowClient) {
+                    Check ($rid -eq 4096 -and $process.ExitCode -eq 0 -and $answer -in @('error:-2147024891','error:-2146827859')) 'A verified Low-integrity client is denied'
+                } else {
+                    Check ($rid -eq 8192 -and $process.ExitCode -eq 0 -and $answer -eq 'status:Ready') 'A Medium-integrity client in the same logon is allowed'
+                }
+            } finally {
+                if (-not $process.HasExited) { $process.Kill($true); $process.WaitForExit() }
+                $process.Dispose()
+            }
+        }
+    } finally {
+        Remove-Item -LiteralPath $lowClient -ErrorAction SilentlyContinue
+    }
+}
 try {
     if ($Lifetime) {
         $fixture = New-Fixture 'native-lifetime'
@@ -166,6 +237,7 @@ try {
             $sameProfile=@(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -eq $executable -and $_.CommandLine.Contains($fixture.Profile) })
             Check ($sameProfile.Count -eq 1) 'Parallel clients share exactly one host process for this edition and profile'
             Check ((Runtime $fixture).Forms -eq 0 -and -not (Runtime $fixture).FormCreated) 'Parallel native clients create no forms'
+            if ($CallerSecurity) { Test-CallerSecurity $fixture }
             foreach ($client in @($a,$b)) { [IO.File]::WriteAllText(($client.Prefix+'drop-root'),'') }
             Wait-Until { (Test-Path -LiteralPath ($a.Prefix+'dropped.json')) -and (Test-Path -LiteralPath ($b.Prefix+'dropped.json')) } 'facade release'
             Wait-Until { $r=Runtime $fixture; $r -and $r.ServerLocks -eq 2 } 'only snapshot references remain'

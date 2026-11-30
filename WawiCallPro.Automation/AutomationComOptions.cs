@@ -4,11 +4,28 @@ namespace WawiCallPro.Automation;
 
 internal static unsafe class AutomationComOptions
 {
+    private static readonly object Gate = new();
+    private static bool _prepared;
+
     internal static void EnableFastRundown()
+    {
+        lock (Gate)
+        {
+            if (_prepared) return;
+            PrepareApartment();
+            _prepared = true;
+        }
+    }
+
+    private static void PrepareApartment()
     {
         var initialized = CoInitializeEx(0, 2); // STA; keep an existing apartment's mode when already initialized.
         if (initialized < 0 && initialized != unchecked((int)0x80010106)) Marshal.ThrowExceptionForHR(initialized);
-        try { Configure(); }
+        try
+        {
+            Configure();
+            AutomationCallerSecurity.Configure();
+        }
         finally { if (initialized >= 0) CoUninitialize(); }
     }
     private static void Configure()
