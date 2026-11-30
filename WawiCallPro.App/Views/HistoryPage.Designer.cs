@@ -235,7 +235,7 @@ partial class HistoryPage
         startedColumn.Name = "startedColumn";
         startedColumn.FieldName = "Beginn";
         startedColumn.OptionsColumn.AllowEdit = false;
-        startedColumn.Caption = "Beginn";
+        startedColumn.Caption = "Datum";
         startedColumn.Visible = true;
         startedColumn.VisibleIndex = 0;
         directionColumn.Name = "directionColumn";
