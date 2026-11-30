@@ -570,12 +570,14 @@ Der Runner benötigt PowerShell 7, das .NET-SDK, passende Git-Leserechte für di
 vorab konfigurierte DevExpress-Paketberechtigungen. Der Checkout verwendet die dokumentierte
 [GitHub-Checkout-Action](https://github.com/actions/checkout), ohne Git-Zugangsdaten im Checkout zu persistieren.
 
-Ein entfernter CI-Lauf wurde bislang nicht ausgelöst. Vor dessen belastbarer Abnahme müssen die benötigten
-lokalen Änderungen der Schwesterbibliotheken als passende veröffentlichte Revisionen vorliegen und `deps.json`
-entsprechend geprüft werden. Die lokalen erfolgreichen Builds beweisen nicht bereits einen sauberen CI-Build.
+Beim geprüften Push im öffentlichen Repository war der interne Windows-Job übersprungen.
+Die Abnahme dieses Jobs gehört zur Einrichtung des privaten Build-Repositorys. Lokal bestätigt
+`bootstrap.ps1 -CheckOnly -RequireClean` alle 15 Manifest-Pins in isolierten Checkouts. Die beiden
+Git-Bundles wurden zusätzlich aus lokalen Basisrevisionen eingespielt.
+[Geprüfter GitHub-Lauf](https://github.com/ElDuderinoBerlin/WawiCall/actions/runs/46424908941).
 
 Buildprotokolle und erzeugte Solution-Filter liegen unter `.artifacts/build` und werden nicht eingecheckt.
-Die GitHub-Ausführung benötigt weiterhin einen ausdrücklichen Push-Auftrag; lokale Commits erfolgen pro
+Für einen Push ist ein ausdrücklicher Auftrag erforderlich. Lokale Commits erfolgen pro
 abgeschlossenem Checklistenpunkt.
 
 ## Release-, Publish- und Velopack-Skripte

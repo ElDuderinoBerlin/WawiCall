@@ -1001,7 +1001,7 @@ Zugriffe auf echte Profile unter `%LocalAppData%`.
   sechs App-Tests und derselbe Repository-Fall auf SQLite, SQL Server, PostgreSQL, MySQL und MariaDB
   bestätigen stabile Seiten bei gleichzeitigen Einfügungen und identischen Startzeiten.
 
-## B15 – Solution, Bootstrap, CI und Testwerkzeuge
+## B15 – Solution, Bootstrap, CI und Testwerkzeuge ✅ abgeschlossen
 
 Geprüft wurden Solution-Zuordnung, Manifest und Wiederverwendung von Arbeitsverzeichnissen,
 der editionsbezogene Debug-Build und die CI-Testauswahl. Der
@@ -1022,9 +1022,10 @@ aus B14 nicht enthalten.
   bestätigt, dass für das öffentliche Repository kein interner Runner registriert ist.
   Die Job-Bedingung beschränkt nur diesen Workflow. Für einen späteren internen Build in
   einem privaten Repository die Runner-Gruppe an den freigegebenen Workflow auf `main` binden.
-  Ein GitHub-Lauf des lokal geprüften Workflows steht bis zur Veröffentlichung aus. Die Rollback-Referenz
-  für die Workflow-Änderung ist `52e92b3`. Den alten PR-Trigger für einen internen Runner nur
+  GitHub meldet den internen Windows-Job beim geprüften öffentlichen Push als übersprungen.
+  Die Rollback-Referenz für die Workflow-Änderung ist `52e92b3`. Den alten PR-Trigger für einen internen Runner nur
   bei nachgewiesener Isolation wieder aktivieren.
+  [Geprüfter GitHub-Lauf](https://github.com/ElDuderinoBerlin/WawiCall/actions/runs/46424908941).
   [GitHub-Dokumentation zur Absicherung selbst gehosteter Runner](https://docs.github.com/en/actions/reference/security/secure-use#hardening-for-self-hosted-runners)
 
 - ✅ **CI-02 · Mittel · Bootstrap provisioniert den SIP-Medienadapter** –
@@ -1047,8 +1048,16 @@ aus B14 nicht enthalten.
   einen älteren Pin desselben Git-Test-Repositories. `-CheckOnly -RequireClean` bestätigte
   jeweils beide Ablageformen. Der erste Workspace war beim zweiten Lauf noch vorhanden.
   Ein Pinwechsel im selben Checkout wurde ohne Änderung von `HEAD` abgelehnt. Beim Aufräumen
-  blieben der jeweils andere Job und eine Datei im Runner-Stamm erhalten. Die GitHub-Ausführung
-  steht bis zur Veröffentlichung aus.
+  blieben der jeweils andere Job und eine Datei im Runner-Stamm erhalten. Die Abnahme auf einem
+  privaten Windows-Runner gehört zur Einrichtung des internen Build-Repositorys.
+
+Abschlussnachweis B15. Alle 54 Solution-Projektpfade sind vorhanden. Alle 15 Manifest-Pins bestanden
+`bootstrap.ps1 -CheckOnly -RequireClean` in isolierten Checkouts. Die zwei Git-Bundles wurden vom
+Bootstrap aus lokalen Origins eingespielt, die jeweils nur die Basisrevision enthielten. Der strikte
+Check des Entwickler-Workspaces erkannte sieben abweichende Revisionen und vier Arbeitskopien mit
+lokalen Änderungen. Zwei isolierte CI-Testjobs bestätigten Wechsel der Pins und gezieltes Aufräumen.
+Mit vorhandenen Pro-Debug-Ausgaben unter .NET 11 bestanden beide Hostdiagnosen, acht Migrations- und
+Sperrtests sowie 21 Outlook-Importtests. Die Prüfung hat keinen Build gestartet.
 
 ---
 
