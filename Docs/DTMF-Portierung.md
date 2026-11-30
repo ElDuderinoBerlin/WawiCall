@@ -16,14 +16,19 @@ DTMF-Zeichen erscheinen nicht im App-Log.
 
 | Projekt | Herkunft | Einsatz |
 | --- | --- | --- |
-| `DtmfDetection` | `3rd/DtmfDetection-master/DtmfDetection` | Goertzel-Erkennung in Audiodaten |
-| `DtmfDetection.CSCore` | `3rd/DtmfDetection-master/DtmfDetection.CSCore` | PCM-Dateien und Windows-Aufnahmequellen |
-| `DtmfDetector` | `3rd/DtmfDetection-master2/DtmfDetector` | Konsolentool für WAV, Mikrofon und Loopback |
+| `DtmfDetection` | `3rd/DtmfDetection-master/DtmfDetection` | Frequenzpaare für die lokale Tonerzeugung im Produkt und Goertzel-Erkennung in den Analysewerkzeugen |
+| `DtmfDetection.CSCore` | `3rd/DtmfDetection-master/DtmfDetection.CSCore` | Analyse von PCM-Dateien und Windows-Aufnahmequellen in den App-Tests und im separaten Werkzeug |
+| `DtmfDetector` | `3rd/DtmfDetection-master2/DtmfDetector` | Separates Konsolentool für WAV, Mikrofon und Loopback |
 
 Die Projekte liegen unter `ThirdParty/DtmfDetection` und bauen mit .NET 11.
-Die Erkennung analysiert Audiosignale. Zum Senden im SIP-Gespräch verwendet WawiCallPro
-weiter die ausgehandelten RTP-Ereignisse. Das Erkennungswerkzeug ist separat ausführbar.
-Für den übernommenen Code gilt die beiliegende [LGPL-Lizenzdatei](../ThirdParty/DtmfDetection/LICENSE).
+`WawiCallPro.Audio` verwendet die Frequenzpaare von `DtmfDetection.DtmfTone` und erzeugt
+das lokale Audiosignal mit CSCore. Der SIP-Pfad verarbeitet eingehende RTP-Ereignisse in
+SIPSorcery über `OnDtmfTone` und behandelt SIP INFO separat.
+
+App und Konsole beziehen über `WawiCallPro.Audio` die Kernbibliothek. Das Pro-Debug-Testpaket
+enthielt `DtmfDetection.dll` und `DtmfDetection-LICENSE.txt`. Die CSCore-Analysebibliothek und
+das Konsolentool werden separat gebaut. Der Lizenztext im Paket stimmt bytegenau mit der
+beiliegenden [LGPL-3.0-Lizenzdatei](../ThirdParty/DtmfDetection/LICENSE) überein.
 Die ursprüngliche Bibliothek stammt aus [bert2/DtmfDetection](https://github.com/bert2/DtmfDetection).
 
 ## Befunde und Korrekturen

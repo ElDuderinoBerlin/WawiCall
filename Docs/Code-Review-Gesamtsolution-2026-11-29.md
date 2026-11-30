@@ -938,12 +938,20 @@ erzeugt und entsorgt, Registrierungen sind begrenzt (32 Sitzungen, 1024 Nutzer),
 `ComPrototype.TestWorker` ist als nicht veröffentlichbares Testwerkzeug gekennzeichnet (`IsPublishable=false`),
 `OutlookImport.Tests` prüft den Import mit isolierten Testdaten. Debug-Nachweise: 5 StripDx-Tests, 11 COM-Prototyp-Prüfungen, 23 Automationstests, 21 Outlook-Importtests und 76 Skriptprüfungen.
 
-## B13 – WawiCallPro.Interfaces und ThirdParty/DtmfDetection ✅ gelesen (Stand 27.11.2026)
+## B13 – WawiCallPro.Interfaces und ThirdParty/DtmfDetection ✅ abgeschlossen
 
-`WawiCallPro.Interfaces` enthält nur Verträge, Records und Enums (207 Typen) ohne Logik. Einzige Ausnahme ist
-die Standardimplementierung `IFunctionPlugin.Execute` mit Sync-over-Async, die vom Host nicht genutzt wird.
-`ThirdParty/DtmfDetection` (mit `LICENSE`) wird nur von `WawiCallPro.App.Tests` referenziert und nicht
-ausgeliefert. Die DTMF-Erkennung im Produkt läuft über SIPSorcery (`OnDtmfTone`). Keine Befunde.
+`WawiCallPro.Interfaces` enthält die Produktverträge und ihre Wertevalidierung. Funktionsplugins
+laufen im Host über `IFunctionPlugin.ExecuteAsync`. Die synchrone Standardimplementierung bedient
+den geerbten Einstiegspunkt `IPlugin.Execute` der Quantarix-Schnittstelle.
+
+`WawiCallPro.Audio` bezieht die Frequenzpaare für die lokale Tonerzeugung aus `DtmfDetection`. Das
+lokale Velopack-Archiv aus B12 enthält die Kernbibliothek und die bytegleiche LGPL-Lizenzdatei.
+`DtmfDetection.CSCore` und `DtmfDetector` fehlen im Paket und in den Laufzeitgraphen beider Hosts.
+Der Empfang von RTP-DTMF läuft über SIPSorcery (`OnDtmfTone`); SIP INFO hat einen eigenen Pfad.
+Details stehen unter [DTMF-Portierung](DTMF-Portierung.md#projekte-aus-der-alten-solution).
+
+Debug/Pro, .NET 11. 15 Vertragstests, drei fensterlose Audio-DTMF-Tests und zwei SIP-Loopback-Tests
+bestanden mit vorhandenen Testausgaben. Beide Host-Publish-Ausgaben und das Archiv wurden geprüft.
 
 ## B14 – Testprojekte ✅ geprüft (11 Projekte, ca. 1 440 Testmethoden, Stand 27.11.2026)
 

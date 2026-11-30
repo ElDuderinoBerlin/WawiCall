@@ -402,8 +402,9 @@ Goertzel-Analyse von Audiodaten. Sie werden für den normalen SIP-RTP-Ereignispf
 Abhängigkeiten benötigt. Auch der alte `Audio/DtmfToneGenerator.cs` erzeugt Audiosignale und ersetzt
 keine ausgehandelte RTP-DTMF-Übertragung.
 
-Zunächst werden keine dieser alten Projekte eingebunden. DTMF-Senden gehört zu Phase 7; der
-Empfangsvertrag wird für die Telefonmenüs in Phase 12 benötigt. Nutzdaten wie gewählte Ziffernfolgen
+Die [DTMF-Portierung](DTMF-Portierung.md) liefert die Frequenzpaare für die lokale Tonerzeugung.
+Der SIP-Empfang verarbeitet RTP-Ereignisse über `SIPUserAgent.OnDtmfTone`; SIP INFO nutzt einen
+eigenen Ereignispfad. Empfangene Töne sind über den Telefonievertrag einem Gespräch zugeordnet. Gewählte Ziffernfolgen
 werden nicht in das bereinigte Betriebslog übernommen. Abnahme: Ziffern/`*`/`#`, Zuordnung zum richtigen
 Gespräch, ausgehandelte Unterstützung, Wiederholungen, Abbruch und Gesprächsende; Audioerkennung
 würde zusätzlich eigene Codec-/Rausch-/Fehlerkennungstests benötigen.
