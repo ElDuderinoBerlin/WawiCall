@@ -98,10 +98,13 @@ public sealed partial class AppShellTests
         ConnectionViewDouble? editor = null; plugin.SettingsFactory = context => editor = new(context);
         using var form = new FrmSettings(workspace); form.PrepareForBackgroundRun(); form.Show();
         var page = Field<SettingsPage>(form, "settingsPage"); await page.ReloadAsync();
+        var confirmations = 0;
+        form.ConfirmUnsavedChanges = () => { confirmations++; return DialogResult.No; };
         editor!.Patch = ConnectionChange("isolated-draft", Guid.NewGuid().ToString("B"));
         if (useButton) Field<SimpleButton>(page, "cancelButton").PerformClick(); else form.Close();
         var limit = DateTime.UtcNow.AddSeconds(5); while (form.Visible && DateTime.UtcNow < limit) await Task.Delay(10);
         Assert.IsFalse(form.Visible); Assert.IsTrue(editor.Disposed);
+        Assert.AreEqual(1, confirmations);
         CollectionAssert.AreEqual(before, await File.ReadAllBytesAsync(file));
     });
 

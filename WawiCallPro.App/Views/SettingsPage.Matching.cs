@@ -71,14 +71,13 @@ public partial class SettingsPage
     {
         if (_workspace is null || _operation is null || _operation.IsRunning || _matchingBusy || _matchingProfile is not { } profile
             || matchingCompaniesEdit.EditValue as CompanyKey != profile.Settings.Company) return;
-        var settings = profile.Settings with { StemMatchingEnabled = matchingEnabledEdit.Checked, StartWidth = (int)matchingWidthEdit.Value };
+        var settings = ReadMatchingDraft() ?? profile.Settings;
         await _operation.RunAsync(async token =>
         {
             SetMatchingBusy(true);
             try
             {
-                _matchingProfile = await _workspace.PhoneMatching.SaveProfileAsync(settings, profile.Version, token);
-                ReportSettingsNotice(WawiCallPro.Utilities.Operations.OperationEvent.SettingsRuleSaved);
+                await SaveMatchingDraftAsync(settings, token);
             }
             catch (RepositoryConflictException exception) when (exception.Kind is RepositoryConflictKind.VersionMismatch or RepositoryConflictKind.AlreadyExists)
             {
@@ -86,5 +85,18 @@ public partial class SettingsPage
             }
             finally { SetMatchingBusy(false); }
         });
+    }
+
+    private PhoneMatchingSettings? ReadMatchingDraft()
+    {
+        if (_matchingProfile is not { } profile || matchingCompaniesEdit.EditValue as CompanyKey != profile.Settings.Company) return null;
+        var draft = profile.Settings with { StemMatchingEnabled = matchingEnabledEdit.Checked, StartWidth = (int)matchingWidthEdit.Value };
+        return draft == profile.Settings ? null : draft;
+    }
+
+    private async Task SaveMatchingDraftAsync(PhoneMatchingSettings settings, CancellationToken token)
+    {
+        _matchingProfile = await _workspace!.PhoneMatching.SaveProfileAsync(settings, _matchingProfile!.Version, token);
+        ReportSettingsNotice(WawiCallPro.Utilities.Operations.OperationEvent.SettingsRuleSaved);
     }
 }

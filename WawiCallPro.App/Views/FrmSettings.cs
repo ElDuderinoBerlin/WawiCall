@@ -1,4 +1,5 @@
 using DevExpress.XtraEditors;
+using System.ComponentModel;
 using WawiCallPro.App.Hosting;
 using WawiCallPro.Audio;
 using WawiCallPro.Utilities.Configuration;
@@ -13,6 +14,11 @@ public partial class FrmSettings : XtraForm
     private string? _explicitTab;
     private bool _sizingMinimum;
     private Task? _stopTask;
+    private DialogResult _closeResult = DialogResult.Cancel;
+
+    [Browsable(false)]
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    internal Func<DialogResult>? ConfirmUnsavedChanges { get; set; }
     internal void PrepareForBackgroundRun()
     {
         _backgroundRun = true;
@@ -56,7 +62,11 @@ public partial class FrmSettings : XtraForm
     }
     internal bool RestartRequested { get; private set; }
     private void ContentSize_DpiChanged(object? sender, DpiChangedEventArgs e) => ContentSize_Changed(sender, e);
-    private void Settings_RestartRequested(object? sender, EventArgs e) { RestartRequested = true; Close(); }
+    private void Settings_RestartRequested(object? sender, EventArgs e)
+    {
+        RestartRequested = true;
+        Settings_SaveCompleted(sender, e);
+    }
     public FrmSettings(AppWorkspace workspace, Func<Task>? beforePluginSwitch = null, Func<Task>? afterPluginSwitch = null) : this()
     {
         settingsPage.Bind(workspace, deferInitialBinding: true);
@@ -88,8 +98,8 @@ public partial class FrmSettings : XtraForm
         settingsPage.ConfigureLayoutPersistence(state);
         state?.AttachWindow(this, "FrmSettings");
     }
-    private void Settings_CloseRequested(object? sender, EventArgs e) { DialogResult = DialogResult.Cancel; Close(); }
-    private void Settings_SaveCompleted(object? sender, EventArgs e) { DialogResult = DialogResult.OK; Close(); }
+    private void Settings_CloseRequested(object? sender, EventArgs e) => Close();
+    private void Settings_SaveCompleted(object? sender, EventArgs e) { _closeResult = DialogResult.OK; Close(); }
     private void Settings_Shown(object? sender, EventArgs e)
     {
         // The native tab handles and restored window placement are available only once the modal is shown.
@@ -114,15 +124,33 @@ public partial class FrmSettings : XtraForm
     {
         if (_canClose) return;
         e.Cancel = true;
+        DialogResult = DialogResult.None;
         if (_closing) return;
         _closing = true;
         try
         {
-            await StopAsync();
+            if (_closeResult != DialogResult.OK && e.CloseReason == CloseReason.UserClosing && settingsPage.HasUnsavedChanges())
+            {
+                var decision = ConfirmUnsavedChanges?.Invoke() ?? XtraMessageBox.Show(this,
+                    "Die Einstellungen enthalten ungespeicherte Änderungen. Möchten Sie die Änderungen speichern?\n\n"
+                    + "Ja speichert die Änderungen. Nein verwirft sie. Abbrechen kehrt zu den Einstellungen zurück.",
+                    "Ungespeicherte Einstellungen", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question,
+                    MessageBoxDefaultButton.Button3);
+                if (decision == DialogResult.Yes)
+                {
+                    if (!await settingsPage.SaveForCloseAsync()) return;
+                    _closeResult = DialogResult.OK;
+                }
+                else if (decision != DialogResult.No) return;
+            }
+
+            try { await StopAsync(); }
+            catch (Exception) { settingsPage.ReportCloseFailure(); }
             _canClose = true;
             // A modal dialog ignores a nested Close while the original FormClosing is still running.
-            if (!IsDisposed && IsHandleCreated) BeginInvoke(new Action(Close));
+            if (!IsDisposed && IsHandleCreated) BeginInvoke(new Action(() => { DialogResult = _closeResult; Close(); }));
         }
+        catch (Exception) { settingsPage.ReportCloseFailure(); }
         finally { _closing = false; }
     }
     private void DisposePage() { }

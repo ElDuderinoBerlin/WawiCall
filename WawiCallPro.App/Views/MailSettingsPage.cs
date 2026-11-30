@@ -51,6 +51,7 @@ public partial class MailSettingsPage : XtraUserControl
         BindAccounts(_selected);
     }
     internal ImmutableArray<MailAccountSettings> ReadAccounts() { SaveDraft(); return [.. _accounts]; }
+    internal bool HasPendingSecret => _selected is not null && secretEdit.Text.Length != 0;
     internal void ApplyCache(MailCacheSettings policy)
     { cacheEnabledEdit.Checked = policy.Enabled; cacheDaysEdit.Value = policy.Days; CacheEnabled_Changed(this, EventArgs.Empty); }
     internal MailCacheSettings ReadCache() => new() { Enabled = cacheEnabledEdit.Checked, Days = (int)cacheDaysEdit.Value };

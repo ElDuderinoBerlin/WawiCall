@@ -31,9 +31,12 @@ public partial class SettingsPage
         return _pluginPageContext?.ApplyTo(options) ?? _pluginEditContext.ApplyTo(options);
     }
 
+    private bool HasPluginDraft => _pluginSettings?.HasUnsavedChanges == true
+        || _pluginPageContext?.HasSelectionChanges == true || _pluginPageContext?.HasScopeChanges == true;
+
     private void RequireCleanPluginDraft()
     {
-        if (_pluginSettings?.HasUnsavedChanges == true || _pluginPageContext?.HasSelectionChanges == true || _pluginPageContext?.HasScopeChanges == true)
+        if (HasPluginDraft)
             throw new PluginSettingsValidationException(PluginSettingsIssue.UnsavedChanges);
     }
 
@@ -82,6 +85,10 @@ public partial class SettingsPage
             wawiLayout.Controls.Remove(_pluginSettingsControl);
             _pluginSettingsControl = null;
         }
-        if (editor is not null) { await editor.StopAsync(); await editor.DisposeAsync(); }
+        if (editor is not null)
+        {
+            try { await editor.StopAsync(); }
+            finally { await editor.DisposeAsync(); }
+        }
     }
 }

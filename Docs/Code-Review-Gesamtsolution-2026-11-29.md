@@ -989,15 +989,11 @@ Zugriffe auf echte Profile unter `%LocalAppData%`.
     bei `pull_request`. Das Skript ist unter „Scripts“ in der Solution eingetragen und in `Docs/Build.md`
     beschrieben. Lokaler Nachweis Pro: 10 Projekte, 1 632 Tests bestanden. FinOffice prüft nur die CI-Matrix.
     Der Punkt `Task.Delay`/`Thread.Sleep` auf `TimeProvider` umstellen bleibt als Verbesserung offen (kein roter Test).
-- ⬜ **AP-06 · Niedrig · Einstellungsdialog verwirft Änderungen ohne Rückfrage** – „Abbrechen“ und das
-  Fenster-X schließen `FrmSettings` über `Settings_FormClosing`
-  ([`FrmSettings.cs:110–124`](../WawiCallPro.App/Views/FrmSettings.cs)) und `SettingsPage.StopAsync`
-  (Z. 180–203) **ohne Prüfung auf Änderungen** an den allgemeinen Tabs (SIP, Audio, Aufnahme, Mail, Abgleich).
-  Nur Plugin-Entwürfe werden über `RequireCleanPluginDraft` geschützt, und das nur beim Pluginwechsel bzw.
-  Import. Zudem läuft `StopAsync` im `async void`-Handler ohne `try/catch`. Ein Fehler beim Schließen,
-  etwa beim Aufräumen des Plugin-Editors, landet in `AppExceptionBoundary` und beendet die App (AP-01).
-  → Dirty-Erkennung (Snapshot-Vergleich wie in `SaveMailSettingsAsync`) mit Rückfrage
-  Speichern/Verwerfen/Abbrechen. Fehler beim Schließen lokal behandeln und im Log-Fenster melden.
+- ✅ **AP-06 · Niedrig · Einstellungsdialog verwirft Änderungen ohne Rückfrage** – „Abbrechen“ und
+  Fenster-X prüfen offene Entwürfe und bieten Speichern, Verwerfen oder Rückkehr zum Dialog an.
+  Fehlgeschlagenes Speichern lässt den Dialog offen. Fehler beim Beenden von Hintergrundarbeit
+  werden im Log-Fenster und in der Logdatei gemeldet. Debug/Pro: 16 gezielte Tests einschließlich
+  Modalablauf mit simulierter Entscheidung, Entwürfen auf mehreren Tabs und Renderprüfung.
 - ⬜ **AP-07 · Niedrig · Technische Installations-ID in der Anrufzuordnung sichtbar** –
   `CallerLookupPage.UpdateFocusedDetails` ([Z. 251](../WawiCallPro.App/Views/CallerLookupPage.cs)) zeigt
   `"Installation: " + Party.Company.InstallationId`, also z. B. `lexware-pro/<sha256>` bzw. eine

@@ -110,7 +110,8 @@ public enum OperationEvent
     AzureSpeechEndpointInvalid,
     AzureSpeechCancellationCleanupFailed,
     RecordingConversionJobFailed,
-    AnnouncementRecordingLimitReached
+    AnnouncementRecordingLimitReached,
+    SettingsCloseFailed
 }
 
 internal enum RecordingConversionPhase { Start, Execution, Disposal }
@@ -129,7 +130,7 @@ public static class OperationEvents
             or OperationEvent.SettingsCompaniesClientConfigurationInvalid or OperationEvent.SettingsCompaniesApiUnavailable
             or OperationEvent.SettingsCompaniesTimeout or OperationEvent.SettingsCompaniesInvalidResponse or OperationEvent.SettingsCompaniesCompanyNames
             or OperationEvent.SettingsFailed or OperationEvent.SettingsValidationFailed or OperationEvent.SettingsCompaniesFailed or OperationEvent.SettingsCompaniesUnavailable
-            or OperationEvent.SettingsProApiAccessFailed
+            or OperationEvent.SettingsProApiAccessFailed or OperationEvent.SettingsCloseFailed
             or OperationEvent.SettingsFunctionPluginsListFailed or OperationEvent.SettingsFunctionPluginActivationFailed
             or OperationEvent.SettingsFunctionPluginExecutionFailed
             or OperationEvent.SettingsProductPluginActiveCall or OperationEvent.SettingsProductPluginUnsavedChanges

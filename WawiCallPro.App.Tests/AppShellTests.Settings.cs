@@ -24,12 +24,16 @@ public sealed partial class AppShellTests
         using var form = new FrmSettings(workspace);
         form.PrepareForBackgroundRun(); form.Show();
         var page = Field<SettingsPage>(form, "settingsPage"); await page.ReloadAsync();
+        Assert.IsFalse(page.HasUnsavedChanges());
+        var confirmations = 0;
+        form.ConfirmUnsavedChanges = () => { confirmations++; return DialogResult.No; };
         Field<ComboBoxEdit>(page, "logLevelEdit").SelectedIndex = (int)LogLevel.Critical;
         Field<TextEdit>(page, "logDirectoryEdit").Text = Path.Combine(workspace.Paths.RootDirectory, "discarded");
         if (useButton) Field<SimpleButton>(page, "cancelButton").PerformClick(); else form.Close();
         var deadline = DateTime.UtcNow.AddSeconds(3);
         while (form.Visible && DateTime.UtcNow < deadline) await Task.Delay(10);
         Assert.IsFalse(form.Visible);
+        Assert.AreEqual(1, confirmations);
         CollectionAssert.AreEqual(before, await File.ReadAllBytesAsync(file));
     });
 
@@ -78,6 +82,7 @@ public sealed partial class AppShellTests
     public Task SettingsSaveClosesOnlyAfterSuccessfulPersistence(bool invalid) => WithWorkspace(async (workspace, services, plugin) =>
     {
         using var form = new FrmSettings(workspace);
+        form.ConfirmUnsavedChanges = () => DialogResult.No;
         form.PrepareForBackgroundRun(); form.Show();
         var page = Field<SettingsPage>(form, "settingsPage");
         await page.ReloadAsync();
@@ -96,6 +101,103 @@ public sealed partial class AppShellTests
         Assert.IsFalse(form.Visible);
         Assert.AreEqual(invalid ? DialogResult.Cancel : DialogResult.OK, form.DialogResult);
         if (!invalid) Assert.AreEqual(Path.Combine(workspace.Paths.RootDirectory, "selected-logs"), (await workspace.Settings.LoadAsync()).Options.User.LogDirectory);
+    });
+
+    [TestMethod]
+    public Task SettingsWindowCloseCanCancelThenSaveAfterCorrectingInvalidInput() => WithWorkspace(async (workspace, services, plugin) =>
+    {
+        using var form = new FrmSettings(workspace);
+        form.PrepareForBackgroundRun();
+        Assert.IsTrue(await form.PrepareAsync());
+        var page = Field<SettingsPage>(form, "settingsPage");
+        var directory = Field<TextEdit>(page, "logDirectoryEdit");
+        var verified = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        async Task VerifyAsync()
+        {
+            try
+            {
+                directory.Text = "relative";
+                form.ConfirmUnsavedChanges = () => DialogResult.Cancel;
+                form.Close();
+                Assert.IsTrue(form.Visible);
+                Assert.AreEqual("relative", directory.Text);
+                form.ConfirmUnsavedChanges = () => DialogResult.Yes;
+                form.Close();
+                await WaitForOperationAsync(page);
+                Assert.IsTrue(form.Visible);
+                Assert.IsNull((await workspace.Settings.LoadAsync()).Options.User.LogDirectory);
+                directory.Text = Path.Combine(workspace.Paths.RootDirectory, "selected-by-close");
+                form.Close();
+                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+                while (form.Visible) await Task.Delay(10, timeout.Token);
+                Assert.AreEqual(DialogResult.OK, form.DialogResult);
+                Assert.AreEqual(Path.Combine(workspace.Paths.RootDirectory, "selected-by-close"),
+                    (await workspace.Settings.LoadAsync()).Options.User.LogDirectory);
+                verified.SetResult();
+            }
+            catch (Exception error)
+            {
+                verified.SetException(error);
+                form.Dispose();
+            }
+        }
+        _ = form.Handle;
+        form.BeginInvoke(new Action(() => _ = VerifyAsync()));
+        form.ShowDialog();
+        await verified.Task;
+    });
+
+    [TestMethod]
+    public Task SettingsDirtyCheckUsesEffectiveValuesAndDetectsChangesOnMultipleTabs() => WithWorkspace(async (workspace, services, plugin) =>
+    {
+        var initial = await workspace.Settings.LoadAsync();
+        await workspace.Settings.SaveAsync(initial.Options with
+        {
+            SipAccount = new()
+            {
+                Server = "sip.example.test", Username = "test",
+                Password = workspace.Secrets.Protect("test-only", SipAccountOptions.PasswordPurpose)
+            },
+            AutomaticMp3 = new() { Enabled = true, SinceUtc = DateTimeOffset.UtcNow },
+            MailAccounts = [new() { Id = Guid.NewGuid(), DisplayName = "Testpostfach", Enabled = false }]
+        }, initial);
+        using var form = new FrmSettings(workspace);
+        Assert.IsTrue(await form.PrepareAsync());
+        var page = Field<SettingsPage>(form, "settingsPage");
+        Assert.IsFalse(page.HasUnsavedChanges());
+        var sip = Field<TextEdit>(page, "serverEdit");
+        sip.Text = "changed.example.test";
+        Assert.IsTrue(page.HasUnsavedChanges());
+        sip.Text = "sip.example.test";
+        Assert.IsFalse(page.HasUnsavedChanges());
+        var format = Field<ComboBoxEdit>(page, "recordingFormatEdit");
+        var savedFormat = format.SelectedIndex;
+        format.SelectedIndex = 0;
+        Assert.IsTrue(page.HasUnsavedChanges());
+        format.SelectedIndex = savedFormat;
+        Assert.IsFalse(page.HasUnsavedChanges());
+        var mail = Field<MailSettingsPage>(page, "mailSettingsPage");
+        Field<TextEdit>(mail, "nameEdit").Text = "Anderes Postfach";
+        Assert.IsTrue(page.HasUnsavedChanges());
+        await form.StopAsync();
+    });
+
+    [TestMethod]
+    public Task SettingsCloseLogsFailedCleanupAndStillCloses() => WithWorkspace(async (workspace, services, plugin) =>
+    {
+        using var form = new FrmSettings(workspace);
+        form.ConfirmUnsavedChanges = () => throw new AssertFailedException("An untouched dialog must close without confirmation.");
+        form.PrepareForBackgroundRun();
+        Assert.IsTrue(await form.PrepareAsync());
+        form.Show();
+        var page = Field<SettingsPage>(form, "settingsPage");
+        var failure = Task.FromException(new InvalidOperationException("simulated background failure"));
+        typeof(SettingsPage).GetField("_audioDeviceRefresh", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .SetValue(page, failure);
+        form.Close();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+        while (form.Visible) await Task.Delay(10, timeout.Token);
+        Assert.AreEqual(WawiCallPro.Utilities.Operations.OperationEvent.SettingsCloseFailed, page.LastSettingsNotice);
     });
 
     [TestMethod]

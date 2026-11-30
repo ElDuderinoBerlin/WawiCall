@@ -6,6 +6,7 @@ using System.Collections.Immutable;
 using System.ComponentModel;
 using WawiCallPro.Interfaces.Companies;
 using WawiCallPro.Interfaces.PhoneNumbers;
+using WawiCallPro.Utilities.Operations;
 
 namespace WawiCallPro.App.Views;
 
@@ -29,6 +30,7 @@ public partial class SettingsPage : XtraUserControl
     private int _cacheActionColumns;
     private int _cacheActionCellWidth;
     private AutoStartState? _autoStartState;
+    private byte[]? _loadedSipDraft;
     internal WawiCallPro.Utilities.Operations.OperationEvent? LastSettingsNotice { get; private set; }
     internal string LastSettingsNoticeText => LastSettingsNotice is { } notice ? WawiCallPro.Utilities.Operations.SettingsMessages.Get(notice) ?? "" : "";
     private void ReportSettingsNotice(WawiCallPro.Utilities.Operations.OperationEvent notice)
@@ -201,24 +203,30 @@ public partial class SettingsPage : XtraUserControl
         importButton.Enabled = exportButton.Enabled = false;
         if (_databaseDialog is { } databaseDialog)
         {
-            await databaseDialog.StopAsync();
-            databaseDialog.Close();
+            await StopStepAsync(databaseDialog.StopAsync);
+            await StopStepAsync(() => { databaseDialog.Close(); return Task.CompletedTask; });
         }
         _audioStopped = true;
         StopAudioDeviceChanges();
-        await _audioDeviceRefresh;
-        await _microphoneMonitorTask;
+        await StopStepAsync(() => _audioDeviceRefresh);
+        await StopStepAsync(() => _microphoneMonitorTask);
         SetDeviceEditorsEnabled(false);
-        if (_ringtoneOperation is not null) await _ringtoneOperation.StopAsync();
-        if (_operation is not null) await _operation.StopAsync();
+        if (_ringtoneOperation is not null) await StopStepAsync(_ringtoneOperation.StopAsync);
+        if (_operation is not null) await StopStepAsync(_operation.StopAsync);
         passwordEdit.Text = "";
         SetSipPasswordVisibility(false);
-        await ClosePluginConnectionEditorAsync();
-        await pluginPage.StopAsync();
-        await functionPluginsPage.StopAsync();
-        await numberDiagnosticsPage.StopAsync();
-        await mailSettingsPage.StopAsync();
+        await StopStepAsync(ClosePluginConnectionEditorAsync);
+        await StopStepAsync(pluginPage.StopAsync);
+        await StopStepAsync(functionPluginsPage.StopAsync);
+        await StopStepAsync(numberDiagnosticsPage.StopAsync);
+        await StopStepAsync(mailSettingsPage.StopAsync);
     }
+    private async Task StopStepAsync(Func<Task> stop)
+    {
+        try { await stop(); }
+        catch (Exception) { ReportCloseFailure(); }
+    }
+    internal void ReportCloseFailure() => ReportSettingsNotice(OperationEvent.SettingsCloseFailed);
     internal void ConfigurePluginSwitch(Func<Task>? beforeSwitch, Func<Task>? afterSwitch = null)
     {
         _beforePluginSwitch = beforeSwitch;
@@ -359,6 +367,7 @@ public partial class SettingsPage : XtraUserControl
         showWindowHotkeyEdit.Hotkey = ParseHotkey(options.User.ShowWindowHotkey);
         dialHotkeyEdit.Hotkey = ParseHotkey(options.User.DialHotkey);
         ApplySipProfiles(options);
+        _loadedSipDraft = SerializeSipDraft(ReadSipProfiles(options));
         autoAnswerRings.Value = options.IncomingCalls.RingsBeforeAnswer;
         autoAnswerRegion.Text = options.IncomingCalls.DefaultRegion;
         autoAnswerPatterns.Text = string.Join(Environment.NewLine, options.IncomingCalls.CallerPatterns);
@@ -384,7 +393,9 @@ public partial class SettingsPage : XtraUserControl
         ReportSettingsNotice(snapshot.FileFound ? WawiCallPro.Utilities.Operations.OperationEvent.SettingsLoaded : WawiCallPro.Utilities.Operations.OperationEvent.SettingsDefaultsLoaded);
     }
 
-    internal ApplicationOptions ReadOptions()
+    internal ApplicationOptions ReadOptions() => ReadOptions(includePluginDraft: true);
+
+    private ApplicationOptions ReadOptions(bool includePluginDraft)
     {
         sipProperties.CloseEditor();
         var old = _snapshot!.Options;
@@ -430,8 +441,60 @@ public partial class SettingsPage : XtraUserControl
             MailAccounts = mailSettingsPage.ReadAccounts(),
             MailCache = mailSettingsPage.ReadCache()
         };
-        return ApplyPluginConnectionDraft(ReadSipProfiles(options));
+        var draft = ReadSipProfiles(options);
+        return includePluginDraft ? ApplyPluginConnectionDraft(draft) : draft;
     }
+
+    internal bool HasUnsavedChanges()
+    {
+        if (_workspace is null || _snapshot is null) return false;
+        if (HasPluginDraft || ReadMatchingDraft() is not null
+            || _autoStartState is { CanChange: true } autoStart && autoStartEdit.Checked != autoStart.Enabled
+            || passwordEdit.Text.Length != 0 || speechAzureKeyEdit.Text.Trim().Length != 0
+            || speechDeepLKeyEdit.Text.Trim().Length != 0 || mailSettingsPage.HasPendingSecret)
+            return true;
+
+        try
+        {
+            var draft = ReadOptions(includePluginDraft: false);
+            return !_loadedSipDraft.AsSpan().SequenceEqual(SerializeSipDraft(draft))
+                || !SerializeGeneralDraft(_snapshot.Options).AsSpan().SequenceEqual(SerializeGeneralDraft(draft));
+        }
+        catch (Exception)
+        {
+            // Invalid input is still a draft. Saving it will use the usual validation path.
+            return true;
+        }
+    }
+
+    private static byte[] SerializeSipDraft(ApplicationOptions options) =>
+        System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new { options.SipAccount, options.SipProfiles, options.ActiveSipProfileId });
+
+    private byte[] SerializeGeneralDraft(ApplicationOptions options) =>
+        System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            options.User,
+            Devices = options.Devices with
+            {
+                CaptureDeviceId = AudioDevicePreference.Find(_audioCatalog?.Capture ?? [], options.Devices.CaptureDeviceId,
+                    options.Devices.CaptureDeviceName)?.Id ?? options.Devices.CaptureDeviceId,
+                PlaybackDeviceId = AudioDevicePreference.Find(_audioCatalog?.Playback ?? [], options.Devices.PlaybackDeviceId,
+                    options.Devices.PlaybackDeviceName)?.Id ?? options.Devices.PlaybackDeviceId,
+                RingDeviceId = AudioDevicePreference.Find(_audioCatalog?.Playback ?? [], options.Devices.RingDeviceId,
+                    options.Devices.RingDeviceName)?.Id ?? options.Devices.RingDeviceId,
+                CaptureDeviceName = null, PlaybackDeviceName = null, RingDeviceName = null
+            },
+            options.IncomingCalls,
+            RecordingFormat = options.GetRecordingOutput().Format,
+            options.RecordingStorage,
+            Companies = options.Companies.Select(company => company with { DisplayName = null }),
+            MailAccounts = options.MailAccounts.Select(account => account with
+            {
+                FolderIds = account.FolderIds.Order(StringComparer.Ordinal).ToImmutableArray(),
+                FolderNames = ImmutableDictionary<string, string>.Empty
+            }),
+            options.MailCache
+        });
 
     private static Keys ParseHotkey(string? value) =>
         HotkeyCaptureEdit.TryParseHotkey(value, out var hotkey) ? hotkey : Keys.None;
@@ -586,7 +649,12 @@ public partial class SettingsPage : XtraUserControl
 
     private async void Save_Click(object? sender, EventArgs e)
     {
-        if (_operation is null || _operation.IsRunning) return;
+        if (await SaveForCloseAsync()) SaveCompleted?.Invoke(this, EventArgs.Empty);
+    }
+
+    internal async Task<bool> SaveForCloseAsync()
+    {
+        if (_operation is null || _operation.IsRunning) return false;
         var saved = false;
         await _operation.RunAsync(async token =>
         {
@@ -595,7 +663,7 @@ public partial class SettingsPage : XtraUserControl
             "Neustart erforderlich", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes, token);
             saved = true;
         });
-        if (saved) SaveCompleted?.Invoke(this, EventArgs.Empty);
+        return saved;
     }
     private void Cancel_Click(object? sender, EventArgs e) => CloseRequested?.Invoke(this, EventArgs.Empty);
 
@@ -621,6 +689,7 @@ public partial class SettingsPage : XtraUserControl
     {
         var previous = _snapshot!.Options;
         await SaveAsync(token);
+        if (ReadMatchingDraft() is { } matching) await SaveMatchingDraftAsync(matching, token);
         var saved = _snapshot.Options;
         var running = _workspace!.Configuration.Current.Options;
         var restartNeeded = RestartSettingsDiffer(saved.User, running.User) || saved.RecordingStorage != running.RecordingStorage;

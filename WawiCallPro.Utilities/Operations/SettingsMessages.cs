@@ -11,6 +11,7 @@ public static class SettingsMessages
         OperationEvent.SettingsSaved => "Einstellungen gespeichert.",
         OperationEvent.SettingsCancelled => "Einstellungsvorgang abgebrochen. Gespeicherte Werte bleiben erhalten.",
         OperationEvent.SettingsFailed => "Die Einstellungsaktion ist fehlgeschlagen. Einstellungen und Erreichbarkeit prüfen.",
+        OperationEvent.SettingsCloseFailed => "Beim Schließen der Einstellungen konnte eine Hintergrundaktion nicht ordnungsgemäß beendet werden.",
         OperationEvent.SettingsValidationFailed => "Einstellungen konnten nicht übernommen werden. Eingaben und Plugin-Zugang prüfen.",
         OperationEvent.SettingsCompaniesLoaded => "Mandanten geladen. Mehrere Mandanten für Telefon- und Mailzuordnung auswählen und speichern.",
         OperationEvent.SettingsCompaniesEmpty => "Keine freigegebenen Mandanten verfügbar.",
