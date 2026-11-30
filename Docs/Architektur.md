@@ -3022,4 +3022,8 @@ da WawiCallPro diese standardmäßig aus der API-Adresse ableitet. Installations
 wirksam. FinOffice liest über PCFK. Fehlt die Datenbank eines einzelnen Mandanten, bleibt dieser
 Mandant als nicht verfügbar erfasst. Die Auswahl bietet die erreichbaren Mandanten an.
 Widersprüchliche Mandanten-IDs oder Datenbankpfade sperren den Katalog.
+Lesesitzungen verwenden einen erfolgreich ermittelten FinOffice-Katalog bis zu fünf Sekunden erneut.
+Fehlt die ausgewählte Datei, wird der Katalog sofort erneut ermittelt. Lesefehler verwerfen den
+verwendeten Stand, damit der nächste Zugriff neu ermittelt. Jeder Zugriff öffnet eine eigene
+schreibgeschützte Verbindung. Das explizite Laden der Mandantenliste liest den Katalog frisch.
 Neutrale Velopack-Ausgaben entfernen LexwareApi komplett.

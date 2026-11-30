@@ -864,7 +864,7 @@ URLs sind gegen Host, UserInfo, Fragment und Länge abgesichert (`MailHttp`), Ab
     Any CPU meldete 0 Warnungen und 0 Fehler. Alle 92 Office-Tests bestanden.
     [Regressionstests](../WawiCallPro.Office.Tests/MailCacheTests.cs)
 
-## B9 – WawiCallPro.Plugins.Lexware.Pro / .FinOffice ✅ gelesen (27 Dateien, Stand 27.11.2026)
+## B9 – WawiCallPro.Plugins.Lexware.Pro / .FinOffice ✅ abgeschlossen (LX-01 bis LX-03)
 
 Gut gelöst: Fehler werden auf feste Codes abgebildet, Upstream-Logs sind abgeschaltet (Rohantworten,
 Logindaten), Standardmandant 1 wird nicht implizit gewählt, Mandanten sind an die Installations-ID gebunden,
@@ -881,12 +881,12 @@ FinOffice-Zugriffe laufen nur lesend, Redirects sind deaktiviert. Siehe auch T-0
   Adapter den Katalog mit den vorhandenen PCFK-Repositories schreibgeschützt. Doppelte IDs oder
   widersprüchliche Pfade sperren den Katalog. Debug/FinOffice: 47 Plugin-Tests bestanden, darunter
   der PCFK-Abbruch mit isolierter SQLite-Testdatenbank.
-- ⬜ **LX-03 · Niedrig · Katalog wird bei jedem Lesezugriff neu ermittelt** –
-  `FinOfficeCompanySession.ReadAsync` ([Z. 23](../WawiCallPro.Plugins.Lexware.FinOffice/FinOfficeCompanySession.cs))
-  ruft vor **jeder** Operation `DetectAsync` auf. Das bedeutet jedes Mal Registry-Erkennung, Lesen der
-  Firmen-Datenbank und Dateiprüfungen aller Mandanten. Bei Rufnummernsuchen über viele Mandanten
-  vervielfacht sich das. → Installation mit kurzer Gültigkeit oder Änderungsprüfung (Dateizeitstempel)
-  zwischenspeichern und nur bei Fehlern sofort neu ermitteln.
+- ✅ **LX-03 · Niedrig · Katalog wird bei jedem Lesezugriff neu ermittelt** – FinOffice-Lesesitzungen
+  teilen den ermittelten Katalog bis zu fünf Sekunden. Fehlende Dateien führen sofort zur
+  Neuerkennung. Lesefehler verwerfen den verwendeten Katalog für den nächsten Zugriff.
+  Das explizite Laden der Mandantenliste liest frisch. Debug/FinOffice: 49 Plugin-Tests bestanden,
+  darunter parallele Zugriffe, Ablauf, Lesefehler und das Verschwinden einer Mandantendatei.
+  Die Debug-Ausgaben für Pro und FinOffice wurden in beiden Wechselrichtungen geprüft.
 
 ## B10 – WawiCallPro.Console ✅ gelesen (15 Dateien, Stand 27.11.2026)
 

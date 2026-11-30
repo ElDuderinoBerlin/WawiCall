@@ -22,6 +22,7 @@ namespace WawiCallPro.Plugins.Lexware.FinOffice.Tests;
 public sealed class FinOfficeAdapterTests
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "WawiCallPro-fin-adapter-" + Guid.NewGuid().ToString("N"));
+    private readonly CatalogClock _clock = new();
     private FixtureManager _manager = null!;
 
     [TestInitialize]
@@ -252,7 +253,52 @@ public sealed class FinOfficeAdapterTests
             })));
         CollectionAssert.AreEquivalent(new[] { "company-1", "company-2" }, results);
         Assert.AreEqual(2, _manager.Connections.Distinct().Count());
+        Assert.AreEqual(1, _manager.DetectionCount);
         AssertConnectionsDisposed();
+    }
+
+    [TestMethod]
+    public async Task CompanyReadsRefreshExpiredCatalogsAndInvalidateAfterReadErrors()
+    {
+        await using var provider = Build();
+        var session = provider.GetRequiredService<IFinOfficeCompanySession>();
+        var key = new CompanyKey(LexwareProductLine.FinOffice, "isolated-fin", "1");
+        Task<string> Read() => session.ReadAsync(key, (connection, _) => connection.QuerySingleAsync<string>("SELECT value FROM sentinel"));
+
+        Assert.AreEqual("company-1", await Read());
+        _clock.AdvanceSeconds(4);
+        Assert.AreEqual("company-1", await Read());
+        Assert.AreEqual(1, _manager.DetectionCount);
+        _clock.AdvanceSeconds(1);
+        Assert.AreEqual("company-1", await Read());
+        Assert.AreEqual(2, _manager.DetectionCount);
+
+        var error = await Assert.ThrowsExactlyAsync<FinOfficeAdapterException>(
+            () => session.ReadAsync<string>(key, (_, _) => throw new IOException("synthetic read failure")));
+        Assert.AreEqual(FinOfficeFailure.ReadFailed, error.Failure);
+        Assert.AreEqual(2, _manager.DetectionCount);
+        Assert.AreEqual("company-1", await Read());
+        Assert.AreEqual(3, _manager.DetectionCount);
+        AssertConnectionsDisposed();
+    }
+
+    [TestMethod]
+    public async Task VanishedCompanyDatabaseInvalidatesTheRecentCatalogBeforeOpening()
+    {
+        await using var provider = Build();
+        var session = provider.GetRequiredService<IFinOfficeCompanySession>();
+        var selected = new CompanyKey(LexwareProductLine.FinOffice, "isolated-fin", "1");
+        await session.ReadAsync(selected, (_, _) => Task.FromResult(true));
+        File.Delete(_manager.CompanyPath(1));
+        var unavailable = await Assert.ThrowsExactlyAsync<FinOfficeAdapterException>(
+            () => session.ReadAsync(selected, (_, _) => Task.FromResult(false)));
+        Assert.AreEqual(FinOfficeFailure.CompanyUnavailable, unavailable.Failure);
+        Assert.AreEqual(2, _manager.DetectionCount);
+        Assert.AreEqual(1, _manager.Connections.Count);
+        var other = new CompanyKey(LexwareProductLine.FinOffice, "isolated-fin", "2");
+        Assert.AreEqual("company-2", await session.ReadAsync(other,
+            (connection, _) => connection.QuerySingleAsync<string>("SELECT value FROM sentinel")));
+        Assert.AreEqual(2, _manager.DetectionCount);
     }
 
     [TestMethod]
@@ -640,6 +686,7 @@ public sealed class FinOfficeAdapterTests
         new FinOfficePluginServices().ConfigureServices(services);
         services.AddSingleton<IPcfkInstallationManager>(_manager);
         services.AddSingleton<IFinOfficeCatalogLocation>(new FixtureCatalogLocation(_manager.CatalogPath));
+        services.AddSingleton<TimeProvider>(_clock);
         services.AddSingleton(new FinOfficeConnectionOptions { InstallationId = "isolated-fin" });
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
     }
@@ -652,8 +699,18 @@ public sealed class FinOfficeAdapterTests
         public string ReadCatalogPath() => path;
     }
 
+    private sealed class CatalogClock : TimeProvider
+    {
+        private long _milliseconds;
+        public override long TimestampFrequency => 1000;
+        public override long GetTimestamp() => _milliseconds;
+        public void AdvanceSeconds(int seconds) => _milliseconds += seconds * 1000L;
+    }
+
     private sealed class FixtureManager(string root) : IPcfkInstallationManager
     {
+        private int _detectionCount;
+        public int DetectionCount => Volatile.Read(ref _detectionCount);
         public string CatalogPath { get; } = Path.Combine(root, "companies.dbs");
         public ConcurrentBag<bool> ReadOnlyRequests { get; } = [];
         public ConcurrentBag<IDbConnection> Connections { get; } = [];
@@ -663,6 +720,7 @@ public sealed class FinOfficeAdapterTests
         public string CompanyPath(int nr) => Path.Combine(root, nr.ToString("D8"), "fkstdcompany.dbs");
         public async Task<PcfkInstallationInfo> GetInstallationAsync(bool readOnly = true)
         {
+            Interlocked.Increment(ref _detectionCount);
             ReadOnlyRequests.Add(readOnly);
             if (DetectionError is not null) throw DetectionError;
             using var connection = await Open(CatalogPath, readOnly);
