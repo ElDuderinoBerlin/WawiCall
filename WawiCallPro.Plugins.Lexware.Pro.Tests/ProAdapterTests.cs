@@ -71,7 +71,7 @@ public sealed class ProAdapterTests
         Assert.IsEmpty(readyHandler.Requests);
     }
     private readonly string _root = Path.Combine(Path.GetTempPath(), "WawiCallPro-pro-adapter-" + Guid.NewGuid().ToString("N"));
-    private static readonly Uri ApiUrl = new("http://isolated.invalid:9710");
+    private static readonly Uri ApiUrl = new("https://isolated.invalid:9710");
     private static ProConnectionOptions Credentials { get; } = new()
     {
         ApiUrl = ApiUrl, InstallationId = "isolated-installation", Username = "synthetic-user",
@@ -497,6 +497,38 @@ public sealed class ProAdapterTests
         Assert.AreEqual(0, (await reader.ReadNamesAsync(null, CancellationToken.None)).Count);
         Assert.AreEqual(0, (await reader.ReadNamesAsync(Path.Combine(_root, "missing"), CancellationToken.None)).Count);
         Assert.AreEqual(0, (await reader.ReadNamesAsync(CreateStore(), CancellationToken.None)).Count);
+    }
+
+    [TestMethod]
+    [DataRow("http://localhost:9710", true)]
+    [DataRow("http://127.0.0.1:9710", true)]
+    [DataRow("http://[::1]:9710", true)]
+    [DataRow("http://service.example.invalid:9710", false)]
+    [DataRow("http://192.0.2.1:9710", false)]
+    [DataRow("https://service.example.invalid:9443", true)]
+    public void ResolverAndConnectionFactoryRequireTlsOffLoopback(string endpoint, bool allowed)
+    {
+        var install = Directory.CreateDirectory(Path.Combine(_root, "service"));
+        File.WriteAllText(Path.Combine(install.FullName, "appsettings.json"), System.Text.Json.JsonSerializer.Serialize(new { Urls = endpoint }));
+        var source = new ProInstallationSource(new FakeRegistry(new(null, install.FullName, null)), new());
+        var handler = DefaultHandler("{}");
+        var factory = new ProApiConnectionFactory(Credentials, new HandlerFactory(handler));
+        var url = new Uri(endpoint);
+        if (allowed)
+        {
+            Assert.AreEqual(url, source.Detect().ApiUrl);
+            using var connection = factory.Create(source.Detect());
+            using var transport = (SocketsHttpHandler)new ProHttpHandlerFactory().Create(url);
+            Assert.IsFalse(transport.AllowAutoRedirect);
+            Assert.AreEqual(url.Scheme == Uri.UriSchemeHttps, transport.UseProxy);
+        }
+        else
+        {
+            Assert.AreEqual(ProFailure.InsecureTransport, Assert.ThrowsExactly<ProAdapterException>(() => source.Detect()).Failure);
+            Assert.AreEqual(ProFailure.InsecureTransport,
+                Assert.ThrowsExactly<ProAdapterException>(() => factory.Create(new("synthetic", url, null))).Failure);
+        }
+        Assert.IsEmpty(handler.Requests);
     }
 
     [TestMethod]

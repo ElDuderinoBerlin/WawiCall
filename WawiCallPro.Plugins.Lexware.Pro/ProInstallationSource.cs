@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Net;
 using Quantarix.Lexware.APIService;
 using Quantarix.Lexware.Core.Registry;
 
@@ -42,9 +43,7 @@ public sealed class ProInstallationSource(IProRegistry registry, ProConnectionOp
             var url = new Uri(resolver.Resolve(), UriKind.Absolute);
             string? data;
             try { data = registry.ReadDataDirectory(); } catch { data = null; }
-            if (!url.IsAbsoluteUri || url.Scheme is not ("http" or "https") || !string.IsNullOrEmpty(url.UserInfo)
-                || !string.IsNullOrEmpty(url.Query) || !string.IsNullOrEmpty(url.Fragment))
-                throw new ProAdapterException(ProFailure.ConfigurationRequired);
+            RequireAllowedEndpoint(url);
 
             var canonical = new UriBuilder(url);
             if (url.IsLoopback) canonical.Host = Environment.MachineName.ToLowerInvariant();
@@ -59,5 +58,15 @@ public sealed class ProInstallationSource(IProRegistry registry, ProConnectionOp
         }
         catch (ProAdapterException) { throw; }
         catch { throw new ProAdapterException(ProFailure.InstallationUnavailable); }
+    }
+
+    internal static void RequireAllowedEndpoint(Uri url)
+    {
+        if (!url.IsAbsoluteUri || url.Scheme is not ("http" or "https") || !string.IsNullOrEmpty(url.UserInfo)
+            || !string.IsNullOrEmpty(url.Query) || !string.IsNullOrEmpty(url.Fragment))
+            throw new ProAdapterException(ProFailure.ConfigurationRequired);
+        if (url.Scheme == Uri.UriSchemeHttp && !url.IdnHost.Equals("localhost", StringComparison.OrdinalIgnoreCase)
+            && !(IPAddress.TryParse(url.IdnHost.Trim('[', ']'), out var address) && IPAddress.IsLoopback(address)))
+            throw new ProAdapterException(ProFailure.InsecureTransport);
     }
 }

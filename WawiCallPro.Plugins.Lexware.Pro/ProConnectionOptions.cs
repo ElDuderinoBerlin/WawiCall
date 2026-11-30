@@ -26,7 +26,7 @@ public enum ProFailure
     InvalidResponse,
     ForeignCompany,
     ClientKeyMissing, ClientKeyUnknown, ClientKeyUnauthorized, PermissionDenied, ClientConfigurationExpired,
-    ClientConfigurationMissing, ClientConfigurationInvalid, Timeout
+    ClientConfigurationMissing, ClientConfigurationInvalid, Timeout, InsecureTransport
 }
 
 /// <summary>Contains a fixed code only; source responses, tokens and credentials never become exception text.</summary>
@@ -38,6 +38,7 @@ public sealed class ProAdapterException(ProFailure failure) : Exception($"Lexwar
         ProFailure.PropertyStoreInvalid => PluginCompanyFailure.CompanyNames,
         ProFailure.InvalidToken => PluginCompanyFailure.AuthenticationFailed,
         ProFailure.ForeignCompany => PluginCompanyFailure.SourceAccess,
+        ProFailure.InsecureTransport => PluginCompanyFailure.ConfigurationRequired,
         _ => Enum.TryParse<PluginCompanyFailure>(Failure.ToString(), out var result) && Enum.IsDefined(result)
             ? result : PluginCompanyFailure.Unknown
     };

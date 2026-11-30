@@ -103,6 +103,7 @@ public partial class LexwareSettingsPage : XtraUserControl
         ProFailure.ConfigurationRequired => "Lexware-Pro-Zugang eingeben. Danach Mandanten laden.",
         ProFailure.AuthenticationFailed or ProFailure.InvalidToken => "Lexware-Anmeldung abgelehnt. API-Benutzer, Kennwort und Client-Key prüfen.",
         ProFailure.InstallationUnavailable => "Lexware-Pro-Installation oder API-Adresse prüfen.",
+        ProFailure.InsecureTransport => "Für einen entfernten Lexware-API-Dienst HTTPS konfigurieren. HTTP ist nur lokal zulässig.",
         ProFailure.ApiUnavailable => "Lexware-API nicht erreichbar. Dienst, Adresse und Verbindung prüfen.",
         ProFailure.PropertyStoreInvalid => "Lexware-Mandantennamen konnten nicht gelesen werden. Installation prüfen.",
         _ => "Die Lexware-Antwort enthält keinen gültigen Mandantenkatalog. Zugang und Installation prüfen."

@@ -65,6 +65,10 @@ anders zu bewerten als ein authentifizierendes Geheimnis. Der Wert wird hier nic
 
 ## Vorhandene technische Grundlagen
 
+**Lexware Pro (LX-01).** API-Zugangsdaten gehen an entfernte Dienste nur über HTTPS. HTTP bleibt
+für Loopback-Adressen ohne Proxy verfügbar. Prüfung und Abnahme verwenden synthetische
+Resolver-Konfigurationen. Ein Rückbau der Sperre würde das Klartext-Risiko für entfernte Dienste wieder öffnen.
+
 **Microsoft 365 App-Anmeldung (OF-01).** Ein Client-Secret auf einem Arbeitsplatz kann im
 Missbrauchsfall die serverseitig erteilten App-Leserechte nutzen. Ein unbeschränktes `Mail.Read`
 in Entra reicht über das in WawiCallPro eingetragene Zielpostfach hinaus. Die Einstellungen und

@@ -28,7 +28,8 @@ public sealed class ProApiConnectionFactory(ProConnectionOptions options, IProHt
     {
         if (!IsConnectionConfigured)
             throw new ProAdapterException(ProFailure.ConfigurationRequired);
-        var guard = new ProResponseGuard(handlers.Create());
+        ProInstallationSource.RequireAllowedEndpoint(installation.ApiUrl);
+        var guard = new ProResponseGuard(handlers.Create(installation.ApiUrl));
         var http = new HttpClient(guard) { Timeout = Timeout.InfiniteTimeSpan };
         try
         {

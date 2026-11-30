@@ -3015,5 +3015,8 @@ Pro verwendet ausschließlich den neuen `Quantarix.Lexware.APIService.LexwareApi
 injizierbaren Registry-/Dateizugriffen: Service-Installation, Service-Programmverzeichnis, localhost:9710.
 Einzelne nicht lesbare Registry-/Dateiquellen verhindern den nächsten Fallback nicht. Die API-URL-Textbox
 entfällt; alte gespeicherte URL-Overrides beeinflussen diesen Resolver nicht. API-Client und
-Mandantenvorschau verwenden dieselbe Quelle. Installations-/Berechtigungssperren bleiben zusätzlich
+Mandantenvorschau verwenden dieselbe Quelle. Entfernte Lexware-API-Dienste benötigen HTTPS mit einem
+vertrauenswürdigen Zertifikat. HTTP ist für `localhost` und Loopback-IP-Adressen zugelassen und
+verwendet keinen Proxy. Bei einer Umstellung des Endpunkts die verwendete Installations-ID prüfen,
+da WawiCallPro diese standardmäßig aus der API-Adresse ableitet. Installations-/Berechtigungssperren bleiben zusätzlich
 wirksam. FinOffice liest weiterhin über PCFK. Neutrale Velopack-Ausgaben entfernen LexwareApi komplett.

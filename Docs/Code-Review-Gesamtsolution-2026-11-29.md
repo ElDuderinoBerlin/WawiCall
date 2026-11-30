@@ -870,13 +870,11 @@ Gut gelöst: Fehler werden auf feste Codes abgebildet, Upstream-Logs sind abgesc
 Logindaten), Standardmandant 1 wird nicht implizit gewählt, Mandanten sind an die Installations-ID gebunden,
 FinOffice-Zugriffe laufen nur lesend, Redirects sind deaktiviert. Siehe auch T-03 (Ursache in `ProApiSession`).
 
-- ⬜ **LX-01 · Mittel · Zugangsdaten an die Lexware-API ggf. unverschlüsselt im Netz** –
-  `ProInstallationSource.Detect` ([Z. 101–107](../WawiCallPro.Plugins.Lexware.Pro/ProInstallationSource.cs))
-  akzeptiert eine vom `LexwareApiUrlResolver` gelieferte `http://`-Adresse auch für **entfernte** Hosts.
-  `ProApiConnectionFactory` schickt Benutzername, Passwort und Client-Key dann im Klartext über das LAN.
-  Das betrifft eine Netzwerkinstallation mit API-Dienst auf einem Server. → `http` nur für Loopback
-  zulassen, sonst `https` verlangen oder deutlich warnen und in der Benutzerdokumentation beschreiben.
-  Mit Testdouble für Resolver-Ergebnisse (Loopback, entfernt mit `http`, entfernt mit `https`) belegen.
+- ✅ **LX-01 · Mittel · Zugangsdaten an die Lexware-API ggf. unverschlüsselt im Netz** –
+  Service-Erkennung und Verbindungsaufbau lassen HTTP nur für Loopback zu. Lokales HTTP
+  umgeht Proxys. Entfernte Dienste benötigen HTTPS. [Architektur](Architektur.md) und
+  [CRA-Voranalyse](CRA-Voranalyse.md) dokumentieren die Änderung. Debug/Pro: 91 Plugin-Tests
+  bestanden, davon sechs synthetische Endpunktprüfungen ohne API-Zugriff.
 - ⬜ **LX-02 · Niedrig · Ein fehlender FinOffice-Mandant sperrt alle Mandanten** –
   `FinOfficeInstallationSource.Map` ([Z. 102](../WawiCallPro.Plugins.Lexware.FinOffice/FinOfficeInstallationSource.cs))
   wirft `CompanyUnavailable` für den **gesamten Katalog**, sobald die Datenbankdatei eines einzigen Mandanten
@@ -1060,6 +1058,6 @@ Commit erstellen und den Punkt nach Fix und Prüfung auf ✅ setzen.
 | 5 | ✅ AP-01, ✅ R-16 | Zentrale UI-Absicherung und lokale Behandlung erwartbarer Fehler geprüft |
 | 6 | ✅ AU-01, ✅ TS-02, ✅ TS-03 | Echtzeitpfad entkoppeln, Wettlauf beim Auflegen beheben und Aufnahmestart aus der SIP-Ereignisschleife lösen |
 | 7 | ✅ OF-04, ✅ OF-05, ✅ UT-05 | Importlimit, Offline-Zugriffe und Konvertierungsdiagnose korrigiert |
-| 8 | ✅ AP-02, ✅ AU-02, ✅ OF-01, LX-01, ✅ UT-01 | Rechts- und Datenschutzhinweise sowie Schutz von Zugangsdaten |
+| 8 | ✅ AP-02, ✅ AU-02, ✅ OF-01, ✅ LX-01, ✅ UT-01 | Rechts- und Datenschutzhinweise sowie Schutz von Zugangsdaten |
 | 9 | KL-01, TL-01, ✅ AP-03 | Auslieferungsumfang, Lizenzattribute und Test-Hooks |
 | 10 | übrige Mittel/Niedrig | Nach Projekt bündeln, je Punkt ein Commit |

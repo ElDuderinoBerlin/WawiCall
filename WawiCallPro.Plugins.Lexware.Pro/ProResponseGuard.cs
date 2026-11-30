@@ -6,11 +6,14 @@ namespace WawiCallPro.Plugins.Lexware.Pro;
 public interface IProHttpHandlerFactory
 {
     HttpMessageHandler Create();
+    HttpMessageHandler Create(Uri endpoint) => Create();
 }
 
 public sealed class ProHttpHandlerFactory : IProHttpHandlerFactory
 {
     public HttpMessageHandler Create() => new SocketsHttpHandler { AllowAutoRedirect = false };
+    public HttpMessageHandler Create(Uri endpoint) =>
+        new SocketsHttpHandler { AllowAutoRedirect = false, UseProxy = endpoint.Scheme == Uri.UriSchemeHttps };
 }
 
 /// <summary>Preserves structured failures across the API client's nullable return convention.</summary>
