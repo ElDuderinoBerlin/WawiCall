@@ -309,16 +309,24 @@ public partial class FrmDial : XtraForm
         try
         {
             static int RequiredHeight(Control control) => control.PreferredSize.Height + control.Margin.Vertical;
+            static int RequiredWidth(Control control) => control.PreferredSize.Width + control.Margin.Horizontal;
             var inputHeight = Math.Max(RequiredHeight(destinationLabel), RequiredHeight(destinationEdit));
             var bodyHeight = inputHeight + RequiredHeight(dialKeypad) + RequiredHeight(editActions)
                 + RequiredHeight(statusLabel) + RequiredHeight(actions) + layout.Padding.Vertical;
-            var companyHeight = companyLayout.GetPreferredSize(new Size(ClientSize.Width, 0)).Height;
+            var companyHeight = companyLayout.GetPreferredSize(new Size(ClientSize.Width, 0)).Height + companyLayout.Margin.Vertical;
             var commandHeight = dtmfToggle.Height + dtmfToggle.Margin.Vertical;
             // During layout the tab can report an empty DisplayRectangle. Use the font and skin allowance
             // so a growing form cannot feed its current height back into its minimum size.
             var tabChrome = Math.Max(LogicalToDeviceUnits(30), Font.Height + LogicalToDeviceUnits(20));
-            var minimum = new Size(LogicalToDeviceUnits(400) + Width - ClientSize.Width,
-                bodyHeight + commandHeight + companyHeight + tabChrome + Height - ClientSize.Height);
+            var dialWidth = layout.Padding.Horizontal + Math.Max(RequiredWidth(actions),
+                RequiredWidth(destinationLabel) + Math.Max(RequiredWidth(dialKeypad), RequiredWidth(editActions)));
+            var searchWidth = searchLayout.Padding.Horizontal + RequiredWidth(choosePhoneButton) + LogicalToDeviceUnits(100);
+            var tabWidth = Math.Max(dialWidth, searchWidth) + dialTabs.Margin.Horizontal + LogicalToDeviceUnits(8);
+            var companyWidth = companyLayout.Padding.Horizontal + companyLayout.Margin.Horizontal
+                + RequiredWidth(companyLabel) + LogicalToDeviceUnits(124);
+            var visibleWidth = Math.Max(LogicalToDeviceUnits(290), Math.Max(companyWidth, tabWidth));
+            var minimum = new Size(visibleWidth + Width - ClientSize.Width,
+                bodyHeight + commandHeight + companyHeight + tabChrome + dialTabs.Margin.Vertical + Height - ClientSize.Height);
             MinimumSize = WindowWorkArea.LimitMinimum(minimum, WindowWorkArea.GetArea(this));
         }
         finally { _arranging = false; }

@@ -1669,18 +1669,34 @@ public sealed partial class AppShellTests
                 if (populated)
                 {
                     Field<LookUpEdit>(dialog, "companyEdit").EditValue = (await directory.GetCompaniesAsync())[1].Key;
-                    Field<TextEdit>(dialog, "destinationEdit").Text = "+49301234567";
+                    dialog.SetAutomationNumber("+49301234567");
+                    Assert.AreEqual("+49301234567", Field<TextEdit>(dialog, "destinationEdit").Text);
+                    Assert.AreEqual(0, telephony.Attempts);
                     telephony.Register(RegistrationState.Reconnecting);
                     await WaitForDialStateAsync(() => Field<LabelControl>(dialog, "statusLabel").Text.Contains("unterbrochen"));
                 }
                 if (scale != 1F) dialog.Scale(new SizeF(scale, scale)); dialog.PerformLayout(); Application.DoEvents();
                 Assert.IsTrue(dialog.Height <= dialog.MinimumSize.Height + 6 * dialog.Font.Height,
                     $"Opening at {width}px/{fontSize}pt grew to {dialog.Height}px for a {dialog.MinimumSize.Height}px minimum.");
+                dialog.Size = dialog.MinimumSize;
+                dialog.PerformLayout(); Application.DoEvents();
+                if (fontSize == 10F && scale == 1F)
+                    Assert.IsLessThan(dialog.LogicalToDeviceUnits(400), dialog.ClientSize.Width);
                 using var shot = UiAudit.Capture(dialog); shot.Save(Path.Combine(output, $"dial-{width}-{fontSize:0}-{scale:0.0}-{skin}-{palette}-{populated}.png"), ImageFormat.Png);
                 CheckTableBounds(dialog);
                 Assert.AreEqual(Field<SimpleButton>(dialog, "dialButton").Size, Field<SimpleButton>(dialog, "cancelButton").Size);
                 Assert.IsTrue(Field<TableLayoutPanel>(dialog, "layout").Bottom <= dialog.ClientSize.Height,
                     $"{width}/{fontSize}/{scale}/{populated}: layout={Field<TableLayoutPanel>(dialog, "layout").Bounds}, client={dialog.ClientSize}, minimum={dialog.MinimumSize}");
+                var tabs = Field<DevExpress.XtraTab.XtraTabControl>(dialog, "dialTabs");
+                tabs.SelectedTabPage = Field<DevExpress.XtraTab.XtraTabPage>(dialog, "searchTab");
+                dialog.PerformLayout(); Application.DoEvents();
+                CheckTableBounds(dialog);
+                Assert.IsTrue(Field<GridControl>(dialog, "searchGrid").Height >= dialog.Font.Height * 3);
+                if (populated)
+                {
+                    using var searchShot = UiAudit.Capture(dialog);
+                    searchShot.Save(Path.Combine(output, $"dial-search-{width}-{fontSize:0}-{scale:0.0}-{skin}-{palette}.png"), ImageFormat.Png);
+                }
                 await dialog.StopAsync();
             }
         }

@@ -64,19 +64,18 @@ partial class FrmDial
         layout.ColumnCount = 2;
         layout.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle());
         layout.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F));
-        layout.Controls.Add(destinationLabel, 0, 1);
-        layout.Controls.Add(destinationEdit, 1, 1);
-        layout.Controls.Add(dialKeypad, 1, 2);
-        layout.Controls.Add(editActions, 1, 3);
-        layout.Controls.Add(statusLabel, 0, 4);
-        layout.Controls.Add(actions, 0, 5);
+        layout.Controls.Add(destinationLabel, 0, 0);
+        layout.Controls.Add(destinationEdit, 1, 0);
+        layout.Controls.Add(dialKeypad, 1, 1);
+        layout.Controls.Add(editActions, 1, 2);
+        layout.Controls.Add(statusLabel, 0, 3);
+        layout.Controls.Add(actions, 0, 4);
         layout.Dock = System.Windows.Forms.DockStyle.Fill;
         layout.Location = new System.Drawing.Point(0, 0);
         layout.Margin = new System.Windows.Forms.Padding(4, 4, 4, 4);
         layout.Name = "layout";
-        layout.Padding = new System.Windows.Forms.Padding(15, 16, 15, 16);
-        layout.RowCount = 6;
-        layout.RowStyles.Add(new System.Windows.Forms.RowStyle());
+        layout.Padding = new System.Windows.Forms.Padding(10, 8, 10, 8);
+        layout.RowCount = 5;
         layout.RowStyles.Add(new System.Windows.Forms.RowStyle());
         layout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100F));
         layout.RowStyles.Add(new System.Windows.Forms.RowStyle());
@@ -92,7 +91,7 @@ partial class FrmDial
         destinationLabel.Appearance.FontStyleDelta = System.Drawing.FontStyle.Bold;
         destinationLabel.Appearance.Options.UseFont = true;
         destinationLabel.Location = new System.Drawing.Point(20, 27);
-        destinationLabel.Margin = new System.Windows.Forms.Padding(5, 8, 15, 8);
+        destinationLabel.Margin = new System.Windows.Forms.Padding(5, 4, 10, 4);
         destinationLabel.Name = "destinationLabel";
         destinationLabel.Size = new System.Drawing.Size(95, 19);
         destinationLabel.TabIndex = 0;
@@ -102,7 +101,7 @@ partial class FrmDial
         // 
         destinationEdit.Anchor = ((System.Windows.Forms.AnchorStyles)(System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right));
         destinationEdit.Location = new System.Drawing.Point(135, 24);
-        destinationEdit.Margin = new System.Windows.Forms.Padding(5, 8, 5, 8);
+        destinationEdit.Margin = new System.Windows.Forms.Padding(5, 4, 5, 4);
         destinationEdit.Name = "destinationEdit";
         destinationEdit.Properties.MaxLength = 256;
         destinationEdit.Properties.NullValuePrompt = "Rufnummer oder SIP-Adresse";
@@ -114,6 +113,7 @@ partial class FrmDial
         // 
         dialKeypad.AutoSize = true;
         dialKeypad.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
+        dialKeypad.Compact = true;
         dialKeypad.Dock = System.Windows.Forms.DockStyle.Fill;
         dialKeypad.Location = new System.Drawing.Point(131, 63);
         dialKeypad.Margin = new System.Windows.Forms.Padding(1, 5, 5, 5);
@@ -246,7 +246,7 @@ partial class FrmDial
         companyLayout.Location = new System.Drawing.Point(4, 62);
         companyLayout.Margin = new System.Windows.Forms.Padding(4, 4, 4, 4);
         companyLayout.Name = "companyLayout";
-        companyLayout.Padding = new System.Windows.Forms.Padding(15, 5, 15, 5);
+        companyLayout.Padding = new System.Windows.Forms.Padding(10, 3, 10, 3);
         companyLayout.RowCount = 1;
         companyLayout.RowStyles.Add(new System.Windows.Forms.RowStyle());
         companyLayout.Size = new System.Drawing.Size(785, 52);
@@ -258,7 +258,7 @@ partial class FrmDial
         companyLabel.Appearance.FontStyleDelta = System.Drawing.FontStyle.Bold;
         companyLabel.Appearance.Options.UseFont = true;
         companyLabel.Location = new System.Drawing.Point(20, 16);
-        companyLabel.Margin = new System.Windows.Forms.Padding(5, 8, 15, 8);
+        companyLabel.Margin = new System.Windows.Forms.Padding(5, 4, 10, 4);
         companyLabel.Name = "companyLabel";
         companyLabel.Size = new System.Drawing.Size(71, 19);
         companyLabel.TabIndex = 0;
@@ -268,7 +268,7 @@ partial class FrmDial
         // 
         companyEdit.Anchor = ((System.Windows.Forms.AnchorStyles)(System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right));
         companyEdit.Location = new System.Drawing.Point(111, 13);
-        companyEdit.Margin = new System.Windows.Forms.Padding(5, 8, 5, 8);
+        companyEdit.Margin = new System.Windows.Forms.Padding(5, 4, 5, 4);
         companyEdit.Name = "companyEdit";
         companyEdit.Properties.Buttons.AddRange(new DevExpress.XtraEditors.Controls.EditorButton[] { new DevExpress.XtraEditors.Controls.EditorButton(DevExpress.XtraEditors.Controls.ButtonPredefines.Combo) });
         companyEdit.Properties.Columns.AddRange(new DevExpress.XtraEditors.Controls.LookUpColumnInfo[] { new DevExpress.XtraEditors.Controls.LookUpColumnInfo("DisplayName", "Mandant", 26, DevExpress.Utils.FormatType.None, "", true, DevExpress.Utils.HorzAlignment.Default, DevExpress.Data.ColumnSortOrder.None, DevExpress.Utils.DefaultBoolean.Default) });
@@ -367,7 +367,7 @@ partial class FrmDial
         // 
         // nameColumn
         // 
-        nameColumn.Caption = "Geschäftspartner";
+        nameColumn.Caption = "Name";
         nameColumn.FieldName = "Name";
         nameColumn.MinWidth = 26;
         nameColumn.Name = "nameColumn";
@@ -377,7 +377,7 @@ partial class FrmDial
         // 
         // phoneColumn
         // 
-        phoneColumn.Caption = "Telefonnummer";
+        phoneColumn.Caption = "Rufnummer";
         phoneColumn.FieldName = "Number";
         phoneColumn.MinWidth = 26;
         phoneColumn.Name = "phoneColumn";
@@ -421,7 +421,7 @@ partial class FrmDial
         // 
         dtmfToggle.Anchor = System.Windows.Forms.AnchorStyles.Left;
         dtmfToggle.Location = new System.Drawing.Point(15, 8);
-        dtmfToggle.Margin = new System.Windows.Forms.Padding(15, 8, 8, 4);
+        dtmfToggle.Margin = new System.Windows.Forms.Padding(10, 4, 4, 2);
         dtmfToggle.Name = "dtmfToggle";
         dtmfToggle.Size = new System.Drawing.Size(144, 46);
         dtmfToggle.TabIndex = 2;
@@ -440,7 +440,7 @@ partial class FrmDial
         AutoScaleDimensions = new System.Drawing.SizeF(9F, 19F);
         AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
         CancelButton = cancelButton;
-        ClientSize = new System.Drawing.Size(793, 695);
+        ClientSize = new System.Drawing.Size(530, 475);
         Controls.Add(shellLayout);
         Margin = new System.Windows.Forms.Padding(4, 4, 4, 4);
         MaximizeBox = false;
