@@ -45,10 +45,11 @@ public sealed class SafeFileLoggerProvider : ILoggerProvider
         || category == "Microsoft.Extensions.Hosting.Internal.Host" && level is >= LogLevel.Error and < LogLevel.None;
 
     private void Append(LogLevel level, EventId id, object? state, Exception? exception, string category) =>
-        WriteWithReference(level, id, state, exception, category);
+        WriteWithReference(level, id, state, exception, category, createReference: false);
 
-    /// <summary>Writes one logger event and provides an exact file reference for warning and error entries.</summary>
-    public FileLogReference? WriteWithReference(LogLevel level, EventId id, object? state, Exception? exception, string category)
+    /// <summary>Writes one logger event and provides an exact file reference when requested.</summary>
+    public FileLogReference? WriteWithReference(LogLevel level, EventId id, object? state, Exception? exception, string category,
+        bool createReference = true)
     {
         var backgroundFailure = category == "Microsoft.Extensions.Hosting.Internal.Host" && exception is not null;
         var operation = state is OperationEvents.SafeOperationRecord safe ? safe.Event
@@ -57,7 +58,7 @@ public sealed class SafeFileLoggerProvider : ILoggerProvider
         var summary = SettingsMessages.Get(operation) ?? RecordingConversionMessages.Get(operation)
             ?? SipRegistrationMessages.Get(operation) ?? StartupSplashMessages.Get(operation, exception);
         var reference = WriteEntry(level, id, exception, category, operation, summary,
-            (state as OperationEvents.SafeOperationRecord)?.Diagnostic);
+            (state as OperationEvents.SafeOperationRecord)?.Diagnostic, createReference);
         if (backgroundFailure) _failures.Report(exception!);
         return reference;
     }
@@ -70,8 +71,13 @@ public sealed class SafeFileLoggerProvider : ILoggerProvider
             operation, message.Length <= 1024 ? message : message[..1024]);
     }
 
+    /// <summary>Persists display-safe text produced by the log window service.</summary>
+    public FileLogReference? WriteDisplayInformation(string message) =>
+        WriteEntry(LogLevel.Information, new((int)OperationEvent.UiMessage), null, "WawiCallPro.App.LogWindow",
+            OperationEvent.UiMessage, message.Length <= 1024 ? message : message[..1024]);
+
     private FileLogReference? WriteEntry(LogLevel level, EventId id, Exception? exception, string category,
-        OperationEvent operation, string? statusMessage, string? diagnostic = null)
+        OperationEvent operation, string? statusMessage, string? diagnostic = null, bool createReference = true)
     {
         if (!_settings.IsEnabledForCategory(level, category)) return null;
         var details = level >= LogLevel.Warning ? SafeLogDiagnostics.Describe(operation, id, category, statusMessage, exception) : null;
@@ -88,7 +94,7 @@ public sealed class SafeFileLoggerProvider : ILoggerProvider
             new LogEventProperty("Sequence", new ScalarValue(sequence)),
             new LogEventProperty("Details", new ScalarValue(details))
         ]);
-        if (details is null) { _serilog.Write(logEvent); return null; }
+        if (!createReference) { _serilog.Write(logEvent); return null; }
         var receipt = new WriteReceipt();
         _receipts.Add(logEvent, receipt);
         try { _serilog.Write(logEvent); return receipt.Reference; }
@@ -98,10 +104,12 @@ public sealed class SafeFileLoggerProvider : ILoggerProvider
     private sealed class WriteReceipt
     {
         internal FileLogReference? Reference { get; set; }
+        internal (string Path, long Offset)? TextLocation { get; set; }
     }
 
     private void Persist(LogEvent logEvent)
     {
+        var details = (string?)((ScalarValue)logEvent.Properties["Details"]).Value;
         var entry = new OperationLogRecord
         {
             TimestampUtc = logEvent.Timestamp.ToUniversalTime(),
@@ -112,14 +120,14 @@ public sealed class SafeFileLoggerProvider : ILoggerProvider
             Event = (string)((ScalarValue)logEvent.Properties["Event"]).Value!,
             EventId = (int)((ScalarValue)logEvent.Properties["EventId"]).Value!,
             ExceptionType = (string?)((ScalarValue)logEvent.Properties["ExceptionType"]).Value,
-            Details = (string?)((ScalarValue)logEvent.Properties["Details"]).Value
+            Details = details ?? (string?)((ScalarValue)logEvent.Properties["StatusMessage"]).Value
         };
         byte[] bytes;
         if (_settings.OutputTemplate is { } template)
         {
             using var writer = new StringWriter(System.Globalization.CultureInfo.InvariantCulture);
             new Serilog.Formatting.Display.MessageTemplateTextFormatter(template).Format(logEvent, writer);
-            if (entry.Details is { } details)
+            if (details is not null)
             {
                 writer.WriteLine();
                 writer.WriteLine(details);
@@ -172,9 +180,14 @@ public sealed class SafeFileLoggerProvider : ILoggerProvider
         if (offset + bytes.Length + 1 > _maximumBytes) throw OperationException.LogUnavailable();
         stream.Write(bytes);
         stream.WriteByte((byte)'\n');
-        if (!structured || !_receipts.TryGetValue(logEvent, out var receipt)) return;
+        if (!_receipts.TryGetValue(logEvent, out var receipt)) return;
+        if (!structured)
+        {
+            receipt.TextLocation = (path, offset);
+            return;
+        }
         stream.Flush();
-        receipt.Reference = new FileLogReference(path, offset, bytes.Length, _runId, sequence);
+        receipt.Reference = new FileLogReference(path, offset, bytes.Length, _runId, sequence, receipt.TextLocation);
     }
 
     private sealed class SafeJsonSink(SafeFileLoggerProvider provider) : ILogEventSink

@@ -28,7 +28,7 @@ internal sealed class LogWindowService : ILogWindowService
 
     public LogWindowService() { }
     public LogWindowService(SafeFileLoggerProvider file) => _file = file;
-    public void LogNormal(string message) => Append(LogLevel.Information, message);
+    public void LogNormal(string message) => Append(LogLevel.Information, message, _file?.WriteDisplayInformation(message));
     public void LogWarning(string message) => LogWarningCore(message, null);
     public void LogWarning(string message, Exception error) => LogWarningCore(message, error);
     private void LogWarningCore(string message, Exception? error) =>
@@ -66,7 +66,8 @@ internal sealed class UiLogProvider(LogWindowService logs) : ILoggerProvider
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
         {
             if (!IsEnabled(logLevel)) return;
-            var reference = file?.WriteWithReference(logLevel, eventId, state, exception, category);
+            var reference = file?.WriteWithReference(logLevel, eventId, state, exception, category,
+                createReference: logLevel >= LogLevel.Information);
             if (logLevel < LogLevel.Information) return;
             var operation = OperationEvents.TryGetEvent(state, out var value) ? value : OperationEvent.FrameworkMessage;
             if (operation is OperationEvent.FrameworkMessage or OperationEvent.PluginMessage && logLevel < LogLevel.Warning) return;

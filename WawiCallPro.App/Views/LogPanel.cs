@@ -56,6 +56,22 @@ public partial class LogPanel : XtraUserControl
         listLog.TopIndex = listLog.ItemCount - 1;
     }
     private void Refresh_Tick(object? sender, EventArgs e) => Drain();
+    private async void Log_MouseDoubleClick(object? sender, MouseEventArgs e)
+    {
+        if (e.Button != MouseButtons.Left) return;
+        var index = listLog.IndexFromPoint(e.Location);
+        if (index < 0 || !listLog.GetItemRectangle(index).Contains(e.Location) || listLog.Items[index] is not LogListBoxItem item)
+            return;
+
+        using var waiting = new UiWaitCursor(this);
+        var location = item.FileRecord is { } record ? await Task.Run(record.Locate) : null;
+        if (IsDisposed || Disposing) return;
+        if (location is not { } file)
+            XtraMessageBox.Show(this, "Zu diesem Eintrag ist keine Logdatei verfügbar.", "Protokoll");
+        else if (!LogFileLauncher.Open(file.Path, file.Line))
+            XtraMessageBox.Show(this, "Die Logdatei konnte nicht geöffnet werden.", "Protokoll");
+    }
+
     private void Log_KeyDown(object? sender, KeyEventArgs e)
     {
         if (!searchController.HandleLogKeyDown(e)) LogListBoxClipboardHelper.HandleKeyDown(listLog, e);

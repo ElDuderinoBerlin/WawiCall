@@ -25,6 +25,7 @@ partial class LogPanel
         listLog.AllowHtmlDraw = DevExpress.Utils.DefaultBoolean.True;
         listLog.SelectionMode = System.Windows.Forms.SelectionMode.MultiExtended;
         listLog.KeyDown += Log_KeyDown;
+        listLog.MouseDoubleClick += Log_MouseDoubleClick;
         refreshTimer.Interval = 150;
         refreshTimer.Tick += Refresh_Tick;
         layout.Controls.Add(listLog, 0, 0);

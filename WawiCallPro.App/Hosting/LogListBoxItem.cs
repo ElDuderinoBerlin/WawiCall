@@ -11,10 +11,11 @@ internal sealed class LogListBoxItem(string htmlText)
 
     internal string? GetDetails()
     {
+        if (FullText is null) return null;
         if (_fileDetails is not null) return _fileDetails;
         var details = FileRecord?.ReadDetails();
         if (details is null) return _fileDetails = FullText;
-        return _fileDetails = FullText is null || details.StartsWith(FullText, StringComparison.Ordinal) ? details
+        return _fileDetails = details.StartsWith(FullText, StringComparison.Ordinal) ? details
             : FullText + Environment.NewLine + details;
     }
 

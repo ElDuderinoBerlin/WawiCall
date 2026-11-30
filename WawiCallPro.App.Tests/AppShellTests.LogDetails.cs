@@ -94,19 +94,40 @@ public sealed partial class AppShellTests
             var logger = host.Services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(AppShellTests).FullName!);
             OperationEvents.Write(logger, OperationEvent.LiveRecordingInputFailed, Capture(new IOException("not for the file")));
             OperationEvents.Write(logger, OperationEvent.LiveRecordingInputFailed, Capture(new TimeoutException("private")));
-            var rows = host.Services.GetRequiredService<ILogWindowService>().Drain();
-            Assert.HasCount(2, rows);
+            OperationEvents.Write(logger, OperationEvent.SipRegistrationSucceeded);
+            var logs = host.Services.GetRequiredService<ILogWindowService>();
+            logs.LogNormal("Sichtbarer Infotext.");
+            var rows = logs.Drain();
+            Assert.HasCount(4, rows);
             Assert.AreEqual(rows[0].Message, rows[1].Message);
             Assert.Contains(nameof(IOException), rows[0].FileRecord!.ReadDetails()!);
             Assert.Contains(nameof(TimeoutException), rows[1].FileRecord!.ReadDetails()!);
             var path = Directory.GetFiles(paths.LogsDirectory, "*.jsonl").Single();
-            Assert.HasCount(2, File.ReadAllLines(path));
-            var text = await File.ReadAllTextAsync(Directory.GetFiles(paths.LogsDirectory, "*.log").Single());
+            Assert.HasCount(4, File.ReadAllLines(path));
+            var logPath = Directory.GetFiles(paths.LogsDirectory, "*.log").Single();
+            var lines = await File.ReadAllLinesAsync(logPath);
+            var text = string.Join(Environment.NewLine, lines);
             Assert.Contains(nameof(IOException), text);
             Assert.Contains(nameof(TimeoutException), text);
             Assert.DoesNotContain("not for the file", text);
+            var first = rows[0].FileRecord!.Locate()!.Value;
+            var second = rows[1].FileRecord!.Locate()!.Value;
+            Assert.AreEqual(logPath, first.Path);
+            Assert.AreEqual(logPath, second.Path);
+            Assert.IsTrue(first.Line < second.Line);
+            StringAssert.EndsWith(lines[first.Line - 1], nameof(OperationEvent.LiveRecordingInputFailed));
+            StringAssert.EndsWith(lines[second.Line - 1], nameof(OperationEvent.LiveRecordingInputFailed));
+            foreach (var row in rows.Skip(2))
+            {
+                var location = row.FileRecord!.Locate()!.Value;
+                Assert.AreEqual(logPath, location.Path);
+                Assert.Contains(row.Message, lines[location.Line - 1]);
+            }
+            File.Delete(logPath);
+            Assert.AreEqual((path, 2), rows[1].FileRecord!.Locate()!.Value);
             File.Delete(path);
             Assert.IsNull(rows[0].FileRecord!.ReadDetails());
+            Assert.IsNull(rows[0].FileRecord!.Locate());
         }
         finally { profile.Delete(true); }
     });

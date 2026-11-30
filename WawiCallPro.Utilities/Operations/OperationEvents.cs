@@ -116,7 +116,8 @@ public enum OperationEvent
     StartupSplashOpenFailed,
     StartupSplashLoopFailed,
     StartupSplashCloseTimedOut,
-    StartupSplashCloseFailed
+    StartupSplashCloseFailed,
+    UiMessage
 }
 
 internal enum RecordingConversionPhase { Start, Execution, Disposal }
