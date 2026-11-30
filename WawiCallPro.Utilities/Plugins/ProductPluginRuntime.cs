@@ -132,11 +132,18 @@ public sealed class ProductPluginRuntime(
                 throw new InvalidOperationException("Die Warenwirtschaftspluginlaufzeit wurde bereits gestartet oder beendet.");
             _startCalled = true;
             installation?.Check();
+            var requested = ProductPluginIds.FromSavedSelection(configuration?.Current.Options.User.ActivePluginId);
+            if (requested == ProductPluginIds.JtlWawi
+                && !File.Exists(Path.Combine(location.Directory, requested, requested + ".dll")))
+            {
+                // An old sample selection must not activate a different ERP during startup.
+                return;
+            }
+
             _session = sessions.CreateTrusted();
             try
             {
                 var choices = GetAvailablePlugins();
-                var requested = ProductPluginIds.FromSavedSelection(configuration?.Current.Options.User.ActivePluginId);
                 if (_session is ISelectedPluginSession selected && (requested is not null || choices.Count > 0
                     || Directory.Exists(Path.Combine(location.Directory, ProductPluginIds.LegacyDummy))))
                 {

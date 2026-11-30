@@ -41,9 +41,9 @@ ausgeliefert oder zur Verarbeitung von Produktdaten verwendet werden.
 | Hauptprogramme | `WawiCallPro.App`, `WawiCallPro.Console` | Eigene Eintrittspunkte und Hostnachweise |
 | Gemeinsame Basis | `WawiCallPro.Core`, `WawiCallPro.Interfaces`, `WawiCallPro.Utilities` | Konfiguration, Secrets, Logging, Persistenz, Mandanten, Lizenzierung, Crashberichte, Threading |
 | Datenbank | `WawiCallPro.Database` | Schema, Migrationen, Abfragen, Rechte, Backup/Restore, alle fünf Provider |
-| Plugins | `WawiCallPro.Plugin.Windows`, `WawiCallPro.Plugins.Lexware.Pro`, `WawiCallPro.Plugins.Lexware.FinOffice`, `WawiCallPro.Plugins.JtlWawi` | Vertrauensgrenzen, Abhängigkeiten, Lebenszyklus und Auslieferung des JTL-Wawi-Testplugins |
+| Plugins | `WawiCallPro.Plugin.Windows`, `WawiCallPro.Plugins.Lexware.Pro`, `WawiCallPro.Plugins.Lexware.FinOffice`, `WawiCallPro.Plugins.JtlWawi` | Vertrauensgrenzen, Abhängigkeiten, Lebenszyklus und Ausschluss des JTL-Wawi-Testplugins aus Auslieferungen |
 | Telefonie und Medien | `WawiCallPro.Telephony`, `WawiCallPro.Telephony.Sip`, `WawiCallPro.Audio` | Bestehende Verträge sowie spätere SIP-/RTP-/Audioimplementierung |
-| Weitere Fachmodule | `WawiCallPro.Office`, `WawiCallPro.PhoneMenu` | Implementierungs-/Auslieferungsstatus erfassen; spätere Funktionen vor Auslieferung prüfen |
+| Weitere Fachmodule | `WawiCallPro.Office` | Implementierungs- und Auslieferungsstatus erfassen. Das leere Projekt `WawiCallPro.PhoneMenu` ist aus der Hauptsolution entfernt. |
 | Eigene Tests | `WawiCallPro.App.Tests`, `WawiCallPro.Console.Tests`, `WawiCallPro.Core.Tests`, `WawiCallPro.Interfaces.Tests`, `WawiCallPro.Utilities.Tests`, `WawiCallPro.Database.Tests`, `WawiCallPro.Telephony.Tests`, `WawiCallPro.Plugins.Lexware.Pro.Tests`, `WawiCallPro.Plugins.Lexware.FinOffice.Tests` | Nachweisträger; synthetische Daten und sichere Testisolation |
 | Testhelfer und Fixtures | `WawiCallPro.Database.TestWorker`, `RuntimePlugin`, `SignedRuntimePlugin`, `PrivateDependency` | Vom Kundenpaket ausschließen, Testbetrieb inventarisieren |
 | Buildwerkzeug | `StripDxLicenseInformation`, `StripDxLicenseInformation.Tests` | Lieferkette und finale veränderte Assemblybytes prüfen; keine Produkt-App |

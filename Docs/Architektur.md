@@ -40,14 +40,15 @@ Nutzerpräzisierung vom 09.11.2026: Alle Einstellungen folgen dem zentralen `Frm
 mit Tabs nach LxTranslate.App. Pluginliste, Aktivierung und Fähigkeitsprüfung liegen unter
 **Einstellungen → Plugins**. Hierfür wird kein Dokument im Hauptarbeitsbereich geöffnet;
 Ribbon und Navigation öffnen unmittelbar den passenden Einstellungen-Tab.
-Jeder Produktbuild enthält sein Lexware-Plugin und das klar als Testbetrieb bezeichnete
-`WawiCallPro.Plugins.JtlWawi`. Die Liste zeigt beide, während stets nur eine Pluginsitzung aktiv ist.
+Jeder Produktbuild enthält sein Lexware-Plugin. Lokale Debug-Builds enthalten zusätzlich das als
+Testbetrieb bezeichnete `WawiCallPro.Plugins.JtlWawi`. Es ist höchstens eine Pluginsitzung aktiv.
 Vor dem Wechsel werden laufende Abrufe abgebrochen/abgewartet und alte Fachansichten geschlossen.
 Eine fehlgeschlagene Freigabe sperrt das Nachladen. Firmen-/Cache-Ladezustände werden verworfen;
 noch nicht gespeicherte allgemeine Eingaben bleiben erhalten. Die aktive Kennung wird getrennt
 von der Mandantenauswahl als `user.activePluginId` im Einstellungsformat 4 gespeichert.
 Das JTL-Wawi-Plugin nutzt eigene Testidentitäten und ausschließlich explizite Testdaten, ohne ERP-,
-Netzwerk- oder Datenbankzugriffe. Nach Auswahl lädt der nächste Start genau dieses Plugin.
+Netzwerk- oder Datenbankzugriffe. Steht ein zuvor ausgewähltes JTL-Wawi-Testplugin nicht zur Verfügung,
+startet die Anwendung ohne aktive Warenwirtschaftsquelle. Die Auswahl erfolgt im Plugin-Tab.
 
 Der Plugin-Manager verwendet die vorhandene Quantarix-Pluginlaufzeit. Seine Oberfläche verwaltet
 zulässige Plugins, Produktlinie, Version, Fähigkeiten, Ladezustand und Konfiguration. Ein jeweiliger

@@ -1257,10 +1257,11 @@ werden nicht überschrieben. Ein Speicherkonflikt wird als Fehler gemeldet, die 
 im Katalog erkennbar. Allgemeine, noch nicht gespeicherte Eingaben bleiben im Dialog erhalten.
 
 Seit Formatversion 4 gibt es das optionale Feld `user.activePluginId`. Null übernimmt beim
-Erststart das mitgelieferte Lexware-Plugin; eine gespeicherte Kennung muss tatsächlich vorhanden sein.
-Fehlt das ausgewählte Plugin, wird der Start abgewiesen statt still auf eine andere Quelle zu wechseln.
-`WawiCallPro.Plugins.JtlWawi` wird für beide Produktlinien signiert mitgeliefert und klar als Testbetrieb
-angezeigt. Die bisherigen Quellkennungen für Beispielmandant und Beispielkunde bleiben für gespeicherte Zuordnungen gültig. Es greift
+Erststart das mitgelieferte Lexware-Plugin. Fehlt eine gespeicherte Warenwirtschaftsquelle,
+wird der Start abgewiesen. Für die früheren Testkennungen JTL-Wawi und Dummy startet die Anwendung
+bei fehlendem Testplugin ohne aktive Quelle und erlaubt die ausdrückliche Auswahl im Plugin-Tab.
+`WawiCallPro.Plugins.JtlWawi` ist signiert und steht in lokalen Debug-Builds als Testbetrieb zur Verfügung.
+Die bisherigen Quellkennungen für Beispielmandant und Beispielkunde bleiben für gespeicherte Zuordnungen gültig. Es greift
 weder auf ERP, Netzwerk noch Datenbanken zu. Fachansichten des aktiven Wawi-Plugins bleiben weiterhin
 Dokumente im Hauptfenster; nur ihre Verwaltung gehört in den Einstellungsdialog.
 

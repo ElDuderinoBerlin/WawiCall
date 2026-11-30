@@ -4,6 +4,11 @@
   </PropertyGroup>
   <Import Project="$(MSBuildThisFileDirectory)Solution.props" />
   <PropertyGroup>
+    <_WawiIncludeSamplePlugins Condition="'$(Configuration)' == 'Debug' and '$(_IsPublishing)' != 'true' and '$(WawiUseVelopackAppSettings)' != 'true'">true</_WawiIncludeSamplePlugins>
+    <_WawiSamplePluginNames>WawiCallPro.Plugins.JtlWawi;WawiCallPro.Functions.DummyStatus;WawiCallPro.Functions.DummyClock</_WawiSamplePluginNames>
+    <!-- App and Console share the same library files in the combined package. -->
+    <WawiGoogleApisAuthVersion>1.78.0</WawiGoogleApisAuthVersion>
+    <WawiMicrosoftIdentityClientVersion>4.92.0</WawiMicrosoftIdentityClientVersion>
     <WawiCallPluginKeyFile Condition="'$(WawiCallPluginKeyFile)' == ''">$(MSBuildThisFileDirectory)..\Quantarix.Plugin.System\PluginKey.snk</WawiCallPluginKeyFile>
   </PropertyGroup>
   <PropertyGroup Condition="'$(MSBuildProjectName)' == 'WawiCallPro.Interfaces' or '$(MSBuildProjectName)' == 'WawiCallPro.Plugin.Windows' or '$(MSBuildProjectName)' == 'WawiCallPro.Plugins.Lexware.Pro' or '$(MSBuildProjectName)' == 'WawiCallPro.Plugins.Lexware.FinOffice'">

@@ -26,12 +26,20 @@ $shared += @($items.SharedPackage | ForEach-Object {
 $preloaded = @($items.SharedProjectAssembly | Where-Object { $_.PSObject.Properties['Preload'] -and $_.Preload -eq 'true' } | ForEach-Object { $_.Identity })
 foreach ($variant in @($ProductLine)) {
     $productPlugin = if ($variant -eq 'Pro') { 'WawiCallPro.Plugins.Lexware.Pro' } else { 'WawiCallPro.Plugins.Lexware.FinOffice' }
-    foreach ($plugin in @($productPlugin, 'WawiCallPro.Plugins.JtlWawi')) {
+    $plugins = @($productPlugin)
+    if ($Configuration -eq 'Debug' -and !$HostOutputRoot) { $plugins += 'WawiCallPro.Plugins.JtlWawi' }
+    foreach ($plugin in $plugins) {
         $framework = if ($plugin -eq 'WawiCallPro.Plugins.JtlWawi') { 'net11.0' } else { 'net11.0-windows' }
         $source = Join-Path $root "$plugin/bin/$Configuration/$framework"
         foreach ($hostName in @('App','Console')) {
             $hostRoot = if ($HostOutputRoot) { Join-Path $HostOutputRoot $hostName } else { Join-Path $root "WawiCallPro.$hostName/bin/$Configuration/net11.0-windows10.0.19041.0" }
             $target = Join-Path $hostRoot "plugins/$plugin"
+            if ($Configuration -ne 'Debug' -or $HostOutputRoot) {
+                foreach ($sample in @('plugins/WawiCallPro.Plugins.JtlWawi', 'function-plugins/WawiCallPro.Functions.DummyStatus',
+                    'function-plugins/WawiCallPro.Functions.DummyClock')) {
+                    if (Test-Path -LiteralPath (Join-Path $hostRoot $sample)) { throw "Sample plugin in distributable output: $sample" }
+                }
+            }
             foreach ($name in $preloaded) {
                 $hostAssembly = Join-Path $hostRoot "$name.dll"
                 if (!(Test-Path -LiteralPath $hostAssembly -PathType Leaf)) { throw "Host-owned shared assembly missing: $name" }

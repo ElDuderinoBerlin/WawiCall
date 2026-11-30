@@ -909,15 +909,13 @@ Tastaturabfragen geschrieben (AGENTS.md-konform). Leere Tabellen sind abgefangen
 erzeugt und entsorgt, Registrierungen sind begrenzt (32 Sitzungen, 1024 Nutzer), Fehlertexte fest.
 `WawiCallPro.PhoneMenu` enthält derzeit keinen Code, nur eine Projektreferenz.
 
-- ⬜ **KL-01 · Mittel · Test- und Beispielplugins werden mit ausgeliefert** – `WawiCallPro.App.csproj`
-  (Z. 28–30) referenziert `Plugins.JtlWawi` (nur lokale Beispieldaten „JTL-Wawi – Beispielkunde“),
-  `Functions.DummyStatus` und `Functions.DummyClock`. `GetWawiPluginDeploymentFiles`
-  (`Directory.Build.targets`, Z. 52–60) kopiert alle Plugin-Projekte ohne Konfigurations- oder
-  Editionsbedingung nach `plugins\` bzw. `function-plugins\`, im Debug-Ausgabeordner nachweisbar. Damit
-  erscheinen „JTL-Wawi“ und die Dummy-Funktionen beim Kunden in Pluginliste und Pluginwechsel, obwohl sie
-  keine echte Datenquelle anbinden (CRA: keine unnötigen Komponenten, Irreführung).
-  → In Release/Publish ausschließen (Bedingung oder eigenes Test-Paket) und mit einer Prüfung der
-  Velopack-Ausgabe belegen. `WawiCallPro.PhoneMenu` ohne Code aus der Solution entfernen oder füllen.
+- ✅ **KL-01 · Mittel · Test- und Beispielplugins auf lokale Debug-Builds begrenzt** – App und Konsole
+  veröffentlichen nur das gewählte Warenwirtschaftsplugin. Publish entfernt alte JTL- und Dummy-Ausgaben.
+  Gespeicherte JTL-/Dummy-Auswahlen lassen die Warenwirtschaft bis zur expliziten Auswahl inaktiv.
+  Das leere PhoneMenu-Projekt ist aus der Solution entfernt. Die Paketprüfung weist Testplugins zurück.
+  Debug/Pro (Any CPU), 35 Pluginlaufzeittests, 69 Release-Skriptprüfungen und das lokale Velopack-Archiv
+  aus einem neutralen Debug-Publish wurden geprüft. Die gemeinsamen Authentifizierungsbibliotheken
+  liegen versionsgleich vor. Der CSCore-Signaturschlüssel ist von Publish ausgeschlossen.
 - ⬜ **KL-02 · Niedrig · Reste der anderen Edition nach Editionswechsel** – Im aktuellen Pro-Debug-Ausgabeordner
   (`WawiCallPro.App\bin\Debug\net11.0-windows10.0.19041.0`) liegen nach dem Wechsel von FinOffice auf Pro noch
   `plugins\WawiCallPro.Plugins.Lexware.FinOffice\runtimes\{x64,x86}` als leere Ordner,
@@ -1055,5 +1053,5 @@ Commit erstellen und den Punkt nach Fix und Prüfung auf ✅ setzen.
 | 6 | ✅ AU-01, ✅ TS-02, ✅ TS-03 | Echtzeitpfad entkoppeln, Wettlauf beim Auflegen beheben und Aufnahmestart aus der SIP-Ereignisschleife lösen |
 | 7 | ✅ OF-04, ✅ OF-05, ✅ UT-05 | Importlimit, Offline-Zugriffe und Konvertierungsdiagnose korrigiert |
 | 8 | ✅ AP-02, ✅ AU-02, ✅ OF-01, ✅ LX-01, ✅ UT-01 | Rechts- und Datenschutzhinweise sowie Schutz von Zugangsdaten |
-| 9 | KL-01, TL-01, ✅ AP-03 | Auslieferungsumfang, Lizenzattribute und Test-Hooks |
+| 9 | ✅ KL-01, TL-01, ✅ AP-03 | Auslieferungsumfang, Lizenzattribute und Test-Hooks |
 | 10 | übrige Mittel/Niedrig | Nach Projekt bündeln, je Punkt ein Commit |

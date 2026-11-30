@@ -69,8 +69,11 @@ $manifest = Get-Content -LiteralPath (Join-Path $fixtureRoot 'assets.win.json') 
 Assert-True ($manifest.RelativeFileName -eq "$packageId-1.2.3-win-Setup.exe") 'Assetsmanifest angepasst'
 $bad = Join-Path $fixtureRoot 'bad publish'
 New-Item -ItemType Directory -Path $bad | Out-Null
-foreach ($name in @('connection.local.json', 'secret.snk', 'MMS.Core.dll', 'Quantarix.Pcfk.Core.dll', 'WawiCallPro.App.FinOffice.dll')) {
+foreach ($name in @('connection.local.json', 'secret.snk', 'MMS.Core.dll', 'Quantarix.Pcfk.Core.dll', 'WawiCallPro.App.FinOffice.dll',
+    'plugins/WawiCallPro.Plugins.JtlWawi/private.dll', 'plugins/WawiCallPro.Plugins.Dummy/WawiCallPro.Plugins.Dummy.dll',
+    'function-plugins/WawiCallPro.Functions.DummyStatus/private.dll', 'WawiCallPro.Functions.DummyClock.dll', 'WawiCallPro.PhoneMenu.dll')) {
     $file = Join-Path $bad $name
+    [IO.Directory]::CreateDirectory((Split-Path -Parent $file)) | Out-Null
     [IO.File]::WriteAllText($file, 'fixture')
     Assert-Fails { & (Join-Path $PSScriptRoot 'Assert-ReleasePackage.ps1') -Directory $bad -ProductLine Pro -Version '1.2.3' } 'Unzulässiger'
     Remove-Item -LiteralPath $file

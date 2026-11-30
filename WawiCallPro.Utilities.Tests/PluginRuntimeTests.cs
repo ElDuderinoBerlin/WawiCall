@@ -688,6 +688,42 @@ public sealed class PluginRuntimeTests
         });
     }
 
+    [TestMethod]
+    [DataRow("WawiCallPro.Plugins.JtlWawi")]
+    [DataRow("WawiCallPro.Plugins.Dummy")]
+    public async Task MissingSampleSelectionRequiresExplicitPluginSwitch(string savedId)
+    {
+        var directory = DeploySignedFixture();
+        var host = CreateHost();
+        await HostExecution.RunAsync(host, async _ =>
+        {
+            var store = host.Services.GetRequiredService<ConfigurationStore>();
+            var snapshot = await store.LoadAsync();
+            await store.SaveAsync(snapshot.Options with { User = snapshot.Options.User with { ActivePluginId = savedId } }, snapshot);
+            var configuration = new ApplicationConfigurationService(store);
+            await configuration.StartAsync(default);
+            try
+            {
+                await using var runtime = new ProductPluginRuntime(
+                    host.Services.GetRequiredService<IPluginSessionFactory>(), new ProductPluginLocation(directory), configuration);
+                await runtime.StartAsync(default);
+
+                Assert.IsFalse(runtime.IsLoaded);
+                Assert.IsNull(runtime.ActivePluginId);
+                Assert.AreEqual(savedId, configuration.Current.Options.User.ActivePluginId);
+
+                var replacement = runtime.GetAvailablePlugins().Single();
+                await runtime.SwitchAsync(replacement.Id);
+                Assert.IsTrue(runtime.IsLoaded);
+                Assert.AreEqual(replacement.Id, runtime.ActivePluginId);
+            }
+            finally
+            {
+                await configuration.StopAsync(default);
+            }
+        });
+    }
+
     private sealed class SwitchResource : IPluginLifetimeResource
     {
         public bool Disposed { get; private set; }

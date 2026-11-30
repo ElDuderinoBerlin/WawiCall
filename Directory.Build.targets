@@ -145,13 +145,25 @@
     </ItemGroup>
     <Copy SourceFiles="@(_WawiPluginFiles)" DestinationFiles="@(_WawiPluginFiles->'$(TargetDir)%(PluginRoot)\%(PluginName)\%(PluginRelativePath)')" SkipUnchangedFiles="true" />
     <Delete Files="@(_WawiDuplicatePluginFiles)" />
+    <RemoveDir Directories="$(TargetDir)plugins\WawiCallPro.Plugins.JtlWawi;$(TargetDir)function-plugins\WawiCallPro.Functions.DummyStatus;$(TargetDir)function-plugins\WawiCallPro.Functions.DummyClock"
+               Condition="'$(TargetDir)' != '' and '$(_WawiIncludeSamplePlugins)' != 'true'" />
+  </Target>
+  <Target Name="ExcludeCscoreSigningKeyFromWawiPublish" AfterTargets="ComputeFilesToPublish"
+          Condition="'$(MSBuildProjectName)' == 'WawiCallPro.App' or '$(MSBuildProjectName)' == 'WawiCallPro.Console'">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(ResolvedFileToPublish.Filename)%(ResolvedFileToPublish.Extension)' == 'cscore.snk'" />
+    </ItemGroup>
   </Target>
   <Target Name="PublishWawiPlugins" AfterTargets="Publish" DependsOnTargets="DeployWawiPlugins" Condition="'$(DesignTimeBuild)' != 'true' and ('$(MSBuildProjectName)' == 'WawiCallPro.App' or '$(MSBuildProjectName)' == 'WawiCallPro.Console')">
     <ItemGroup>
       <_WawiRetiredPluginFiles Include="$(PublishDir)plugins\WawiCallPro.Plugins.Dummy\WawiCallPro.Plugins.Dummy.*" Condition="'$(PublishDir)' != ''" />
+      <_WawiPublishedPluginFiles Include="@(_WawiPluginFiles)" Condition="!$([System.String]::Copy(';$(_WawiSamplePluginNames);').Contains(';%(_WawiPluginFiles.PluginName);'))" />
     </ItemGroup>
     <Delete Files="@(_WawiRetiredPluginFiles)" />
-    <Copy SourceFiles="@(_WawiPluginFiles)" DestinationFiles="@(_WawiPluginFiles->'$(PublishDir)%(PluginRoot)\%(PluginName)\%(PluginRelativePath)')" SkipUnchangedFiles="true" />
+    <Delete Files="$(PublishDir)cscore.snk" Condition="'$(PublishDir)' != ''" />
+    <Copy SourceFiles="@(_WawiPublishedPluginFiles)" DestinationFiles="@(_WawiPublishedPluginFiles->'$(PublishDir)%(PluginRoot)\%(PluginName)\%(PluginRelativePath)')" SkipUnchangedFiles="true" />
+    <RemoveDir Directories="$(PublishDir)plugins\WawiCallPro.Plugins.JtlWawi;$(PublishDir)function-plugins\WawiCallPro.Functions.DummyStatus;$(PublishDir)function-plugins\WawiCallPro.Functions.DummyClock"
+               Condition="'$(PublishDir)' != ''" />
     <Delete Files="@(SharedProjectAssembly->'$(PublishDir)plugins\WawiCallPro.Plugins.Lexware.$(LexwareProductLine)\%(Identity).dll');@(SharedProjectAssembly->'$(PublishDir)plugins\WawiCallPro.Plugins.Lexware.$(LexwareProductLine)\%(Identity).pdb')" />
     <Delete Files="@(_WawiSharedPackageAssembly->'$(PublishDir)plugins\WawiCallPro.Plugins.Lexware.$(LexwareProductLine)\%(Identity).dll');@(_WawiSharedPackageAssembly->'$(PublishDir)plugins\WawiCallPro.Plugins.Lexware.$(LexwareProductLine)\%(Identity).pdb')" />
   </Target>
