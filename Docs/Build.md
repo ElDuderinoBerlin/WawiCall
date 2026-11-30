@@ -56,12 +56,15 @@ schreibt einen fehlenden Key verschlüsselt in die lokale Ausgabe-`appsettings.j
 `WawiApplyBuildLexwareClientKeyDefault=false` schaltet sie ab; der bisherige Schalter
 `WawiIncludeBuildLexwareClientKeyDefault` bleibt als kompatibler Anschluss erhalten.
 Der Paket-Publish setzt `WawiUseVelopackAppSettings=true` und enthält daher keine eingebaute Vorgabe.
+Ein anschließender Pro-Debug-Build mit aktivierter Key-Vorgabe stellt den Lexware-Abschnitt aus
+der App-Vorlage wieder her, falls ihn der neutrale Publish aus der Buildausgabe entfernt hat.
 Die Demo-/Lizenzschalter und die App-Namensgebung entsprechen der Vorlage; hieraus folgt keine neue
 Abnahme der noch offenen Demo-/Installationsfunktionen aus Phase 14.
 
-Wiederholbare Prüfung: `scripts/test-build-layout.ps1 -Configuration Debug -Platform AnyCPU`.
-Sie baut Pro → FinOffice → Pro → FinOffice in denselben Ordner, prüft fremde Restdateien,
-Pluginbundles und fensterlose Hostdiagnosen. Nachweise: `.artifacts/build-layout`.
+Wiederholbare Prüfung: `scripts/test-build-layout.ps1 -Configuration Debug -Platform AnyCPU -VerifyPublish`.
+Sie baut Pro → FinOffice → Pro in dieselben Hostordner und wiederholt die Wechsel beim Publish in
+einem isolierten Ausgabeordner. Die Prüfung kontrolliert Restdateien, Pluginbundles, native
+SQLite-Dateien und fensterlose Hostdiagnosen. Nachweise liegen unter `.artifacts/build-layout`.
 
 ## Verbindlicher Telefonie- und Audio-Stack
 
@@ -781,9 +784,9 @@ manuell entfernen. Konfigurationen und Bestandsdaten bleiben unverändert.
 | FinOffice | Quantarix.Pcfk.Core, Quantarix.Pcfk.DataAccess, System.Data.SQLite (Projekt System.Data.SQLite.NetStandard21), eigene SQLite.Interop | Quantarix.Lexware.Core, Quantarix.Lexware.APIService |
 
 Die Produktwahl bleibt wie bei LxTranslate in `Solution.props`. Die ausgeschlossenen Namen gelten
-für DLL/PDB/XML in Host-, Plugin- und Runtime-Unterordnern, auch nach Editionswechsel und Publish.
-Alle übrigen Assemblies werden von dieser Bereinigung nicht erfasst. Die vorhandene Bereinigung
-des eigenen fremden Editionshosts/-plugins bleibt erhalten und gilt auch beim Publish.
+für DLL/PDB/XML in Host-, Plugin- und Runtime-Unterordnern. Build und Publish entfernen auch
+das gesamte Pluginverzeichnis der jeweils anderen Edition sowie den alten Ordner
+`plugins/WawiCallPro.Plugins.Dummy`. Pro entfernt zudem `System.Data.SQLite.dll.config`.
 
 `Directory.Build.targets` kopiert die eigene native Interop aus dem Schwesterrepository
 `sqlite-netFx-source-1.0.117.0/bin/Win32/<Konfiguration>` beziehungsweise `bin/x64/<Konfiguration>`

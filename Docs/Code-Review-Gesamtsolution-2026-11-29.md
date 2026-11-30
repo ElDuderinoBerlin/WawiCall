@@ -903,7 +903,7 @@ Tastaturabfragen geschrieben (AGENTS.md-konform). Leere Tabellen sind abgefangen
   einschließlich Pagination und paralleler Schreib- und Lesezugriffe sowie 26 gezielte
   Utilities-Tests bestanden. Umgeleitetes `--logs` wurde mit isolierten Daten in beiden Formaten geprüft.
 
-## B11 – Plugin.Windows, PhoneMenu, Plugins.JtlWawi, Functions.Dummy* ✅ gelesen (Stand 27.11.2026)
+## B11 – Plugin.Windows, PhoneMenu, Plugins.JtlWawi, Functions.Dummy* ✅ abgeschlossen (KL-01 und KL-02)
 
 `WawiCallPro.Plugin.Windows` ist sauber: Views und Einstellungen werden über Leases auf dem UI-Dispatcher
 erzeugt und entsorgt, Registrierungen sind begrenzt (32 Sitzungen, 1024 Nutzer), Fehlertexte fest.
@@ -916,13 +916,13 @@ erzeugt und entsorgt, Registrierungen sind begrenzt (32 Sitzungen, 1024 Nutzer),
   Debug/Pro (Any CPU), 35 Pluginlaufzeittests, 69 Release-Skriptprüfungen und das lokale Velopack-Archiv
   aus einem neutralen Debug-Publish wurden geprüft. Die gemeinsamen Authentifizierungsbibliotheken
   liegen versionsgleich vor. Der CSCore-Signaturschlüssel ist von Publish ausgeschlossen.
-- ⬜ **KL-02 · Niedrig · Reste der anderen Edition nach Editionswechsel** – Im aktuellen Pro-Debug-Ausgabeordner
-  (`WawiCallPro.App\bin\Debug\net11.0-windows10.0.19041.0`) liegen nach dem Wechsel von FinOffice auf Pro noch
-  `plugins\WawiCallPro.Plugins.Lexware.FinOffice\runtimes\{x64,x86}` als leere Ordner,
-  `plugins\WawiCallPro.Plugins.Dummy\` (leer) und `System.Data.SQLite.dll.config` im Stamm. Die Assemblies
-  selbst fehlen korrekt. AGENTS.md verlangt, dass Reste der anderen Edition einschließlich alter
-  Plugin- und Runtime-Unterordner entfernt werden. → Bereinigung in `Directory.Build.targets` um leere
-  Verzeichnisse und `System.Data.SQLite.dll.config` ergänzen, für Build und Publish in beiden Wechselrichtungen.
+- ✅ **KL-02 · Niedrig · Editionsreste in Build und Publish vollständig bereinigt** – Beide Hosts
+  entfernen den Pluginordner der vorherigen Edition und den alten Dummy-Ordner einschließlich
+  leerer Unterordner. Pro entfernt auch veraltete `System.Data.SQLite.dll.config`-Dateien.
+  Der anschließende reguläre Pro-Debug-Build stellt bei aktivierter Key-Vorgabe den Lexware-Abschnitt
+  aus der App-Vorlage wieder her, wenn er in der neutralen Ausgabe fehlte.
+  Debug/Any CPU mit Pro → FinOffice → Pro in Build und Publish, fensterlose Hostdiagnosen,
+  Identität und PE-Architektur beider Interop-Dateien, `e_sqlite3.dll` und 75 Skriptprüfungen bestätigt.
 
 ## B12 – Tools ✅ gelesen (StripDxLicenseInformation, ComPrototype.TestWorker, OutlookImport.Tests, Stand 27.11.2026)
 

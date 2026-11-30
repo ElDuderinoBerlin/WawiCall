@@ -91,20 +91,20 @@
   </Target>
   <!-- The selected edition replaces the previous edition in the normal host output. -->
   <Target Name="WawiRemoveOtherEditionOutputs" BeforeTargets="PrepareForBuild"
-          Condition="'$(DesignTimeBuild)' != 'true' and ('$(MSBuildProjectName)' == 'WawiCallPro.App' or '$(MSBuildProjectName)' == 'WawiCallPro.Console')">
+          Condition="'$(DesignTimeBuild)' != 'true' and '$(TargetDir)' != '' and ('$(MSBuildProjectName)' == 'WawiCallPro.App' or '$(MSBuildProjectName)' == 'WawiCallPro.Console')">
     <PropertyGroup>
       <_WawiOtherEdition Condition="'$(LexwareProductLine)' == 'Pro'">FinOffice</_WawiOtherEdition>
       <_WawiOtherEdition Condition="'$(LexwareProductLine)' == 'FinOffice'">Pro</_WawiOtherEdition>
     </PropertyGroup>
     <ItemGroup>
-      <_WawiStaleEditionOutput Include="$(TargetDir)plugins\WawiCallPro.Plugins.Lexware.$(_WawiOtherEdition)\**\*" />
-      <_WawiStaleEditionOutput Include="$(TargetDir)plugins\WawiCallPro.Plugins.Dummy\WawiCallPro.Plugins.Dummy.*" Condition="'$(TargetDir)' != ''" />
       <_WawiStaleEditionOutput Include="$(TargetDir)$(MSBuildProjectName).$(_WawiOtherEdition).pdb;$(TargetDir)$(MSBuildProjectName).$(_WawiOtherEdition).deps.json;$(TargetDir)$(MSBuildProjectName).$(_WawiOtherEdition).runtimeconfig.json" />
     </ItemGroup>
     <!-- A running host locks its executable. Stop cleanup before deleting its startup metadata. -->
     <Delete Files="$(TargetDir)$(MSBuildProjectName).$(_WawiOtherEdition).exe" />
     <Delete Files="$(TargetDir)$(MSBuildProjectName).$(_WawiOtherEdition).dll" />
     <Delete Files="@(_WawiStaleEditionOutput)" />
+    <RemoveDir Directories="$(TargetDir)plugins\WawiCallPro.Plugins.Lexware.$(_WawiOtherEdition);$(TargetDir)plugins\WawiCallPro.Plugins.Dummy"
+               Condition="'$(_WawiOtherEdition)' != ''" />
   </Target>
   <Target Name="PrepareTrustedWawiPlugins" BeforeTargets="AssignTargetPaths"
           DependsOnTargets="ResolveProjectReferences;PrepareWawiSharedPackageAssemblies;WawiValidateStripDxTool"
@@ -156,10 +156,8 @@
   </Target>
   <Target Name="PublishWawiPlugins" AfterTargets="Publish" DependsOnTargets="DeployWawiPlugins" Condition="'$(DesignTimeBuild)' != 'true' and ('$(MSBuildProjectName)' == 'WawiCallPro.App' or '$(MSBuildProjectName)' == 'WawiCallPro.Console')">
     <ItemGroup>
-      <_WawiRetiredPluginFiles Include="$(PublishDir)plugins\WawiCallPro.Plugins.Dummy\WawiCallPro.Plugins.Dummy.*" Condition="'$(PublishDir)' != ''" />
       <_WawiPublishedPluginFiles Include="@(_WawiPluginFiles)" Condition="!$([System.String]::Copy(';$(_WawiSamplePluginNames);').Contains(';%(_WawiPluginFiles.PluginName);'))" />
     </ItemGroup>
-    <Delete Files="@(_WawiRetiredPluginFiles)" />
     <Delete Files="$(PublishDir)cscore.snk" Condition="'$(PublishDir)' != ''" />
     <Copy SourceFiles="@(_WawiPublishedPluginFiles)" DestinationFiles="@(_WawiPublishedPluginFiles->'$(PublishDir)%(PluginRoot)\%(PluginName)\%(PluginRelativePath)')" SkipUnchangedFiles="true" />
     <RemoveDir Directories="$(PublishDir)plugins\WawiCallPro.Plugins.JtlWawi;$(PublishDir)function-plugins\WawiCallPro.Functions.DummyStatus;$(PublishDir)function-plugins\WawiCallPro.Functions.DummyClock"
@@ -220,25 +218,28 @@
     <Exec Command="dotnet &quot;$(_WawiStripDxToolPath)&quot; --input &quot;$(_WawiStripDxPublishDir).&quot; --pattern &quot;WawiCallPro*.dll&quot; --pattern &quot;WawiCallPro*.exe&quot; $(_WawiStripDxKeyArgument)"
           IgnoreStandardErrorWarningFormat="true" />
   </Target>
-  <Target Name="RemoveWawiOtherLexwareAssemblies" AfterTargets="Build" Condition="'$(DesignTimeBuild)' != 'true' and ('$(MSBuildProjectName)' == 'WawiCallPro.App' or '$(MSBuildProjectName)' == 'WawiCallPro.Console')">
+  <Target Name="RemoveWawiOtherLexwareAssemblies" AfterTargets="Build" Condition="'$(DesignTimeBuild)' != 'true' and '$(TargetDir)' != '' and ('$(MSBuildProjectName)' == 'WawiCallPro.App' or '$(MSBuildProjectName)' == 'WawiCallPro.Console')">
     <ItemGroup>
       <_WawiOutputLibraries Include="$(TargetDir)**\*.dll;$(TargetDir)**\*.pdb;$(TargetDir)**\*.xml" />
       <_WawiOtherLexwareFiles Include="@(_WawiOutputLibraries)" Condition="$([System.String]::Copy(';$(WawiExcludedLexwareAssemblyNames);').Contains(';%(_WawiOutputLibraries.Filename);'))" />
+      <_WawiOtherLexwareFiles Include="$(TargetDir)**\System.Data.SQLite.dll.config" Condition="'$(LexwareProductLinePro)' == 'true'" />
     </ItemGroup>
     <Delete Files="@(_WawiOtherLexwareFiles)" />
   </Target>
-  <Target Name="RemoveWawiOtherLexwarePublishAssemblies" AfterTargets="Publish" DependsOnTargets="RemoveWawiOtherLexwareAssemblies" Condition="'$(DesignTimeBuild)' != 'true' and ('$(MSBuildProjectName)' == 'WawiCallPro.App' or '$(MSBuildProjectName)' == 'WawiCallPro.Console')">
+  <Target Name="RemoveWawiOtherLexwarePublishAssemblies" AfterTargets="Publish" DependsOnTargets="RemoveWawiOtherLexwareAssemblies" Condition="'$(DesignTimeBuild)' != 'true' and '$(PublishDir)' != '' and ('$(MSBuildProjectName)' == 'WawiCallPro.App' or '$(MSBuildProjectName)' == 'WawiCallPro.Console')">
     <PropertyGroup>
       <_WawiOtherPublishEdition Condition="'$(LexwareProductLinePro)' == 'true'">FinOffice</_WawiOtherPublishEdition>
       <_WawiOtherPublishEdition Condition="'$(LexwareProductLineFinOffice)' == 'true'">Pro</_WawiOtherPublishEdition>
     </PropertyGroup>
     <ItemGroup>
-      <_WawiStaleEditionPublish Include="$(PublishDir)plugins\WawiCallPro.Plugins.Lexware.$(_WawiOtherPublishEdition)\**\*" />
       <_WawiStaleEditionPublish Include="$(PublishDir)$(MSBuildProjectName).$(_WawiOtherPublishEdition).dll;$(PublishDir)$(MSBuildProjectName).$(_WawiOtherPublishEdition).exe;$(PublishDir)$(MSBuildProjectName).$(_WawiOtherPublishEdition).pdb;$(PublishDir)$(MSBuildProjectName).$(_WawiOtherPublishEdition).deps.json;$(PublishDir)$(MSBuildProjectName).$(_WawiOtherPublishEdition).runtimeconfig.json" />
       <_WawiPublishLibraries Include="$(PublishDir)**\*.dll;$(PublishDir)**\*.pdb;$(PublishDir)**\*.xml" />
       <_WawiOtherLexwarePublishFiles Include="@(_WawiPublishLibraries)" Condition="$([System.String]::Copy(';$(WawiExcludedLexwareAssemblyNames);').Contains(';%(_WawiPublishLibraries.Filename);'))" />
+      <_WawiOtherLexwarePublishFiles Include="$(PublishDir)**\System.Data.SQLite.dll.config" Condition="'$(LexwareProductLinePro)' == 'true'" />
     </ItemGroup>
     <Delete Files="@(_WawiOtherLexwarePublishFiles);@(_WawiStaleEditionPublish)" />
+    <RemoveDir Directories="$(PublishDir)plugins\WawiCallPro.Plugins.Lexware.$(_WawiOtherPublishEdition);$(PublishDir)plugins\WawiCallPro.Plugins.Dummy"
+               Condition="'$(_WawiOtherPublishEdition)' != ''" />
   </Target>
   <!-- Use the supplied SQLite build in every native search location. Keep e_sqlite3 independent. -->
   <PropertyGroup>

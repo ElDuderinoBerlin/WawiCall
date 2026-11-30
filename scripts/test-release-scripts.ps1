@@ -28,6 +28,25 @@ $defaults = Get-SolutionBuildDefaults
 $defaultContext = Get-ReleaseContext
 Assert-True ($defaultContext.ProductLine -eq $defaults.ProductLine) 'Zentrale Standardedition'
 Assert-True ($defaultContext.Version -eq $defaults.Version) 'Zentrale Versionsvorgabe unabhängig von PropertyGroup-Position'
+$settingsFixture = Join-Path $fixtureRoot 'appsettings-fixture.json'
+$propsFixture = Join-Path $fixtureRoot 'solution-fixture.props'
+$template = Get-Content -LiteralPath (Join-Path $root 'WawiCallPro.App/appsettings.json') -Raw | ConvertFrom-Json -AsHashtable
+[IO.File]::WriteAllText($propsFixture, "<Project><PropertyGroup><LexwareApiClientKeyPro>$([guid]::NewGuid().ToString('B'))</LexwareApiClientKeyPro></PropertyGroup></Project>")
+@{ LexwareApi = $template.LexwareApi; CustomSetting = 42 } | ConvertTo-Json -Depth 24 | Set-Content -LiteralPath $settingsFixture
+$initializeSettings = @{
+    SettingsPath = $settingsFixture
+    SolutionProps = $propsFixture
+    ProductLine = 'Pro'
+    Configuration = 'Debug'
+    DebugDefaults = (Join-Path $fixtureRoot 'no-debug-defaults.json')
+}
+& (Join-Path $PSScriptRoot 'initialize-appsettings.ps1') @initializeSettings -NeutralLexwareApi 1
+$neutral = Get-Content -LiteralPath $settingsFixture -Raw | ConvertFrom-Json -AsHashtable
+Assert-True (!$neutral.Contains('LexwareApi')) 'Neutraler Publish entfernt Lexware-Abschnitt'
+& (Join-Path $PSScriptRoot 'initialize-appsettings.ps1') @initializeSettings
+$restored = Get-Content -LiteralPath $settingsFixture -Raw | ConvertFrom-Json -AsHashtable
+Assert-True ($restored.LexwareApi.ClientKey -and $restored.LexwareApi.TimeoutSeconds -eq $template.LexwareApi.TimeoutSeconds) 'Debug-Build stellt Lexware-Vorlage und Client-Key wieder her'
+Assert-True ($restored.CustomSetting -eq 42) 'Andere Ausgabeeinstellungen bleiben erhalten'
 foreach ($version in @('../outside', '1.0', '01.2.3', '1.2.3+metadata', '1.2.3-01', '1.2.3;exit')) {
     Assert-Fails { Get-ReleaseContext -Version $version } 'SemVer'
 }
@@ -70,6 +89,7 @@ Assert-True ($manifest.RelativeFileName -eq "$packageId-1.2.3-win-Setup.exe") 'A
 $bad = Join-Path $fixtureRoot 'bad publish'
 New-Item -ItemType Directory -Path $bad | Out-Null
 foreach ($name in @('connection.local.json', 'secret.snk', 'MMS.Core.dll', 'Quantarix.Pcfk.Core.dll', 'WawiCallPro.App.FinOffice.dll',
+    'System.Data.SQLite.dll', 'x86/System.Data.SQLite.dll.config', 'runtimes/win-x64/native/SQLite.Interop.dll',
     'plugins/WawiCallPro.Plugins.JtlWawi/private.dll', 'plugins/WawiCallPro.Plugins.Dummy/WawiCallPro.Plugins.Dummy.dll',
     'function-plugins/WawiCallPro.Functions.DummyStatus/private.dll', 'WawiCallPro.Functions.DummyClock.dll', 'WawiCallPro.PhoneMenu.dll')) {
     $file = Join-Path $bad $name

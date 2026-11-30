@@ -18,10 +18,16 @@ foreach ($file in Get-ChildItem -LiteralPath $output -File -Recurse) {
     if ($file.BaseName -in $forbidden -and $file.Extension -in @('.dll', '.pdb', '.xml')) {
         throw "Foreign edition file: $($file.FullName)"
     }
+    if ($ProductLine -eq 'Pro' -and $file.Name -eq 'System.Data.SQLite.dll.config') {
+        throw "FinOffice SQLite configuration remains: $($file.FullName)"
+    }
 }
 $otherEdition = if ($ProductLine -eq 'Pro') { 'FinOffice' } else { 'Pro' }
-$otherPlugin = Join-Path $output "plugins/WawiCallPro.Plugins.Lexware.$otherEdition/WawiCallPro.Plugins.Lexware.$otherEdition.dll"
-if (Test-Path -LiteralPath $otherPlugin) { throw 'Foreign edition plugin remains loadable.' }
+foreach ($plugin in @("WawiCallPro.Plugins.Lexware.$otherEdition", 'WawiCallPro.Plugins.Dummy')) {
+    if (Test-Path -LiteralPath (Join-Path $output "plugins/$plugin")) {
+        throw "Stale plugin directory remains: $plugin"
+    }
+}
 if ($ProductLine -eq 'FinOffice') {
     if (Test-Path -LiteralPath (Join-Path $output 'SQLite.Interop.dll')) { throw 'Obsolete architecture-bound root interop copy.' }
     $architectures = if ($Architecture -eq 'AnyCPU') { @('x86', 'x64') } else { @($Architecture) }

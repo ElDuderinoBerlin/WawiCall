@@ -10,7 +10,15 @@ param(
 $ErrorActionPreference = 'Stop'
 try {
     $settings = Get-Content -LiteralPath $SettingsPath -Raw | ConvertFrom-Json -AsHashtable
-    if (!$NeutralLexwareApi -and $Configuration -eq 'Debug' -and $ProductLine -eq 'Pro' -and $IncludeClientKey -and [string]::IsNullOrWhiteSpace($settings.LexwareApi.ClientKey)) {
+    $lexwareSettings = $settings['LexwareApi']
+    if (!$NeutralLexwareApi -and $Configuration -eq 'Debug' -and $ProductLine -eq 'Pro' -and $IncludeClientKey -and
+        ($null -eq $lexwareSettings -or [string]::IsNullOrWhiteSpace($lexwareSettings['ClientKey']))) {
+        if ($null -eq $lexwareSettings) {
+            $templatePath = Join-Path (Split-Path $PSScriptRoot) 'WawiCallPro.App/appsettings.json'
+            $template = Get-Content -LiteralPath $templatePath -Raw | ConvertFrom-Json -AsHashtable
+            $lexwareSettings = $template['LexwareApi']
+            $settings['LexwareApi'] = $lexwareSettings
+        }
         [xml]$props = Get-Content -LiteralPath $SolutionProps -Raw
         # The XML adapter preserves surrounding indentation; never encrypt it as part of the credential.
         $value = ([string]$props.Project.PropertyGroup.LexwareApiClientKeyPro).Trim()
@@ -24,7 +32,7 @@ try {
             $data = [Text.Encoding]::UTF8.GetBytes($value)
             $encryptor = $aes.CreateEncryptor()
             try { $cipher = $encryptor.TransformFinalBlock($data, 0, $data.Length) } finally { $encryptor.Dispose(); [Array]::Clear($data) }
-            $settings.LexwareApi.ClientKey = [Convert]::ToBase64String([byte[]]($aes.IV + $cipher))
+            $lexwareSettings['ClientKey'] = [Convert]::ToBase64String([byte[]]($aes.IV + $cipher))
         } finally { $aes.Dispose() }
     }
     if ($NeutralLexwareApi) { $settings.Remove('LexwareApi') | Out-Null }

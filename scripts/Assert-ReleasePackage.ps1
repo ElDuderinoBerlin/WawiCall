@@ -13,7 +13,11 @@ Import-Module (Join-Path $PSScriptRoot 'Release.Common.psm1') -Force
 $context = Get-ReleaseContext -ProductLine $ProductLine -Version $Version
 $Directory = (Resolve-Path -LiteralPath $Directory).Path
 $other = if ($ProductLine -eq 'Pro') { 'FinOffice' } else { 'Pro' }
-$forbidden = if ($ProductLine -eq 'Pro') { '^Quantarix\.Pcfk\.' } else { '^Quantarix\.Lexware\.' }
+$forbidden = if ($ProductLine -eq 'Pro') {
+    '^Quantarix\.Pcfk\.|^System\.Data\.SQLite\.dll(\.config)?$|^SQLite\.Interop\.dll$'
+} else {
+    '^Quantarix\.Lexware\.'
+}
 $sensitive = '(?i)(^|/)(connection\.local\.json|startup\.local\.json|workstation\.local\.json|appsettings\.Local\.json|license|crash-reports|recordings|logs)(/|$)|\.(snk|pfx|pem|key|db|sqlite|wav|mp3|log|tmp|lock|zip|nupkg)$'
 $fixtures = '(?i)(^|/)WawiCallPro\.(Plugins\.(JtlWawi|Dummy)|Functions\.(DummyStatus|DummyClock)|PhoneMenu)([./]|$)'
 function Assert-FileName([string]$Name) {
