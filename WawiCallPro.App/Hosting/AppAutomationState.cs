@@ -26,6 +26,10 @@ internal sealed class AppAutomationState(ApplicationDescriptor application, Time
     private ImmutableArray<AutomationView> _views = AppAutomationCatalog.BaseViews;
     private string? _catalogPlugin;
     private bool _businessReady;
+    private readonly ApplicationConfigurationService? _configuration;
+
+    public AppAutomationState(ApplicationDescriptor application, TimeProvider clock, ApplicationConfigurationService configuration)
+        : this(application, clock) => _configuration = configuration;
     internal void PublishCatalog(ImmutableArray<Company> companies, ImmutableArray<AutomationView> views, string? plugin, bool businessReady)
     { lock (_gate) { _companies = companies; _views = views; _catalogPlugin = plugin; _businessReady = businessReady; } }
     internal WawiCallPro.Interfaces.Telephony.ITelephonyService? Telephony { get; set; }
@@ -97,7 +101,10 @@ internal sealed class AppAutomationState(ApplicationDescriptor application, Time
         lock (_gate)
         {
             if (_stopping) throw new AutomationFault(AutomationFailure.Stopping);
-            if (access == AutomationAccess.Telephony && Telephony is null) throw new AutomationFault(AutomationFailure.NotReady);
+            if (access == AutomationAccess.TelephonyInitiation && _configuration?.AllowComTelephony != true)
+                throw new AutomationFault(AutomationFailure.AccessDenied);
+            if ((access is AutomationAccess.Telephony or AutomationAccess.TelephonyInitiation) && Telephony is null)
+                throw new AutomationFault(AutomationFailure.NotReady);
             if (access == AutomationAccess.Business)
             {
                 if (_state != "Ready") throw new AutomationFault(AutomationFailure.NotReady);

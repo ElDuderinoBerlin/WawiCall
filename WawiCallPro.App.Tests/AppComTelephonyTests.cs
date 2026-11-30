@@ -7,12 +7,39 @@ using WawiCallPro.Interfaces.Directory;
 using WawiCallPro.Interfaces.Parties;
 using WawiCallPro.Interfaces.Telephony;
 using WawiCallPro.Utilities.Licensing;
+using WawiCallPro.Utilities.Configuration;
+using WawiCallPro.Utilities.Security;
 
 namespace WawiCallPro.App.Tests;
 
 [TestClass]
 public sealed class AppComTelephonyTests
 {
+    [TestMethod]
+    public async Task TelephoneInitiationRequiresLocalOptInAndRevocationPreservesHangup()
+    {
+        Assert.IsFalse(new UserSettings().AllowComTelephony);
+        await using var h = await Harness.CreateAsync();
+        await h.SetTelephonyPermissionAsync(false);
+        const int denied = unchecked((int)0x80070005);
+        Assert.AreEqual(denied, Assert.Throws<COMException>(() => h.App.ConnectTelephony()).HResult);
+        Assert.AreEqual(denied, Assert.Throws<COMException>(() => h.App.Dial("00123", h.Company, Guid.NewGuid().ToString("D"))).HResult);
+        Assert.AreEqual(AutomationFailure.AccessDenied,
+            (await Assert.ThrowsExactlyAsync<AutomationFault>(() => h.Adapter.ConnectAsync(default))).Failure);
+        Assert.AreEqual(0, h.Fixture.Phone.Connects);
+        Assert.AreEqual(0, h.Fixture.Phone.Attempts);
+
+        await h.SetTelephonyPermissionAsync(true);
+        Assert.AreEqual("Succeeded", (await Done(h.App, h.App.ConnectTelephony())).State);
+        var dial = await Done(h.App, h.App.Dial("00123", h.Company, Guid.NewGuid().ToString("D")));
+        Assert.AreEqual("Succeeded", dial.State);
+        await h.SetTelephonyPermissionAsync(false);
+        Assert.AreEqual(denied, Assert.Throws<COMException>(() => h.App.ConnectTelephony()).HResult);
+        Assert.AreEqual("Dialing", h.App.GetCall(dial.CallId).State);
+        Assert.AreEqual("Succeeded", (await Done(h.App, h.App.HangUp(dial.CallId))).State);
+        Assert.AreEqual(1, h.Fixture.Phone.Attempts);
+    }
+
     [TestMethod]
     public async Task SetupFailureAndRegistrationFailureAreObservedWithoutUiOrLeakedObservers()
     {
@@ -102,6 +129,9 @@ public sealed class AppComTelephonyTests
         internal readonly NoPresentation Presentation = new();
         internal AppAutomationState State = null!;
         internal AppAutomationTelephony Adapter = null!;
+        internal readonly DirectoryInfo Profile = Directory.CreateTempSubdirectory("wcp-com-telephone-");
+        internal ConfigurationStore Settings = null!;
+        internal ApplicationConfigurationService Configuration = null!;
         internal ServiceProvider Services = null!;
         internal IApplicationV1 App = null!;
         internal string Company = "";
@@ -109,7 +139,11 @@ public sealed class AppComTelephonyTests
         internal static async Task<Harness> CreateAsync(TimeSpan? timeout = null, TimeProvider? clock = null)
         {
             var h = new Harness();
-            h.State = new(h.Fixture.Application, clock ?? TimeProvider.System) { Runtime = h.Fixture.Source };
+            h.Settings = new(new(h.Profile.FullName), new(new WindowsUserSecretProtector()));
+            h.Configuration = new(h.Settings);
+            await h.Configuration.StartAsync(default);
+            await h.SetTelephonyPermissionAsync(true);
+            h.State = new(h.Fixture.Application, clock ?? TimeProvider.System, h.Configuration) { Runtime = h.Fixture.Source };
             h.State.PublishCatalog([new(h.Fixture.A, "Firma A"), new(h.Fixture.B, "Firma B")], AppAutomationCatalog.BaseViews, h.Fixture.Source.ActivePluginId, true);
             h.Adapter = new(h.Fixture.Service, h.Fixture.Service, h.State);
             await h.Adapter.StartAsync(default); h.State.Ready();
@@ -121,9 +155,16 @@ public sealed class AppComTelephonyTests
             h.Company = catalog.RootElement.GetProperty("Items")[0].GetProperty("Key").GetString()!;
             return h;
         }
+        internal async Task SetTelephonyPermissionAsync(bool allowed)
+        {
+            var saved = await Settings.LoadAsync();
+            await Settings.SaveAsync(saved.Options with { User = saved.Options.User with { AllowComTelephony = allowed } }, saved);
+        }
         public async ValueTask DisposeAsync()
         {
             await Services.DisposeAsync(); await Adapter.StopAsync(default); await Fixture.DisposeAsync();
+            await Configuration.StopAsync(default);
+            Profile.Delete(recursive: true);
         }
     }
     internal sealed class NoPresentation : IAutomationPresentation

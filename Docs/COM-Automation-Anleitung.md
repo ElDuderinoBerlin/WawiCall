@@ -169,8 +169,12 @@ CollectGarbage();
 
 ## Telefonie und Aufträge
 
-SIP-Konfiguration, Lizenz und Quellenzugriff müssen vorbereitet sein. Anmeldung und Wählen sind
-getrennte ausdrückliche Aktionen; **die folgenden Befehle können einen echten Anruf auslösen**:
+SIP-Konfiguration, Lizenz und Quellenzugriff müssen vorbereitet sein. Für `ConnectTelephony` und
+`Dial` unter **Einstellungen → Allgemein** die Option **SIP-Anmeldung und Wählen per COM erlauben**
+aktivieren und speichern. Die Freigabe ist standardmäßig aus und gilt lokal für dieses Profil.
+Nach dem Ausschalten bleiben Statusabfrage und Auflegen verfügbar. Nach der Freigabe können
+zugelassene COM-Clients ohne weitere Rückfrage wählen. **Die folgenden Befehle können einen
+echten Anruf auslösen.**
 
 ```powershell
 cscript.exe //nologo .\scripts\ComExamples\automation.js Pro connect

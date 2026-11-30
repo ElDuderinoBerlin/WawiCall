@@ -13,18 +13,21 @@ public sealed class ApplicationConfigurationService : IHostedService
         _store = store;
         _store.ErpSaved += ApplyErp;
         _store.AudioDevicesSaved += ApplyConversationDevices;
+        _store.ComTelephonyPermissionSaved += ApplyComTelephonyPermission;
     }
     public ApplicationConfigurationService(ConfigurationStore store, WawiCallPro.Utilities.Operations.RuntimeLoggingSettings logging)
         : this(store) { _logging = logging; }
     public ApplicationConfigurationService(ConfigurationStore store, WawiCallPro.Utilities.Operations.RuntimeLoggingSettings logging,
         WawiCallPro.Utilities.Operations.RecordingArchive archive) : this(store, logging) => _archive = archive;
     private ConfigurationSnapshot? _current;
+    private bool _allowComTelephony;
     private ConversationDeviceSelection _conversationDevices = new(null, null);
 
     private long _erpRevision;
     public long ErpRevision => Volatile.Read(ref _erpRevision);
     public ConfigurationSnapshot Current => Volatile.Read(ref _current) ?? throw new InvalidOperationException("Configuration has not been loaded.");
     public ConversationDeviceSelection ConversationDevices => Volatile.Read(ref _conversationDevices);
+    public bool AllowComTelephony => Volatile.Read(ref _allowComTelephony);
 
     public async Task StartAsync(CancellationToken cancellationToken)
     {
@@ -34,8 +37,11 @@ public sealed class ApplicationConfigurationService : IHostedService
         _logging?.Apply(loaded.Options.User);
         if (loaded.ProductFile is { } product) _logging?.ApplyProduct(new ProductAppSettings(product).Read(), loaded.Options.User);
         ApplyConversationDevices(loaded.Options.Devices);
+        ApplyComTelephonyPermission(loaded.Options.User.AllowComTelephony);
         _current = loaded;
     }
+
+    private void ApplyComTelephonyPermission(bool allowed) => Volatile.Write(ref _allowComTelephony, allowed);
 
     private void ApplyErp(ErpConnectionSettings settings, bool keyChanged)
     {
@@ -60,6 +66,7 @@ public sealed class ApplicationConfigurationService : IHostedService
     {
         _store.ErpSaved -= ApplyErp;
         _store.AudioDevicesSaved -= ApplyConversationDevices;
+        _store.ComTelephonyPermissionSaved -= ApplyComTelephonyPermission;
         return Task.CompletedTask;
     }
 }

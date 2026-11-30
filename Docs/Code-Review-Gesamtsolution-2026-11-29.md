@@ -618,7 +618,7 @@ in die Datenbank. P-Asserted-Identity wird nur vom registrierten Proxy übernomm
   war nicht aktiviert. [Telefonietests](../WawiCallPro.Telephony.Tests/SipRuntimeTests.Audio.cs)
   [Klingeltontests](../WawiCallPro.App.Tests/IncomingRingtoneTests.cs)
 
-## B3 – WawiCallPro.Automation / .Automation.Contracts ✅ gelesen (12 Dateien + IDL, Stand 27.11.2026)
+## B3 – WawiCallPro.Automation / .Automation.Contracts 🟨 umgesetzt, nativer Sitzungstest offen
 
 Sehr sauber begrenzt: Eingaben haben feste Längen- und Strukturgrenzen. Mandanten-Tokens werden nur aus
 dem aktuellen, autorisierten Katalog aufgelöst, eine Deserialisierung fremder Schlüssel findet nicht statt.
@@ -629,19 +629,24 @@ CLR-Schnittstellen. Die Klassenfabrik schreibt keine Registry-Einträge.
   Vor der Veröffentlichung der Klassenfabrik setzt `CoInitializeSecurity` eine explizite
   lokale DACL für die Windows-Anmeldung und SYSTEM sowie `RPC_C_IMP_LEVEL_IDENTIFY`.
   Klassenfabrik und Dispatch prüfen die Anmelde-SID und verlangen mindestens Medium-Integrität.
-  COM verlangt für diesen Deskriptor eine leere SACL. Die Integritätsprüfung erfolgt deshalb
+  COM verlangt für diesen Deskriptor eine NULL-SACL. Die Integritätsprüfung erfolgt deshalb
   beim Aufruf. Debug/Pro für Any CPU baute mit 0 Warnungen und 0 Fehlern. 23 Automation-Tests
   und 20 native Prüfungen bestanden. Ein verifizierter Low-Integrity-Client wurde abgewiesen.
   Der Medium-Client sowie x86 und x64 in derselben Anmeldung funktionierten. Die native
   Negativprüfung aus einer zweiten interaktiven Anmeldung bleibt offen.
   [COM-Grenze](../WawiCallPro.Automation/AutomationCallerSecurity.cs)
   [Microsoft zu CoInitializeSecurity](https://learn.microsoft.com/en-us/windows/win32/api/combaseapi/nf-combaseapi-coinitializesecurity)
-- ⬜ **AT-02 · Niedrig · Wählen per COM ohne Benutzerbestätigung** – `Dial` und `ConnectTelephony` prüfen
-  nur Bereitschaft und Katalog (`AppAutomationState.RequireAccess`). Jeder Prozess desselben Benutzers kann
-  damit ohne Rückfrage, Rufnummernrichtlinie oder Mengenbegrenzung beliebige Nummern wählen, etwa
-  Makros oder Skripte (Risiko Gebührenbetrug, z. B. Mehrwertnummern).
-  → Fachlich entscheiden: Telefonie-Automation per Einstellung freischalten (Standard aus), Rückfrage oder
-  Sperrliste für Sonderrufnummern, Mengenbegrenzung. Entscheidung in der CRA-Bedrohungsanalyse dokumentieren.
+- ✅ **AT-02 · Niedrig · Lokale Freigabe für SIP-Anmeldung und Wählen per COM** –
+  Die Freigabe unter **Einstellungen → Allgemein** ist standardmäßig aus. Die App prüft
+  sie bei der Annahme und der Ausführung von `ConnectTelephony` und `Dial`. Nach dem
+  Ausschalten bleiben Gesprächsstatus und Auflegen verfügbar. Portable Einstellungen
+  übertragen die Freigabe nicht. Bestehende Profile übernehmen den Standardwert aus Format 27.
+  [COM-Anleitung](COM-Automation-Anleitung.md#telefonie-und-aufträge)
+  - Debug/Pro für Any CPU mit 0 Warnungen und 0 Fehlern gebaut. 24 App-, 34 Konfigurations-
+    und 23 Automation-Tests bestanden. Die Checkbox war im Hintergrund bei 16 pt, 150 Prozent
+    simulierter Skalierung und zwei Skins vollständig lesbar. Der native COM-Lauf bestätigte
+    die Sperre des Standardprofils. Im ersten Lauf trat später ein Zeitlimit bei der
+    RPC-Freigabe nach einem abrupten Clientende auf. Die Wiederholung bestand mit 21 Prüfungen.
 
 ## B4 – WawiCallPro.App ✅ gelesen (Kernpfade, Stand 27.11.2026)
 

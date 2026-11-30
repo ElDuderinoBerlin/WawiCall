@@ -66,7 +66,8 @@ internal sealed class AppAutomationTelephony(ITelephonyService phone, ITelephony
     private void Check()
     {
         if (state.GetStatus().State != "Ready") throw new AutomationFault(AutomationFailure.NotReady);
-        CheckCallControl();
+        if (_stopping) throw new AutomationFault(AutomationFailure.Stopping);
+        state.RequireAccess(AutomationAccess.TelephonyInitiation);
     }
     private void CheckCallControl()
     {

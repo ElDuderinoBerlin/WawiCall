@@ -37,6 +37,7 @@ public sealed class ConfigurationStore(
     private const int MaximumFileSize = 131072;
     public event Action<ErpConnectionSettings, bool>? ErpSaved;
     internal event Action<AudioDeviceSettings>? AudioDevicesSaved;
+    internal event Action<bool>? ComTelephonyPermissionSaved;
 
     /// <summary>Creates dialog-local connection edits without changing the saved or running configuration.</summary>
     public PluginConnectionEditContext BeginPluginConnectionEdit(ConfigurationSnapshot snapshot, WawiCallPro.Utilities.Security.ISecretProtector secrets)
@@ -175,6 +176,7 @@ public sealed class ConfigurationStore(
             File.Move(temporaryFile, location.FilePath, true);
             keyEdit?.Commit();
             AudioDevicesSaved?.Invoke(options.Devices);
+            ComTelephonyPermissionSaved?.Invoke(options.User.AllowComTelephony);
             ErpSaved?.Invoke(options.Erp, options.ProductClientKeyEdit is not null);
             phoneSearchChanges?.ConfigurationSaved(options);
         }

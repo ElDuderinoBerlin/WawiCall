@@ -15,11 +15,11 @@ public abstract class AutomationApplication(AutomationOperations operations, IAu
     public string ShowDial(string number, string companyKey) => WithCompany("showdial", companyKey, number, AutomationAccess.Business);
     public string ShowCustomer(string companyKey, string customerNumber) => WithCompany("customer", companyKey, customerNumber, AutomationAccess.Business);
     public string ShowSupplier(string companyKey, string supplierNumber) => WithCompany("supplier", companyKey, supplierNumber, AutomationAccess.Business);
-    public string ConnectTelephony() => Submit(new("connect"), AutomationAccess.Telephony);
+    public string ConnectTelephony() => Submit(new("connect"), AutomationAccess.TelephonyInitiation);
     public string Dial(string number, string companyKey, string requestId) => Boundary(() =>
     {
-        environment.RequireAccess(AutomationAccess.Telephony);
-        return Submit(new("dial", AutomationInput.Company(companyKey, environment), AutomationInput.Text(number, 200), RequestId: AutomationInput.Id(requestId)), AutomationAccess.Telephony);
+        environment.RequireAccess(AutomationAccess.TelephonyInitiation);
+        return Submit(new("dial", AutomationInput.Company(companyKey, environment), AutomationInput.Text(number, 200), RequestId: AutomationInput.Id(requestId)), AutomationAccess.TelephonyInitiation);
     });
     public IOperationV1 GetOperation(string operationId) => Boundary<IOperationV1>(() => operations.Get(operationId));
     public abstract ICallV1 GetCall(string callId);

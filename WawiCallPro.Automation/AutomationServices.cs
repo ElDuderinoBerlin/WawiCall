@@ -4,7 +4,7 @@ using WawiCallPro.Interfaces.Parties;
 
 namespace WawiCallPro.Automation;
 
-public enum AutomationAccess { Presentation, Business, Telephony }
+public enum AutomationAccess { Presentation, Business, Telephony, TelephonyInitiation }
 public sealed record AutomationStatus(LexwareProductLine ProductLine, string State, bool IsVisible, string SipState, string ErrorCode = "");
 public sealed record AutomationView(string Id, string Caption)
 {

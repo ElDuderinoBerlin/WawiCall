@@ -149,4 +149,15 @@ mindestens Medium-Integrität sowie die Anmelde-SID. Die Registrierung bleibt
 benutzerbezogen. Native Tests in der vorhandenen interaktiven Windows-Sitzung bestätigen
 die Zulassung für Medium bei x86 und x64 und die Ablehnung für Low. Der native Negativtest
 aus einer zweiten interaktiven Windows-Anmeldung steht aus.
-[Review AT-01](Code-Review-Gesamtsolution-2026-11-29.md#b3--wawicallproautomation--automationcontracts)
+[Review AT-01](Code-Review-Gesamtsolution-2026-11-29.md)
+
+## Telefonie-Automation (30.11.2026)
+
+Makros und Skripte in der zugelassenen Windows-Anmeldung könnten SIP registrieren
+und kostenpflichtige Ziele wählen. `ConnectTelephony` und `Dial` sind standardmäßig gesperrt.
+Der Benutzer gibt sie lokal im Einstellungsdialog frei. Die App prüft die Freigabe auch
+bei der Ausführung eines Auftrags. Portabler Import und Export übertragen die Freigabe
+keinesfalls. Laufende Gespräche bleiben abfragbar und können beendet werden.
+Nach der Freigabe können zugelassene lokale Prozesse ohne weitere Rückfrage wählen.
+Das Gebührenrisiko hängt dann auch von den beim SIP-Anbieter erlaubten Zielen ab.
+[COM-Anleitung](COM-Automation-Anleitung.md#telefonie-und-aufträge)

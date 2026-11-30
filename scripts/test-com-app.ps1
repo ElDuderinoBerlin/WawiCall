@@ -190,6 +190,12 @@ WScript.Sleep(1500);
 try {
     var app = new ActiveXObject(WScript.Arguments.Item(0));
     WScript.StdOut.WriteLine("status:" + app.GetStatus().State);
+    try {
+        app.ConnectTelephony();
+        WScript.StdOut.WriteLine("telephony:accepted");
+    } catch (error) {
+        WScript.StdOut.WriteLine("telephony:" + error.number);
+    }
 } catch (error) {
     WScript.StdOut.WriteLine("error:" + error.number);
 }
@@ -204,12 +210,13 @@ try {
                 $rid = [WawiComWindows]::IntegrityRid($process)
                 if ($client -eq $lowClient -and $rid -ne 4096) { throw "Expected a Low-integrity process, got RID $rid." }
                 if (-not $process.WaitForExit(45000)) { throw 'Caller integrity probe timed out.' }
-                $answer = $process.StandardOutput.ReadToEnd().Trim()
-                if ($answer -notmatch '^(status:Ready|error:-?\d+)$') { throw "Invalid caller probe output (exit $($process.ExitCode), integrity RID $rid)." }
+                $answer = $process.StandardOutput.ReadToEnd().Trim() -split '\r?\n'
+                if (!$answer -or $answer[0] -notmatch '^(status:Ready|error:-?\d+)$') { throw "Invalid caller probe output (exit $($process.ExitCode), integrity RID $rid)." }
                 if ($client -eq $lowClient) {
-                    Check ($rid -eq 4096 -and $process.ExitCode -eq 0 -and $answer -in @('error:-2147024891','error:-2146827859')) 'A verified Low-integrity client is denied'
+                    Check ($rid -eq 4096 -and $process.ExitCode -eq 0 -and $answer[0] -in @('error:-2147024891','error:-2146827859')) 'A verified Low-integrity client is denied'
                 } else {
-                    Check ($rid -eq 8192 -and $process.ExitCode -eq 0 -and $answer -eq 'status:Ready') 'A Medium-integrity client in the same logon is allowed'
+                    Check ($rid -eq 8192 -and $process.ExitCode -eq 0 -and $answer[0] -eq 'status:Ready') 'A Medium-integrity client in the same logon is allowed'
+                    Check ($answer.Count -eq 2 -and $answer[1] -eq 'telephony:-2147024891') 'COM telephone initiation is denied by default'
                 }
             } finally {
                 if (-not $process.HasExited) { $process.Kill($true); $process.WaitForExit() }

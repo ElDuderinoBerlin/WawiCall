@@ -33,8 +33,12 @@ internal sealed class AutomationRouter(
 {
     internal async Task<Guid?> ExecuteAsync(AutomationCommand command, CancellationToken token)
     {
-        var access = command.Kind is "connect" or "dial" or "hangup" ? AutomationAccess.Telephony
-            : command.Company is null ? AutomationAccess.Presentation : AutomationAccess.Business;
+        var access = command.Kind switch
+        {
+            "connect" or "dial" => AutomationAccess.TelephonyInitiation,
+            "hangup" => AutomationAccess.Telephony,
+            _ => command.Company is null ? AutomationAccess.Presentation : AutomationAccess.Business
+        };
         environment.RequireAccess(access, command.Company);
         if (access == AutomationAccess.Business && command.Company is { } authorizedCompany)
             await businessAccess.RequireAsync(authorizedCompany, token).ConfigureAwait(false);

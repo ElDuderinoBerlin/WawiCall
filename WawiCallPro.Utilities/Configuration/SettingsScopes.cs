@@ -18,6 +18,7 @@ public sealed record UserSettings
     public bool ShowIncomingCallToasts { get; init; }
     public bool ReuseCallDialog { get; init; }
     public bool StartMinimized { get; init; }
+    public bool AllowComTelephony { get; init; }
     [System.Text.Json.Serialization.JsonInclude]
     [System.Text.Json.Serialization.JsonPropertyName("useDirectXRendering")]
     internal bool LegacyDirectXRendering { init { } }

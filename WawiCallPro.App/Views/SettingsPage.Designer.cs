@@ -81,6 +81,7 @@ partial class SettingsPage
         generalTab.Name = "generalTab";
         generalLayout = new System.Windows.Forms.TableLayoutPanel();
         loggingEnabledEdit = new DevExpress.XtraEditors.CheckEdit();
+        comTelephonyEdit = new DevExpress.XtraEditors.CheckEdit();
         logLevelLabel = new DevExpress.XtraEditors.LabelControl();
         logLevelEdit = new DevExpress.XtraEditors.ComboBoxEdit();
         logDirectoryLabel = new DevExpress.XtraEditors.LabelControl();
@@ -386,11 +387,12 @@ partial class SettingsPage
         generalLayout.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
         generalLayout.Dock = System.Windows.Forms.DockStyle.Top;
         generalLayout.ColumnCount = 3;
-        generalLayout.RowCount = 11;
+        generalLayout.RowCount = 12;
         generalLayout.Padding = new System.Windows.Forms.Padding(6);
         generalLayout.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.AutoSize));
         generalLayout.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F));
         generalLayout.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.AutoSize));
+        generalLayout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
         generalLayout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
         generalLayout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
         generalLayout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
@@ -505,6 +507,15 @@ partial class SettingsPage
         generalHint.Margin = new System.Windows.Forms.Padding(6);
         generalLayout.Controls.Add(generalHint, 1, 9);
         generalLayout.SetColumnSpan(generalHint, 2);
+        comTelephonyEdit.Name = "comTelephonyEdit";
+        comTelephonyEdit.Text = "SIP-Anmeldung und Wählen per COM erlauben";
+        comTelephonyEdit.ToolTip = "Autorisierten COM-Clients erlauben, ein SIP-Konto anzumelden und Rufnummern ohne weitere Rückfrage zu wählen.";
+        comTelephonyEdit.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
+        comTelephonyEdit.Margin = new System.Windows.Forms.Padding(6);
+        comTelephonyEdit.Properties.AutoHeight = true;
+        comTelephonyEdit.Properties.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
+        generalLayout.Controls.Add(comTelephonyEdit, 1, 10);
+        generalLayout.SetColumnSpan(comTelephonyEdit, 2);
         sipTab.Text = "SIP-Konto";
         tabs.TabPages.Add(sipTab);
         sipTab.Controls.Add(sipContainer);
@@ -2001,6 +2012,7 @@ partial class SettingsPage
     private DevExpress.XtraTab.XtraTabPage generalTab;
     private System.Windows.Forms.TableLayoutPanel generalLayout;
     private DevExpress.XtraEditors.CheckEdit loggingEnabledEdit;
+    private DevExpress.XtraEditors.CheckEdit comTelephonyEdit;
     private DevExpress.XtraEditors.LabelControl logLevelLabel;
     private DevExpress.XtraEditors.ComboBoxEdit logLevelEdit;
     private DevExpress.XtraEditors.LabelControl logDirectoryLabel;

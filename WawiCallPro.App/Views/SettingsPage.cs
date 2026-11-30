@@ -337,6 +337,7 @@ public partial class SettingsPage : XtraUserControl
         reuseCallDialogEdit.Checked = options.User.ReuseCallDialog;
         incomingCallToastEdit.Checked = options.User.ShowIncomingCallToasts;
         minimizedEdit.Checked = options.User.StartMinimized;
+        comTelephonyEdit.Checked = options.User.AllowComTelephony;
         loggingEnabledEdit.Checked = options.User.LoggingEnabled;
         logLevelEdit.SelectedIndex = (int)options.User.LogLevel;
         logDirectoryEdit.Text = options.User.LogDirectory ?? _workspace?.Paths.LogsDirectory ?? "";
@@ -379,6 +380,7 @@ public partial class SettingsPage : XtraUserControl
         var options = old with
         {
             User = old.User with { LoggingEnabled = loggingEnabledEdit.Checked, ShowCallNotifications = notificationsEdit.Checked, StartMinimized = minimizedEdit.Checked,
+                AllowComTelephony = comTelephonyEdit.Checked,
                 ReuseCallDialog = reuseCallDialogEdit.Checked,
                 ShowIncomingCallToasts = incomingCallToastEdit.Checked,
                 LogLevel = (Microsoft.Extensions.Logging.LogLevel)logLevelEdit.SelectedIndex,
