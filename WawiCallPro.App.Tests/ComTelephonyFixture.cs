@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using WawiCallPro.App.Hosting;
+using WawiCallPro.Database.Contracts;
 using WawiCallPro.Interfaces.Capabilities;
 using WawiCallPro.Interfaces.Companies;
 using WawiCallPro.Interfaces.Directory;
@@ -24,6 +25,7 @@ internal sealed class ComTelephonyFixture : IAsyncDisposable
     internal readonly Backend Phone = new();
     internal readonly RuntimeFailureState Failures = new();
     internal readonly Runtime Source;
+    internal readonly CompanyStore Companies = new();
     internal readonly CompanyKey A, B;
     internal readonly AppTelephonyService Service;
     internal readonly AppTelephonyAccess Access;
@@ -33,9 +35,31 @@ internal sealed class ComTelephonyFixture : IAsyncDisposable
         A = new(line, "installation-A", "1"); B = new(line, "installation-B", "1");
         Source = new(line, [new(A, "Firma A"), new(B, "Firma B")]);
         Access = new(License, new("fixture", Guid.NewGuid(), "1.0", true), Installation, Source, Application, Failures);
-        Service = new(Phone, Phone, Access);
+        Service = new(Phone, Phone, Access, Companies, TimeProvider.System);
     }
     public ValueTask DisposeAsync() => Service.DisposeAsync();
+    internal sealed class CompanyStore : ICompanyRepository
+    {
+        internal ICompanyRepository? BackingRepository;
+        private readonly Dictionary<CompanyKey, StoredCompany> _items = [];
+
+        public Task<StoredCompany?> GetAsync(CompanyKey key, CancellationToken token = default) =>
+            BackingRepository?.GetAsync(key, token) ?? Task.FromResult(_items.GetValueOrDefault(key));
+
+        public Task<StoredCompany> WriteAsync(CompanyWrite write, CancellationToken token = default)
+        {
+            if (BackingRepository is { } repository) return repository.WriteAsync(write, token);
+            token.ThrowIfCancellationRequested();
+            var stored = new StoredCompany(write.Company, 1, write.ObservedAtUtc, write.ObservedAtUtc);
+            if (!_items.TryAdd(write.Company.Key, stored))
+                throw new RepositoryConflictException(RepositoryConflictKind.AlreadyExists);
+            return Task.FromResult(stored);
+        }
+
+        public Task<WawiCallPro.Interfaces.Common.Page<StoredCompany>> GetPageAsync(CompanyRepositoryQuery query, CancellationToken token = default) =>
+            throw new NotSupportedException();
+    }
+
     internal sealed class LicenseProbe : IProductLicenseService
     {
         internal LicenseStatus Status = LicenseStatus.Valid;

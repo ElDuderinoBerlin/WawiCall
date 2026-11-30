@@ -23,7 +23,7 @@ namespace WawiCallPro.App.Tests;
 
 public sealed partial class AppShellTests
 {
-    [TestMethod, DataRow("incoming"), DataRow("outgoing"), DataRow("ambiguous"), DataRow("withheld"), DataRow("foreign-outgoing"), DataRow("manual"), DataRow("late-storage"), DataRow("cancel"), DataRow("line"), DataRow("wrong-line")]
+    [TestMethod, DataRow("incoming"), DataRow("outgoing"), DataRow("uncached-outgoing"), DataRow("ambiguous"), DataRow("withheld"), DataRow("foreign-outgoing"), DataRow("manual"), DataRow("late-storage"), DataRow("cancel"), DataRow("line"), DataRow("wrong-line")]
     public Task AutomationHeadlessCallsPersistAssociationsAndNotesAcrossRestart(string scenario) => RunStaAsync(async () =>
     {
         var root = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "wcp-com-history-" + Guid.NewGuid().ToString("N")));
@@ -37,6 +37,8 @@ public sealed partial class AppShellTests
             {
                 await host.StartAsync(); var services = host.Services;
                 await services.GetRequiredService<ICommunicationDatabase>().CreateAndMigrateAsync();
+                var companies = services.GetRequiredService<ICompanyRepository>();
+                f.Companies.BackingRepository = companies;
                 var settings = services.GetRequiredService<ConfigurationStore>(); var saved = await settings.LoadAsync();
                 await settings.SaveAsync(saved.Options with { Companies = [new() { Company = f.A, DisplayName = "Firma A", IncludeInPhoneCache = true },
                     new() { Company = f.B, DisplayName = "Firma B", IncludeInPhoneCache = true }] }, saved);
@@ -48,9 +50,10 @@ public sealed partial class AppShellTests
                     await settings.SaveAsync(saved.Options with { SipAccount = account, CallerLineAssignment = CallerLineConfiguration.Create(account, f.B) }, saved);
                     f.Phone.Line = scenario == "line" ? CallerLineConfiguration.ContextFor(account) : new("other-system", "other-line");
                 }
-                foreach (var key in new[] { f.A, f.B })
+                var uncached = scenario == "uncached-outgoing";
+                foreach (var key in uncached ? Array.Empty<CompanyKey>() : new[] { f.A, f.B })
                 {
-                    await services.GetRequiredService<ICompanyRepository>().WriteAsync(new(new(key, key == f.A ? "Firma A" : "Firma B"), null, DateTimeOffset.UtcNow));
+                    await companies.WriteAsync(new(new(key, key == f.A ? "Firma A" : "Firma B"), null, DateTimeOffset.UtcNow));
                     var matches = key == f.A ? scenario != "foreign-outgoing" : scenario is "ambiguous" or "manual" or "foreign-outgoing" or "line" or "wrong-line";
                     var party = new Party { Key = new(key, key == f.A ? PartyKind.Customer : PartyKind.Supplier, "01"), Number = "00123",
                         DisplayName = key == f.A ? "Historischer Kunde" : "Historischer Lieferant",
@@ -85,10 +88,13 @@ public sealed partial class AppShellTests
                 await matching.StartAsync(default);
                 await AppComTelephonyTests.Done(h.App, h.App.ConnectTelephony());
                 Guid id;
-                if (scenario is "outgoing" or "foreign-outgoing" or "manual")
+                if (scenario is "outgoing" or "uncached-outgoing" or "foreign-outgoing" or "manual")
                 {
+                    if (uncached) Assert.IsNull(await companies.GetAsync(f.A));
                     var operation = await AppComTelephonyTests.Done(h.App, h.App.Dial("+49301234567", h.Company, Guid.NewGuid().ToString("D")));
                     Assert.AreEqual("Succeeded", operation.State, operation.Message); id = Guid.Parse(operation.CallId);
+                    Assert.AreEqual(1L, (await companies.GetAsync(f.A))!.Version, "An existing company must retain its version.");
+                    if (uncached) Assert.IsNull(await companies.GetAsync(f.B), "Dialing must register only the authorized company.");
                 }
                 else
                 {
@@ -117,9 +123,9 @@ public sealed partial class AppShellTests
                 else if (scenario == "manual") Assert.AreEqual(f.B, matched.Parties.Single(party => party.IsSelected).Party.Company);
                 else Assert.IsFalse(matched.Parties.Any(party => party.IsSelected));
                 if (scenario is "ambiguous" or "line" or "wrong-line") Assert.AreEqual(2, matched.Parties.Length);
-                if (scenario == "foreign-outgoing") Assert.AreEqual(f.A, matched.Call.Company);
+                if (scenario == "foreign-outgoing" || uncached) Assert.AreEqual(f.A, matched.Call.Company);
                 if (scenario is "withheld" or "cancel") Assert.IsNull(matched.Lookup);
-                else Assert.IsNotNull(matched.Lookup);
+                else if (!uncached) Assert.IsNotNull(matched.Lookup);
                 var note = await history.SaveNoteAsync(id, Guid.NewGuid(), "Fensterloser COM-Test · Ä", default);
                 Assert.AreEqual(0, h.Presentation.Shown); Assert.AreEqual(beforeForms, Application.OpenForms.Count);
                 Assert.AreEqual("Succeeded", (await AppComTelephonyTests.Done(h.App, h.App.HangUp(id.ToString("D")))).State);

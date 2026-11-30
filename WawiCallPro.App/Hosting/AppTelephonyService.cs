@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using WawiCallPro.Database.Contracts;
 using WawiCallPro.Interfaces.Companies;
 using WawiCallPro.Interfaces.Audio;
 using WawiCallPro.Interfaces.PhoneNumbers;
@@ -24,7 +25,7 @@ internal sealed class AppTelephonyAccess(IProductLicenseService licenses, Licens
         if (license.Status != LicenseStatus.Valid) throw new LicenseAccessException(license.Status);
     }
 
-    internal async Task<Guid> DialAsync(CompanyKey company, Func<CancellationToken, Task<Guid>> dial, CancellationToken token)
+    internal async Task<Guid> DialAsync(CompanyKey company, Func<Company, CancellationToken, Task<Guid>> dial, CancellationToken token)
     {
         await CheckLicenseAsync(token).ConfigureAwait(false);
         CheckSource();
@@ -34,12 +35,14 @@ internal sealed class AppTelephonyAccess(IProductLicenseService licenses, Licens
                 throw new UnauthorizedAccessException();
             var companies = await plugin.Directory.GetCompaniesAsync(cancellation).ConfigureAwait(false);
             if (companies.IsDefault || companies.Length > 1000 || companies.Any(item => item?.Key is null)
-                || companies.Select(item => item.Key).Distinct().Count() != companies.Length
-                || !companies.Any(item => item.Key == company)) throw new UnauthorizedAccessException();
+                || companies.Select(item => item.Key).Distinct().Count() != companies.Length)
+                throw new UnauthorizedAccessException();
+            var authorizedCompany = companies.SingleOrDefault(item => item.Key == company)
+                ?? throw new UnauthorizedAccessException();
             // Keep the plugin lease until the backend has accepted the call. A source switch cannot overtake this check.
             await CheckLicenseAsync(cancellation).ConfigureAwait(false);
             CheckSource(); cancellation.ThrowIfCancellationRequested();
-            return await dial(cancellation).ConfigureAwait(false);
+            return await dial(authorizedCompany, cancellation).ConfigureAwait(false);
         }, token).ConfigureAwait(false);
     }
     internal void CheckBusinessSource() => CheckSource();
@@ -54,7 +57,8 @@ internal sealed class AppTelephonyAccess(IProductLicenseService licenses, Licens
 }
 
 /// <summary>One shared UI/COM command gate around the existing SIP runtime; events and snapshots retain their original ownership.</summary>
-internal sealed class AppTelephonyService(ITelephonyService backend, ITelephonyConnection connection, AppTelephonyAccess access)
+internal sealed class AppTelephonyService(ITelephonyService backend, ITelephonyConnection connection, AppTelephonyAccess access,
+    ICompanyRepository historyCompanies, TimeProvider clock)
     : ITelephonyService, ITelephonyConnection, ICallLineContextProvider, IDtmfReceiver, ICallRecordingService, ILiveCallRecordingService,
         IConversationAudioService, IAsyncDisposable
 {
@@ -127,15 +131,30 @@ internal sealed class AppTelephonyService(ITelephonyService backend, ITelephonyC
         await _commands.WaitAsync(token).ConfigureAwait(false);
         try
         {
-            return await access.DialAsync(company, async checkedToken =>
+            return await access.DialAsync(company, async (authorizedCompany, checkedToken) =>
             {
                 if (Registration.State != RegistrationState.Registered) throw new TelephonyException("NotRegistered");
                 if (GetCalls().Any(IsActive)) throw new TelephonyException("Busy");
+                await EnsureHistoryCompanyAsync(authorizedCompany, checkedToken).ConfigureAwait(false);
                 return await backend.DialAsync(company, destination, checkedToken).ConfigureAwait(false);
             }, token).ConfigureAwait(false);
         }
         finally { _commands.Release(); }
     }
+
+    private async Task EnsureHistoryCompanyAsync(Company company, CancellationToken token)
+    {
+        if (await historyCompanies.GetAsync(company.Key, token).ConfigureAwait(false) is not null) return;
+        try
+        {
+            await historyCompanies.WriteAsync(new(company, null, clock.GetUtcNow()), token).ConfigureAwait(false);
+        }
+        catch (RepositoryConflictException error) when (error.Kind == RepositoryConflictKind.AlreadyExists)
+        {
+            // Cache refresh or another host created the same company first.
+        }
+    }
+
     internal static bool IsActive(CallSnapshot call) => call.State is not (CallState.Ended or CallState.Failed);
     // Ending an owned call remains available after license/source revocation.
     public Task HangUpAsync(Guid callId, CancellationToken cancellationToken = default) => backend.HangUpAsync(callId, cancellationToken);
