@@ -33,6 +33,7 @@ public enum ProFailure
 public sealed class ProAdapterException(ProFailure failure) : Exception($"Lexware Pro: {failure}."), IPluginCompanyFailure
 {
     public ProFailure Failure { get; } = failure;
+    internal ProPartyOptionalFields UnsupportedPartyFields { get; init; }
     public PluginCompanyFailure CompanyFailure => Failure switch
     {
         ProFailure.PropertyStoreInvalid => PluginCompanyFailure.CompanyNames,
@@ -43,3 +44,6 @@ public sealed class ProAdapterException(ProFailure failure) : Exception($"Lexwar
             ? result : PluginCompanyFailure.Unknown
     };
 }
+
+[Flags]
+internal enum ProPartyOptionalFields { None = 0, Inactive = 1, AddressOwner = 2 }

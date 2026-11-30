@@ -582,6 +582,40 @@ public sealed class ProAdapterTests
         """;
 
     [TestMethod]
+    [DataRow(PartyKind.Customer)]
+    [DataRow(PartyKind.Supplier)]
+    public async Task PartyReadsOmitOnlyOptionalFieldsRejectedByTheServer(PartyKind kind)
+    {
+        var customer = kind == PartyKind.Customer;
+        var type = customer ? "CustomerData" : "SupplierData";
+        var partner = customer ? PartyCustomer.Replace("\"inactive\":1,", "", StringComparison.Ordinal) : PartySupplier;
+        var handler = new ScriptedHandler((request, _) =>
+        {
+            if (IsLogin(request)) return Task.FromResult(Json("""{"data":{"token":"opaque-token"}}"""));
+            if (request.Query.Contains(" inactive ", StringComparison.Ordinal))
+            {
+                var errors = new List<object> { new { extensions = new { type, field = "inactive", responseName = "inactive" } } };
+                if (customer) errors.Add(new { extensions = new { type = "AddressData", field = "businessPartnerId", responseName = "businessPartnerId" } });
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.BadRequest)
+                    { Content = new StringContent(JsonSerializer.Serialize(new { errors }), Encoding.UTF8, "application/json") });
+            }
+            Assert.IsFalse(request.Query.Contains("businessPartnerId", StringComparison.Ordinal));
+            Assert.IsTrue(request.Query.Contains("contactPersons", StringComparison.Ordinal));
+            var body = request.Query.Contains("parties:", StringComparison.Ordinal)
+                ? "{\"data\":{\"parties\":[" + partner + "]}}" : "{\"data\":{\"party\":" + partner + "}}";
+            return Task.FromResult(Json(body));
+        });
+        await using var provider = Build(handler);
+        var directory = provider.GetRequiredService<IBusinessDirectory>();
+        var company = new CompanyKey(LexwareProductLine.Pro, "isolated-installation", "1");
+        var listed = (await directory.GetPartiesAsync(new PartyQuery(company, new PageRequest(), Kind: kind))).Page.Items.Single();
+        var detail = await directory.GetPartyAsync(listed.Key);
+        Assert.AreEqual("00042", detail?.Number);
+        Assert.AreEqual(listed.Key, detail?.Key);
+        Assert.HasCount(3, handler.Requests.Where(request => !IsLogin(request)).ToArray());
+    }
+
+    [TestMethod]
     public async Task PartySnapshotsKeepNativeIdsRolesOwnersAndSourcesSeparate()
     {
         var handler = PartyHandler();

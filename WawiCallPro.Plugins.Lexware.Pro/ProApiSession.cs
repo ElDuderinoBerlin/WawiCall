@@ -70,7 +70,8 @@ public sealed class ProApiSession(IProInstallationSource installations, IProApiC
                     _token = null;
                     if (attempt == 0) continue;
                 }
-                if (_connection.Failure is { } failure) throw new ProAdapterException(failure);
+                if (_connection.Failure is { } failure)
+                    throw new ProAdapterException(failure) { UnsupportedPartyFields = _connection.UnsupportedPartyFields };
                 return result ?? throw new ProAdapterException(ProFailure.InvalidResponse);
             }
             throw new ProAdapterException(ProFailure.AuthenticationFailed);

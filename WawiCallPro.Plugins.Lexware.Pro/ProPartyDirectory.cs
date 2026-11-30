@@ -12,6 +12,8 @@ namespace WawiCallPro.Plugins.Lexware.Pro;
 /// <summary>Reads detached master data with explicit company scope and without financial or bank fields.</summary>
 public sealed class ProPartyDirectory(IProApiSession session)
 {
+    private readonly int[] _unsupportedFields = new int[2];
+
     public async Task<PartyPage> GetPartiesAsync(PartyQuery query, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
@@ -22,9 +24,8 @@ public sealed class ProPartyDirectory(IProApiSession session)
         foreach (var ownerKind in OwnerKinds(query.Kind))
         {
             var root = ownerKind == PartyKind.Customer ? "customers" : "suppliers";
-            var response = await session.ReadCompanyAsync<PartyListResponse>(query.Company,
-                (client, token, ct) => client.CallApiWithTokenAsync<PartyListResponse>(token,
-                    "query { parties: " + root + " { " + ProPartyAddresses.Fields(ownerKind) + " } }", ct), cancellationToken).ConfigureAwait(false);
+            var response = await ReadPartyAsync<PartyListResponse>(query.Company, ownerKind,
+                fields => "query { parties: " + root + " { " + fields + " } }", cancellationToken).ConfigureAwait(false);
             var owners = response.Data?.Parties ?? throw InvalidResponse();
             var ids = new HashSet<int>();
             foreach (var owner in owners)
@@ -57,9 +58,8 @@ public sealed class ProPartyDirectory(IProApiSession session)
             || id.ToString(CultureInfo.InvariantCulture) != ownerId)
             throw new ProAdapterException(ProFailure.InvalidResponse);
         var root = ownerKind == PartyKind.Customer ? "customer" : "supplier";
-        var response = await session.ReadCompanyAsync<PartyDetailResponse>(key.Company,
-            (client, token, ct) => client.CallApiWithTokenAsync<PartyDetailResponse>(token,
-                "query { party: " + root + "(id: " + ownerId + ") { " + ProPartyAddresses.Fields(ownerKind) + " } }", ct), cancellationToken).ConfigureAwait(false);
+        var response = await ReadPartyAsync<PartyDetailResponse>(key.Company, ownerKind,
+            fields => "query { party: " + root + "(id: " + ownerId + ") { " + fields + " } }", cancellationToken).ConfigureAwait(false);
         var data = response.Data ?? throw InvalidResponse();
         cancellationToken.ThrowIfCancellationRequested();
         if (data.Party is null) return null;
@@ -67,6 +67,30 @@ public sealed class ProPartyDirectory(IProApiSession session)
         var party = Map(key.Company, ownerKind, data.Party).SingleOrDefault(candidate => candidate.Key == key);
         cancellationToken.ThrowIfCancellationRequested();
         return party;
+    }
+
+    private async Task<T> ReadPartyAsync<T>(CompanyKey company, PartyKind role, Func<string, string> query,
+        CancellationToken cancellationToken) where T : class
+    {
+        var index = role == PartyKind.Customer ? 0 : 1;
+        var requested = role == PartyKind.Customer
+            ? ProPartyOptionalFields.Inactive | ProPartyOptionalFields.AddressOwner : ProPartyOptionalFields.Inactive;
+        var omitted = (ProPartyOptionalFields)Volatile.Read(ref _unsupportedFields[index]);
+        while (true)
+        {
+            var document = query(ProPartyAddresses.Fields(role, omitted));
+            try
+            {
+                return await session.ReadCompanyAsync<T>(company,
+                    (client, token, ct) => client.CallApiWithTokenAsync<T>(token, document, ct), cancellationToken).ConfigureAwait(false);
+            }
+            catch (ProAdapterException error) when ((error.UnsupportedPartyFields & requested & ~omitted) != 0)
+            {
+                // Retry a read only after validation identifies a field to remove. A new session rechecks capabilities.
+                var rejected = error.UnsupportedPartyFields & requested;
+                omitted = rejected | (ProPartyOptionalFields)Interlocked.Or(ref _unsupportedFields[index], (int)rejected);
+            }
+        }
     }
 
     private static IEnumerable<Party> Map(CompanyKey company, PartyKind kind, PartyRecord owner)

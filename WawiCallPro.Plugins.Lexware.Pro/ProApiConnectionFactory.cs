@@ -8,6 +8,7 @@ public interface IProApiConnection : IDisposable
 {
     ILexwareApiServiceClient Client { get; }
     ProFailure? Failure { get; }
+    internal ProPartyOptionalFields UnsupportedPartyFields => ProPartyOptionalFields.None;
     void Reset(bool expectCompanies = false);
 }
 
@@ -55,6 +56,7 @@ public sealed class ProApiConnectionFactory(ProConnectionOptions options, IProHt
     {
         public ILexwareApiServiceClient Client => client;
         public ProFailure? Failure => guard.Failure;
+        public ProPartyOptionalFields UnsupportedPartyFields => guard.UnsupportedPartyFields;
         public void Reset(bool expectCompanies = false) => guard.Reset(expectCompanies);
         public void Dispose() => http.Dispose();
     }

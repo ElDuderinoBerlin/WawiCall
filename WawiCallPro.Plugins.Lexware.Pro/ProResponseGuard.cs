@@ -21,8 +21,10 @@ internal sealed class ProResponseGuard(HttpMessageHandler inner) : DelegatingHan
 {
     // Owned by a single serialized session; no request can overwrite another request's failure.
     public ProFailure? Failure { get; private set; }
+    public ProPartyOptionalFields UnsupportedPartyFields { get; private set; }
     private bool _expectCompanies;
-    public void Reset(bool expectCompanies = false) { Failure = null; _expectCompanies = expectCompanies; }
+    public void Reset(bool expectCompanies = false)
+    { Failure = null; UnsupportedPartyFields = ProPartyOptionalFields.None; _expectCompanies = expectCompanies; }
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
@@ -34,8 +36,11 @@ internal sealed class ProResponseGuard(HttpMessageHandler inner) : DelegatingHan
         {
             if (!response.IsSuccessStatusCode)
             {
+                if (response.StatusCode == HttpStatusCode.BadRequest)
+                    UnsupportedPartyFields = await ReadUnsupportedPartyFieldsAsync(response, cancellationToken).ConfigureAwait(false);
                 Failure = response.StatusCode switch
                 {
+                    HttpStatusCode.BadRequest when UnsupportedPartyFields != ProPartyOptionalFields.None => ProFailure.InvalidResponse,
                     HttpStatusCode.Unauthorized => ProFailure.InvalidToken,
                     HttpStatusCode.Forbidden => ProFailure.AuthenticationFailed,
                     _ => ProFailure.ApiUnavailable
@@ -62,6 +67,37 @@ internal sealed class ProResponseGuard(HttpMessageHandler inner) : DelegatingHan
         }
         catch (OperationCanceledException) { response.Dispose(); throw; }
         catch { Failure = ProFailure.InvalidResponse; response.Dispose(); throw; }
+    }
+
+    private static async Task<ProPartyOptionalFields> ReadUnsupportedPartyFieldsAsync(HttpResponseMessage response, CancellationToken token)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(token).ConfigureAwait(false));
+            if (document.RootElement.ValueKind != JsonValueKind.Object
+                || !document.RootElement.TryGetProperty("errors", out var errors) || errors.ValueKind != JsonValueKind.Array)
+                return ProPartyOptionalFields.None;
+            var unsupported = ProPartyOptionalFields.None;
+            foreach (var error in errors.EnumerateArray())
+            {
+                if (error.ValueKind != JsonValueKind.Object || !error.TryGetProperty("extensions", out var extensions)
+                    || extensions.ValueKind != JsonValueKind.Object || extensions.TryGetProperty("code", out _)
+                    || !extensions.TryGetProperty("type", out var type) || type.ValueKind != JsonValueKind.String
+                    || !extensions.TryGetProperty("field", out var field) || field.ValueKind != JsonValueKind.String
+                    || !extensions.TryGetProperty("responseName", out var name) || name.ValueKind != JsonValueKind.String
+                    || name.GetString() != field.GetString()) return ProPartyOptionalFields.None;
+                var match = (type.GetString(), field.GetString()) switch
+                {
+                    ("CustomerData" or "SupplierData", "inactive") => ProPartyOptionalFields.Inactive,
+                    ("AddressData", "businessPartnerId") => ProPartyOptionalFields.AddressOwner,
+                    _ => ProPartyOptionalFields.None
+                };
+                if (match == ProPartyOptionalFields.None) return ProPartyOptionalFields.None;
+                unsupported |= match;
+            }
+            return unsupported;
+        }
+        catch (JsonException) { return ProPartyOptionalFields.None; }
     }
 
     private static ProFailure ClassifyError(JsonElement error)

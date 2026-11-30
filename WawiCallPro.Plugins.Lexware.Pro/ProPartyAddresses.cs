@@ -8,14 +8,16 @@ internal static class ProPartyAddresses
 {
     private const string AddressFields = "company firstName lastName street houseNumber extension postalcode city country email telephone telephone2 telephone3 fax";
 
-    internal static string Fields(PartyKind kind)
+    internal static string Fields(PartyKind kind, ProPartyOptionalFields omitted)
     {
-        var fields = "id number matchcode inactive modifiedDate "
+        var fields = "id number matchcode "
+            + (omitted.HasFlag(ProPartyOptionalFields.Inactive) ? "" : "inactive ") + "modifiedDate "
             + "invoiceAddress { " + AddressFields + (kind == PartyKind.Customer ? " email2 cellphone" : "") + " } "
             + "shippingAddress { " + AddressFields + (kind == PartyKind.Customer ? " email2 cellphone" : " exists") + " } "
             + "contactPersons { id firstName lastName email1 email2 phone1 phone2 mobil fax additionalAddressId contactPersonAddressType } ";
         return fields + (kind == PartyKind.Customer
-            ? "additionalAddresses { id businessPartnerId " + AddressFields + " email2 cellphone }"
+            ? "additionalAddresses { id " + (omitted.HasFlag(ProPartyOptionalFields.AddressOwner) ? "" : "businessPartnerId ")
+                + AddressFields + " email2 cellphone }"
             : "orderAddress { " + AddressFields + " } electronicInvoiceRecipientEmail useElectronicInvoiceRecipientEmail");
     }
 
