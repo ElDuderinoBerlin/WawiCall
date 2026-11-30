@@ -204,13 +204,18 @@ public partial class HistoryPage : XtraUserControl
         var start = new DateTimeOffset(DateTime.SpecifyKind(fromEdit.DateTime.Date, DateTimeKind.Local)).ToUniversalTime();
         var end = new DateTimeOffset(DateTime.SpecifyKind(toEdit.DateTime.Date.AddDays(1), DateTimeKind.Local)).ToUniversalTime();
         var calls = new List<CallHistoryEntry>();
+        var query = new CallHistoryQuery(new PageRequest(0, 500), StartedFromUtc: start, StartedToUtc: end);
         while (true)
         {
             token.ThrowIfCancellationRequested();
-            var batch = await _history!.GetEntriesAsync(new CallHistoryQuery(new PageRequest(calls.Count, 500), StartedFromUtc: start, StartedToUtc: end), token);
+            var batch = await _history!.GetEntriesAsync(query, token);
             calls.AddRange(batch.Items);
             if (!batch.HasMore) break;
             if (batch.Items.IsEmpty) throw new InvalidOperationException("Call history did not advance.");
+            var last = batch.Items[^1].Call;
+            var after = new CallHistoryCursor(last.StartedAtUtc, last.Id);
+            if (after == query.After) throw new InvalidOperationException("Call history did not advance.");
+            query = query with { After = after };
         }
         token.ThrowIfCancellationRequested();
         var loadedIds = calls.Select(entry => entry.Call.Id).ToHashSet();

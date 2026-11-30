@@ -56,6 +56,9 @@ public sealed record CallHistoryStorage(Guid? CompanyId, long WriteVersion);
 /// <summary>History list projection without notes, events or recordings.</summary>
 public sealed record CallHistoryEntry(CallSnapshot Call, CallHistoryStorage? Storage = null);
 
+/// <summary>The last entry in a history page ordered by descending start time and ascending call ID.</summary>
+public sealed record CallHistoryCursor(DateTimeOffset StartedAtUtc, Guid CallId);
+
 /// <summary>
 /// Company=null includes all companies and unassigned calls. Date bounds are UTC, from inclusive/to exclusive.
 /// A party filter uses its full source identity. Results are ordered by start descending, then call ID.
@@ -72,4 +75,6 @@ public sealed record CallHistoryQuery(
     public bool OnlyUnfinished { get; init; }
     public string? MachineName { get; init; }
     public string? WindowsUserName { get; init; }
+    /// <summary>Continues an ordinary history query after this entry. Requires offset zero and the same filters.</summary>
+    public CallHistoryCursor? After { get; init; }
 }

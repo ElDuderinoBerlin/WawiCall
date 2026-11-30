@@ -18,16 +18,33 @@ public sealed partial class AppShellTests
     public Task HistoryLoadsAllInternalPagesAndFindsLateRowsWithoutLosingSelectionOrDraft() => RunStaAsync(async () =>
     {
         var source = new PagedHistory(1003);
+        var late = source.Calls[0];
+        var afterFirst = source.Calls[503];
+        var afterSecond = source.Calls[3];
+        var incoming = source.Calls[^1] with { Id = Guid.NewGuid(), StartedAtUtc = source.Calls[^1].StartedAtUtc.AddSeconds(1) };
+        source.BeforePage = (query, _) =>
+        {
+            if (query.After is not null)
+            {
+                source.Calls = [incoming, .. source.Calls];
+                source.BeforePage = null;
+            }
+            return Task.CompletedTask;
+        };
         using var page = new HistoryPage(source, new CallNotesSessionFactory(source)); CreateHandles(page);
         await InvokeActionAsync(page, "Refresh_Click"); var view = Field<GridView>(page, "view");
-        CollectionAssert.AreEqual(new[] { 0, 500, 1000 }, source.Queries.Select(query => query.Page.Offset).ToArray());
-        Assert.IsTrue(source.Queries.All(query => query.Page.Limit == 500)); Assert.AreEqual(1003, view.DataRowCount);
-        view.ApplyFindFilter("late-1002"); Assert.AreEqual(1, view.DataRowCount);
-        Assert.AreEqual(source.Calls[^1].Id, view.GetRowCellValue(0, "Id"));
-        view.ApplyFindFilter(""); await FocusHistoryCallAsync(page, source.Calls[^1].Id);
+        CollectionAssert.AreEqual(new CallHistoryCursor?[] { null, new(afterFirst.StartedAtUtc, afterFirst.Id), new(afterSecond.StartedAtUtc, afterSecond.Id) },
+            source.Queries.Select(query => query.After).ToArray());
+        Assert.IsTrue(source.Queries.All(query => query.Page.Offset == 0 && query.Page.Limit == 500)); Assert.AreEqual(1003, view.DataRowCount);
+        CollectionAssert.AreEquivalent(source.Calls.Skip(1).Select(call => call.Id).ToArray(),
+            Enumerable.Range(0, view.DataRowCount).Select(row => (Guid)view.GetRowCellValue(row, "Id")).ToArray());
+        view.ApplyFindFilter("late-0"); Assert.AreEqual(1, view.DataRowCount);
+        Assert.AreEqual(late.Id, view.GetRowCellValue(0, "Id"));
+        view.ApplyFindFilter(""); await FocusHistoryCallAsync(page, late.Id);
         Field<MemoEdit>(page, "noteEdit").Text = "Entwurf auf später Abrufseite";
         await InvokeActionAsync(page, "Refresh_Click");
-        Assert.AreEqual(source.Calls[^1].Id, view.GetFocusedRowCellValue("Id"));
+        Assert.AreEqual(1004, view.DataRowCount);
+        Assert.AreEqual(late.Id, view.GetFocusedRowCellValue("Id"));
         Assert.AreEqual("Entwurf auf später Abrufseite", Field<MemoEdit>(page, "noteEdit").Text);
         await page.StopAsync();
     });
@@ -194,7 +211,7 @@ public sealed partial class AppShellTests
         var many = new PagedHistory(501); source.Calls = [source.Calls[0], .. many.Calls];
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously); CancellationToken captured = default;
-        source.BeforePage = async (query, token) => { if (query.Page.Offset == 500) { captured = token; entered.TrySetResult(); await release.Task; } };
+        source.BeforePage = async (query, token) => { if (query.After is not null) { captured = token; entered.TrySetResult(); await release.Task; } };
         var loading = InvokeActionAsync(page, "Refresh_Click"); await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
         var stopping = page.StopAsync();
         try { Assert.IsTrue(captured.IsCancellationRequested); Assert.IsFalse(stopping.IsCompleted); }
@@ -234,7 +251,10 @@ public sealed partial class AppShellTests
         public async Task<Page<CallSnapshot>> GetCallsAsync(CallHistoryQuery query, CancellationToken token = default)
         {
             Queries.Add(query); if (BeforePage is not null) await BeforePage(query, token);
-            var rows = Calls.Where(call => call.StartedAtUtc >= query.StartedFromUtc && call.StartedAtUtc < query.StartedToUtc).ToArray();
+            var rows = Calls.Where(call => call.StartedAtUtc >= query.StartedFromUtc && call.StartedAtUtc < query.StartedToUtc
+                && (query.After is not { } after || call.StartedAtUtc < after.StartedAtUtc
+                    || call.StartedAtUtc == after.StartedAtUtc && call.Id.CompareTo(after.CallId) > 0))
+                .OrderByDescending(call => call.StartedAtUtc).ThenBy(call => call.Id).ToArray();
             return new([.. rows.Skip(query.Page.Offset).Take(query.Page.Limit)], rows.Length > query.Page.Offset + query.Page.Limit);
         }
         public Task<CallHistory?> GetCallAsync(Guid id, CancellationToken token = default) => Task.FromResult<CallHistory?>(new() { Call = Calls.Single(call => call.Id == id) });

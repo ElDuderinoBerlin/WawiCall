@@ -245,6 +245,26 @@ public static class RepositoryAcceptance
         await Conflict(() => calls.WriteAsync(new(connected with { Revision = 7 }, 4, [], [], origin)), RepositoryConflictKind.SnapshotMismatch);
         await records.WriteAsync(new(recording with { Availability = RecordingAvailability.Failed }, 1, Time.AddTicks(2)));
         Assert.AreEqual(RecordingAvailability.Failed, (await calls.GetAsync(call.Id))!.History.Recordings.Single().Availability);
+
+        var cursorOrigin = new CallOrigin(Guid.NewGuid(), "PC-History", "DOMAIN\\Cursor");
+        var sameStart = new[] { Guid.NewGuid(), Guid.NewGuid() }.Order().ToArray();
+        var newest = Guid.NewGuid();
+        var oldest = Guid.NewGuid();
+        async Task InsertAsync(Guid id, DateTimeOffset time) =>
+            await calls.WriteAsync(new(call with { Id = id, StartedAtUtc = time, StateChangedAtUtc = time }, null, [], [], cursorOrigin));
+        await InsertAsync(newest, Time.AddTicks(1));
+        await InsertAsync(sameStart[1], Time);
+        await InsertAsync(sameStart[0], Time);
+        await InsertAsync(oldest, Time.AddTicks(-1));
+        var chronological = new CallHistoryQuery(new(0, 2), StartedFromUtc: Time.AddTicks(-1), StartedToUtc: Time.AddTicks(3))
+            { WorkstationId = cursorOrigin.WorkstationId };
+        var first = await calls.GetHistoryPageAsync(chronological);
+        CollectionAssert.AreEqual(new[] { newest, sameStart[0] }, first.Items.Select(item => item.Call.Id).ToArray());
+        Assert.IsTrue(first.HasMore);
+        await InsertAsync(Guid.NewGuid(), Time.AddTicks(2));
+        var next = await calls.GetHistoryPageAsync(chronological with { After = new(Time, sameStart[0]) });
+        CollectionAssert.AreEqual(new[] { sameStart[1], oldest }, next.Items.Select(item => item.Call.Id).ToArray());
+        Assert.IsFalse(next.HasMore);
     }
 
     public static async Task RulesAsync(DatabaseTarget target)

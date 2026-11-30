@@ -32,6 +32,9 @@ public sealed class DapperCallRepository(DatabaseRepositoryContext context) : IC
         if (query.Party is { } party) StorageContract.PartyKey(party);
         if (query.Company is not null && query.Party is not null && query.Company != query.Party.Company) throw new ArgumentException("Contradictory company filters.", nameof(query));
         RepositoryData.Bounds(query.StartedFromUtc, query.StartedToUtc);
+        if (query.After is not null && (query.Page.Offset != 0 || query.OnlyUnfinished))
+            throw new ArgumentException("A history cursor requires offset zero and chronological sorting.", nameof(query));
+        var afterId = query.After is { } cursor ? DatabaseId.Encode(cursor.CallId) : null;
         if (query.WorkstationId is { } workstation) _ = DatabaseId.Encode(workstation);
         StorageContract.Text(query.MachineName, 256, nameof(query.MachineName), required: query.MachineName is not null);
         StorageContract.Text(query.WindowsUserName, 512, nameof(query.WindowsUserName), required: query.WindowsUserName is not null);
@@ -48,6 +51,8 @@ public sealed class DapperCallRepository(DatabaseRepositoryContext context) : IC
             if (query.Party is not null) where.Add($"EXISTS(SELECT 1 FROM {db.T("callparties")} p WHERE p.callid=c.id AND p.partykeyhash=@hash)");
             if (query.StartedFromUtc is not null) where.Add("c.startedatutc>=@from");
             if (query.StartedToUtc is not null) where.Add("c.startedatutc<@to");
+            if (query.After is not null)
+                where.Add("(c.startedatutc<@afterStart OR (c.startedatutc=@afterStart AND c.id>@afterId))");
             if (query.WorkstationId is not null) where.Add("c.workstationid=@workstation");
             if (query.OnlyUnfinished) where.Add(db.In("c.state", "@unfinished"));
             if (query.MachineName is not null) where.Add(db.Ordinal("c.machinename", "@machine"));
@@ -56,7 +61,7 @@ public sealed class DapperCallRepository(DatabaseRepositoryContext context) : IC
             var rows = await db.PageRowsAsync($"SELECT c.* FROM {db.T("phonecalls")} c WHERE {string.Join(" AND ", where)}", order, query.Page,
                 new { company = companyId, hash = query.Party is null ? null : SourceIdentityHash.Party(query.Party), from = query.StartedFromUtc?.Ticks,
                     to = query.StartedToUtc?.Ticks, workstation = query.WorkstationId is { } key ? DatabaseId.Encode(key) : null, machine = query.MachineName, user = query.WindowsUserName,
-                    unfinished = UnfinishedStates }).ConfigureAwait(false);
+                    unfinished = UnfinishedStates, afterStart = query.After?.StartedAtUtc.UtcTicks, afterId }).ConfigureAwait(false);
             var result = new List<T>();
             foreach (var row in rows)
             {

@@ -648,7 +648,7 @@ CLR-Schnittstellen. Die Klassenfabrik schreibt keine Registry-Einträge.
     die Sperre des Standardprofils. Im ersten Lauf trat später ein Zeitlimit bei der
     RPC-Freigabe nach einem abrupten Clientende auf. Die Wiederholung bestand mit 21 Prüfungen.
 
-## B4 – WawiCallPro.App ✅ gelesen (Kernpfade, Stand 27.11.2026)
+## B4 – WawiCallPro.App ✅ abgeschlossen (AP-01 bis AP-08 und AP-99)
 
 Vollständig gelesen: `Program.cs`, `AppApplicationContext`, `StartupSplash`/`StartupFocusHandoff`,
 `AppInstanceGuard`, `AppExceptionBoundary`, `AppStartArguments`, `AppComIdentity`, `UserComRegistration`
@@ -687,7 +687,8 @@ Arbeitsbereich angepasst. Browse-Dialoge laufen über `XtraOpen/SaveFileDialog` 
   UI-Audit und Dokumentationsautomation sowie Auditcode und dateibasierte COM-Steuerung werden nur
   in Debug mit aktivierten Test-Hooks kompiliert. Debug/Pro mit `EnableAppTestHooks=false` hat die
   Testoptionen einschließlich Fixture-Registrierung mit Exitcode 2 abgewiesen. `--diagnostics`
-  hat mit einem isolierten Profil den Host erfolgreich gestartet. Die Solution kompiliert auch ohne Test-Hooks, und die Startargumente wurden in beiden Debug-Varianten getestet.
+  hat mit einem isolierten Profil den Host erfolgreich gestartet. Die Solution kompiliert auch ohne
+  Test-Hooks. Die Startargumente wurden in beiden Debug-Varianten getestet.
 - ✅ **AP-04 · Niedrig · Splash-Fehler bricht den Start ab** – Öffnungs-, Thread- und Schließfehler
   werden als Warnung protokolliert. Der Host startet ohne Splash weiter. Ein verspäteter Splash
   wird verworfen. Die normale Vordergrundübergabe folgt weiterhin der Reihenfolge Erfassen, aktivieren,
@@ -999,14 +1000,11 @@ Zugriffe auf echte Profile unter `%LocalAppData%`.
   Rufnummernherkunft. Installations-ID und interne Revisionsnummern bleiben im Datenmodell.
   Debug/Pro: vier gezielte Tests; Trefferdetails bei kleinen Fenstern, großer Schrift, dunklem Skin
   und 150 % Skalierung ohne sichtbare Fenster geprüft.
-- ⬜ **AP-08 · Niedrig · Doppelte Einträge in der Gesprächshistorie beim Laden** – `HistoryPage.LoadCallsAsync`
-  ([Z. 207–214](../WawiCallPro.App/Views/HistoryPage.cs)) lädt den ganzen Zeitraum per
-  **OFFSET**-Paging in 500er-Seiten (Reihenfolge `startedatutc DESC, id ASC` im
-  [Repository](../WawiCallPro.Database/Repositories/DapperCallRepository.cs#L43-L49)). Beginnt während des Ladens ein neues
-  Gespräch, auch an einem anderen Arbeitsplatz, verschieben sich die Offsets: Ein Eintrag erscheint doppelt
-  im Grid, oder einer am Seitenrand fehlt. Große Zeiträume werden außerdem vollständig in den Speicher
-  geladen. → Keyset-Paging verwenden (`startedatutc, id` als Fortsetzungsschlüssel) und optional die
-  Anzeige begrenzen bzw. nachladen.
+- ✅ **AP-08 · Niedrig · Doppelte Einträge in der Gesprächshistorie beim Laden** – Nach jeder Seite
+  setzt die Abfrage bei Startzeit und ID des letzten Gesprächs fort. Ein neuer Anruf vor dieser Grenze
+  verschiebt die Folgeseite nicht. Der gewählte Zeitraum bleibt vollständig durchsuchbar. Debug/Pro:
+  sechs App-Tests und derselbe Repository-Fall auf SQLite, SQL Server, PostgreSQL, MySQL und MariaDB
+  bestätigen stabile Seiten bei gleichzeitigen Einfügungen und identischen Startzeiten.
 
 ## B15 – Solution, Bootstrap, CI und Testwerkzeuge
 
@@ -1074,5 +1072,5 @@ Commit erstellen und den Punkt nach Fix und Prüfung auf ✅ setzen.
 | 6 | ✅ AU-01, ✅ TS-02, ✅ TS-03 | Echtzeitpfad entkoppeln, Wettlauf beim Auflegen beheben und Aufnahmestart aus der SIP-Ereignisschleife lösen |
 | 7 | ✅ OF-04, ✅ OF-05, ✅ UT-05 | Importlimit, Offline-Zugriffe und Konvertierungsdiagnose korrigiert |
 | 8 | ✅ AP-02, ✅ AU-02, OF-01, LX-01, UT-01 | Rechts- und Datenschutzhinweise sowie Schutz von Zugangsdaten |
-| 9 | KL-01, TL-01, AP-03 ✅ | Auslieferungsumfang, Lizenzattribute und Test-Hooks |
+| 9 | KL-01, TL-01, ✅ AP-03 | Auslieferungsumfang, Lizenzattribute und Test-Hooks |
 | 10 | übrige Mittel/Niedrig | Nach Projekt bündeln, je Punkt ein Commit |
