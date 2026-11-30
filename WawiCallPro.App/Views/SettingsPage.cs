@@ -37,6 +37,21 @@ public partial class SettingsPage : XtraUserControl
     internal event EventHandler? SaveCompleted;
     internal event EventHandler? CloseRequested;
     internal event EventHandler? ContentSizeChanged;
+    [Browsable(false)]
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    internal Func<bool>? ConfirmAutomaticRecording { get; set; }
+
+    private void AutomaticRecording_EditValueChanging(object sender, DevExpress.XtraEditors.Controls.ChangingEventArgs e)
+    {
+        if (_workspace is null || _snapshot?.Options.Devices.RecordConnectedCallsAutomatically != false || e.NewValue is not true)
+            return;
+
+        e.Cancel = !(ConfirmAutomaticRecording?.Invoke() ?? (XtraMessageBox.Show((Control?)FindForm() ?? this,
+            "WawiCallPro zeichnet neue verbundene Gespräche nach dem Speichern automatisch auf. Das unbefugte Aufnehmen nichtöffentlich gesprochener Worte kann nach § 201 StGB strafbar sein.\n\n"
+            + "Aktivieren Sie die Option nur, wenn die Aufnahme zulässig ist und alle erforderlichen Zustimmungen vor Aufnahmebeginn vorliegen. Möchten Sie die automatische Aufnahme aktivieren?",
+            "Automatische Gesprächsaufnahme", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+            MessageBoxDefaultButton.Button2) == DialogResult.Yes));
+    }
     internal int GetMinimumWindowHeight()
     {
         if (tabs.SelectedTabPage == sipTab || tabs.SelectedTabPage == generalTab || tabs.SelectedTabPage == audioTab) return GetRequiredGeneralHeight();

@@ -676,13 +676,13 @@ Arbeitsbereich angepasst. Browse-Dialoge laufen über `XtraOpen/SaveFileDialog` 
   zwei Fehler separat und führte eine nachfolgende Aktion aus. Weitere Tests bestätigten das
   Loggen von Folgefehlern nach einer fatalen Ausnahme sowie den geordneten Host-Stopp.
   Der reguläre Pro-Debug-Build war warnungsfrei. Ein echtes SIP-Gespräch war nicht Teil der Prüfung.
-- ⬜ **AP-02 · Mittel · Rechtlicher Hinweis bei automatischer Aufnahme fehlt** – Die manuelle Aufnahme fragt
-  bei jedem Start nach der Zustimmung gemäß § 201 StGB (`CallControlPanel.cs:228–233`). Die Einstellung
-  „Verbundene Gespräche automatisch aufzeichnen“ (`SettingsPage.Designer.cs:1490`) startet dagegen
-  **jede** verbundene Aufnahme ohne Bestätigung, ohne Ansage und ohne Hinweis beim Aktivieren
-  (`SipTelephonyService.LiveRecording.cs:32–58`). → Beim Einschalten eine Bestätigung mit Rechtshinweis
-  verlangen und dokumentieren. Optional eine automatische Ansage vor Aufnahmebeginn anbieten. Die Pflichten
-  laut DSGVO und Betriebsvereinbarung in der Benutzerdokumentation beschreiben.
+- ✅ **AP-02 · Mittel · Bestätigung für automatische Gesprächsaufnahmen** – Beim Einschalten
+  erscheint ein Hinweis auf § 201 StGB mit „Nein“ als Standard. Ablehnen lässt die Option aus.
+  Der Aufnahmeschalter gilt nach dem Speichern für neue Gespräche. Bestehende Einstellungen
+  werden ohne Rückfrage geladen. Die Dokumentation erklärt die Verantwortung für Zustimmungen,
+  Datenschutz und betriebliche Vorgaben. Drei Hintergrundtests prüften Zustimmen, Ablehnen,
+  Speichern und Neuladen sowie das Layout bei Schrift- und Skalierungswechsel. Die Antwort wurde
+  simuliert. Debug/Pro für Any CPU baute mit 0 Warnungen und 0 Fehlern. [Aufnahmedokumentation](Architektur.md)
 - ⬜ **AP-03 · Niedrig · Test- und Fixture-Pfade im Produktbinary** – `--com-fixture`, `--ui-audit`,
   `--automation-docs`, `NativeTrayAudit` und die dateibasierte Steuerung in
   `AppApplicationContext.CheckIdle` (Z. 228–265: `stop.request`, `close-dialog.request`, `launch.request`
@@ -1082,6 +1082,6 @@ Commit erstellen und den Punkt nach Fix und Prüfung auf ✅ setzen.
 | 5 | ✅ AP-01, ✅ R-16 | Zentrale UI-Absicherung und lokale Behandlung erwartbarer Fehler geprüft |
 | 6 | ✅ AU-01, ✅ TS-02, ✅ TS-03 | Echtzeitpfad entkoppeln, Wettlauf beim Auflegen beheben und Aufnahmestart aus der SIP-Ereignisschleife lösen |
 | 7 | ✅ OF-04, ✅ OF-05, ✅ UT-05 | Importlimit, Offline-Zugriffe und Konvertierungsdiagnose korrigiert |
-| 8 | AP-02, ✅ AU-02, OF-01, LX-01, UT-01 | Rechts- und Datenschutzhinweise sowie Schutz von Zugangsdaten |
+| 8 | ✅ AP-02, ✅ AU-02, OF-01, LX-01, UT-01 | Rechts- und Datenschutzhinweise sowie Schutz von Zugangsdaten |
 | 9 | KL-01, TL-01, AP-03 | Auslieferungsumfang, Lizenzattribute und Test-Hooks |
 | 10 | übrige Mittel/Niedrig | Nach Projekt bündeln, je Punkt ein Commit |

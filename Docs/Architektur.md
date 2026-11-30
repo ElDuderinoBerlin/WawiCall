@@ -463,6 +463,20 @@ Aufnahmeumfang bei der Festlegung des Zwecks, der Rechtsgrundlage und der Inform
 für Betroffene berücksichtigen. [§ 201 StGB](https://www.gesetze-im-internet.de/stgb/__201.html)
 [DSGVO, insbesondere Art. 5, 6 und 13](https://eur-lex.europa.eu/eli/reg/2016/679/oj?locale=de)
 
+Unter **Einstellungen → Audio** verlangt **Verbundene Gespräche automatisch aufzeichnen**
+beim erstmaligen Einschalten eine Bestätigung. Nach dem Speichern beginnt die Aufnahme bei
+neuen ein- und ausgehenden Gesprächen mit der Verbindung. Der Betreiber muss vor Beginn
+die Zulässigkeit der Aufnahme und erforderliche Zustimmungen sicherstellen. Die Rückfrage
+in den Einstellungen bestätigt die Bedienentscheidung. Einwilligungen der Gesprächsteilnehmer
+sind gesondert einzuholen, soweit erforderlich.
+[§ 201 StGB](https://www.gesetze-im-internet.de/stgb/__201.html)
+
+Für die betriebliche Nutzung sind Zweck, Rechtsgrundlage, Information der Betroffenen,
+Aufbewahrungsfristen und Zugriffsrechte festzulegen. Anwendbare Betriebsvereinbarungen und
+Mitbestimmungsrechte sind zu berücksichtigen.
+[DSGVO, Art. 5, 6 und 13](https://eur-lex.europa.eu/legal-content/DE/TXT/?uri=CELEX%3A32016R0679)
+[§ 87 BetrVG](https://www.gesetze-im-internet.de/betrvg/__87.html)
+
 Die Gesprächsleiste in Anruferfenster und Gesprächsdetails liest einen gemeinsamen Audiozustand pro
 Gespräch. Die Pegel stammen aus den PCM-Daten des Gesprächs. Der Ausgabepegel berücksichtigt die
 CSCore-Gesprächsverstärkung und beide Pegel fallen bei ausbleibendem Signal auf null. Änderungen

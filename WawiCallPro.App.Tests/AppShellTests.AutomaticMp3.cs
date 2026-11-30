@@ -29,8 +29,14 @@ public sealed partial class AppShellTests
             page.SettingsTabs.SelectedTabPage = Field<XtraTabPage>(page, "audioTab"); Field<XtraTabControl>(page, "audioPages").SelectedTabPage = Field<XtraTabPage>(page, "audioLevelsTab");
             var automatic = Field<CheckEdit>(page, "automaticRecordingEdit");
             Assert.IsFalse(automatic.Checked);
+            page.ConfirmAutomaticRecording = () => false;
+            automatic.Checked = true;
+            Assert.IsFalse(automatic.Checked);
+            Assert.IsFalse(page.ReadOptions().Devices.RecordConnectedCallsAutomatically);
+            page.ConfirmAutomaticRecording = () => true;
             automatic.Checked = true;
             await page.SaveAsync(CancellationToken.None);
+            page.ConfirmAutomaticRecording = () => throw new AssertFailedException("Loading an enabled setting must not prompt.");
             await page.ReloadAsync();
             Assert.IsTrue(automatic.Checked);
             Assert.IsTrue((await workspace.Settings.LoadAsync()).Options.Devices.RecordConnectedCallsAutomatically);

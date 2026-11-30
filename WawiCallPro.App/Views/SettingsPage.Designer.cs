@@ -1510,7 +1510,8 @@ partial class SettingsPage
         audioLevelsLayout.SetColumnSpan(mutedEdit, 3);
         automaticRecordingEdit.Name = "automaticRecordingEdit";
         automaticRecordingEdit.Text = "Verbundene Gespräche automatisch aufzeichnen";
-        automaticRecordingEdit.ToolTip = "Gilt für neue ein- und ausgehende Gespräche nach dem Speichern.";
+        automaticRecordingEdit.ToolTip = "Gilt für neue ein- und ausgehende Gespräche nach dem Speichern. Eine zulässige Aufnahme muss vor Gesprächsbeginn sichergestellt sein.";
+        automaticRecordingEdit.EditValueChanging += AutomaticRecording_EditValueChanging;
         automaticRecordingEdit.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
         automaticRecordingEdit.Margin = new System.Windows.Forms.Padding(4, 6, 4, 6);
         audioLevelsLayout.Controls.Add(automaticRecordingEdit, 0, 1);
