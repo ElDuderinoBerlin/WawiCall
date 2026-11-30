@@ -875,12 +875,12 @@ FinOffice-Zugriffe laufen nur lesend, Redirects sind deaktiviert. Siehe auch T-0
   umgeht Proxys. Entfernte Dienste benötigen HTTPS. [Architektur](Architektur.md) und
   [CRA-Voranalyse](CRA-Voranalyse.md) dokumentieren die Änderung. Debug/Pro: 91 Plugin-Tests
   bestanden, davon sechs synthetische Endpunktprüfungen ohne API-Zugriff.
-- ⬜ **LX-02 · Niedrig · Ein fehlender FinOffice-Mandant sperrt alle Mandanten** –
-  `FinOfficeInstallationSource.Map` ([Z. 102](../WawiCallPro.Plugins.Lexware.FinOffice/FinOfficeInstallationSource.cs))
-  wirft `CompanyUnavailable` für den **gesamten Katalog**, sobald die Datenbankdatei eines einzigen Mandanten
-  fehlt, etwa bei einem archivierten, verschobenen oder gelöschten Mandanten. Danach stehen Rufnummernsuche
-  und Mandantenauswahl für alle Mandanten nicht mehr zur Verfügung. → Betroffenen Mandanten als nicht
-  verfügbar kennzeichnen und die übrigen weiter anbieten. Strukturelle Katalogfehler bleiben fehlersperrend.
+- ✅ **LX-02 · Niedrig · Ein fehlender FinOffice-Mandant sperrt alle Mandanten** –
+  Fehlende Mandantendateien werden als nicht verfügbar erfasst. Die übrigen Mandanten bleiben
+  auswählbar und lesbar. Bricht PCFK die Ermittlung wegen einer fehlenden Datei ab, liest der
+  Adapter den Katalog mit den vorhandenen PCFK-Repositories schreibgeschützt. Doppelte IDs oder
+  widersprüchliche Pfade sperren den Katalog. Debug/FinOffice: 47 Plugin-Tests bestanden, darunter
+  der PCFK-Abbruch mit isolierter SQLite-Testdatenbank.
 - ⬜ **LX-03 · Niedrig · Katalog wird bei jedem Lesezugriff neu ermittelt** –
   `FinOfficeCompanySession.ReadAsync` ([Z. 23](../WawiCallPro.Plugins.Lexware.FinOffice/FinOfficeCompanySession.cs))
   ruft vor **jeder** Operation `DetectAsync` auf. Das bedeutet jedes Mal Registry-Erkennung, Lesen der

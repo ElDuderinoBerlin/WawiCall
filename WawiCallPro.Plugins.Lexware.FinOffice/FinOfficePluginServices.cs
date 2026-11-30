@@ -15,6 +15,7 @@ public sealed class FinOfficePluginServices : IPluginServiceModule
             InstallationId = provider.GetService<IPluginConnectionConfiguration>()?.ReadFinOfficeInstallationId()
         });
         services.AddSingleton<IPcfkInstallationManager, PcfkInstallationManager>();
+        services.AddSingleton<IFinOfficeCatalogLocation, FinOfficeCatalogLocation>();
         services.AddSingleton<IFinOfficeInstallationSource, FinOfficeInstallationSource>();
         services.AddSingleton<IFinOfficeCompanySession, FinOfficeCompanySession>();
         services.AddSingleton<FinOfficePartyDirectory>();

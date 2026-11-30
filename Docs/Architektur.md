@@ -3019,4 +3019,7 @@ Mandantenvorschau verwenden dieselbe Quelle. Entfernte Lexware-API-Dienste benö
 vertrauenswürdigen Zertifikat. HTTP ist für `localhost` und Loopback-IP-Adressen zugelassen und
 verwendet keinen Proxy. Bei einer Umstellung des Endpunkts die verwendete Installations-ID prüfen,
 da WawiCallPro diese standardmäßig aus der API-Adresse ableitet. Installations-/Berechtigungssperren bleiben zusätzlich
-wirksam. FinOffice liest weiterhin über PCFK. Neutrale Velopack-Ausgaben entfernen LexwareApi komplett.
+wirksam. FinOffice liest über PCFK. Fehlt die Datenbank eines einzelnen Mandanten, bleibt dieser
+Mandant als nicht verfügbar erfasst. Die Auswahl bietet die erreichbaren Mandanten an.
+Widersprüchliche Mandanten-IDs oder Datenbankpfade sperren den Katalog.
+Neutrale Velopack-Ausgaben entfernen LexwareApi komplett.

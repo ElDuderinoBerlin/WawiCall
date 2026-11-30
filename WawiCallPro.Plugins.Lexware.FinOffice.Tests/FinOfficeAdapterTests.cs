@@ -32,6 +32,7 @@ public sealed class FinOfficeAdapterTests
         using (var catalog = await Open(_manager.CatalogPath, readOnly: false))
         {
             await catalog.ExecuteAsync("CREATE TABLE lx_firma_view_verwaltg (lNr INTEGER, iKennung INTEGER, szName TEXT);");
+            await catalog.ExecuteAsync("CREATE TABLE lx_firma_view_einst (lNr INTEGER); CREATE TABLE lx_firma_view_version (lNr INTEGER);");
             await catalog.ExecuteAsync("INSERT INTO lx_firma_view_verwaltg VALUES (2, 2, 'Alpha'), (1, 1, 'Zeta');");
         }
         foreach (var nr in new[] { 1, 2 })
@@ -174,10 +175,36 @@ public sealed class FinOfficeAdapterTests
         var missing = _manager.CompanyPath(1);
         File.Delete(missing);
         await using var provider = Build();
-        var error = await Assert.ThrowsExactlyAsync<FinOfficeAdapterException>(() => provider.GetRequiredService<IBusinessDirectory>().GetCompaniesAsync());
+        var installation = await provider.GetRequiredService<IFinOfficeInstallationSource>().DetectAsync();
+        Assert.AreEqual("2", installation.Companies.Single().Key.ExternalId);
+        Assert.AreEqual("1", installation.UnavailableCompanies.Single().Key.ExternalId);
+        var session = provider.GetRequiredService<IFinOfficeCompanySession>();
+        var error = await Assert.ThrowsExactlyAsync<FinOfficeAdapterException>(() => session.ReadAsync(
+            installation.UnavailableCompanies.Single().Key, (_, _) => Task.FromResult("wrong company")));
         Assert.AreEqual(FinOfficeFailure.CompanyUnavailable, error.Failure);
         Assert.IsFalse(File.Exists(missing));
         Assert.IsEmpty(_manager.Connections);
+        Assert.AreEqual("company-2", await session.ReadAsync(installation.Companies.Single().Key,
+            (connection, _) => connection.QuerySingleAsync<string>("SELECT value FROM sentinel")));
+        AssertConnectionsDisposed();
+    }
+
+    [TestMethod]
+    public async Task MissingCompanyReportedByPcfkCanRecoverTheRemainingCatalogReadOnly()
+    {
+        var missing = _manager.CompanyPath(1);
+        File.Delete(missing);
+        _manager.DetectionError = new FileNotFoundException("synthetic PCFK error", missing);
+        using (var catalog = await Open(_manager.CatalogPath, false))
+            await catalog.ExecuteAsync("UPDATE lx_firma_view_verwaltg SET iKennung=2 WHERE lNr=1");
+
+        await using var provider = Build();
+        var installation = await provider.GetRequiredService<IFinOfficeInstallationSource>().DetectAsync();
+        Assert.AreEqual("2", installation.Companies.Single().Key.ExternalId);
+        Assert.AreEqual("1", installation.UnavailableCompanies.Single().Key.ExternalId);
+        var directory = provider.GetRequiredService<IBusinessDirectory>();
+        Assert.AreEqual("2", (await directory.GetCompaniesAsync()).Single().Key.ExternalId);
+        Assert.IsFalse(File.Exists(missing));
     }
 
     [TestMethod]
@@ -612,12 +639,18 @@ public sealed class FinOfficeAdapterTests
         var services = new ServiceCollection();
         new FinOfficePluginServices().ConfigureServices(services);
         services.AddSingleton<IPcfkInstallationManager>(_manager);
+        services.AddSingleton<IFinOfficeCatalogLocation>(new FixtureCatalogLocation(_manager.CatalogPath));
         services.AddSingleton(new FinOfficeConnectionOptions { InstallationId = "isolated-fin" });
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
     }
 
     private static Task<IDbConnection> Open(string path, bool readOnly)
         => new PcfkSqliteConnectionFactory(new PcfkConnectionOptions { DatabasePath = path, ReadOnly = readOnly }).CreateOpenConnectionAsync();
+
+    private sealed class FixtureCatalogLocation(string path) : IFinOfficeCatalogLocation
+    {
+        public string ReadCatalogPath() => path;
+    }
 
     private sealed class FixtureManager(string root) : IPcfkInstallationManager
     {
