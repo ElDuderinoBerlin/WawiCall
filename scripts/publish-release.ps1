@@ -26,10 +26,6 @@ foreach ($line in $ProductLine) {
         Invoke-ReleaseProcess dotnet $arguments -LogPath (Join-Path $stage "publish-$hostName.log")
         Merge-ReleaseFiles $hostOutput $publish
     }
-    if ($Configuration -eq 'Release') {
-        $tool = Join-Path $root "Tools/StripDxLicenseInformation/bin/Release/net11.0/WawiCallPro.StripDxLicenseInformation.dll"
-        Invoke-ReleaseProcess dotnet @($tool, '--input', $publish, '--recursive', '--pattern', 'WawiCallPro*.dll', '--pattern', 'WawiCallPro*.exe', '--key-file', $PluginKeyFile) -LogPath (Join-Path $stage 'strip-final.log')
-    }
     & (Join-Path $PSScriptRoot 'Assert-ReleasePackage.ps1') -Directory $publish -ProductLine $line -Version $context.Version
     foreach ($hostName in @('App', 'Console')) {
         Invoke-ReleaseProcess dotnet @((Join-Path $publish "WawiCallPro.$hostName.$line.dll"), '--diagnostics') -LogPath (Join-Path $stage "diagnostics-$hostName.log") -TimeoutSeconds 60

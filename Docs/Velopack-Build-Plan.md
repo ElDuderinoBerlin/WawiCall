@@ -140,11 +140,9 @@ zusammenführen; abweichende Kopien sind ein Buildfehler. Alle Runtime-Graphen w
 Reihenfolge der finalen Paketaufbereitung:
 
 1. Staging vollständig zusammensetzen und ausschließlich freigegebene neutrale release.json erzeugen.
-2. Bereits integriertes StripDxLicenseInformation nach dem letzten Kopierschritt auf **alle** eigenen
-   verwalteten Paketdateien einschließlich Plugins anwenden. Die heutigen Hosttargets allein beweisen
-   noch keine Bereinigung später hinzukopierter Plugin-Unterordner.
-3. Geänderte Strong-Name-Assemblies mit dem jeweils passenden eigenen Schlüssel erneut signieren;
-   Tokens gegen die Plugin-Allowlist prüfen. Danach Authenticode auf finalen Nutzdateien prüfen/anwenden.
+2. Compiler- und Plugin-Assemblies mitsamt den eingebetteten DevExpress-Lizenzmetadaten übernehmen.
+3. Strong-Name-Tokens gegen die Plugin-Allowlist prüfen. Danach Authenticode auf den finalen
+   Nutzdateien prüfen oder anwenden.
 4. Gepinnte vpk-CLI lokal wiederherstellen und pack mit PackageId, SemVer, MainExe, RID, Kanal, Titel,
    freigegebenem Icon und noPortable ausführen; Installer-/Updater-Signierung im Packaging konfigurieren.
 5. Setup zu `<PackageId>-<Version>-win-Setup.exe` umbenennen und assets.win.json anpassen. Erzeugte

@@ -194,19 +194,13 @@ Tool und `StripDxLicenseInformation.Tests` stehen im Solution-Ordner `Tools`. Di
 `WawiCallPro.StripDxLicenseInformation.dll`; sie liegt wie andere eigene Projekte unter
 `bin/<Debug|Release>/net11.0` im Toolverzeichnis; seine Tests behalten den Editionsunterordner.
 
-`Directory.Build.targets` bindet das Tool als reine Buildabhängigkeit der Release-Hosts ein und führt es
-nach `Build` sowie nach `Publish` auf eigene `WawiCallPro*.dll` und `WawiCallPro*.exe` im jeweiligen
-Ausgabeverzeichnis aus. Native Apphosts werden übersprungen; fremde Quantarix-/DevExpress-Assemblies bleiben
-unverändert. Das Tool entfernt ausschließlich `DXLicenseInformation`-/`DXLicenseInformationAttribute`-
-Metadaten, einschließlich solcher an Modulen, verschachtelten Typen und Membern. Andere Attribute und
-Produktlinieninformationen bleiben erhalten. Debug- und Designerläufe werden nicht umgeschrieben.
-Mono.Cecil und das Tool werden nicht in Hostausgaben oder deren Runtime-Graph aufgenommen.
-
-Abschalten ist mit `-p:WawiStripDxLicenseInformationEnabled=false` möglich. Der optionale
-`-p:WawiStripDxLicenseInformationKeyFile=<absoluter-pfad-zur-snk>` erlaubt das erneute Signieren geänderter
-Strong-Name-Assemblies. Ohne Schlüssel werden solche Änderungen mit Fehler abgewiesen; private Schlüssel
-bleiben außerhalb der Versionsverwaltung. Die aktuelle Integration ist für modulare Publish-Ausgaben
-geprüft. Einzeldatei-/AOT-Pakete und die endgültige Signierreihenfolge gehören zur späteren Packaging-Phase.
+Build, Publish und Velopack übernehmen die vom Compiler erzeugten DevExpress-Lizenzmetadaten.
+DevExpress beschreibt das eingebettete `DXLicenseInformationAttribute` als Lizenzhash ohne
+personenbezogene Angaben. Der eigentliche Build-Key gehört in die vorgesehene Entwickler- oder
+CI-Konfiguration. Die Paketprüfung weist `DevExpress_License.txt` auch in Unterordnern zurück.
+Das Tool und Mono.Cecil sind auf eigenständige Werkzeug- und Testaufrufe begrenzt.
+[DevExpress-Lizenzschlüssel](https://docs.devexpress.com/GeneralInformation/405494/trial-register/set-up-your-dev-express-license-key)
+und [CI-Lizenzierung](https://docs.devexpress.com/GeneralInformation/400604).
 
 ```powershell
 dotnet build .\Tools\StripDxLicenseInformation\StripDxLicenseInformation.csproj -c Debug -p:LexwareProductLine=Pro
@@ -214,12 +208,10 @@ dotnet test --project .\Tools\StripDxLicenseInformation.Tests\StripDxLicenseInfo
 dotnet .\Tools\StripDxLicenseInformation\bin\Debug\net11.0\WawiCallPro.StripDxLicenseInformation.dll --input <assembly-oder-verzeichnis> --dry-run
 ```
 
-Prüfung des Nachtrags: je 93 Tests für beide Produktlinien, Debug-/Release-Builds beider Hosts sowie deren
-modulare Release-Publishes. Fünf Tooltests prüfen Dry-Run, alle betroffenen Metadatenstellen, idempotentes
-Umschreiben, erhaltene Ausführbarkeit, Muster/Rekursion, Strong Names und gesperrte Eingaben.
-Ein unabhängiger Leser mit `System.Reflection.Metadata` prüft 78 tatsächliche Ausgabedateien auf Attribute,
-Produktidentität und getrennte Runtime-Abhängigkeiten. Zwölf Starts aus Debug/Release/Publish sowie ein
-zusätzlicher frameworkabhängiger win-x64-Publish/-Start bestanden. Protokolle: `.artifacts/stripdx`.
+Die Tooltests prüfen Dry-Run, die betroffenen Metadatenstellen, idempotentes Umschreiben,
+Ausführbarkeit, Muster und Rekursion, Strong Names und gesperrte Eingaben an isolierten Assemblies.
+Der Laufzeitnachweis eines Release-Pakets auf einer Windows-VM ohne DevExpress-Entwicklerinstallation
+gehört zur separaten Release-Abnahme.
 
 ## Geplante Velopack- und Release-Skripte
 
@@ -234,8 +226,8 @@ Sie werden bei Umsetzung im Solution-Ordner `Scripts` referenziert. Root-BAT-Dat
 `scripts/build-debug.ps1` und die normalen Debug-Ausgabeordner behalten ihre Funktion.
 
 Release/Publish/Pack arbeiten lokal mit getrennten Produkten und Versionen. Veröffentlichung ist ein
-separater ausdrücklicher Schritt. Die Planung berücksichtigt auch später hinzukopierte Plugins bei
-StripDxLicenseInformation, passende Strong-Name-Schlüssel, Authenticode und die Prüfung des endgültigen
+separater ausdrücklicher Schritt. Die Planung berücksichtigt unveränderte Compiler-Ausgaben,
+passende Strong-Name-Schlüssel, Authenticode und die Prüfung des endgültigen
 NUPKG-Inhalts. LxTranslate-Server-/COM-/Demo-Funktionen und dessen Veröffentlichungseinstellungen werden
 nicht als Produktvorgaben übernommen. Für diesen Dokumentationsblock wurden keine Produktbuilds,
 Skripttests, Installationen oder Uploads ausgeführt; die Umsetzung bleibt Phase 14 zugeordnet.
@@ -604,10 +596,10 @@ BAT-Aufrufe erhalten benannte PowerShell-Parameter; die positionsbezogene LxTran
 `release-build` baut einen Produktlinienfilter und führt die eigenen passenden Testprojekte aus.
 `release-publish` veröffentlicht App und Console self-contained für win-x64, ohne SingleFile/Trimming.
 Beide Hosts verwenden dieselbe Desktop-Laufzeit; abweichende gemeinsame Dateien sind ein Fehler.
-Plugins werden rekursiv mitgenommen; nach dem Zusammenführen bereinigt das vorhandene StripDx-Tool
-alle eigenen Assemblies einschließlich Pluginunterordnern und verwendet den bestehenden Plugin-Schlüssel.
+Plugins werden rekursiv mitgenommen. Der Host erfasst die SHA-256-Werte der ausgelieferten Plugin-Dateien
+aus den kopierten Originaldateien.
 Paketprüfung, zwei fensterlose Hostdiagnosen und ein SHA-256-Inventar schließen jeden Publish ab.
-`debug-publish` nutzt denselben Ablauf mit Debug ohne die Release-Metadatenbereinigung.
+`debug-publish` nutzt denselben Ablauf mit Debug.
 
 `velopack-release` führt Build/Tests → Publish → Pack/Paketprüfung aus, `velopack-pack` verwendet den
 letzten erfolgreichen Release-Publish derselben Produktlinie und Version. SDK und lokale CLI sind

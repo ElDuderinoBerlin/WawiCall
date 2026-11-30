@@ -167,6 +167,8 @@ Release-Publish. Debug wird nicht umgeschrieben. Reine Buildreferenz, keine Tool
 Je 93 Tests inklusive fünf Tooltests bestanden; beide Hosts/Varianten in Debug und Release gebaut und
 veröffentlicht. 78 Assemblies unabhängig auf Attribute und erhaltene Produktidentität geprüft; zwölf
 Hoststarts sowie zusätzlicher win-x64-Publish/-Start bestanden. Logs: `.artifacts/stripdx`.
+Seit B12 ist das Werkzeug vom Produktbuild getrennt. Der aktuelle Ablauf steht unter
+[Build](Build.md#stripdxlicenseinformation-unter-tools).
 
 Phase 3, Punkt 1 ist abgeschlossen: `Docs/Datenbankschema.md` legt Spalten, Schlüssel, UTC, Löschregeln
 und Indizes der Migrationen 1–5 fest. Die neue Datei ist einmal im Docs-Solutionordner referenziert und

@@ -1044,6 +1044,8 @@ Ein Fachbuild ist für diesen reinen Dokumentationsblock nicht erforderlich; es 
   78 Assemblies unabhängig mit `System.Reflection.Metadata` geprüft: Release/Publish bereinigt,
   Debug-Attribut erhalten, Produktlinienmetadaten unverändert. Zwölf Hoststarts aus diesen Ausgaben sowie
   zusätzlicher win-x64-Publish/-Start bestanden. Logs: `.artifacts/stripdx`. Bootstrap-/CI-Grenzen unverändert.
+  Nachtrag B12. Die automatische Bearbeitung wurde aus der Lieferkette entfernt. Das Werkzeug
+  bleibt eigenständig. Aktueller Stand unter [Build](Build.md#stripdxlicenseinformation-unter-tools).
 - [x] Zentrale MSBuild-Dateien, SDK-Konfiguration, Editor-/Git-Konventionen und Pakete festlegen.
   Nachweis: Solution-/Directory.Build-Dateien, .NET-10-SDK-Pinning mit Roll-forward, gemeinsame DevExpress-Version,
   Editor-/Git-Regeln sowie Build-Guard gegen direkte MMS-Referenzen eingerichtet. App und Console in Debug
@@ -5674,7 +5676,7 @@ erneuter Import verdoppelt keine Daten. Der Betrieb erfolgt ausschließlich übe
   `deps.json` übernimmt die vorhandene Pcfk.Core-Revision 13227fe (MSTest-Aktualisierung), keine Arbeitskopie zurückgesetzt.
   Produktive Signierung, Installation, Updates und die weitergehenden Abnahmepunkte bleiben offen.
 - [ ] Paketprüfung, versionierten Setupnamen samt assets.win.json und finalen Release-/Hashnachweis umsetzen;
-  StripDxLicenseInformation nach letztem Kopieren auch auf eigene Plugin-Unterordner anwenden und korrekt signieren.
+  eingebettete DevExpress-Lizenzmetadaten bei der Paketaufbereitung erhalten und die finalen Dateien signieren.
 - [ ] Prepare/Upload nach dem geprüften Skriptmuster trennen; eigene stabile Feedadressen, geprüfte unveränderliche
   Dateien und atomare Feedbereitstellung. Bestehenden funktionierenden Feed bei Fehlern erhalten; kein automatischer Upload.
 - [ ] Pester-Skriptprüfungen mit lokalen Prozessdoubles und echten Paketprüfungen für beide Produktlinien ergänzen;

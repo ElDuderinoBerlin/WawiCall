@@ -18,7 +18,7 @@ $forbidden = if ($ProductLine -eq 'Pro') {
 } else {
     '^Quantarix\.Lexware\.'
 }
-$sensitive = '(?i)(^|/)(connection\.local\.json|startup\.local\.json|workstation\.local\.json|appsettings\.Local\.json|license|crash-reports|recordings|logs)(/|$)|\.(snk|pfx|pem|key|db|sqlite|wav|mp3|log|tmp|lock|zip|nupkg)$'
+$sensitive = '(?i)(^|/)(connection\.local\.json|startup\.local\.json|workstation\.local\.json|appsettings\.Local\.json|DevExpress_License\.txt|license|crash-reports|recordings|logs)(/|$)|\.(snk|pfx|pem|key|db|sqlite|wav|mp3|log|tmp|lock|zip|nupkg)$'
 $fixtures = '(?i)(^|/)WawiCallPro\.(Plugins\.(JtlWawi|Dummy)|Functions\.(DummyStatus|DummyClock)|PhoneMenu)([./]|$)'
 function Assert-FileName([string]$Name) {
     $leaf = ($Name -split '/')[-1]

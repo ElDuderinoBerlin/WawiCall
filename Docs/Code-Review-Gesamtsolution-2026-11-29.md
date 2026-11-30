@@ -924,21 +924,19 @@ erzeugt und entsorgt, Registrierungen sind begrenzt (32 Sitzungen, 1024 Nutzer),
   Debug/Any CPU mit Pro → FinOffice → Pro in Build und Publish, fensterlose Hostdiagnosen,
   Identität und PE-Architektur beider Interop-Dateien, `e_sqlite3.dll` und 75 Skriptprüfungen bestätigt.
 
-## B12 – Tools ✅ gelesen (StripDxLicenseInformation, ComPrototype.TestWorker, OutlookImport.Tests, Stand 27.11.2026)
+## B12 – Tools ✅ abgeschlossen (StripDxLicenseInformation, ComPrototype.TestWorker, OutlookImport.Tests)
 
-- ⬜ **TL-01 · Mittel · Entfernen der DevExpress-Lizenzinformation unbelegt** –
-  `Tools/StripDxLicenseInformation` entfernt in **Release** (`Directory.Build.targets`, Z. 148–175) per Mono.Cecil
-  alle `DXLicenseInformation`-Attribute aus `WawiCallPro*.dll/exe` in Build- und Publish-Ausgabe. Laut
-  DevExpress-Dokumentation („Use DevExpress .NET Products in Popular CI Systems“, v26.1) muss die
-  Lizenzinformation zur Buildzeit **in die Binärartefakte injiziert** werden. Ob die Controls nach dem
-  Entfernen zur Laufzeit lizenziert bleiben (keine Trial-Hinweise) und ob das Entfernen mit der
-  DevExpress-EULA vereinbar ist, ist im Repository nicht belegt. Die Projektregel erlaubt derzeit nur
-  Debug-Builds, deshalb ist das ungetestet. → Mit ausdrücklicher Freigabe einen Release-Build auf einer
-  sauberen VM ohne DevExpress-Installation starten und auf Trial-Hinweise prüfen. Zweck und Rechtsgrundlage
-  (z. B. Schutz personenbezogener Lizenzdaten) dokumentieren bzw. bei DevExpress bestätigen lassen.
+- ✅ **TL-01 · Mittel · Eingebettete DevExpress-Lizenzmetadaten bleiben erhalten** – Build, Publish und
+  Velopack-Staging verwenden die Compiler-Ausgaben. StripDx bleibt ein eigenständiges Werkzeug.
+  DevExpress beschreibt den [eingebetteten Lizenzhash](https://docs.devexpress.com/GeneralInformation/405494/trial-register/set-up-your-dev-express-license-key)
+  als frei von personenbezogenen Angaben. Separate `DevExpress_License.txt`-Dateien weist die Paketprüfung zurück.
+  Debug/Pro, .NET 11 und Any CPU. Beide veröffentlichten Hosts und das Pro-Plugin stimmen bytegenau mit
+  den Builddateien überein. Vier eingebettete Attribute wurden ohne Ausgabe ihrer Werte gezählt.
+  Das lokale unsignierte Velopack-Archiv und beide Hostdiagnosen bestanden. Eine Release-VM-Prüfung
+  ohne DevExpress-Entwicklerinstallation bleibt Teil der separaten Release-Abnahme.
 
 `ComPrototype.TestWorker` ist als nicht veröffentlichbares Testwerkzeug gekennzeichnet (`IsPublishable=false`),
-`OutlookImport.Tests` ist ein reiner Testcontainer. Keine weiteren Befunde.
+`OutlookImport.Tests` prüft den Import mit isolierten Testdaten. Debug-Nachweise: 5 StripDx-Tests, 11 COM-Prototyp-Prüfungen, 23 Automationstests, 21 Outlook-Importtests und 76 Skriptprüfungen.
 
 ## B13 – WawiCallPro.Interfaces und ThirdParty/DtmfDetection ✅ gelesen (Stand 27.11.2026)
 
@@ -1053,5 +1051,5 @@ Commit erstellen und den Punkt nach Fix und Prüfung auf ✅ setzen.
 | 6 | ✅ AU-01, ✅ TS-02, ✅ TS-03 | Echtzeitpfad entkoppeln, Wettlauf beim Auflegen beheben und Aufnahmestart aus der SIP-Ereignisschleife lösen |
 | 7 | ✅ OF-04, ✅ OF-05, ✅ UT-05 | Importlimit, Offline-Zugriffe und Konvertierungsdiagnose korrigiert |
 | 8 | ✅ AP-02, ✅ AU-02, ✅ OF-01, ✅ LX-01, ✅ UT-01 | Rechts- und Datenschutzhinweise sowie Schutz von Zugangsdaten |
-| 9 | ✅ KL-01, TL-01, ✅ AP-03 | Auslieferungsumfang, Lizenzattribute und Test-Hooks |
+| 9 | ✅ KL-01, ✅ TL-01, ✅ AP-03 | Auslieferungsumfang, Lizenzattribute und Test-Hooks |
 | 10 | übrige Mittel/Niedrig | Nach Projekt bündeln, je Punkt ein Commit |

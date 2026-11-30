@@ -46,7 +46,7 @@ ausgeliefert oder zur Verarbeitung von Produktdaten verwendet werden.
 | Weitere Fachmodule | `WawiCallPro.Office` | Implementierungs- und Auslieferungsstatus erfassen. Das leere Projekt `WawiCallPro.PhoneMenu` ist aus der Hauptsolution entfernt. |
 | Eigene Tests | `WawiCallPro.App.Tests`, `WawiCallPro.Console.Tests`, `WawiCallPro.Core.Tests`, `WawiCallPro.Interfaces.Tests`, `WawiCallPro.Utilities.Tests`, `WawiCallPro.Database.Tests`, `WawiCallPro.Telephony.Tests`, `WawiCallPro.Plugins.Lexware.Pro.Tests`, `WawiCallPro.Plugins.Lexware.FinOffice.Tests` | Nachweisträger; synthetische Daten und sichere Testisolation |
 | Testhelfer und Fixtures | `WawiCallPro.Database.TestWorker`, `RuntimePlugin`, `SignedRuntimePlugin`, `PrivateDependency` | Vom Kundenpaket ausschließen, Testbetrieb inventarisieren |
-| Buildwerkzeug | `StripDxLicenseInformation`, `StripDxLicenseInformation.Tests` | Lieferkette und finale veränderte Assemblybytes prüfen; keine Produkt-App |
+| Eigenständiges Werkzeug | `StripDxLicenseInformation`, `StripDxLicenseInformation.Tests` | Metadatentests an isolierten Assemblies außerhalb der Lieferkette |
 | Quantarix-Basis | `Quantarix.Core`, `Quantarix.Interop`, `Quantarix.Windows`, `Quantarix.DevExpress` | Tatsächliche Revisionen, transitive Pakete, native/COM-Schnittstellen und ausgelieferte Dateien |
 | Lexware Pro | `Quantarix.Lexware.Core`, `Quantarix.Lexware.APIService` | API-Transport, Berechtigungen, Eingabe-/Antwortgrenzen und Kompatibilität |
 | Lexware FinOffice | `Quantarix.Pcfk.Core`, `Quantarix.Pcfk.DataAccess`, `System.Data.SQLite.NetStandard21` | Datenzugriffe, Rechte und native SQLite-Komponenten |

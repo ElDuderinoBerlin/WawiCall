@@ -1133,17 +1133,9 @@ Die Standardeinrichtung wird später über die vorgesehenen Oberflächen angebot
 
 ## Tools-Nachtrag: Release-Metadaten
 
-`StripDxLicenseInformation` und seine Tests sind im Solution-Ordner `Tools` integriert. Release-Build und
-modularer Release-Publish beider Hosts bereinigen eigene Assemblies nach der LxTranslate-Vorlage; Debug
-behält das bisherige Verhalten. Die Fachverträge, Produktlinienmetadaten und fremden Assemblies bleiben
-erhalten. Tool und Mono.Cecil sind reine Buildabhängigkeiten. Aufrufe, Schalter und Schlüsselbehandlung
-stehen in `Docs/Build.md`.
-
-Mit diesem Nachtrag bestehen je 93 Tests für Pro/FinOffice, darunter fünf zusätzliche Tooltests. Beide
-Hosts bauen in Debug und Release; vier modulare Publishes und 78 unabhängig geprüfte Ausgabedateien belegen
-die Entfernung ausschließlich in Release/Publish sowie erhaltene Produktidentität. Zwölf Hoststarts aus
-diesen Ausgaben und ein zusätzlicher win-x64-Publish/-Start bestanden. Logs: `.artifacts/stripdx`.
-Die dokumentierte Bootstrap-/CI-Abweichung bleibt bestehen.
+`StripDxLicenseInformation` und seine Tests sind eigenständige Projekte im Solution-Ordner `Tools`.
+Build, Publish und Velopack übernehmen die eingebetteten DevExpress-Lizenzmetadaten. Die Paketprüfung
+weist separate DevExpress-Schlüsseldateien zurück. Aufrufe und Prüfgrenzen stehen in [Build](Build.md#stripdxlicenseinformation-unter-tools).
 
 ## Nachweis zu Phase 3, Punkt 1
 
