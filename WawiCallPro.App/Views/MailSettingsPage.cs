@@ -141,11 +141,12 @@ public partial class MailSettingsPage : XtraUserControl
         var outlook = providerEdit.SelectedIndex == 0; var microsoft = providerEdit.SelectedIndex == 1;
         clientLabel.Visible = clientEdit.Visible = !outlook;
         tenantLabel.Visible = tenantEdit.Visible = applicationEdit.Visible = microsoft;
+        applicationScopeHint.Visible = microsoft && applicationEdit.Checked;
         mailboxLabel.Visible = mailboxEdit.Visible = secretLabel.Visible = secretEdit.Visible = microsoft && applicationEdit.Checked;
         storeLabel.Visible = storeEdit.Visible = storesButton.Visible = outlook;
         googleButton.Visible = providerEdit.SelectedIndex == 2;
         hintLabel.Text = outlook ? "Klassisches Outlook mit eingerichtetem Profil erforderlich. Es werden keine Nachrichten geändert und Outlook wird nicht beendet." : microsoft ?
-            applicationEdit.Checked ? "App-Anmeldung: Mail.Read als Anwendungsberechtigung mit Administratorzustimmung. Vorhandene Mail.Send-Rechte genügen nicht. Secret bleibt lokal geschützt." :
+            applicationEdit.Checked ? "Das eingetragene Postfach legt das Abrufziel fest. Das App-Secret bleibt lokal geschützt." :
             "Desktop-App in Microsoft Entra registrieren: öffentlicher Client, Umleitung http://localhost, delegierte Rechte Mail.Read und User.Read. Anmeldung öffnet Ihren Browser." :
             "Google Cloud: Gmail API aktivieren, OAuth-Zustimmungsbildschirm und Desktop-Client anlegen. Client-JSON importieren; Leserecht gmail.readonly. Im Testbetrieb das Konto als Testnutzer zulassen.";
         hintLabel.Text += "\nZeitraum: 0 umfasst alle Nachrichten. Die Mengenbegrenzung gilt je Ordner.";
@@ -297,9 +298,12 @@ public partial class MailSettingsPage : XtraUserControl
             cacheLayout.SetCellPosition(cacheDaysLabel, wrapCache ? new(0, 1) : new(1, 0));
             cacheLayout.SetCellPosition(cacheDaysEdit, wrapCache ? new(1, 1) : new(2, 0));
             cacheLayout.ResumeLayout(true);
-            var hintWidth = Math.Max(1, connectionLayout.ClientSize.Width - connectionLayout.Padding.Horizontal - hintLabel.Margin.Horizontal);
-            var hintHeight = hintLabel.GetPreferredSize(new(hintWidth, 0)).Height;
-            if (hintLabel.MinimumSize.Height != hintHeight) hintLabel.MinimumSize = new(0, hintHeight);
+            foreach (var hint in new[] { applicationScopeHint, hintLabel })
+            {
+                var hintWidth = Math.Max(1, connectionLayout.ClientSize.Width - connectionLayout.Padding.Horizontal - hint.Margin.Horizontal);
+                var hintHeight = hint.GetPreferredSize(new(hintWidth, 0)).Height;
+                if (hint.MinimumSize.Height != hintHeight) hint.MinimumSize = new(0, hintHeight);
+            }
             var scrollSize = new Size(0, connectionLayout.Height + connectionLayout.Margin.Vertical);
             if (connectionScroll.AutoScrollMinSize != scrollSize) connectionScroll.AutoScrollMinSize = scrollSize;
             MinimumSize = new Size(0, GetRequiredHeight());

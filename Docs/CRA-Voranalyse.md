@@ -65,6 +65,15 @@ anders zu bewerten als ein authentifizierendes Geheimnis. Der Wert wird hier nic
 
 ## Vorhandene technische Grundlagen
 
+**Microsoft 365 App-Anmeldung (OF-01).** Ein Client-Secret auf einem Arbeitsplatz kann im
+Missbrauchsfall die serverseitig erteilten App-Leserechte nutzen. Ein unbeschränktes `Mail.Read`
+in Entra reicht über das in WawiCallPro eingetragene Zielpostfach hinaus. Die Einstellungen und
+die [Einrichtungsdokumentation](Architektur.md#optionaler-lokaler-sqlite-mailcache-18112026)
+benennen die nötige Begrenzung in Exchange Online. Administratoren prüfen den wirksamen Zugriff
+mit freigegebenem und gesperrtem Testpostfach. Die Anwendung prüft beim Verbinden den Zugriff
+auf das konfigurierte Ziel, die Mandantenkonfiguration bleibt administrativ zu verifizieren.
+Die Änderung betrifft Hinweis und Dokumentation und kann ohne Konfigurationsmigration zurückgenommen werden.
+
 UT-01 bewertet das lokale Format für `LexwareApi.ClientKey` als portable Verschleierung.
 Eine eingebaute Schlüsselableitung ermöglicht das Lesen durch Personen mit Zugriff auf Datei
 und Programmcode. Das CBC-Format kann Manipulationen nicht zuverlässig erkennen. Der Beenden-Dialog,

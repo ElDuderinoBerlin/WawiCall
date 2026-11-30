@@ -609,8 +609,9 @@ Microsoft-Anmeldung verwendet MSAL: interaktive Desktop-Anmeldung über Systembr
 Mail.Read/User.Read oder eine ausdrücklich konfigurierte App-Anmeldung mit Tenant-GUID, Client-ID,
 geschütztem Client-Secret und festem Zielpostfach. Die Einrichtung erfolgt direkt in WawiCallPro;
 eine Übernahme aus anderen Anwendungen ist nicht vorgesehen. Erfolgreiche Tokenbeschaffung bestätigt noch keine Leserechte;
-die Verbindung prüft zusätzlich einen tatsächlichen Ordnerabruf. App-Berechtigung Mail.Read benötigt
-die entsprechende Freigabe des Administrators. Die Connectoren führen ausschließlich GET-Aufrufe aus.
+die Verbindung prüft zusätzlich einen tatsächlichen Ordnerabruf. Bei der App-Anmeldung muss die
+Administration den Lesezugriff auf die freigegebenen Postfächer begrenzen. Die Connectoren führen
+ausschließlich GET-Aufrufe aus.
 
 Gmail verwendet die offizielle Google-Authentifizierungsbibliothek mit PKCE, Systembrowser,
 Loopback-Empfänger und gmail.readonly. Importiert wird ausschließlich eine Desktop-Clientdefinition
@@ -931,10 +932,17 @@ Office-/Mail-Einstellungen, prüft Anmeldung und Ordner-Leserechte und aktiviert
 Ungespeicherte allgemeine Einstellungen in anderen Tabs bleiben als Entwurf erhalten.
 
 Für eine neue Microsoft-Desktop-Registrierung Client-ID und Entra-Mandant eintragen und die öffentliche
-Desktop-Anmeldung mit `http://localhost`, `Mail.Read` und `User.Read` einrichten. Vorhandene App-Anmeldung
-benötigt stattdessen eine konkrete Tenant-GUID, Client-ID, geschütztes Secret und Zielpostfach sowie
-`Mail.Read` als Anwendungsberechtigung mit Administratorzustimmung. Vorhandenes `Mail.Send` reicht nicht.
-Der Benutzer beziehungsweise Administrator erteilt diese Rechte; die Anwendung erweitert sie nicht selbst.
+Desktop-Anmeldung mit `http://localhost`, `Mail.Read` und `User.Read` einrichten. Für die App-Anmeldung
+eine konkrete Tenant-GUID, Client-ID, das Client-Secret und das Zielpostfach eintragen. Das Zielpostfach
+bestimmt den Abruf in WawiCallPro. Die serverseitige Autorisierung richtet die Administration ein.
+
+Für neue App-Anmeldungen die Exchange-Online-Rolle `Application Mail.Read` mit **RBAC for Applications**
+auf die freigegebenen Postfächer begrenzen. Mandantenweite Leserechte wie `Mail.Read` in Microsoft Entra
+entfernen, da Entra- und Exchange-RBAC-Freigaben additiv wirken. Bei bestehenden Entra-Freigaben mit einer
+Application Access Policy deren Einschränkung bis zur Migration erhalten. Vor Freigabe in einer isolierten
+Testumgebung den Lesezugriff auf ein freigegebenes und die Ablehnung eines nicht freigegebenen Postfachs
+mit derselben App-Identität prüfen. [Exchange RBAC for Applications](https://learn.microsoft.com/en-us/exchange/permissions-exo/application-rbac)
+und [Application Access Policies für Bestandskonfigurationen](https://learn.microsoft.com/en-us/exchange/permissions-exo/application-access-policies).
 
 Für Gmail/Google Workspace die Gmail API und einen OAuth-Desktop-Client im eigenen Google-Projekt
 einrichten. **Google-Client importieren** liest die Client-JSON, **Verbinden** öffnet die Google-Anmeldung

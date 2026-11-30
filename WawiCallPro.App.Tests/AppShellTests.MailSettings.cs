@@ -117,10 +117,19 @@ public sealed partial class AppShellTests
                             $"Clipped mail checkbox {name}: {check.Text} in {check.Width}");
                     }
                     var scroll = Field<XtraScrollableControl>(mail, "connectionScroll"); var contents = Field<TableLayoutPanel>(mail, "connectionLayout");
+                    var hint = Field<LabelControl>(mail, "applicationScopeHint");
+                    if (provider == (int)MailProviderKind.Microsoft365)
+                    {
+                        Assert.Contains("RBAC for Applications", hint.Text);
+                        Assert.Contains("Mandantenweites Mail.Read", hint.Text);
+                        Assert.IsTrue(hint.Visible);
+                        Assert.IsTrue(hint.Height >= hint.CalcBestSize().Height, "The Exchange scope notice must wrap without clipping.");
+                    }
+                    else Assert.IsFalse(hint.Visible);
                     Assert.IsTrue(scroll.AutoScrollMinSize.Height >= contents.Height);
                     if (variant.Font == 16F)
                     {
-                        scroll.ScrollControlIntoView(Field<LabelControl>(mail, "hintLabel")); form.PerformLayout();
+                        scroll.ScrollControlIntoView(hint.Visible ? hint : Field<LabelControl>(mail, "hintLabel")); form.PerformLayout();
                         using var lower = WawiCallPro.App.Diagnostics.UiAudit.Capture(form); lower.Save(Path.Combine(output, $"mail-settings-{provider}-scroll.png"), ImageFormat.Png);
                     }
                     Field<XtraTabControl>(mail, "detailsTabs").SelectedTabPage = Field<XtraTabPage>(mail, "foldersTab");

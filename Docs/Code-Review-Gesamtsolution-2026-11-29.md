@@ -812,15 +812,12 @@ es nur bei „Verbinden“. Konto und Identität werden bei stillen Abrufen erne
 URLs sind gegen Host, UserInfo, Fragment und Länge abgesichert (`MailHttp`), Abfrageparameter werden mit
 `EscapeDataString` kodiert. Siehe auch R-11 (temporäre Outlook-Anhänge).
 
-- ⬜ **OF-01 · Mittel · App-Berechtigung für Microsoft 365 wirkt mandantenweit** – Bei
-  `ApplicationAuthentication` holt `MailAuthentication.MicrosoftAsync`
-  ([Z. 53–61](../WawiCallPro.Office/MailAuthentication.cs)) per Client Credentials ein Token für
-  `https://graph.microsoft.com/.default`. Mit der dafür nötigen Anwendungsberechtigung `Mail.Read` kann das
-  Client-Secret **jedes Postfach des Mandanten** lesen, nicht nur das eingetragene `Mailbox`. Das Secret
-  liegt auf jedem Arbeitsplatz, der das Konto nutzt. → In Einstellungsdialog und Dokumentation verpflichtend
-  auf die Einschränkung per Exchange **RBAC for Applications** bzw. Application Access Policy hinweisen und
-  das in der CRA-Bedrohungsanalyse festhalten. Optional prüfen, ob die Antwort für ein fremdes Postfach
-  abgelehnt wird (Testkonto).
+- ✅ **OF-01 · Mittel · App-Berechtigung für Microsoft 365 wirkt mandantenweit** – Die App-Anmeldung
+  weist direkt am Schalter auf Exchange RBAC for Applications und das Entfernen mandantenweiter
+  Entra-Freigaben hin. Einrichtung und Altbestand sind in der [Architektur](Architektur.md#optionaler-lokaler-sqlite-mailcache-18112026)
+  und [CRA-Voranalyse](CRA-Voranalyse.md) dokumentiert. Fünf App-Tests einschließlich fensterloser
+  Renderprüfung bestanden. Die tatsächliche Berechtigung eines Microsoft-365-Mandanten wird vom
+  Administrator mit Testpostfächern geprüft.
 - ⬜ **OF-02 · Niedrig · Gmail-Import übernimmt Spam und Papierkorb** – `GmailConnector`
   ([Z. 35](../WawiCallPro.Office/GmailConnector.cs)) fragt mit `includeSpamTrash=true` ab. Spam- und
   gelöschte Nachrichten landen damit im lokalen Mail-Cache und in der Kundenansicht. Das erhöht das Risiko
@@ -1062,6 +1059,6 @@ Commit erstellen und den Punkt nach Fix und Prüfung auf ✅ setzen.
 | 5 | ✅ AP-01, ✅ R-16 | Zentrale UI-Absicherung und lokale Behandlung erwartbarer Fehler geprüft |
 | 6 | ✅ AU-01, ✅ TS-02, ✅ TS-03 | Echtzeitpfad entkoppeln, Wettlauf beim Auflegen beheben und Aufnahmestart aus der SIP-Ereignisschleife lösen |
 | 7 | ✅ OF-04, ✅ OF-05, ✅ UT-05 | Importlimit, Offline-Zugriffe und Konvertierungsdiagnose korrigiert |
-| 8 | ✅ AP-02, ✅ AU-02, OF-01, LX-01, ✅ UT-01 | Rechts- und Datenschutzhinweise sowie Schutz von Zugangsdaten |
+| 8 | ✅ AP-02, ✅ AU-02, ✅ OF-01, LX-01, ✅ UT-01 | Rechts- und Datenschutzhinweise sowie Schutz von Zugangsdaten |
 | 9 | KL-01, TL-01, ✅ AP-03 | Auslieferungsumfang, Lizenzattribute und Test-Hooks |
 | 10 | übrige Mittel/Niedrig | Nach Projekt bündeln, je Punkt ein Commit |
