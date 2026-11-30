@@ -70,7 +70,8 @@ internal sealed class UiLogProvider(LogWindowService logs) : ILoggerProvider
             if (logLevel < LogLevel.Information) return;
             var operation = OperationEvents.TryGetEvent(state, out var value) ? value : OperationEvent.FrameworkMessage;
             if (operation is OperationEvent.FrameworkMessage or OperationEvent.PluginMessage && logLevel < LogLevel.Warning) return;
-            if ((SettingsMessages.Get(operation) ?? RecordingConversionMessages.Get(operation) ?? SipRegistrationMessages.Get(operation)) is { } status)
+            if ((SettingsMessages.Get(operation) ?? RecordingConversionMessages.Get(operation)
+                ?? SipRegistrationMessages.Get(operation) ?? StartupSplashMessages.Get(operation, exception)) is { } status)
             { logs.Append(logLevel, status, reference); return; }
             var message = operation switch
             {

@@ -17,8 +17,9 @@ public sealed partial class FrmStartupSplashScreen : XtraForm
         UiButtonSizing.Attach(this);
         AppIconHelper.Apply(this);
         lblVersion.Text = "v" + ApplicationVersion.Display;
-        LookAndFeel.StyleChanged += LookAndFeel_StyleChanged;
-        Disposed += (_, _) => LookAndFeel.StyleChanged -= LookAndFeel_StyleChanged;
+        var lookAndFeel = LookAndFeel;
+        lookAndFeel.StyleChanged += LookAndFeel_StyleChanged;
+        Disposed += (_, _) => lookAndFeel.StyleChanged -= LookAndFeel_StyleChanged;
         ApplySplashPalette();
         contentLayout.Layout += ContentLayout_Layout;
         ContentLayout_Layout(this, new LayoutEventArgs(this, null));

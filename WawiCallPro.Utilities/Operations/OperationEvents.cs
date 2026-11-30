@@ -112,7 +112,11 @@ public enum OperationEvent
     RecordingConversionJobFailed,
     AnnouncementRecordingLimitReached,
     SettingsCloseFailed,
-    RecordingArchiveSwitchSkipped
+    RecordingArchiveSwitchSkipped,
+    StartupSplashOpenFailed,
+    StartupSplashLoopFailed,
+    StartupSplashCloseTimedOut,
+    StartupSplashCloseFailed
 }
 
 internal enum RecordingConversionPhase { Start, Execution, Disposal }
@@ -148,7 +152,9 @@ public static class OperationEvents
             or OperationEvent.RecordingConversionWorkstationMissing
             or OperationEvent.SipRegistrationDatabaseNotReady or OperationEvent.SipRegistrationAccountMissing
             or OperationEvent.SipRegistrationAccountInUse or OperationEvent.SipRegistrationRetry
-            or OperationEvent.SipRegistrationFailed or OperationEvent.SipRegistrationConnectionFailed ? LogLevel.Warning
+            or OperationEvent.SipRegistrationFailed or OperationEvent.SipRegistrationConnectionFailed
+            or OperationEvent.StartupSplashOpenFailed or OperationEvent.StartupSplashLoopFailed
+            or OperationEvent.StartupSplashCloseTimedOut or OperationEvent.StartupSplashCloseFailed ? LogLevel.Warning
             : exception is null ? LogLevel.Information : LogLevel.Error;
         logger.Log(level, new EventId((int)operation), new SafeOperationRecord(operation), exception, static (record, _) => record.Event.ToString());
     }

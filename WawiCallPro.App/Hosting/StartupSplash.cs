@@ -72,7 +72,7 @@ internal sealed class StartupSplash : IAsyncDisposable
         catch (Exception exception)
         {
             await AbandonStartupAsync();
-            _logger.LogWarning("Startanzeige konnte nicht geöffnet werden ({Failure}).", exception.GetType().Name);
+            OperationEvents.Write(_logger, OperationEvent.StartupSplashOpenFailed, exception);
         }
     }
 
@@ -124,7 +124,7 @@ internal sealed class StartupSplash : IAsyncDisposable
         catch (Exception exception)
         {
             if (Volatile.Read(ref _closeRequested) != 0 || !_ready.TrySetException(exception))
-                _logger.LogWarning("Startanzeige wurde wegen eines Fehlers beendet ({Failure}).", exception.GetType().Name);
+                OperationEvents.Write(_logger, OperationEvent.StartupSplashLoopFailed, exception);
         }
         finally
         {
@@ -189,9 +189,13 @@ internal sealed class StartupSplash : IAsyncDisposable
             await _stopped.Task.WaitAsync(timeout.Token);
         }
         catch (InvalidOperationException) when (_stopped.Task.IsCompleted) { }
+        catch (OperationCanceledException exception) when (timeout.IsCancellationRequested)
+        {
+            OperationEvents.Write(_logger, OperationEvent.StartupSplashCloseTimedOut, exception);
+        }
         catch (Exception exception)
         {
-            _logger.LogWarning("Startanzeige konnte nicht regulär geschlossen werden ({Failure}).", exception.GetType().Name);
+            OperationEvents.Write(_logger, OperationEvent.StartupSplashCloseFailed, exception);
         }
     }
 

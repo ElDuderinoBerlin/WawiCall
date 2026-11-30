@@ -9,6 +9,9 @@ using Quantarix.DevExpressExtensions.Controls;
 using Quantarix.Windows.Win32;
 using WawiCallPro.App.Hosting;
 using WawiCallPro.App.Views;
+using WawiCallPro.Utilities.Configuration;
+using WawiCallPro.Utilities.Diagnostics;
+using WawiCallPro.Utilities.Operations;
 
 namespace WawiCallPro.App.Tests;
 
@@ -157,7 +160,11 @@ public sealed class StartupSplashTests
     public Task IndependentSplashThreadUpdatesAndStopsWithoutTakingForeground() => RunStaAsync(async () =>
     {
         AppUiStartup.Apply();
-        await using var splash = new StartupSplash();
+        var paths = new ApplicationPaths(new ConfigurationLocation(Path.Combine(AppContext.BaseDirectory, "TestResults", "SplashLogs")));
+        using var file = new SafeFileLoggerProvider(paths, new RuntimeFailureState());
+        var logs = new LogWindowService(file);
+        using var loggerFactory = LoggerFactory.Create(builder => builder.AddProvider(new UiLogProvider(logs, file)));
+        await using var splash = new StartupSplash(loggerFactory.CreateLogger<StartupSplash>());
         await splash.ShowAsync(CancellationToken.None, hidden: true);
         Assert.AreNotEqual(nint.Zero, splash.WindowHandle);
         Assert.AreNotEqual(splash.WindowHandle, User32.GetForegroundWindow());
@@ -205,6 +212,9 @@ public sealed class StartupSplashTests
         await splash.CompleteAsync(main);
         Assert.AreEqual(nint.Zero, splash.WindowHandle);
         await splash.CloseAsync();
+        var warnings = logs.Drain();
+        Assert.IsEmpty(warnings, string.Join(Environment.NewLine, warnings.Select(warning =>
+            warning.FileRecord?.ReadDetails() ?? warning.Message)));
         Assert.AreNotEqual(main.Handle, User32.GetForegroundWindow());
         main.Close();
     });
@@ -212,28 +222,31 @@ public sealed class StartupSplashTests
     [TestMethod]
     public Task FailedSplashLogsWarningAndAllowsStartupToContinue() => RunStaAsync(async () =>
     {
-        var logger = new SplashLogger();
-        await using var splash = new StartupSplash(logger, () => throw new InvalidOperationException("simulated failure"));
-        await splash.ShowAsync(CancellationToken.None, hidden: true);
-        Assert.AreEqual(nint.Zero, splash.WindowHandle);
-        Assert.HasCount(1, logger.Warnings);
-        StringAssert.Contains(logger.Warnings[0], nameof(InvalidOperationException));
-        using var main = new Form();
-        await splash.CompleteAsync(main);
-        await splash.CloseAsync();
-    });
-
-    private sealed class SplashLogger : ILogger<StartupSplash>
-    {
-        internal List<string> Warnings { get; } = [];
-        public bool IsEnabled(LogLevel logLevel) => logLevel == LogLevel.Warning;
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
-            Func<TState, Exception?, string> formatter)
+        var profile = Directory.CreateTempSubdirectory("Wcp-SplashLog-");
+        try
         {
-            if (IsEnabled(logLevel)) Warnings.Add(formatter(state, exception));
+            var paths = new ApplicationPaths(new ConfigurationLocation(profile.FullName));
+            using var file = new SafeFileLoggerProvider(paths, new RuntimeFailureState());
+            var logs = new LogWindowService(file);
+            using var factory = LoggerFactory.Create(builder => builder.AddProvider(new UiLogProvider(logs, file)));
+            await using var splash = new StartupSplash(factory.CreateLogger<StartupSplash>(),
+                () => throw new InvalidOperationException("private input"));
+            await splash.ShowAsync(CancellationToken.None, hidden: true);
+            using var main = new Form();
+            await splash.CompleteAsync(main);
+            await splash.CloseAsync();
+            Assert.AreEqual(nint.Zero, splash.WindowHandle);
+            var warning = logs.Drain().Single();
+            Assert.AreEqual(LogLevel.Warning, warning.Level);
+            StringAssert.Contains(warning.Message, "Die Startanzeige konnte nicht geöffnet werden.");
+            StringAssert.Contains(warning.Message, nameof(InvalidOperationException));
+            var persisted = File.ReadAllText(Directory.GetFiles(paths.LogsDirectory, "*.jsonl").Single());
+            Assert.AreEqual(warning.Message, warning.FileRecord?.ReadDetails()?.Split(Environment.NewLine)[0]);
+            StringAssert.Contains(persisted, nameof(OperationEvent.StartupSplashOpenFailed));
+            Assert.DoesNotContain("private input", persisted);
         }
-    }
+        finally { profile.Delete(recursive: true); }
+    });
 
     [TestMethod]
     public async Task ForegroundIsCapturedBeforeActivationAndSplashAlwaysCloses()
