@@ -82,8 +82,10 @@ public sealed class ProductAppSettings(string path)
             if (Fingerprint() != expectedHash) throw ConfigurationException.FileError("Die lokale appsettings.json wurde inzwischen geändert. Einstellungen erneut öffnen.");
             var original = File.Exists(FilePath) ? File.ReadAllBytes(FilePath) : null;
             var root = Read(); root["LexwareApi"] ??= new JsonObject(); root["LexwareApi"]!["ClientKey"] = value.Trim();
-            WriteBytes(JsonSerializer.SerializeToUtf8Bytes(root, new JsonSerializerOptions { WriteIndented = true }));
-            return new KeyUpdate(this, fileLock, original, Fingerprint());
+            var bytes = JsonSerializer.SerializeToUtf8Bytes(root, new JsonSerializerOptions { WriteIndented = true });
+            var update = new KeyUpdate(this, fileLock, original, ConfigurationFormat.ComputeHash(bytes));
+            WriteBytes(bytes);
+            return update;
         }
         catch { fileLock.Dispose(); throw; }
     }
@@ -108,6 +110,10 @@ public sealed class ProductAppSettings(string path)
             {
                 if (!_committed && owner.Fingerprint() == writtenHash)
                 { if (original is null) File.Delete(owner.FilePath); else owner.WriteBytes(original); }
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                throw ConfigurationException.FileError("Die Profileinstellungen konnten nicht veröffentlicht werden. Der vorherige Client-Key konnte nicht wiederhergestellt werden. Bitte appsettings.json prüfen.");
             }
             finally { fileLock.Dispose(); }
         }

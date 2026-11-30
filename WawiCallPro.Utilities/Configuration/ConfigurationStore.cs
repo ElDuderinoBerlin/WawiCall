@@ -170,15 +170,27 @@ public sealed class ConfigurationStore(
             var currentHash = await ReadCurrentHashAsync(cancellationToken).ConfigureAwait(false);
             if (!string.Equals(currentHash, expectedHash, StringComparison.Ordinal))
                 throw ConfigurationException.FileError("Die Einstellungen wurden inzwischen geändert. Bitte neu laden.");
-            await File.WriteAllBytesAsync(temporaryFile, bytes, cancellationToken).ConfigureAwait(false);
+            await using (var output = new FileStream(temporaryFile, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+                4096, FileOptions.Asynchronous))
+            {
+                await output.WriteAsync(bytes, cancellationToken).ConfigureAwait(false);
+                output.Flush(flushToDisk: true);
+            }
             cancellationToken.ThrowIfCancellationRequested();
             using var keyEdit = options.ProductClientKeyEdit is { } edit ? new ProductAppSettings(edit.Path).BeginKeyUpdate(edit.Value, edit.ExpectedHash) : null;
             File.Move(temporaryFile, location.FilePath, true);
             keyEdit?.Commit();
-            AudioDevicesSaved?.Invoke(options.Devices);
-            ComTelephonyPermissionSaved?.Invoke(options.User.AllowComTelephony);
-            ErpSaved?.Invoke(options.Erp, options.ProductClientKeyEdit is not null);
-            phoneSearchChanges?.ConfigurationSaved(options);
+            try
+            {
+                AudioDevicesSaved?.Invoke(options.Devices);
+                ComTelephonyPermissionSaved?.Invoke(options.User.AllowComTelephony);
+                ErpSaved?.Invoke(options.Erp, options.ProductClientKeyEdit is not null);
+                phoneSearchChanges?.ConfigurationSaved(options);
+            }
+            catch (Exception)
+            {
+                throw ConfigurationException.FileError("Die Einstellungen wurden gespeichert. Die laufende Anwendung konnte sie nicht vollständig übernehmen. Bitte neu starten.");
+            }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

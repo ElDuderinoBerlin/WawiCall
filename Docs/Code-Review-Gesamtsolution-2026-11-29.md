@@ -774,16 +774,12 @@ Log nur strukturiert ohne fremde Meldungen; Einstellungen mit Hash-Konfliktschut
   Wartungsschalter und Build-Anleitung benennen die Kompatibilitätsgrenze des bestehenden
   Dateiformats. Die Abwägung steht in der [CRA-Voranalyse](CRA-Voranalyse.md). Debug/Pro-Build
   und vier Tests zum Beenden und zum Wartungsschalter bestanden.
-- ⬜ **UT-02 · Niedrig · Einstellungsdatei nicht dauerhaft gespeichert vor dem Ersetzen** –
-  `ConfigurationStore.SaveCoreAsync` ([Z. 172–176](../WawiCallPro.Utilities/Configuration/ConfigurationStore.cs))
-  schreibt die temporäre Datei mit `File.WriteAllBytesAsync` **ohne** `Flush(flushToDisk: true)` und
-  ersetzt anschließend per `File.Move(…, true)`. Bei einem Stromausfall kann die ersetzte Datei leer oder
-  abgeschnitten sein. Weil ungültige Einstellungen bewusst nicht repariert werden, startet die App danach
-  nicht mehr. Die anderen Schreibpfade der Solution (Outbox, Journal, Crash-Reports) spülen dagegen
-  ausdrücklich auf die Platte. → `FileStream` mit `Flush(true)` verwenden. Außerdem wird
-  `ProductClientKeyEdit.Commit()` erst **nach** dem Ersetzen ausgeführt (Z. 174–176). Ein Fehler dort
-  meldet „nicht gespeichert“, obwohl die Einstellungen bereits ersetzt sind. → Reihenfolge und Meldung
-  angleichen bzw. beide Dateien vorbereiten und dann nacheinander veröffentlichen.
+- ✅ **UT-02 · Niedrig · Einstellungsdatei dauerhaft schreiben** – Die temporäre Profildatei
+  wird vor dem Ersetzen auf den Datenträger gespült. Der Client-Key wird für die Übernahme
+  vorbereitet und bei fehlgeschlagenem Profilaustausch zurückgesetzt. Fehler bei der Übernahme
+  in die laufende Anwendung melden den bereits gespeicherten Stand. Die zwei Dateien bleiben
+  getrennte Dateisystemoperationen. Debug/Pro: 20 Konfigurationstests einschließlich blockiertem
+  Profilaustausch mit vorhandenem und neuem Client-Key sowie fehlgeschlagener Benachrichtigung.
 - ⬜ **UT-03 · Niedrig · Eine beschädigte Plugin-DLL blendet alle Produktplugins aus** –
   `ProductPluginRuntime.GetAvailablePlugins` ([Z. 43–58](../WawiCallPro.Utilities/Plugins/ProductPluginRuntime.cs))
   ruft `AssemblyName.GetAssemblyName` ohne Fehlerbehandlung auf. Eine beschädigte oder gesperrte DLL in

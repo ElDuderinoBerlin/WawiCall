@@ -36,6 +36,51 @@ public sealed class ConfigurationTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task LockedProfileRestoresThePreviousProductFile(bool existingProduct)
+    {
+        RequireWindows();
+        using var directory = new TestDirectory();
+        var store = directory.Store;
+        await store.SaveAsync(new ApplicationOptions());
+        var current = await store.LoadAsync();
+        var profilePath = directory.Location.FilePath;
+        var productPath = Path.Combine(directory.Path, "product", "appsettings.json");
+        var product = new ProductAppSettings(productPath);
+        if (existingProduct) product.WriteClientKey(Guid.NewGuid().ToString("B"));
+        var originalProduct = existingProduct ? await File.ReadAllBytesAsync(productPath) : [];
+        var options = current.Options with
+        {
+            User = current.Options.User with { StartMinimized = true },
+            ProductClientKeyEdit = new(productPath, Guid.NewGuid().ToString("B"), product.Fingerprint())
+        };
+
+        // Allow the optimistic hash read but deny replacement of the profile file.
+        using (File.Open(profilePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+            await Assert.ThrowsExactlyAsync<ConfigurationException>(() => store.SaveAsync(options, current));
+
+        Assert.AreEqual(current.ContentHash, (await store.LoadAsync()).ContentHash);
+        Assert.AreEqual(existingProduct, File.Exists(productPath));
+        if (existingProduct) CollectionAssert.AreEqual(originalProduct, await File.ReadAllBytesAsync(productPath));
+        Assert.IsEmpty(Directory.EnumerateFiles(directory.Path, "*.tmp", SearchOption.AllDirectories).ToArray());
+        await store.SaveAsync(options, current);
+        Assert.IsTrue((await store.LoadAsync()).Options.User.StartMinimized);
+        Assert.AreEqual(options.ProductClientKeyEdit.Value, product.ReadClientKey());
+    }
+
+    [TestMethod]
+    public async Task NotificationsReportFailureAfterTheNewProfileWasSaved()
+    {
+        using var directory = new TestDirectory();
+        var store = directory.Store;
+        store.AudioDevicesSaved += _ => throw new IOException("synthetic notification error");
+        var error = await Assert.ThrowsExactlyAsync<ConfigurationException>(() => store.SaveAsync(new ApplicationOptions()));
+        Assert.Contains("wurden gespeichert", error.Message);
+        Assert.IsTrue((await store.LoadAsync()).FileFound);
+    }
+
+    [TestMethod]
     public async Task MalformedLineMappingIsRejectedWithoutReplacingSavedSettings()
     {
         using var directory = new TestDirectory();
