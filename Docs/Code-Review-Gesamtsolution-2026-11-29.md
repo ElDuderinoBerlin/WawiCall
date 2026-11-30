@@ -688,10 +688,10 @@ Arbeitsbereich angepasst. Browse-Dialoge laufen über `XtraOpen/SaveFileDialog` 
   in Debug mit aktivierten Test-Hooks kompiliert. Debug/Pro mit `EnableAppTestHooks=false` hat die
   Testoptionen einschließlich Fixture-Registrierung mit Exitcode 2 abgewiesen. `--diagnostics`
   hat mit einem isolierten Profil den Host erfolgreich gestartet.
-- ⬜ **AP-04 · Niedrig · Splash-Fehler bricht den Start ab** – `StartupSplash.ShowAsync` (Z. 61–62) und
-  `CloseAsync` (Z. 142–149) werfen bei einem Fehler des Splash-Threads oder nach 10 s Zeitüberschreitung. Weil
-  `StartupSplashHost.StartAsync` den Fehler weiterreicht, startet die App dann gar nicht, etwa auf einer
-  langsamen VM beim ersten Laden des DevExpress-Skins. → Splash-Fehler protokollieren und ohne Splash weiterstarten.
+- ✅ **AP-04 · Niedrig · Splash-Fehler bricht den Start ab** – Öffnungs-, Thread- und Schließfehler
+  werden als Warnung protokolliert. Der Host startet ohne Splash weiter. Ein verspäteter Splash
+  wird verworfen. Die normale Vordergrundübergabe folgt weiterhin der Reihenfolge Erfassen, aktivieren,
+  schließen. Debug/Pro: simulierter Threadfehler, verborgener STA-Lauf und Übergabereihenfolge geprüft.
 - ⬜ **AP-05 · Niedrig · Idle-Shutdown hängt vom Garbage Collector ab** – `AppAutomationState.Track`
   zählt COM-Clients über einen Finalizer in `ConditionalWeakTable` (Z. 76–79, `~Lease` mit `lock`).
   `TryIdleShutdown` wartet auf `_clients == 0`. Ein per COM gestarteter, verborgener Server bleibt deshalb

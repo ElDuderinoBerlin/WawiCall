@@ -35,7 +35,9 @@ public sealed partial class AppShellTests
     public Task StartupProgressMarkersPreserveServiceInstancesLifecycleAndStopOrder() => RunStaAsync(async () =>
     {
         var order = new List<string>(); var first = new ProgressService("first", order); var second = new ProgressService("second", order);
-        var services = new ServiceCollection(); services.AddSingleton<StartupSplash>();
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton<StartupSplash>();
         services.AddSingleton<IProductPluginRuntime>(new TestRuntime(new TestPlugin()));
         services.AddSingleton<IHostedService>(first); services.AddSingleton<IHostedService>(second);
         services.AddStartupProgress(new StartupExecutionMode(true));

@@ -1,6 +1,8 @@
 using DevExpress.LookAndFeel;
 using DevExpress.XtraEditors;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Quantarix.Windows.Win32;
 using WawiCallPro.App.Views;
 using WawiCallPro.Interfaces.Hosting;
@@ -15,10 +17,22 @@ internal sealed class StartupSplash : IAsyncDisposable
     private readonly TaskCompletionSource<FrmStartupSplashScreen> _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TaskCompletionSource _stopped = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly Lock _progressGate = new();
+    private readonly ILogger<StartupSplash> _logger;
+    private readonly Func<FrmStartupSplashScreen> _createForm;
     private ProgressUpdate? _pendingProgress;
     private Thread? _thread;
     private nint _handle;
     private int _closeRequested;
+
+    internal StartupSplash() : this(NullLogger<StartupSplash>.Instance) { }
+
+    public StartupSplash(ILogger<StartupSplash> logger) : this(logger, () => new FrmStartupSplashScreen()) { }
+
+    internal StartupSplash(ILogger<StartupSplash> logger, Func<FrmStartupSplashScreen> createForm)
+    {
+        _logger = logger;
+        _createForm = createForm;
+    }
 
     internal nint WindowHandle => Volatile.Read(ref _handle);
 
@@ -34,27 +48,49 @@ internal sealed class StartupSplash : IAsyncDisposable
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (_thread is not null) throw new InvalidOperationException("Startup splash has already been started.");
-        var skin = UserLookAndFeel.Default.ActiveSkinName;
-        var palette = UserLookAndFeel.Default.ActiveSvgPaletteName;
-        var font = WindowsFormsSettings.DefaultFont;
-        _thread = new Thread(() => RunMessageLoop(skin, palette, font, hidden))
+        try
         {
-            IsBackground = true,
-            Name = "WawiCallPro startup splash"
-        };
-        _thread.SetApartmentState(ApartmentState.STA);
-        _thread.Start();
-        try { await _ready.Task.WaitAsync(TimeSpan.FromSeconds(10), cancellationToken); }
-        catch { await CloseAsync(); throw; }
+            var skin = UserLookAndFeel.Default.ActiveSkinName;
+            var palette = UserLookAndFeel.Default.ActiveSvgPaletteName;
+            var font = WindowsFormsSettings.DefaultFont;
+            _thread = new Thread(() => RunMessageLoop(skin, palette, font, hidden))
+            {
+                IsBackground = true,
+                Name = "WawiCallPro startup splash"
+            };
+            _thread.SetApartmentState(ApartmentState.STA);
+            _thread.Start();
+            await _ready.Task.WaitAsync(TimeSpan.FromSeconds(10), cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            await AbandonStartupAsync();
+            throw;
+        }
+        catch (Exception exception)
+        {
+            await AbandonStartupAsync();
+            _logger.LogWarning("Startanzeige konnte nicht geöffnet werden ({Failure}).", exception.GetType().Name);
+        }
+    }
+
+    private Task AbandonStartupAsync()
+    {
+        // Compete with Shown so a splash that becomes ready at the timeout still closes.
+        _ready.TrySetCanceled();
+        if (_ready.Task.IsCompletedSuccessfully) return CloseAsync();
+        Interlocked.Exchange(ref _closeRequested, 1);
+        return Task.CompletedTask;
     }
 
     private void RunMessageLoop(string skin, string? palette, Font font, bool hidden)
     {
         try
         {
+            Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException, threadScope: true);
             using var synchronization = new WindowsFormsSynchronizationContext();
             SynchronizationContext.SetSynchronizationContext(synchronization);
-            using var form = new FrmStartupSplashScreen();
+            using var form = _createForm();
             form.LookAndFeel.UseDefaultLookAndFeel = false;
             if (string.IsNullOrWhiteSpace(palette)) form.LookAndFeel.SetSkinStyle(skin);
             else form.LookAndFeel.SetSkinStyle(skin, palette);
@@ -79,12 +115,15 @@ internal sealed class StartupSplash : IAsyncDisposable
                 // Never access this control's Handle from the main thread.
                 Volatile.Write(ref _handle, form.Handle);
                 progressTimer.Start();
-                _ready.TrySetResult(form);
-                if (Volatile.Read(ref _closeRequested) != 0) form.Close();
+                if (!_ready.TrySetResult(form) || Volatile.Read(ref _closeRequested) != 0) form.Close();
             };
-            Application.Run(form);
+            if (Volatile.Read(ref _closeRequested) == 0) Application.Run(form);
         }
-        catch (Exception exception) { _ready.TrySetException(exception); }
+        catch (Exception exception)
+        {
+            if (Volatile.Read(ref _closeRequested) != 0 || !_ready.TrySetException(exception))
+                _logger.LogWarning("Startanzeige wurde wegen eines Fehlers beendet ({Failure}).", exception.GetType().Name);
+        }
         finally
         {
             Volatile.Write(ref _handle, 0);
@@ -121,18 +160,21 @@ internal sealed class StartupSplash : IAsyncDisposable
 
     internal async Task CloseAsync()
     {
-        Interlocked.Exchange(ref _closeRequested, 1);
-        if (_thread is null) return;
+        if (Interlocked.Exchange(ref _closeRequested, 1) != 0 || _thread is null) return;
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
         try
         {
-            var form = await _ready.Task.WaitAsync(TimeSpan.FromSeconds(10));
-            if (!form.IsDisposed) await form.InvokeAsync(form.Close, CancellationToken.None);
+            if (await Task.WhenAny(_ready.Task, _stopped.Task).WaitAsync(timeout.Token) == _ready.Task)
+            {
+                var form = await _ready.Task;
+                if (!form.IsDisposed) await form.InvokeAsync(form.Close, CancellationToken.None).WaitAsync(timeout.Token);
+            }
+            await _stopped.Task.WaitAsync(timeout.Token);
         }
         catch (InvalidOperationException) when (_stopped.Task.IsCompleted) { }
-        finally
+        catch (Exception exception)
         {
-            await _stopped.Task.WaitAsync(TimeSpan.FromSeconds(10));
-            if (!_thread.Join(TimeSpan.FromSeconds(2))) throw new TimeoutException("Startup splash did not stop.");
+            _logger.LogWarning("Startanzeige konnte nicht regulär geschlossen werden ({Failure}).", exception.GetType().Name);
         }
     }
 

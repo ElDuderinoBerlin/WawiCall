@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 using DevExpress.LookAndFeel;
 using DevExpress.Utils;
 using DevExpress.XtraEditors;
+using Microsoft.Extensions.Logging;
 using Quantarix.DevExpressExtensions.Controls;
 using Quantarix.Windows.Win32;
 using WawiCallPro.App.Hosting;
@@ -183,6 +184,32 @@ public sealed class StartupSplashTests
         Assert.AreNotEqual(main.Handle, User32.GetForegroundWindow());
         main.Close();
     });
+
+    [TestMethod]
+    public Task FailedSplashLogsWarningAndAllowsStartupToContinue() => RunStaAsync(async () =>
+    {
+        var logger = new SplashLogger();
+        await using var splash = new StartupSplash(logger, () => throw new InvalidOperationException("simulated failure"));
+        await splash.ShowAsync(CancellationToken.None, hidden: true);
+        Assert.AreEqual(nint.Zero, splash.WindowHandle);
+        Assert.HasCount(1, logger.Warnings);
+        StringAssert.Contains(logger.Warnings[0], nameof(InvalidOperationException));
+        using var main = new Form();
+        await splash.CompleteAsync(main);
+        await splash.CloseAsync();
+    });
+
+    private sealed class SplashLogger : ILogger<StartupSplash>
+    {
+        internal List<string> Warnings { get; } = [];
+        public bool IsEnabled(LogLevel logLevel) => logLevel == LogLevel.Warning;
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            if (IsEnabled(logLevel)) Warnings.Add(formatter(state, exception));
+        }
+    }
 
     [TestMethod]
     public async Task ForegroundIsCapturedBeforeActivationAndSplashAlwaysCloses()
