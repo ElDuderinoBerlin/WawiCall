@@ -70,6 +70,44 @@ public sealed partial class AppShellTests
     });
 
     [TestMethod]
+    public Task GridLoadingPanelFollowsOverlappingScopesAndVisibility() => RunStaAsync(async () =>
+    {
+        using var form = new MainForm();
+        form.PrepareForBackgroundRun();
+        form.ClientSize = new Size(800, 600);
+        using var grid = new DevExpress.XtraGrid.GridControl { Dock = DockStyle.Fill };
+        var view = new DevExpress.XtraGrid.Views.Grid.GridView(grid);
+        grid.MainView = view;
+        grid.DataSource = new[] { new { Status = "Beispieldaten" } };
+        form.Controls.Add(grid);
+
+        using var first = Plugin.Windows.LoadingIndicator.Show(grid);
+        Assert.IsFalse(view.LoadingPanelVisible);
+        form.Show();
+        Assert.IsTrue(view.LoadingPanelVisible);
+        grid.BringToFront();
+        await Task.Yield();
+        grid.Refresh();
+        var output = Path.Combine(RenderOutput(), "grid-loading-panel");
+        Directory.CreateDirectory(output);
+        using (var image = new Bitmap(grid.Width, grid.Height))
+        {
+            grid.DrawToBitmap(image, grid.ClientRectangle);
+            image.Save(Path.Combine(output, "loading.png"), System.Drawing.Imaging.ImageFormat.Png);
+        }
+        using (Plugin.Windows.LoadingIndicator.Show(grid))
+        {
+            first!.Dispose();
+            Assert.IsTrue(view.LoadingPanelVisible);
+            grid.Hide();
+            Assert.IsFalse(view.LoadingPanelVisible);
+            grid.Show();
+            Assert.IsTrue(view.LoadingPanelVisible);
+        }
+        Assert.IsFalse(view.LoadingPanelVisible);
+    });
+
+    [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
     public Task DatabaseDialogPreparationUsesRaiiAndRestoresCursorOnRejectionOrFailure(bool fail) => WithWorkspace(async (workspace, _, _) =>

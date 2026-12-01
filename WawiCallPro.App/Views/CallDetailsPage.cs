@@ -117,6 +117,7 @@ public partial class CallDetailsPage : XtraUserControl
     }
     private async Task LoadAsync()
     {
+        using var loading = LoadingIndicator.Show(detailsLabel);
         using var operation = _scope!.BeginOperation(_stopping.Token);
         var context = operation.Context;
         try

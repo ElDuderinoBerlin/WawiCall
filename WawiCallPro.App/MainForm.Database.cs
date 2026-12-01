@@ -1,4 +1,5 @@
 using DevExpress.XtraBars;
+using WawiCallPro.Plugin.Windows;
 using DevExpress.XtraEditors;
 using WawiCallPro.App.Hosting;
 using WawiCallPro.Database;
@@ -24,11 +25,12 @@ public partial class MainForm
         _databaseBusy = true;
         try
         {
-            await _operation.RunAsync(token =>
+            await _operation.RunAsync(async token =>
             {
                 outputDock.Show();
                 UpdateDatabaseActions();
-                return action(token);
+                using var loading = LoadingIndicator.Show(this);
+                await action(token);
             });
         }
         finally

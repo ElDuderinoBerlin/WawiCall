@@ -1,4 +1,5 @@
 using DevExpress.XtraBars;
+using WawiCallPro.Plugin.Windows;
 using WawiCallPro.App.Hosting;
 using WawiCallPro.App.Views;
 using WawiCallPro.Office;
@@ -65,7 +66,12 @@ public partial class MainForm
         connectionLabel.Text = "Mailvorgang läuft …";
         try
         {
-            await Task.Yield(); await action(cancellation.Token); cancellation.Token.ThrowIfCancellationRequested();
+            using (LoadingIndicator.Show(GetActiveDocumentView() ?? this))
+            {
+                await Task.Yield();
+                await action(cancellation.Token);
+            }
+            cancellation.Token.ThrowIfCancellationRequested();
             if (!_closing)
             {
                 Navigate("mail");

@@ -2425,10 +2425,13 @@ public sealed partial class AppShellTests
         Field<TextEdit>(page, "numberEdit").Text = "+49301234567";
         page.GetType().GetMethod("Search_Click", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(page, [null, EventArgs.Empty]);
         await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        var view = Field<DevExpress.XtraGrid.Views.Grid.GridView>(page, "view");
+        Assert.IsTrue(view.LoadingPanelVisible);
         Assert.IsFalse(Field<SimpleButton>(page, "searchButton").Enabled);
         Assert.IsTrue(Field<SimpleButton>(page, "cancelButton").Enabled);
         Field<SimpleButton>(page, "cancelButton").PerformClick();
         await WaitForOperationAsync(page);
+        Assert.IsFalse(view.LoadingPanelVisible);
         Assert.IsTrue(Field<SimpleButton>(page, "searchButton").Enabled);
         Assert.IsFalse(Field<SimpleButton>(page, "chooseButton").Enabled);
         Assert.IsNull(page.Decision);

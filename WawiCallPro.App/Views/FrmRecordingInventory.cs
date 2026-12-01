@@ -1,4 +1,5 @@
 using System.IO;
+using WawiCallPro.Plugin.Windows;
 using DevExpress.XtraEditors;
 using WawiCallPro.App.Hosting;
 using WawiCallPro.Utilities.Persistence;
@@ -56,6 +57,7 @@ public sealed partial class FrmRecordingInventory : XtraForm
         {
             await _operation.RunAsync(async token =>
             {
+                using var loading = LoadingIndicator.Show(reviewGrid);
                 summaryLabel.Text = "Aufnahmeordner wird geprüft …";
                 try
                 {

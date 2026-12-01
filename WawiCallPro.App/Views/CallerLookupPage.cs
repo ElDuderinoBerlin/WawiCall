@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using WawiCallPro.Plugin.Windows;
 using System.Globalization;
 using DevExpress.XtraEditors;
 using DevExpress.XtraGrid.Views.Base;
@@ -193,6 +194,7 @@ public partial class CallerLookupPage : XtraUserControl
         var number = incoming.Address.OriginalValue ?? "";
         await _operation.RunAsync(async token =>
         {
+            using var loading = LoadingIndicator.Show(grid);
             using var request = CancellationTokenSource.CreateLinkedTokenSource(token);
             _request = request;
             searchButton.Enabled = numberEdit.Enabled = chooseButton.Enabled = false;
@@ -235,7 +237,12 @@ public partial class CallerLookupPage : XtraUserControl
         if (_accept is not null && _operation is not null)
         {
             chooseButton.Enabled = false;
-            await _operation.RunAsync(async token => { await _accept(_decision!, token); if (!_callEnded) ShowStatus("Zuordnung für diesen Anruf gespeichert.", "Zuordnung gespeichert"); });
+            await _operation.RunAsync(async token =>
+            {
+                using var loading = LoadingIndicator.Show(grid);
+                await _accept(_decision!, token);
+                if (!_callEnded) ShowStatus("Zuordnung für diesen Anruf gespeichert.", "Zuordnung gespeichert");
+            });
             if (!IsDisposed && !Disposing) UpdateFocusedDetails();
         }
     }

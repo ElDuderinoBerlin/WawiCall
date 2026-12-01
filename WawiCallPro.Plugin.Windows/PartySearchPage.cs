@@ -45,6 +45,7 @@ public partial class PartySearchPage : XtraUserControl
     /// <summary>Displays one explicitly scoped record in the existing read-only master-data view.</summary>
     public Task ShowRecordAsync(PartyKey key, string number, CancellationToken token) => Track(async () =>
     {
+        using var loading = LoadingIndicator.Show(grid, preferGridPanel: false);
         _directRecord = true; _externalDetailToken = token;
         try
         {
@@ -85,6 +86,7 @@ public partial class PartySearchPage : XtraUserControl
     private async Task ReloadCoreAsync()
     {
         if (_directory is null) return;
+        using var loading = LoadingIndicator.Show(grid, preferGridPanel: false);
         var request = Renew(ref _catalogCancellation); var token = request.Token;
         Cancel(_searchCancellation); _searchCancellation = null;
         Cancel(_detailCancellation); _detailCancellation = null;
@@ -133,6 +135,7 @@ public partial class PartySearchPage : XtraUserControl
         ClearResults();
         if (_lastCompany is null || !_companies.Any(company => company.Key == _lastCompany)) { statusLabel.Text = "Einen Mandanten auswählen."; return; }
         if (string.IsNullOrWhiteSpace(_lastText)) { statusLabel.Text = "Strg+F drücken und Name, Nummer oder E-Mail eingeben."; return; }
+        using var loading = LoadingIndicator.Show(grid, preferGridPanel: false);
         try
         {
             var query = new PartySearchQuery(_lastCompany, _lastText, _lastRole == 0 ? null : (PartyKind)_lastRole);
@@ -167,6 +170,7 @@ public partial class PartySearchPage : XtraUserControl
     private async Task OpenCoreAsync()
     {
         if (_directory is null || _resultQuery is not { } query || !CurrentQueryMatches(query) || view.GetFocusedRow() is not SearchRow row) return;
+        using var loading = LoadingIndicator.Show(grid, preferGridPanel: false);
         var key = row.Party.Key;
         var companyName = _companies.Single(company => company.Key == key.Company).DisplayName;
         var request = Renew(ref _detailCancellation);

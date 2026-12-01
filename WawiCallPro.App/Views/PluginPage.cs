@@ -1,4 +1,5 @@
 using DevExpress.XtraEditors;
+using WawiCallPro.Plugin.Windows;
 using DevExpress.Skins;
 using DevExpress.Utils.Html;
 using DevExpress.Utils.Svg;
@@ -214,6 +215,7 @@ public partial class PluginPage : XtraUserControl
         if (_operation is null || catalogView.GetFocusedRow() is not PluginRow { IsActive: true, IsAvailable: true }) return;
         await _operation.RunAsync(async token =>
         {
+            using var loading = LoadingIndicator.Show(catalogGrid);
             var settings = await _workspace!.Settings.LoadAsync(token);
             var authorized = (await _workspace.Directory.GetCompaniesAsync(token)).Select(company => company.Key).ToHashSet();
             var companies = settings.Options.Companies.Where(company => company.IncludeInPhoneCache && authorized.Contains(company.Company)).ToArray();

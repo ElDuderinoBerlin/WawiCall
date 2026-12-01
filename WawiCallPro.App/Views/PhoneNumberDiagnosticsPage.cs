@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using WawiCallPro.Plugin.Windows;
 using DevExpress.XtraEditors;
 using WawiCallPro.App.Hosting;
 using WawiCallPro.Interfaces.Common;
@@ -89,6 +90,7 @@ public partial class PhoneNumberDiagnosticsPage : XtraUserControl
     private bool IsCurrent(long revision) => !_stopping && !IsDisposed && revision == _revision;
     private async Task LoadAsync(bool loadCompanies, CompanyKey? company, int offset, string search, long revision, CancellationTokenSource request)
     {
+        using var loading = LoadingIndicator.Show(grid, preferGridPanel: false);
         try
         {
             if (loadCompanies)

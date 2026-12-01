@@ -1,4 +1,5 @@
 using DevExpress.XtraEditors;
+using WawiCallPro.Plugin.Windows;
 using WawiCallPro.App.Hosting;
 using WawiCallPro.Database;
 using WawiCallPro.Utilities.Configuration;
@@ -129,7 +130,9 @@ public partial class FrmDatabaseSetup : XtraForm
         var draft = _ucStep2.ReadDraft();
         await RunAsync(async token =>
         {
-            var status = await _service.InspectAsync(draft, token);
+            DatabaseMigrationStatus status;
+            using (LoadingIndicator.Show(_ucStep2))
+                status = await _service.InspectAsync(draft, token);
             var approveEmpty = false;
             if (status.State == DatabaseSchemaState.EmptyDatabase)
             {
@@ -157,7 +160,11 @@ public partial class FrmDatabaseSetup : XtraForm
     {
         if (_service is null || !_ucStep2.ValidateInputs()) { setupMessage.Text = "Bitte die Verbindungsparameter vervollständigen."; return; }
         var draft = _ucStep2.ReadDraft();
-        await RunAsync(async token => setupMessage.Text = (await _service.TestAsync(draft, token)).Message);
+        await RunAsync(async token =>
+        {
+            using var loading = LoadingIndicator.Show(_ucStep2);
+            setupMessage.Text = (await _service.TestAsync(draft, token)).Message;
+        });
     }
     private void BtnBack_Click(object? sender, EventArgs e) { if (!_busy && !_ready) SelectStep(Math.Max(0, _step - 1)); }
     private async void BtnFinish_Click(object? sender, EventArgs e)
@@ -165,7 +172,8 @@ public partial class FrmDatabaseSetup : XtraForm
         if (!_ready || _service is null || _preparedDraft is null || _snapshot is null) return;
         await RunAsync(async token =>
         {
-            await _service.SaveAsync(_preparedDraft, _snapshot, token);
+            using (LoadingIndicator.Show(_ucStep3))
+                await _service.SaveAsync(_preparedDraft, _snapshot, token);
             AppliedToActiveDatabase = _service.UsesActiveDatabase(_preparedDraft);
             _canClose = true;
             DialogResult = DialogResult.OK;

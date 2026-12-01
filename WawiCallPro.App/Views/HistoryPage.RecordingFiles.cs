@@ -1,4 +1,5 @@
 using System.IO;
+using WawiCallPro.Plugin.Windows;
 using DevExpress.XtraEditors;
 using WawiCallPro.App.Hosting;
 using WawiCallPro.Database.Contracts;
@@ -14,7 +15,9 @@ public partial class HistoryPage
     private async void ExportRecording_Click(object? sender, EventArgs e) => await RunRecordingActionAsync(async (files, callId, token) =>
     {
         using var waiting = new UiWaitCursor(this);
-        var choices = await files.GetExportChoicesAsync(callId, token);
+        IReadOnlyList<RecordingExportChoice> choices;
+        using (LoadingIndicator.Show(recordingActionsLayout))
+            choices = await files.GetExportChoicesAsync(callId, token);
         if (choices.Count == 0) throw new HistoryRecordingFileException("Für dieses Gespräch ist keine bestätigte Aufnahme verfügbar.");
         using var dialog = new XtraSaveFileDialog
         {
@@ -40,12 +43,14 @@ public partial class HistoryPage
         if (!string.Equals(Path.GetExtension(dialog.FileName), extension, StringComparison.OrdinalIgnoreCase))
             throw new HistoryRecordingFileException("Die Dateiendung muss zum gewählten Aufnahmeformat passen.");
         if (File.Exists(dialog.FileName)) throw new HistoryRecordingFileException("Die Zieldatei existiert bereits. Bitte einen neuen Namen wählen.");
-        await files.ExportAsync(callId, choices[index], dialog.FileName, token);
+        using (LoadingIndicator.Show(recordingActionsLayout))
+            await files.ExportAsync(callId, choices[index], dialog.FileName, token);
         return "Aufnahme exportiert.";
     });
 
     private async void ConvertRecording_Click(object? sender, EventArgs e) => await RunRecordingActionAsync(async (files, callId, token) =>
     {
+        using var loading = LoadingIndicator.Show(recordingActionsLayout);
         var state = await files.QueueMp3Async(callId, token);
         return state switch
         {

@@ -8,6 +8,7 @@ using WawiCallPro.Interfaces.Companies;
 using WawiCallPro.Interfaces.History;
 using WawiCallPro.Interfaces.Telephony;
 using WawiCallPro.Interfaces.Parties;
+using WawiCallPro.Plugin.Windows;
 using System.Collections.Immutable;
 using System.Text;
 
@@ -80,6 +81,7 @@ public partial class HistoryPage : XtraUserControl
     internal async Task ShowCallAsync(Guid id, CancellationToken token)
     {
         if (_stopping || _history is null) throw new InvalidOperationException("History unavailable.");
+        using var loading = LoadingIndicator.Show(grid, preferGridPanel: false);
         var history = await _history.GetCallAsync(id, token);
         if (history?.Call.Id != id) throw new AutomationCallNotFoundException();
         var call = history.Call;
@@ -252,6 +254,7 @@ public partial class HistoryPage : XtraUserControl
             _log?.LogWarning("Der Beginn muss vor dem Ende des Zeitraums liegen.");
             return;
         }
+        using var loading = LoadingIndicator.Show(grid, preferGridPanel: false);
         var start = new DateTimeOffset(DateTime.SpecifyKind(fromEdit.DateTime.Date, DateTimeKind.Local)).ToUniversalTime();
         var end = new DateTimeOffset(DateTime.SpecifyKind(toEdit.DateTime.Date.AddDays(1), DateTimeKind.Local)).ToUniversalTime();
         var calls = new List<CallHistoryEntry>();
@@ -329,6 +332,7 @@ public partial class HistoryPage : XtraUserControl
     }
     private async Task LoadFocusedDetailsAsync(CancellationToken token)
     {
+        using var loading = LoadingIndicator.Show(notesLayout);
         UpdateRecordingActions();
         while (!_stopping && view.GetFocusedRow() is HistoryRow row)
         {
@@ -443,6 +447,7 @@ public partial class HistoryPage : XtraUserControl
         await _operation.RunAsync(async token =>
         {
             if (string.IsNullOrWhiteSpace(notes.Draft)) { statusLabel.Text = "Bitte einen Notiztext eingeben."; return; }
+            using var loading = LoadingIndicator.Show(notesLayout);
             await notes.SaveAsync();
             token.ThrowIfCancellationRequested();
             if (view.GetFocusedRow() is not HistoryRow current || current.Id != notes.CallId)

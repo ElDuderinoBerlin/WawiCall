@@ -1,4 +1,5 @@
 using DevExpress.XtraEditors;
+using WawiCallPro.Plugin.Windows;
 using Quantarix.DevExpressExtensions.Controls;
 using WawiCallPro.App.Hosting;
 using WawiCallPro.Utilities.Configuration;
@@ -545,6 +546,7 @@ public partial class SettingsPage : XtraUserControl
         if (_operation is null) return;
         await _operation.RunAsync(async token =>
         {
+            using var loading = LoadingIndicator.Show(cacheGrid);
             var companies = await _workspace!.Directory.GetCompaniesAsync(token);
             var selection = _cacheCompanies.ToDictionary(row => row.Key, row => row.Selected);
             var missing = _cacheCompanies.Where(row => !companies.Any(company => company.Key == row.Key))
@@ -720,6 +722,7 @@ public partial class SettingsPage : XtraUserControl
         await _operation.RunAsync(async stopping =>
         {
             using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(stopping);
+            using var loading = WawiCallPro.Plugin.Windows.LoadingIndicator.Show(cacheGrid);
             _cacheCancellation = cancellation;
             SetCacheBusy(true);
             try

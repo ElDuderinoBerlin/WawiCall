@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using WawiCallPro.Plugin.Windows;
 using System.IO;
 using DevExpress.Office.Services;
 using DevExpress.XtraEditors;
@@ -88,6 +89,7 @@ public partial class MailPage : XtraUserControl
     }
     private async Task LoadCatalogAsync(CancellationToken token)
     {
+        using var loading = LoadingIndicator.Show(messagesGrid);
         reloadButton.Enabled = false; foldersAccordion.Enabled = messagesGrid.Enabled = false; statusLabel.Text = "Postfachordner werden geladen …";
         ClearPreview("Ordner werden geladen …");
         try
@@ -140,6 +142,7 @@ public partial class MailPage : XtraUserControl
     }
     private async Task LoadMessagesAsync(MailFolderKey folder, string search, CancellationToken token)
     {
+        using var loading = LoadingIndicator.Show(messagesGrid);
         var previous = (messagesView.GetFocusedRow() as MessageRow)?.Key;
         folderLabel.Text = _folders.First(item => item.Key == folder).Name;
         ClearPreview("Nachrichten werden geladen …"); statusLabel.Text = "Nachrichten werden geladen …";
@@ -176,6 +179,7 @@ public partial class MailPage : XtraUserControl
     }
     private async Task LoadMessageAsync(MailMessageKey key, CancellationToken token)
     {
+        using var loading = LoadingIndicator.Show(readerLayout);
         ClearPreview("Nachricht wird geladen …");
         try
         {
@@ -261,6 +265,7 @@ public partial class MailPage : XtraUserControl
     private async Task ImportAndReloadAsync()
     {
         if (_stopping || !reloadButton.Enabled) return;
+        using var loading = WawiCallPro.Plugin.Windows.LoadingIndicator.Show(messagesGrid);
         reloadButton.Enabled = false;
         try
         {

@@ -1,4 +1,5 @@
 using WawiCallPro.Interfaces.Companies;
+using WawiCallPro.Plugin.Windows;
 using WawiCallPro.Interfaces.PhoneNumbers;
 using WawiCallPro.Database.Contracts;
 
@@ -52,6 +53,7 @@ public partial class SettingsPage
             SetMatchingBusy(true);
             try
             {
+                using var loading = LoadingIndicator.Show(matchingLayout);
                 var profile = await _workspace.PhoneMatching.GetProfileAsync(company, token);
                 token.ThrowIfCancellationRequested();
                 _matchingProfile = profile;
@@ -96,6 +98,7 @@ public partial class SettingsPage
 
     private async Task SaveMatchingDraftAsync(PhoneMatchingSettings settings, CancellationToken token)
     {
+        using var loading = LoadingIndicator.Show(matchingLayout);
         _matchingProfile = await _workspace!.PhoneMatching.SaveProfileAsync(settings, _matchingProfile!.Version, token);
         ReportSettingsNotice(WawiCallPro.Utilities.Operations.OperationEvent.SettingsRuleSaved);
     }

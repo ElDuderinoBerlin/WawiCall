@@ -1,4 +1,5 @@
 using DevExpress.XtraTab;
+using WawiCallPro.Plugin.Windows;
 using WawiCallPro.App.Hosting;
 using WawiCallPro.Interfaces.Companies;
 using WawiCallPro.Interfaces.Directory;
@@ -82,6 +83,7 @@ public partial class FrmDial
     private async Task LoadPhoneNumbersAsync(PartySearchQuery query, CancellationTokenSource request)
     {
         using var waiting = new UiWaitCursor(searchGrid);
+        using var loading = LoadingIndicator.Show(searchGrid, preferGridPanel: false);
         var token = request.Token;
         searchStatus.Text = "Rufnummern werden gesucht …";
         try

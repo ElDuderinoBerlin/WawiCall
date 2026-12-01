@@ -1,4 +1,5 @@
 using DevExpress.XtraEditors;
+using WawiCallPro.Plugin.Windows;
 using WawiCallPro.App.Hosting;
 
 namespace WawiCallPro.App.Views;
@@ -66,8 +67,19 @@ public partial class CallNotesPanel : XtraUserControl
         finally { _binding = false; }
     }
     private void Draft_Changed(object? sender, EventArgs e) { if (!_binding) _session?.SetDraft(draftEdit.Text); }
-    private async void Save_Click(object? sender, EventArgs e) { if (_session is not null) await _session.SaveAsync(); }
-    private async void Reload_Click(object? sender, EventArgs e) { if (_session is not null) await _session.LoadAsync(); }
+    private async void Save_Click(object? sender, EventArgs e)
+    {
+        if (_session is null) return;
+        using var loading = LoadingIndicator.Show(this);
+        await _session.SaveAsync();
+    }
+
+    private async void Reload_Click(object? sender, EventArgs e)
+    {
+        if (_session is null) return;
+        using var loading = LoadingIndicator.Show(this);
+        await _session.LoadAsync();
+    }
     private void Discard_Click(object? sender, EventArgs e) => _session?.DiscardDraft();
     private void DisposePage() { if (_session is not null) _session.Changed -= Session_Changed; }
 }

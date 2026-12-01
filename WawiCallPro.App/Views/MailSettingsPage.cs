@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using WawiCallPro.Plugin.Windows;
 using DevExpress.XtraEditors;
 using DevExpress.XtraEditors.Controls;
 using WawiCallPro.App.Hosting;
@@ -234,6 +235,8 @@ public partial class MailSettingsPage : XtraUserControl
     private async Task Run(Func<CancellationToken, Task> operation)
     {
         using var waiting = new UiWaitCursor(this);
+        using var loading = LoadingIndicator.Show(accountsGrid);
+        using var folderLoading = LoadingIndicator.Show(foldersGrid);
         using var request = new CancellationTokenSource(); _request = request;
         SetBusy(true);
         try { await Task.Yield(); await operation(request.Token); }
