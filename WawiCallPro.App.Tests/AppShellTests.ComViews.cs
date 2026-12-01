@@ -279,6 +279,8 @@ public sealed partial class AppShellTests
     [TestMethod]
     [DataRow("recording-inventory", typeof(FrmRecordingInventory))]
     [DataRow("announcements", typeof(FrmAnnouncements))]
+    [DataRow("audio-convert", typeof(FrmAudioConvert))]
+    [DataRow("audio-mix", typeof(FrmAudioMix))]
     public Task AutomationAudioViewsOpenExistingModalDialogs(string viewId, Type dialogType) => WithWorkspace(async (workspace, services, _) =>
     {
         CollectionAssert.Contains(AppAutomationCatalog.BaseViews.Select(view => view.Id).ToArray(), viewId);

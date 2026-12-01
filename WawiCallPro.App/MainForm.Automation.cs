@@ -75,6 +75,12 @@ public partial class MainForm
             await ShowAutomationModalAsync(CreateAnnouncementsDialog);
             return;
         }
+        if (id is "audio-convert" or "audio-mix")
+        {
+            if (_workspace.AudioFiles is null) throw new AutomationFault(AutomationFailure.NotSupported);
+            await ShowAutomationModalAsync(id == "audio-convert" ? CreateAudioConvertDialog : CreateAudioMixDialog);
+            return;
+        }
         if (id == "log") { outputDock.Show(); return; }
         if (id == "parties")
         {

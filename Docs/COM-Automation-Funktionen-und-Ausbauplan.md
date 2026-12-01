@@ -22,6 +22,7 @@ Für die laufende Installation liefert `GetViewsJson()` die verfügbaren View-ID
 | `settings-audio`, `settings-audio-levels`, `settings-phone-cache`, `settings-cache-sources`, `settings-phone-matching`, `settings-auto-answer`, `number-diagnostics`, `settings-mail` | Audiogeräte, Aufnahme/Lautstärken, Telefon-Cache, Cachequellen, Stammnummernabgleich, Autoabnahme, Nummerndiagnostik und Office/Mail. |
 | `database` | `FrmDatabaseSetup`. Öffnet den Einrichtungsassistenten zur interaktiven Bedienung. |
 | `recording-inventory`, `announcements` | Aufnahmebestand und Ansagenverwaltung als modale Dialoge öffnen. Beide Aufrufe verwenden einen leeren Kontext. |
+| `audio-convert`, `audio-mix` | Die Werkzeuge zum Umwandeln und Mischen von Audiodateien mit leerem Kontext öffnen. |
 | `mail`, `log`, `help`, `about` | E-Mail-Ansicht, Log-Fenster, Hilfe und `FrmUeber`. |
 
 COM stößt hier die Navigation an. Eingaben, Speichern, Assistentenschritte und andere Aktionen in den Ansichten bedient der Benutzer. Bei einem blockierenden Dialog kann ein konkurrierender Aufruf `Busy` liefern. Fachansichten setzen die jeweilige Lizenz-, Plugin- und Mandantenfreigabe voraus. [Viewkatalog](../WawiCallPro.App/Hosting/AppAutomationCatalog.cs) · [Fensterrouting](../WawiCallPro.App/MainForm.Automation.cs) · [COM-Anleitung](COM-Automation-Anleitung.md)
@@ -77,7 +78,7 @@ In Pro lautet die ProgID `WawiCallPro.Pro.Application.1`, in FinOffice `WawiCall
 ### Phase 4 – Direkteinstiege für Aufnahmen und Audio
 
 - [x] ✅ `recording-inventory` und `announcements` im Viewkatalog veröffentlicht und an die vorhandenen Dialogfabriken angebunden. Isolierte Debug/Pro-Tests bestätigten, dass beide Dialoge mit dem Hauptfenster als Owner modal öffnen und der Auftrag nach der Anzeige zurückkehrt.
-- [ ] `FrmAudioConvert` und `FrmAudioMix` ergänzen, wenn ein externer Arbeitsablauf diese Werkzeuge regelmäßig öffnet. Vorhandene Dialogfabriken und Modalitätsprüfungen wiederverwenden. `FrmAudioSelfTest` bei Bedarf als gezielten Einstieg aus dem Audiotab anbieten.
+- [x] ✅ `audio-convert` und `audio-mix` verwenden die vorhandenen Dialogfabriken und Modalitätsprüfungen. Beide Einstiege wurden mit isolierten Debug/Pro-Tests geprüft. Den Audio-Selbsttest kann der Benutzer über `settings-audio` im Audiotab starten, wo die Geräteauswahl zur Verfügung steht.
 - [ ] Aufruf zunächst auf das Anzeigen beschränken. Automatisierten Export oder Start/Stopp von Aufnahmen als eigenen Anwendungsfall behandeln. Einwilligung, Zuordnung und Dateizugriff aus dem vorhandenen Ablauf erhalten.
 - [ ] Bei blockierendem Dialog, fehlendem Dienst und wiederholtem Aufruf das Ergebnis prüfen. Geänderte Ansichten nach Absprache gezielt im sichtbaren Desktop prüfen. [Dialogfabriken](../WawiCallPro.App/MainForm.AudioFiles.cs) · [Audioeinstellungen](../WawiCallPro.App/Views/SettingsPage.Audio.cs)
 
