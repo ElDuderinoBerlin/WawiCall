@@ -599,6 +599,34 @@ public sealed partial class AppShellTests
     }
 
     [TestMethod]
+    public Task HistoryShortcutsFindDetailsAndLog() => WithWorkspace(async (workspace, services, _) =>
+    {
+        await SeedCallerCachesAsync(workspace, services);
+        using var form = new MainForm(workspace.Application, workspace.Configuration, workspace, services.GetRequiredService<AppUiState>());
+        form.PrepareForBackgroundRun();
+        form.Show();
+        form.Navigate("history");
+        var history = (HistoryPage)form.GetActiveDocumentView()!;
+        Assert.IsFalse(history.OpenSelectedDetails());
+        Assert.IsTrue(SendShortcut(history, Keys.Control | Keys.F));
+        var gridView = Field<DevExpress.XtraGrid.Views.Grid.GridView>(history, "view");
+        Assert.IsTrue(gridView.IsFindPanelVisible);
+        var call = await CreateWorkspaceCallAsync(services);
+        await history.ShowCallAsync(call.Id, CancellationToken.None);
+        Assert.IsTrue(history.OpenSelectedDetails());
+        var tabs = Field<XtraTabControl>(history, "historyTabs");
+        Assert.AreSame(Field<XtraTabPage>(history, "notesTab"), tabs.SelectedTabPage);
+        Assert.IsTrue(SendShortcut(history, Keys.Control | Keys.F));
+        Assert.AreSame(Field<XtraTabPage>(history, "callsTab"), tabs.SelectedTabPage);
+        Assert.IsTrue(gridView.IsFindPanelVisible);
+        var log = Field<DevExpress.XtraBars.Docking.DockPanel>(form, "outputDock");
+        log.Hide();
+        Assert.IsTrue(SendShortcut(form, Keys.Control | Keys.Shift | Keys.L));
+        Assert.AreEqual(DevExpress.XtraBars.Docking.DockVisibility.Visible, log.Visibility);
+        await form.PrepareToCloseAsync();
+    });
+
+    [TestMethod]
     public Task GlobalHotkeysToggleOnlyTheForegroundTarget() => WithWorkspace(async (workspace, services, plugin) =>
     {
         using var form = new MainForm(workspace.Application, workspace.Configuration, workspace, services.GetRequiredService<AppUiState>());

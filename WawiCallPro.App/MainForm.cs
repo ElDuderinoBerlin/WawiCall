@@ -405,6 +405,11 @@ public partial class MainForm : RibbonForm
     }
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
+        if (keyData == (Keys.Control | Keys.Shift | Keys.L) && !_closing)
+        {
+            if (FindModalWindow() is null) outputDock.Show();
+            return true;
+        }
         if (keyData != Keys.F1) return base.ProcessCmdKey(ref msg, keyData);
         ToggleHelp();
         return true;

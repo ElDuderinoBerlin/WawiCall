@@ -27,10 +27,12 @@ Hintergrundprüfung bestanden. Die sichtbare Prüfung in der normalen App bleibt
 
 ## Phase 3 – Gesprächshistorie und Logfenster
 
-- [ ] **Historie durchsuchen** (`Strg+F`, Gesprächshistorie). Die vorhandene Suche öffnen und den Fokus ins Suchfeld setzen.
-- [ ] **Gesprächsdetails öffnen** (`Enter`, Gesprächshistorie). Den ausgewählten Eintrag öffnen, wenn die Liste den Fokus hat.
-- [ ] **Logfenster anzeigen** (`Strg+Umschalt+L`, Hauptfenster).
+- [x] ✅ **Historie durchsuchen** (`Strg+F`, Gesprächshistorie). Die vorhandene Suche öffnen und den Fokus ins Suchfeld setzen.
+- [x] ✅ **Gesprächsdetails öffnen** (`Enter`, Gesprächshistorie). Den ausgewählten Eintrag öffnen, wenn die Liste den Fokus hat.
+- [x] ✅ **Logfenster anzeigen** (`Strg+Umschalt+L`, Hauptfenster).
 - [ ] In der normalen App die Fokusübergabe und das Verhalten bei leerer Historie, ausgewähltem Eintrag und aktiver Suche prüfen.
+
+Hintergrundprüfung bestanden. Die sichtbare Fokusprüfung bleibt offen.
 
 ## Phase 4 – Weitere Gesprächsaktionen
 

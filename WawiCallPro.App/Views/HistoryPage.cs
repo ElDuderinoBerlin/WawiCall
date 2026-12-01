@@ -40,6 +40,27 @@ public partial class HistoryPage : XtraUserControl
     private ImmutableArray<CallNote> _renderedNoteList;
     private ImmutableArray<CallPartySnapshot> _renderedParties;
     internal bool HasUnsavedNotes => _notes.Values.Any(notes => notes.HasUnsavedChanges);
+
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        if (!_stopping && keyData == (Keys.Control | Keys.F))
+        {
+            historyTabs.SelectedTabPage = callsTab;
+            view.ShowFindPanel();
+            return true;
+        }
+        if (keyData == Keys.Enter && grid.Focused && view.IsFocusedView && view.ActiveEditor is null
+            && OpenSelectedDetails()) return true;
+        return base.ProcessCmdKey(ref msg, keyData);
+    }
+
+    internal bool OpenSelectedDetails()
+    {
+        if (_stopping || view.GetFocusedRow() is not HistoryRow) return false;
+        historyTabs.SelectedTabPage = notesTab;
+        return true;
+    }
+
     internal async Task ShowCallAsync(Guid id, CancellationToken token)
     {
         if (_stopping || _history is null) throw new InvalidOperationException("History unavailable.");
