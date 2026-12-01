@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Microsoft.Extensions.Hosting;
+using SIPSorcery.SIP;
 using WawiCallPro.Automation;
 using WawiCallPro.Interfaces.Audio;
 using WawiCallPro.Interfaces.Companies;
@@ -80,6 +81,33 @@ internal sealed class AppAutomationTelephony(ITelephonyService phone, ITelephony
         ChangeHoldAsync(callId, CallState.Connected, CallState.Held, phone.HoldAsync, token);
     public Task ResumeAsync(Guid callId, CancellationToken token) =>
         ChangeHoldAsync(callId, CallState.Held, CallState.Connected, phone.ResumeAsync, token);
+    public Task TransferAsync(Guid callId, string destination, CancellationToken token) =>
+        ControlMediaAsync(callId, () =>
+        {
+            state.RequireAccess(AutomationAccess.TelephonyInitiation);
+            return phone.TransferAsync(callId, ValidateTransferDestination(destination), token);
+        });
+
+    private static string ValidateTransferDestination(string destination)
+    {
+        if (string.IsNullOrWhiteSpace(destination) || destination.Length > 256
+            || destination.Any(character => char.IsWhiteSpace(character) || char.IsControl(character)))
+            throw new AutomationFault(AutomationFailure.InvalidArgument);
+        if (destination.StartsWith("sip:", StringComparison.OrdinalIgnoreCase) || destination.StartsWith("sips:", StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                var target = SIPURI.ParseSIPURI(destination);
+                if (Uri.CheckHostName(target.HostAddress) == UriHostNameType.Unknown)
+                    throw new AutomationFault(AutomationFailure.InvalidArgument);
+                return target.ToString();
+            }
+            catch (SIPValidationException) { throw new AutomationFault(AutomationFailure.InvalidArgument); }
+        }
+        if (destination.Any(character => !char.IsAsciiDigit(character) && character is not ('+' or '*' or '#')))
+            throw new AutomationFault(AutomationFailure.InvalidArgument);
+        return destination;
+    }
 
     private Task ChangeHoldAsync(Guid callId, CallState expected, CallState requested,
         Func<Guid, CancellationToken, Task> action, CancellationToken token) => ControlMediaAsync(callId, async () =>
@@ -172,7 +200,7 @@ internal sealed class AppAutomationTelephony(ITelephonyService phone, ITelephony
                 TelephonyException { Code: "Busy" or "AccountInUse" } => AutomationFailure.Busy,
                 TelephonyException { Code: "NotRegistered" or "AccountMissing" or "DatabaseNotReady" } => AutomationFailure.NotReady,
                 TelephonyException { Code: "CallNotActive" } => AutomationFailure.NotFound,
-                TelephonyException { Code: "HoldRejected" } => AutomationFailure.PeerRejected,
+                TelephonyException { Code: "HoldRejected" or "TransferRejected" } => AutomationFailure.PeerRejected,
                 TelephonyException { Code: "HoldTimedOut" } => AutomationFailure.Timeout,
                 TelephonyException { Code: "InvalidDestination" } or ArgumentException => AutomationFailure.InvalidArgument,
                 _ => AutomationFailure.ProviderUnavailable

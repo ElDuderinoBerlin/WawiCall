@@ -96,6 +96,38 @@ function Test-HoldTransition($Fixture, $Socket, $Dialog, [int]$MediaPort, [strin
     Check ($repeat -match 'Result=Failed; ErrorCode=CallStateConflict') "A second $action reports CallStateConflict"
 }
 
+function Test-ConnectedTransfer($Fixture, $Socket, $Dialog, [string]$Automation, [string]$Watch, [string[]]$Parameters, [string]$CallId) {
+    $port = $Socket.Client.LocalEndPoint.Port
+    $arguments = $Parameters + @('-Action','transfer','-CallId',$CallId)
+    foreach ($invalid in @('invalid-target', 'sip:')) {
+        $blocked = Invoke-IncomingClient $Automation ($arguments + @('-Destination',$invalid)) (Join-Path $Fixture.Profile "transfer-invalid-$($invalid.Length).log") -AllowFailure
+        Check ($blocked -match 'Result=Failed; ErrorCode=InvalidArgument') 'Malformed transfer destination reports InvalidArgument'
+    }
+
+    foreach ($transfer in @(
+        @{ Name='rejected'; Destination="sip:handoff@127.0.0.1:$port"; User='handoff'; Status='486 Busy Here'; Bits='32' },
+        @{ Name='accepted'; Destination='12345'; User='12345'; Status='202 Accepted'; Bits='64' }
+    )) {
+        $worker = Start-CallCatalogClient $Automation ($arguments + @('-Destination',$transfer.Destination,'-ClientBitness',$transfer.Bits))
+        try {
+            $refer = Read-InDialogRequest $Socket $Dialog 'REFER' $worker
+            $target = [regex]::Escape("sip:$($transfer.User)@127.0.0.1:$port")
+            Check ($refer.Text -match "(?im)^Refer-To:[^\r\n]*$target") "The same SIP dialog receives REFER with the requested $($transfer.Name) target"
+            Send-InDialogResponse $Socket $refer $transfer.Status
+            $rejected = $transfer.Name -eq 'rejected'
+            $reply = Complete-CallCatalogClient $worker (Join-Path $Fixture.Profile "transfer-$($transfer.Name).log") -AllowFailure:$rejected
+            if ($rejected) {
+                Check ($reply -match 'Result=Failed; ErrorCode=PeerRejected') 'A rejected REFER reports PeerRejected'
+            } else {
+                Check ($reply -match "Result=Succeeded[\s\S]*Call=$CallId") 'A SIP 202 response completes the transfer request for the selected CallId'
+            }
+        }
+        finally { Stop-CallCatalogClient $worker }
+        $current = Invoke-IncomingClient $Watch ($Parameters + @('-CallId',$CallId,'-Samples','1')) (Join-Path $Fixture.Profile "transfer-$($transfer.Name)-state.log")
+        Check ($current -match "Call=$CallId; CallState=Connected") "The original SIP call remains connected after the $($transfer.Name) REFER"
+    }
+}
+
 function Test-ConnectedDtmf($Fixture, $Socket, $Dialog, [string]$Automation, [string[]]$Arguments, [string]$CallId) {
     $worker = Start-CallCatalogClient $Automation ($Arguments + @('-ClientBitness','64'))
     try {
@@ -211,6 +243,7 @@ function Test-IncomingCallControl($Fixture, $Socket, [int]$LocalPort, [string[]]
                 if ($VerifyMicrophone) { Test-ConnectedMicrophone $Fixture $automation $microphoneArguments $callId }
                 if ($VerifyHold -or $VerifyResume) { Test-HoldTransition $Fixture $Socket $dialog $mediaPort $automation $watch $Parameters $callId $true }
                 if ($VerifyResume) { Test-HoldTransition $Fixture $Socket $dialog $mediaPort $automation $watch $Parameters $callId $false }
+                if ($VerifyTransfer) { Test-ConnectedTransfer $Fixture $Socket $dialog $automation $watch $Parameters $callId }
                 Send-IncomingSipRequest $Socket $dialog 'BYE' 2
                 $null = Read-IncomingSipResponse $Socket $dialog.PacketId 'BYE' 200
             }

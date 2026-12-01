@@ -211,7 +211,7 @@ Versionsangabe des V1-Statusobjekts. Skript-Clients rufen die Erweiterung über 
 eingehenden Anruf. Die Call-ID kommt aus `GetCurrentCallsJson()`. Dafür unter **Einstellungen →
 Allgemein** die Option **Eingehende Anrufe per COM annehmen und ablehnen** speichern.
 Die Freigabe ist standardmäßig deaktiviert. Sie gilt sofort und bleibt lokal im Profil.
-Die Freigabe für SIP-Anmeldung und Wählen ist davon unabhängig. `HangUp` benötigt die
+Die Freigabe für SIP-Anmeldung, Wählen und Weiterleiten ist davon unabhängig. `HangUp` benötigt die
 Freigabe ebenfalls, solange der eingehende Ruf noch nicht angenommen wurde.
 Ein erfolgreicher Auftrag enthält die Call-ID. Hat eine andere Aktion das Gespräch bereits
 beendet, meldet der Auftrag `NotFound`. Hat sie den Ruf schon angenommen, meldet er
@@ -258,8 +258,17 @@ es fort und wechselt nach der SIP-Bestätigung wieder zu `Connected`.
 & .\scripts\ComExamples\automation.ps1 -ProductLine Pro -Action resume -CallId '<Call-ID>'
 ```
 
-SIP-Konfiguration, Lizenz und Quellenzugriff müssen vorbereitet sein. Für `ConnectTelephony` und
-`Dial` unter **Einstellungen → Allgemein** die Option **SIP-Anmeldung und Wählen per COM erlauben**
+`TransferCall(callId, destination)` leitet ein verbundenes oder gehaltenes Gespräch ohne
+Rückfrage an eine Rufnummer oder SIP-Adresse weiter. Der erfolgreiche COM-Auftrag bestätigt die
+Annahme des SIP-REFER. Der ursprüngliche Gesprächszustand bleibt über `GetCall(callId)` abfragbar,
+während die Gegenstelle den Transfer ausführt.
+
+```powershell
+& .\scripts\ComExamples\automation.ps1 -ProductLine Pro -Action transfer -CallId '<Call-ID>' -Destination '<Ziel>'
+```
+
+SIP-Konfiguration, Lizenz und Quellenzugriff müssen vorbereitet sein. Für `ConnectTelephony`,
+`Dial` und `TransferCall` unter **Einstellungen → Allgemein** die Option **SIP-Anmeldung, Wählen und Weiterleiten per COM**
 aktivieren und speichern. Die Freigabe ist standardmäßig aus und gilt lokal für dieses Profil.
 Nach dem Ausschalten bleiben Statusabfrage und Auflegen verfügbar. Nach der Freigabe können
 zugelassene COM-Clients ohne weitere Rückfrage wählen. **Die folgenden Befehle können einen

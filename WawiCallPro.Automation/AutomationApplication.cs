@@ -31,6 +31,9 @@ public abstract class AutomationApplication(AutomationOperations operations, IAu
         Submit(new("hold", Value: AutomationInput.Id(callId).ToString("D")), AutomationAccess.Telephony));
     public string ResumeCall(string callId) => Boundary(() =>
         Submit(new("resume", Value: AutomationInput.Id(callId).ToString("D")), AutomationAccess.Telephony));
+    public string TransferCall(string callId, string destination) => Boundary(() =>
+        Submit(new("transfer", Value: AutomationInput.Id(callId).ToString("D"), Context: AutomationInput.Text(destination, 256)),
+            AutomationAccess.TelephonyInitiation));
     public string SendDtmf(string callId, string digit) => Boundary(() =>
     {
         if (digit is not { Length: 1 } || !"0123456789*#ABCD".Contains(char.ToUpperInvariant(digit[0])))

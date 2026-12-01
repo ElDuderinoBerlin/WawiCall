@@ -111,6 +111,7 @@ internal sealed class ComTelephonyFixture : IAsyncDisposable
         private readonly object _gate = new();
         private ImmutableArray<CallSnapshot> _calls = [];
         internal int Attempts, Connects, Disconnects, Hangups;
+        internal (Guid CallId, string Destination)? Transferred;
         internal bool RegisterOnConnect = true;
         internal Func<CancellationToken, Task>? BeforeDial;
         internal Func<Task>? BeforeAnswer;
@@ -191,7 +192,12 @@ internal sealed class ComTelephonyFixture : IAsyncDisposable
         }
         public Task HoldAsync(Guid id, CancellationToken token = default) => Task.CompletedTask;
         public Task ResumeAsync(Guid id, CancellationToken token = default) => Task.CompletedTask;
-        public Task TransferAsync(Guid id, string destination, CancellationToken token = default) => Task.CompletedTask;
+        public Task TransferAsync(Guid id, string destination, CancellationToken token = default)
+        {
+            token.ThrowIfCancellationRequested();
+            Transferred = (id, destination);
+            return Task.CompletedTask;
+        }
         public Task SendDtmfAsync(Guid id, char digit, CancellationToken token = default) => Task.CompletedTask;
     }
 }

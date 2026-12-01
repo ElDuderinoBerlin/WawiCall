@@ -61,6 +61,31 @@ public sealed class AppComTelephonyTests
     }
 
     [TestMethod]
+    public async Task TransferUsesOutboundPermissionAndTheSelectedConnectedCall()
+    {
+        await using var h = await Harness.CreateAsync();
+        await h.SetTelephonyPermissionAsync(false);
+        var call = RingingIncoming();
+        var id = call.Id.ToString("D");
+        var client = (IApplicationV2)h.App;
+        await h.Fixture.Phone.PublishAsync(call);
+        await h.SetIncomingPermissionAsync(true);
+        Assert.AreEqual(unchecked((int)0x80070005), Assert.Throws<COMException>(() => client.TransferCall(id, "12345")).HResult);
+        Assert.IsNull(h.Fixture.Phone.Transferred);
+
+        await h.SetTelephonyPermissionAsync(true);
+        Assert.AreEqual("CallStateConflict", (await Done(h.App, client.TransferCall(id, "12345"))).ErrorCode);
+        await h.Fixture.Phone.PublishAsync(call with { State = CallState.Connected, Revision = 2, AnsweredAtUtc = DateTimeOffset.UtcNow });
+        Assert.AreEqual("InvalidArgument", (await Done(h.App, client.TransferCall(id, "sip:"))).ErrorCode);
+        Assert.IsNull(h.Fixture.Phone.Transferred);
+        var operation = await Done(h.App, client.TransferCall(id, "12345"));
+        Assert.AreEqual("Succeeded", operation.State);
+        Assert.AreEqual(id, operation.CallId);
+        Assert.AreEqual((call.Id, "12345"), h.Fixture.Phone.Transferred!.Value);
+        Assert.AreEqual("Connected", client.GetCall(id).State);
+    }
+
+    [TestMethod]
     [DataRow(true)]
     [DataRow(false)]
     public async Task IncomingControlRequiresItsOwnPermissionAndReportsTheWinningState(bool answer)

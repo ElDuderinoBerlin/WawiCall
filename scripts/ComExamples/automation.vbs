@@ -23,7 +23,7 @@ If UBound(fixture) = 1 Then
     Dim fixtureId : Set fixtureId = New RegExp
     fixtureId.Pattern = "^WCP\.p[0-9a-f]{32}$"
     If Not fixtureId.Test(fixture(1)) Then Usage
-    If action <> "watch" And action <> "watch-calls" And action <> "connect" And action <> "answer" And action <> "reject" And action <> "dtmf" And action <> "microphone" And action <> "hold" And action <> "resume" Then Usage
+    If action <> "watch" And action <> "watch-calls" And action <> "connect" And action <> "answer" And action <> "reject" And action <> "dtmf" And action <> "microphone" And action <> "hold" And action <> "resume" And action <> "transfer" Then Usage
     progId = fixture(1)
 End If
 count = args.Count
@@ -34,7 +34,7 @@ Select Case action
     Case "customer", "supplier": If count <> 4 Then Usage
     Case "dial": If count <> 5 Then Usage
     Case "hangup", "call", "answer", "reject", "hold", "resume": If count <> 3 Then Usage
-    Case "dtmf", "microphone": If count <> 4 Then Usage
+    Case "dtmf", "microphone", "transfer": If count <> 4 Then Usage
     Case "watch": If count < 4 Or count > 5 Then Usage
     Case "watch-calls": If count <> 4 Then Usage
     Case Else: Usage
@@ -102,6 +102,7 @@ Select Case action
     Case "reject": id = app.RejectCall(CStr(args(2)))
     Case "hold": id = app.HoldCall(CStr(args(2)))
     Case "resume": id = app.ResumeCall(CStr(args(2)))
+    Case "transfer": id = app.TransferCall(CStr(args(2)), CStr(args(3)))
     Case "dtmf": id = app.SendDtmf(CStr(args(2)), CStr(args(3)))
     Case "microphone": id = app.SetMicrophoneMuted(CStr(args(2)), LCase(CStr(args(3))) = "true")
     Case "call"
