@@ -230,6 +230,7 @@ public sealed partial class AppShellTests
         {
             var id = "plugin:" + descriptor.Id;
             CollectionAssert.Contains(ids, id);
+            if (descriptor.OpensPartyRecord) continue;
             Assert.AreEqual("Succeeded", (await AutomationDone(app, app.ShowView(id, customerStubContext))).State);
             Assert.AreEqual(descriptor.DisplayName + " · Kunde 00123", view.ActiveDocument.Caption);
             Assert.AreEqual("Succeeded", (await AutomationDone(app, app.ShowView(id, supplierContext))).State);
@@ -237,7 +238,10 @@ public sealed partial class AppShellTests
         }
         var count = pages.Count;
         Assert.AreEqual("Succeeded", (await AutomationDone(app, app.ShowView("plugin:master-data", customerStubContext))).State);
-        Assert.AreEqual(count, pages.Count, "Der COM-Aufruf soll den vorhandenen Fach-Tab aktivieren.");
+        Assert.AreEqual(rows[2].Key, ((PartySearchPage)form.GetActiveDocumentView()!).DisplayedParty);
+        Assert.AreEqual("Succeeded", (await AutomationDone(app, app.ShowView("plugin:master-data", supplierContext))).State);
+        Assert.AreEqual(rows[1].Key, ((PartySearchPage)form.GetActiveDocumentView()!).DisplayedParty);
+        Assert.AreEqual(count, pages.Count, "Der COM-Aufruf soll den vorhandenen Stammdatentab aktivieren.");
         Assert.AreEqual("Succeeded", (await AutomationDone(app, app.ShowCustomer(keys[1], "00123"))).State);
         Assert.IsInstanceOfType<PartySearchPage>(form.GetActiveDocumentView());
         Assert.AreEqual("InvalidArgument", (await AutomationDone(app, app.ShowView("plugin:top-items", ""))).ErrorCode);

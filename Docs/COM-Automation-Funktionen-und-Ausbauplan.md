@@ -16,7 +16,7 @@ Für die laufende Installation liefert `GetViewsJson()` die verfügbaren View-ID
 | `history`, `call` | Gesprächshistorie bzw. ein aktives oder gespeichertes Gespräch. `call` benötigt `{"callId":"…"}`. |
 | `parties` | Gemeinsame Kunden- und Lieferantensuche, sofern das Plugin diesen Arbeitsbereich unterstützt. |
 | `ShowCustomer(companyKey, customerNumber)`, `ShowSupplier(companyKey, supplierNumber)` | Stammdaten des eindeutigen Geschäftspartners im passenden Mandanten öffnen. Nummern als Strings mit führenden Nullen übergeben. |
-| `plugin:<id>` | Pluginansicht aus dem Viewkatalog mit `companyKey` und genau einer Kunden- oder Lieferantennummer. Die Fachansichten aus Phase 6 öffnen zunächst Platzhalter. |
+| `plugin:<id>` | Pluginansicht aus dem Viewkatalog mit `companyKey` und genau einer Kunden- oder Lieferantennummer. `plugin:master-data` öffnet die lesenden Stammdaten. Die weiteren Fachansichten aus Phase 6 öffnen vorerst Platzhalter. |
 | `settings`, `plugin`, `settings-wawi` | Zentraler `FrmSettings`, Pluginverwaltung bzw. Warenwirtschaftszugang. `settings-wawi` wird angeboten, wenn das Plugin eine Einstellungsseite bereitstellt. |
 | `settings-general`, `settings-hotkeys`, `settings-sip`, `settings-sip-advanced`, `settings-database` | Allgemein, Tastenkürzel, SIP-Konto, erweiterte SIP-Optionen und Datenbankeinstellungen. |
 | `settings-audio`, `settings-audio-levels`, `settings-phone-cache`, `settings-cache-sources`, `settings-phone-matching`, `settings-auto-answer`, `number-diagnostics`, `settings-mail` | Audiogeräte, Aufnahme/Lautstärken, Telefon-Cache, Cachequellen, Stammnummernabgleich, Autoabnahme, Nummerndiagnostik und Office/Mail. |
@@ -99,7 +99,7 @@ Die IDs gelten für beide Rollen. Der Client ermittelt den Mandantenschlüssel �
 |---|---|
 | `plugin:orders` | Master-Detail von Aufträgen zu den darin enthaltenen Artikeln. |
 | `plugin:purchases` | Einkäufe beim Lieferanten bzw. einem Kunden zuordenbare Einkäufe, soweit die Quelle sie verknüpft. |
-| `plugin:master-data` | Vollständige Stammdaten der jeweiligen Rolle. Die bestehenden lesenden Einstiege `ShowCustomer` und `ShowSupplier` bleiben verfügbar. |
+| `plugin:master-data` | Lesende Stammdaten der jeweiligen Rolle. Nutzt dieselbe Ansicht wie `ShowCustomer` und `ShowSupplier`. |
 | `plugin:top-items` | Master-Detail von Top-Artikeln zu den zugehörigen Aufträgen. |
 | `plugin:projects` | Zugeordnete Projekte und deren Status. |
 | `plugin:open-items` | Offene Forderungen oder Verbindlichkeiten nach Rolle. |
@@ -110,7 +110,8 @@ COM-Kontext für einen Kunden ist `{"companyKey":"<Schlüssel>","customerNumber"
 
 - [x] ✅ Datenquellen, Anzeigegrenzen und Mandantenzuordnung für alle acht Ansichten festgelegt. Die Matrix unten vergleicht den Pro-API-Client, die FinOffice-Leserepositories und die vorhandenen Stammdatenadapter. Die Quellenanbindung und fachliche Abnahme bleiben eigene Punkte.
 - [ ] Auftrags- und Artikelansichten mit beiden Master-Detail-Richtungen anbinden. Top-Artikel-Kennzahl und Betrachtungszeitraum festlegen.
-- [ ] Einkäufe, Stammdaten und Projekte anbinden. Fehlende Fähigkeiten und fehlende Zuordnungen fachlich verständlich anzeigen.
+- [x] ✅ `plugin:master-data` an den vorhandenen lesenden Stammdateneinstieg angebunden. Debug/Pro-Tests bestätigten Kunden- und Lieferantenaufrufe mit führenden Nullen in ihrem jeweiligen Mandanten und die Wiederverwendung des passenden Tabs.
+- [ ] Einkäufe und Projekte anbinden. Fehlende Fähigkeiten und fehlende Zuordnungen fachlich verständlich anzeigen.
 - [ ] Offene Posten, Zahlungsverhalten und Umsatzentwicklung anbinden. Je Rolle Definitionen für Beträge, Zahlungsstatus und Zeitaggregation festlegen und mit isolierten Testdaten prüfen.
 - [ ] Die Platzhalter aus den vorgesehenen nativen COM-Clients mit einer isolierten Fachquelle und im sichtbaren Desktop abnehmen.
 

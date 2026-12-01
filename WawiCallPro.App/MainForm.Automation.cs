@@ -142,13 +142,24 @@ public partial class MainForm
     private async Task OpenAutomationPartyAsync(PartyKey party, string number, string? pluginView, CancellationToken token)
     {
         var sourcePlugin = (_workspace!.Plugins as Interfaces.Plugins.IProductPluginSelection)?.ActivePluginId;
-        var key = (party, pluginView is null ? "master-data" : "plugin:" + pluginView);
+        PluginViewDescriptor? descriptor = null;
+        if (pluginView is not null)
+        {
+            var plugin = await _workspace.GetPluginAsync(token);
+            descriptor = plugin.Views.FirstOrDefault(view => view.Id == pluginView)
+                ?? throw new AutomationFault(AutomationFailure.NotSupported);
+        }
+        token.ThrowIfCancellationRequested();
+        if (_closing || !_workspace.CanUseBusinessDirectory || sourcePlugin != (_workspace.Plugins as Interfaces.Plugins.IProductPluginSelection)?.ActivePluginId)
+            throw new AutomationFault(AutomationFailure.NotReady);
+
+        var opensPartyRecord = descriptor is null || descriptor.OpensPartyRecord;
+        var key = (party, opensPartyRecord ? "master-data" : "plugin:" + pluginView);
         if (_automationParties.TryGetValue(key, out var existing) && _pluginPages.TryGetValue(existing, out var existingHandle)
             && (existingHandle.View is not PartySearchPage existingPage || existingPage.DisplayedParty == party))
         { ActivateDocument(existing); return; }
-        PluginViewDescriptor? descriptor = null;
         IPluginViewHandle handle;
-        if (pluginView is null)
+        if (opensPartyRecord)
         {
             if (_partyWorkspaces is null) throw new AutomationFault(AutomationFailure.NotSupported);
             handle = await _partyWorkspaces.OpenAsync(token);
@@ -159,13 +170,7 @@ public partial class MainForm
             }
             catch { await handle.DisposeAsync(); throw; }
         }
-        else
-        {
-            var plugin = await _workspace.GetPluginAsync(token);
-            descriptor = plugin.Views.FirstOrDefault(view => view.Id == pluginView)
-                ?? throw new AutomationFault(AutomationFailure.NotSupported);
-            handle = await _workspace.Views.OpenAsync(pluginView, party, token);
-        }
+        else handle = await _workspace.Views.OpenAsync(pluginView!, party, token);
         try
         {
             token.ThrowIfCancellationRequested();

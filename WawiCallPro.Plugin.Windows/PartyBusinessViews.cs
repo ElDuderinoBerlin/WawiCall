@@ -12,7 +12,7 @@ public static class PartyBusinessViews
     [
         new(Orders, "Aufträge zu Artikeln"),
         new("purchases", "Einkäufe"),
-        new("master-data", "Stammdaten"),
+        new("master-data", "Stammdaten") { OpensPartyRecord = true },
         new(TopItems, "Top-Artikel"),
         new("projects", "Projekte"),
         new("open-items", "Offene Posten"),

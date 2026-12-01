@@ -4,7 +4,11 @@ using WawiCallPro.Interfaces.Parties;
 [assembly: SharedAssembly]
 namespace WawiCallPro.Plugin.Windows;
 
-public sealed record PluginViewDescriptor(string Id, string DisplayName);
+public sealed record PluginViewDescriptor(string Id, string DisplayName)
+{
+    /// <summary>Uses the plugin's party workspace to open the resolved record through automation.</summary>
+    public bool OpensPartyRecord { get; init; }
+}
 
 /// <summary>Optional Windows-only extension. The host invokes it on its UI thread; Console never requests views.</summary>
 public interface IWawiCallPluginViews
