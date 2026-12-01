@@ -37,6 +37,7 @@ internal sealed class AutomationRouter(
         {
             "connect" or "dial" => AutomationAccess.TelephonyInitiation,
             "hangup" => AutomationAccess.Telephony,
+            "answer" or "reject" => AutomationAccess.IncomingCallControl,
             _ => command.Company is null ? AutomationAccess.Presentation : AutomationAccess.Business
         };
         environment.RequireAccess(access, command.Company);
@@ -45,6 +46,13 @@ internal sealed class AutomationRouter(
         if (command.Kind == "connect") { await telephony.ConnectAsync(token).ConfigureAwait(false); return null; }
         if (command.Kind == "dial") return await telephony.DialAsync(command.Company!, command.Value, token).ConfigureAwait(false);
         if (command.Kind == "hangup") { await telephony.HangUpAsync(AutomationInput.Id(command.Value), token).ConfigureAwait(false); return null; }
+        if (access == AutomationAccess.IncomingCallControl)
+        {
+            var callId = AutomationInput.Id(command.Value);
+            if (command.Kind == "answer") await telephony.AnswerAsync(callId, token).ConfigureAwait(false);
+            else await telephony.RejectAsync(callId, token).ConfigureAwait(false);
+            return callId;
+        }
 
         var request = new PresentationRequest(command.Kind == "show" ? "home" : command.Value, command.Company, ContextJson: command.Context);
         if (command.Kind == "show") request = request with { ActivateOnly = true };

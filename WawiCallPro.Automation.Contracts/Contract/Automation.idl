@@ -74,6 +74,8 @@ library WawiCallProAutomation
         [id(12)] BSTR GetCompaniesJson();
         [id(13)] BSTR GetViewsJson();
         [id(14)] BSTR GetCurrentCallsJson();
+        [id(15)] BSTR AnswerCall([in] BSTR callId);
+        [id(16)] BSTR RejectCall([in] BSTR callId);
     };
     [uuid(B24140A1-859F-4A8F-97F6-962668F0D20D)]
     coclass ProApplication { [default] dispinterface IApplicationV1; dispinterface IApplicationV2; };

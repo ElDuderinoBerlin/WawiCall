@@ -113,6 +113,7 @@ internal sealed class ComTelephonyFixture : IAsyncDisposable
         internal int Attempts, Connects, Disconnects, Hangups;
         internal bool RegisterOnConnect = true;
         internal Func<CancellationToken, Task>? BeforeDial;
+        internal Func<Task>? BeforeAnswer;
         internal Func<CallSnapshot, Task>? Persist = null;
         internal Exception? Failure = null;
         internal Exception? ConnectFailure = null;
@@ -167,8 +168,27 @@ internal sealed class ComTelephonyFixture : IAsyncDisposable
                 EndedAtUtc = ended, EndReason = call.State is CallState.Connected or CallState.Held ? CallEndReason.Completed
                     : call.Direction == CallDirection.Incoming ? CallEndReason.Rejected : CallEndReason.Cancelled });
         }
-        public Task AnswerAsync(Guid id, CancellationToken token = default) => Task.CompletedTask;
-        public Task RejectAsync(Guid id, CancellationToken token = default) => HangUpAsync(id, token);
+        public async Task AnswerAsync(Guid id, CancellationToken token = default)
+        {
+            if (BeforeAnswer is not null) await BeforeAnswer();
+            token.ThrowIfCancellationRequested();
+            var call = RequireRingingIncoming(id);
+            var answered = DateTimeOffset.UtcNow;
+            await PublishAsync(call with { Revision = call.Revision + 1, State = CallState.Connected,
+                StateChangedAtUtc = answered, AnsweredAtUtc = answered });
+        }
+        public Task RejectAsync(Guid id, CancellationToken token = default)
+        {
+            RequireRingingIncoming(id);
+            return HangUpAsync(id, token);
+        }
+        private CallSnapshot RequireRingingIncoming(Guid id)
+        {
+            var call = GetCalls().SingleOrDefault(call => call.Id == id && AppTelephonyService.IsActive(call))
+                ?? throw new TelephonyException("CallNotActive");
+            if (call.Direction != CallDirection.Incoming || call.State != CallState.Ringing) throw new TelephonyException("InvalidState");
+            return call;
+        }
         public Task HoldAsync(Guid id, CancellationToken token = default) => Task.CompletedTask;
         public Task ResumeAsync(Guid id, CancellationToken token = default) => Task.CompletedTask;
         public Task TransferAsync(Guid id, string destination, CancellationToken token = default) => Task.CompletedTask;

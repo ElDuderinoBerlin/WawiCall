@@ -5,7 +5,7 @@ using WawiCallPro.Interfaces.Telephony;
 
 namespace WawiCallPro.Automation;
 
-public enum AutomationAccess { Presentation, Business, Telephony, TelephonyInitiation }
+public enum AutomationAccess { Presentation, Business, Telephony, TelephonyInitiation, IncomingCallControl }
 public sealed record AutomationStatus(LexwareProductLine ProductLine, string State, bool IsVisible, string SipState, string ErrorCode = "");
 public sealed record AutomationView(string Id, string Caption)
 {
@@ -57,6 +57,8 @@ public interface IAutomationTelephony
     Task HangUpAsync(Guid callId, CancellationToken cancellationToken);
     AutomationCall GetCall(Guid callId);
     ImmutableArray<AutomationCurrentCall> GetCurrentCalls() => throw new AutomationFault(AutomationFailure.NotSupported);
+    Task AnswerAsync(Guid callId, CancellationToken token) => throw new AutomationFault(AutomationFailure.NotSupported);
+    Task RejectAsync(Guid callId, CancellationToken token) => throw new AutomationFault(AutomationFailure.NotSupported);
 }
 
 /// <summary>Bounded in-memory requests. Completed entries and their deduplication keys remain until Retention expires.</summary>
@@ -75,7 +77,7 @@ public sealed record AutomationOptions
 public enum AutomationFailure
 {
     InvalidArgument = 0, NotFound = 1, Ambiguous = 2, AccessDenied = 3, NotReady = 4, NotSupported = 5,
-    Conflict = 6, Busy = 7, ProviderUnavailable = 8, Timeout = 9, Stopping = 10
+    Conflict = 6, Busy = 7, ProviderUnavailable = 8, Timeout = 9, Stopping = 10, CallStateConflict = 11
 }
 
 /// <summary>Only fixed safe messages cross the automation boundary. Provider exceptions are never sent to clients.</summary>
@@ -94,6 +96,7 @@ public sealed class AutomationFault(AutomationFailure failure) : Exception(Messa
         AutomationFailure.Busy => "Die Aktion ist derzeit belegt. Laufende Vorgänge oder Gespräche prüfen.",
         AutomationFailure.Timeout => "Die Bearbeitungsfrist ist abgelaufen. Den vorhandenen Auftrag prüfen, bevor erneut gewählt wird.",
         AutomationFailure.Stopping => "Die Anwendung wird beendet.",
+        AutomationFailure.CallStateConflict => "Die Aktion setzt einen klingelnden eingehenden Anruf voraus.",
         _ => "Die Datenquelle oder Funktion ist derzeit nicht verfügbar."
     };
 }

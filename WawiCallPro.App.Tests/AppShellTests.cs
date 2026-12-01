@@ -2015,10 +2015,12 @@ public sealed partial class AppShellTests
                 var page = Field<SettingsPage>(settings, "settingsPage");
                 var current = workspace.Configuration.Current;
                 var allowed = autoStartState == "enabled";
-                page.Apply(current with { Options = current.Options with { User = current.Options.User with { AllowComTelephony = allowed } } });
+                page.Apply(current with { Options = current.Options with { User = current.Options.User with { AllowComTelephony = allowed, AllowComIncomingCalls = !allowed } } });
                 var comTelephony = Field<CheckEdit>(page, "comTelephonyEdit");
                 Assert.AreEqual(allowed, comTelephony.Checked);
                 Assert.AreEqual(allowed, page.ReadOptions().User.AllowComTelephony);
+                Assert.AreEqual(!allowed, Field<CheckEdit>(page, "comIncomingCallsEdit").Checked);
+                Assert.AreEqual(!allowed, page.ReadOptions().User.AllowComIncomingCalls);
                 if (scale != 1F) settings.Scale(new SizeF(scale, scale)); settings.PerformLayout(); Application.DoEvents();
                 using var shot = UiAudit.Capture(settings); shot.Save(Path.Combine(output, $"general-{autoStartState}-{width}-{fontSize:0}-{scale:0.0}-{skin}.png"), ImageFormat.Png);
                 CheckTableBounds(settings);

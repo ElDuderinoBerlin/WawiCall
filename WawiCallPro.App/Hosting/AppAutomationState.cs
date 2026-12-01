@@ -97,7 +97,9 @@ internal sealed class AppAutomationState(ApplicationDescriptor application, Time
             if (_stopping) throw new AutomationFault(AutomationFailure.Stopping);
             if (access == AutomationAccess.TelephonyInitiation && _configuration?.AllowComTelephony != true)
                 throw new AutomationFault(AutomationFailure.AccessDenied);
-            if ((access is AutomationAccess.Telephony or AutomationAccess.TelephonyInitiation) && Telephony is null)
+            if (access == AutomationAccess.IncomingCallControl && _configuration?.UserSettings.AllowComIncomingCalls != true)
+                throw new AutomationFault(AutomationFailure.AccessDenied);
+            if ((access is AutomationAccess.Telephony or AutomationAccess.TelephonyInitiation or AutomationAccess.IncomingCallControl) && Telephony is null)
                 throw new AutomationFault(AutomationFailure.NotReady);
             if (access == AutomationAccess.Business)
             {

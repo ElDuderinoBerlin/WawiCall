@@ -5,6 +5,7 @@ using WawiCallPro.Interfaces.Companies;
 using WawiCallPro.Interfaces.Telephony;
 using WawiCallPro.Utilities.Licensing;
 using WawiCallPro.Utilities.Plugins;
+using CallSnapshot = WawiCallPro.Interfaces.Telephony.CallSnapshot;
 
 namespace WawiCallPro.App.Hosting;
 
@@ -54,7 +55,9 @@ internal sealed class AppAutomationTelephony(ITelephonyService phone, ITelephony
         await SafeAsync(async () =>
         {
             CheckCallControl();
-            if (!phone.GetCalls().Any(call => call.Id == callId && AppTelephonyService.IsActive(call))) throw new AutomationFault(AutomationFailure.NotFound);
+            var call = RequireActiveCall(callId);
+            if (call.Direction == CallDirection.Incoming && call.State is CallState.Created or CallState.Ringing)
+                state.RequireAccess(AutomationAccess.IncomingCallControl);
             await phone.HangUpAsync(callId, token).ConfigureAwait(false); return true;
         }).ConfigureAwait(false);
     }
@@ -69,6 +72,35 @@ internal sealed class AppAutomationTelephony(ITelephonyService phone, ITelephony
         CheckCallControl();
         return phone.GetCalls().Where(AppTelephonyService.IsActive)
             .Select(call => new AutomationCurrentCall(call.Id, call.Direction, call.State)).ToImmutableArray();
+    }
+    public Task AnswerAsync(Guid callId, CancellationToken token) => ControlIncomingAsync(callId, phone.AnswerAsync, token);
+    public Task RejectAsync(Guid callId, CancellationToken token) => ControlIncomingAsync(callId, phone.RejectAsync, token);
+
+    private Task ControlIncomingAsync(Guid callId, Func<Guid, CancellationToken, Task> action, CancellationToken token) => SafeAsync(async () =>
+    {
+        CheckCallControl();
+        state.RequireAccess(AutomationAccess.IncomingCallControl);
+        if (state.GetStatus().State != "Ready") throw new AutomationFault(AutomationFailure.NotReady);
+        RequireRingingIncoming(callId);
+        try { await action(callId, token).ConfigureAwait(false); }
+        catch (TelephonyException error) when (error.Code is "CallNotActive" or "InvalidState" or "NotIncoming")
+        {
+            // The SIP runtime serializes commands, including actions from the UI.
+            RequireRingingIncoming(callId);
+            throw;
+        }
+        return true;
+    });
+
+    private CallSnapshot RequireActiveCall(Guid callId) =>
+        phone.GetCalls().SingleOrDefault(call => call.Id == callId && AppTelephonyService.IsActive(call))
+        ?? throw new AutomationFault(AutomationFailure.NotFound);
+
+    private void RequireRingingIncoming(Guid callId)
+    {
+        var call = RequireActiveCall(callId);
+        if (call.Direction != CallDirection.Incoming || call.State != CallState.Ringing)
+            throw new AutomationFault(AutomationFailure.CallStateConflict);
     }
     private void Check()
     {

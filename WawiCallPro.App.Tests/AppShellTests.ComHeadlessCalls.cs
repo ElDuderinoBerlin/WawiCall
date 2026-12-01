@@ -128,6 +128,7 @@ public sealed partial class AppShellTests
                 else if (!uncached) Assert.IsNotNull(matched.Lookup);
                 var note = await history.SaveNoteAsync(id, Guid.NewGuid(), "Fensterloser COM-Test · Ä", default);
                 Assert.AreEqual(0, h.Presentation.Shown); Assert.AreEqual(beforeForms, Application.OpenForms.Count);
+                await h.SetIncomingPermissionAsync(true);
                 Assert.AreEqual("Succeeded", (await AppComTelephonyTests.Done(h.App, h.App.HangUp(id.ToString("D")))).State);
                 await matching.StopAsync(default);
                 Assert.AreEqual(0, f.Phone.CallSubscribers);

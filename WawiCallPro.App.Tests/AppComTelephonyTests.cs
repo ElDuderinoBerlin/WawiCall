@@ -61,6 +61,61 @@ public sealed class AppComTelephonyTests
     }
 
     [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task IncomingControlRequiresItsOwnPermissionAndReportsTheWinningState(bool answer)
+    {
+        await using var h = await Harness.CreateAsync();
+        var client = (IApplicationV2)h.App;
+        var incoming = RingingIncoming();
+        await h.Fixture.Phone.PublishAsync(incoming);
+        var id = incoming.Id.ToString("D");
+        string Submit() => answer ? client.AnswerCall(id) : client.RejectCall(id);
+        Assert.IsFalse(new UserSettings().AllowComIncomingCalls);
+        Assert.AreEqual(unchecked((int)0x80070005), Assert.Throws<COMException>(() => Submit()).HResult);
+        Assert.AreEqual("AccessDenied", (await Done(h.App, h.App.HangUp(id))).ErrorCode);
+        Assert.AreEqual("Ringing", client.GetCall(id).State);
+
+        await h.SetTelephonyPermissionAsync(false);
+        await h.SetIncomingPermissionAsync(true);
+        var operation = await Done(h.App, Submit());
+        Assert.AreEqual("Succeeded", operation.State);
+        Assert.AreEqual(id, operation.CallId);
+        Assert.AreEqual(answer ? "Connected" : "Ended", client.GetCall(id).State);
+        Assert.AreEqual(answer ? "CallStateConflict" : "NotFound", (await Done(h.App, Submit())).ErrorCode);
+        Assert.AreEqual("NotFound", (await Done(h.App, client.RejectCall(Guid.NewGuid().ToString("D")))).ErrorCode);
+        Assert.AreEqual(unchecked((int)0x80070057), Assert.Throws<COMException>(() => client.AnswerCall("invalid")).HResult);
+        await h.SetIncomingPermissionAsync(false);
+        Assert.AreEqual(unchecked((int)0x80070005), Assert.Throws<COMException>(() => Submit()).HResult);
+        Assert.AreEqual(0, h.Presentation.Shown);
+    }
+
+    [TestMethod]
+    public async Task IncomingControlReportsTerminalStateWhenUiRejectsBeforeAnswerReachesSip()
+    {
+        await using var h = await Harness.CreateAsync();
+        await h.SetIncomingPermissionAsync(true);
+        var incoming = RingingIncoming();
+        await h.Fixture.Phone.PublishAsync(incoming);
+        h.Fixture.Phone.BeforeAnswer = () => h.Fixture.Service.RejectAsync(incoming.Id);
+        var id = incoming.Id.ToString("D");
+        var client = (IApplicationV2)h.App;
+        Assert.AreEqual("NotFound", (await Done(h.App, client.AnswerCall(id))).ErrorCode);
+        Assert.AreEqual("Ended", client.GetCall(id).State);
+    }
+
+    private static WawiCallPro.Interfaces.Telephony.CallSnapshot RingingIncoming()
+    {
+        var now = DateTimeOffset.UtcNow;
+        return new()
+        {
+            Id = Guid.NewGuid(), Revision = 1, Direction = CallDirection.Incoming, State = CallState.Ringing,
+            StartedAtUtc = now, StateChangedAtUtc = now, LocalAddress = new(NumberPresentation.Unknown),
+            RemoteAddress = new(NumberPresentation.Withheld)
+        };
+    }
+
+    [TestMethod]
     public async Task TelephoneInitiationRequiresLocalOptInAndRevocationPreservesHangup()
     {
         Assert.IsFalse(new UserSettings().AllowComTelephony);
@@ -204,6 +259,11 @@ public sealed class AppComTelephonyTests
         {
             var saved = await Settings.LoadAsync();
             await Settings.SaveAsync(saved.Options with { User = saved.Options.User with { AllowComTelephony = allowed } }, saved);
+        }
+        internal async Task SetIncomingPermissionAsync(bool allowed)
+        {
+            var saved = await Settings.LoadAsync();
+            await Settings.SaveAsync(saved.Options with { User = saved.Options.User with { AllowComIncomingCalls = allowed } }, saved);
         }
         public async ValueTask DisposeAsync()
         {

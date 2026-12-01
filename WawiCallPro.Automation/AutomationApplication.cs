@@ -25,6 +25,11 @@ public abstract class AutomationApplication(AutomationOperations operations, IAu
     public IOperationV1 GetOperation(string operationId) => Boundary<IOperationV1>(() => operations.Get(operationId));
     public abstract ICallV1 GetCall(string callId);
     public string HangUp(string callId) => Boundary(() => Submit(new("hangup", Value: AutomationInput.Id(callId).ToString("D")), AutomationAccess.Telephony));
+    public string AnswerCall(string callId) => SubmitIncomingCall("answer", callId);
+    public string RejectCall(string callId) => SubmitIncomingCall("reject", callId);
+
+    private string SubmitIncomingCall(string action, string callId) => Boundary(() =>
+        Submit(new(action, Value: AutomationInput.Id(callId).ToString("D")), AutomationAccess.IncomingCallControl));
     public string GetCompaniesJson() => Boundary(() =>
     {
         environment.RequireAccess(AutomationAccess.Business);

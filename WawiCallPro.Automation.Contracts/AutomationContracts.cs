@@ -58,6 +58,8 @@ public interface IApplicationV2
     [DispId(12)] [return: MarshalAs(UnmanagedType.BStr)] string GetCompaniesJson();
     [DispId(13)] [return: MarshalAs(UnmanagedType.BStr)] string GetViewsJson();
     [DispId(14)] [return: MarshalAs(UnmanagedType.BStr)] string GetCurrentCallsJson();
+    [DispId(15)] [return: MarshalAs(UnmanagedType.BStr)] string AnswerCall([MarshalAs(UnmanagedType.BStr)] string callId);
+    [DispId(16)] [return: MarshalAs(UnmanagedType.BStr)] string RejectCall([MarshalAs(UnmanagedType.BStr)] string callId);
 }
 
 /// <summary>Detached safe application status; properties perform no IO.</summary>

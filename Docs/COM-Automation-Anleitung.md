@@ -207,6 +207,16 @@ liefert `GetCall(callId)` den letzten Zustand. Der Katalog verwendet dieselbe Zu
 wie `GetCall` und benötigt eine betriebsbereite App. `GetStatus().ApiVersion` bleibt die
 Versionsangabe des V1-Statusobjekts. Skript-Clients rufen die Erweiterung über Late Binding auf.
 
+`AnswerCall(callId)` und `RejectCall(callId)` starten einen Auftrag für einen klingelnden
+eingehenden Anruf. Die Call-ID kommt aus `GetCurrentCallsJson()`. Dafür unter **Einstellungen →
+Allgemein** die Option **Eingehende Anrufe per COM annehmen und ablehnen** speichern.
+Die Freigabe ist standardmäßig deaktiviert. Sie gilt sofort und bleibt lokal im Profil.
+Die Freigabe für SIP-Anmeldung und Wählen ist davon unabhängig. `HangUp` benötigt die
+Freigabe ebenfalls, solange der eingehende Ruf noch nicht angenommen wurde.
+Ein erfolgreicher Auftrag enthält die Call-ID. Hat eine andere Aktion das Gespräch bereits
+beendet, meldet der Auftrag `NotFound`. Hat sie den Ruf schon angenommen, meldet er
+`CallStateConflict`. Den aktuellen Zustand liefert `GetCall(callId)`.
+
 SIP-Konfiguration, Lizenz und Quellenzugriff müssen vorbereitet sein. Für `ConnectTelephony` und
 `Dial` unter **Einstellungen → Allgemein** die Option **SIP-Anmeldung und Wählen per COM erlauben**
 aktivieren und speichern. Die Freigabe ist standardmäßig aus und gilt lokal für dieses Profil.
@@ -252,6 +262,7 @@ Verbindungszeichenfolgen ins Skript oder in Diagnoseausgaben aufnehmen.
 | NotSupported | `0x8004A105` | Funktion/View nicht verfügbar |
 | Conflict | `0x8004A106` | Request-ID gehört zu einer anderen Aktion |
 | Busy | `0x8004A107` | Laufender Vorgang, Gespräch oder Kapazitätsgrenze |
+| CallStateConflict | `0x8004A10B` | Der Anruf klingelt nicht mehr oder ist ausgehend. |
 | ProviderUnavailable | `0x8004A108` | Quelle/Funktion derzeit nicht verfügbar |
 | Timeout | `0x8004A109` | Bearbeitungsfrist abgelaufen; Ausgang erst prüfen |
 | Stopping | `0x8004A10A` | App wird beendet |

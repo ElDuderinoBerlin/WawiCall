@@ -26,6 +26,7 @@ public sealed record UserSettings
     public bool ShowToolTips { get; init; } = true;
     public bool StartMinimized { get; init; }
     public bool AllowComTelephony { get; init; }
+    public bool AllowComIncomingCalls { get; init; }
     [System.Text.Json.Serialization.JsonInclude]
     [System.Text.Json.Serialization.JsonPropertyName("useDirectXRendering")]
     internal bool LegacyDirectXRendering { init { } }

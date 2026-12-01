@@ -14,7 +14,7 @@ public sealed class PortableSettingsTests
     public async Task ExportUsesSavedPreferencesAndContainsNoConnectionsCredentialsOrLocalIdentities()
     {
         using var files = new Files(); var snapshot = await files.Store.LoadAsync();
-        var options = LocalOptions(files.Protector) with { User = new() { LogLevel = LogLevel.Debug, ActivePluginId = "local-plugin", PreferredCompany = Company, DialHotkey = "Ctrl+Alt+F3", AllowComTelephony = true },
+        var options = LocalOptions(files.Protector) with { User = new() { LogLevel = LogLevel.Debug, ActivePluginId = "local-plugin", PreferredCompany = Company, DialHotkey = "Ctrl+Alt+F3", AllowComTelephony = true, AllowComIncomingCalls = true },
             Devices = new() { RecordConnectedCallsAutomatically = true } };
         await files.Store.SaveAsync(options, snapshot); await files.Store.ExportPortableAsync(files.Export);
         var json = await File.ReadAllTextAsync(files.Export);
@@ -22,6 +22,7 @@ public sealed class PortableSettingsTests
             Assert.DoesNotContain(forbidden, json);
         var document = JsonNode.Parse(json)!; Assert.AreEqual(2, (int)document["formatVersion"]!); Assert.AreEqual("WawiCallPro", (string)document["application"]!);
         Assert.IsNull(document["user"]!["allowComTelephony"]);
+        Assert.IsNull(document["user"]!["allowComIncomingCalls"]);
         Assert.AreEqual("Debug", (string)document["user"]!["logLevel"]!); Assert.AreEqual("Ctrl+Alt+F3", (string)document["user"]!["dialHotkey"]!);
         Assert.IsFalse(Directory.GetFiles(files.Root).Any(path => path.EndsWith(".tmp", StringComparison.Ordinal)));
     }
@@ -40,7 +41,7 @@ public sealed class PortableSettingsTests
         portable["user"]!["useDirectXRendering"] = false;
         await File.WriteAllTextAsync(source.Export, portable.ToJsonString());
         var local = LocalOptions(target.Protector);
-        await target.Store.SaveAsync(local with { User = local.User with { AllowComTelephony = true }, Devices = local.Devices with { RecordConnectedCallsAutomatically = true } });
+        await target.Store.SaveAsync(local with { User = local.User with { AllowComTelephony = true, AllowComIncomingCalls = true }, Devices = local.Devices with { RecordConnectedCallsAutomatically = true } });
         var before = await target.Store.LoadAsync();
         var after = await target.Store.ImportPortableAsync(source.Export, before); var options = after.Options;
         Assert.AreEqual(LogLevel.Trace, options.User.LogLevel); Assert.IsTrue(options.User.StartMinimized);
@@ -52,6 +53,7 @@ public sealed class PortableSettingsTests
         Assert.AreEqual(before.Options.User.ActivePluginId, options.User.ActivePluginId); Assert.AreEqual(before.Options.User.PreferredCompany, options.User.PreferredCompany);
         Assert.IsTrue(options.Devices.RecordConnectedCallsAutomatically);
         Assert.IsTrue(options.User.AllowComTelephony);
+        Assert.IsTrue(options.User.AllowComIncomingCalls);
         Assert.AreEqual(before.Options.Devices.CaptureDeviceId, options.Devices.CaptureDeviceId); Assert.AreEqual(before.Options.Devices.PlaybackDeviceId, options.Devices.PlaybackDeviceId); Assert.AreEqual(before.Options.Devices.RingDeviceId, options.Devices.RingDeviceId);
         Assert.AreEqual(before.Options.Database.SqliteFileName, options.Database.SqliteFileName); Assert.AreEqual(before.Options.Erp.FinOfficeInstallationId, options.Erp.FinOfficeInstallationId);
         Assert.AreEqual(before.Options.SipAccount!.Server, options.SipAccount!.Server); Assert.AreEqual(before.Options.SipAccount.Username, options.SipAccount.Username);
