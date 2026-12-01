@@ -12,4 +12,8 @@ public interface IPartyOrderSource
 public sealed record PartyOrder(int Id, string Number, DateOnly EntryDate, ImmutableArray<PartyOrderPosition> Positions);
 
 public sealed record PartyOrderPosition(string? Number, int? ArticleId, string? ArticleNumber, string? Description,
-    string? Unit, decimal? Quantity);
+    string? Unit, decimal? Quantity)
+{
+    /// <summary>False for structural or alternative lines that remain visible on the order.</summary>
+    public bool CountsAsOrderedArticle { get; init; } = true;
+}

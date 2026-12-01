@@ -24,6 +24,8 @@ internal static class FinOfficeCapabilities
             ? "Lesende Auftragsbestätigungen mit Positionen und Erfassungsdatum."
             : "Lesende Bestellungen mit Positionen und Erfassungsdatum.");
         entries[BusinessFeature.ArticlesByOrder] = new(FeatureAvailability.Partial, "Artikel und Positionen der freigegebenen, nicht stornierten Belegarten.");
+        entries[BusinessFeature.OrdersByArticle] = new(FeatureAvailability.Partial, "Belege des Geschäftspartners zum ausgewählten Artikel und zur ausgewählten Einheit der letzten zwölf Monate.");
+        entries[BusinessFeature.TopArticles] = new(FeatureAvailability.Partial, "Bestellte Menge je Artikel und Einheit aus nicht stornierten Belegen der letzten zwölf Monate.");
         entries[customer ? BusinessFeature.Suppliers : BusinessFeature.Customers] = new(FeatureAvailability.Unsupported, "Gehört zum jeweils anderen Geschäftspartnerkontext.");
         return new CapabilitySet(entries.ToImmutable());
     }

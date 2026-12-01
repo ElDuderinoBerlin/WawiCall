@@ -37,7 +37,7 @@ internal sealed class FinOfficePartyOrders(IFinOfficeCompanySession sessions) : 
                 )
                 SELECT a.OrderId, a.OrderNumber, a.EntryDate, p.lNr AS PositionId, p.iPos AS PositionNumber,
                        p.lArtikelNr AS ArticleId, p.szArtikelNr AS ArticleNumber, p.szBezeichnung AS Description,
-                       p.szText AS PositionText, p.szEinheit AS Unit, p.dftMenge AS Quantity
+                       p.szText AS PositionText, p.szEinheit AS Unit, p.dftMenge AS Quantity, p.iTyp AS PositionType
                 FROM orders a LEFT JOIN fk_plst_view p ON p.lAuftrNr = a.OrderId
                 WHERE a.EntryDate >= @fromDate AND a.EntryDate < @beforeDate
                 ORDER BY a.EntryDate DESC, a.OrderId, p.iLfdNr, p.lNr
@@ -57,7 +57,10 @@ internal sealed class FinOfficePartyOrders(IFinOfficeCompanySession sessions) : 
                 var positions = group.Where(row => row.PositionId.HasValue).Select(row => new PartyOrderPosition(
                     row.PositionNumber?.ToString(CultureInfo.InvariantCulture), row.ArticleId is > 0 ? row.ArticleId : null,
                     Clean(row.ArticleNumber), Clean(row.Description) ?? Clean(row.PositionText), Clean(row.Unit),
-                    row.Quantity is { } quantity ? (decimal)quantity : null)).ToImmutableArray();
+                    row.Quantity is { } quantity ? (decimal)quantity : null)
+                {
+                    CountsAsOrderedArticle = row.PositionType is PositionType.STAMM or PositionType.MAN or PositionType.DATANORM
+                }).ToImmutableArray();
                 result.Add(new(header.OrderId, header.OrderNumber.ToString(CultureInfo.InvariantCulture), entry, positions));
             }
             return result.ToImmutable();
@@ -77,6 +80,7 @@ internal sealed class FinOfficePartyOrders(IFinOfficeCompanySession sessions) : 
         public int EntryDate { get; set; }
         public int? PositionId { get; set; }
         public int? PositionNumber { get; set; }
+        public PositionType? PositionType { get; set; }
         public int? ArticleId { get; set; }
         public string? ArticleNumber { get; set; }
         public string? Description { get; set; }

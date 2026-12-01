@@ -54,10 +54,10 @@ internal sealed class ComPartyViewsFixture :
     public IReadOnlyList<PluginViewDescriptor> GetViews() => PartyBusinessViews.Descriptors;
     public IPluginViewLease CreateView(string id, PartyKey party) => PartyBusinessViews.CreatePlaceholder(id, party);
     public Task<IPluginViewLease> CreateViewAsync(string id, PartyKey party, CancellationToken cancellationToken) =>
-        (ProductLine, id) switch
+        id switch
         {
-            (_, "orders") => PartyBusinessViews.CreateOrdersAsync(this, party, new(2026, 12, 1), cancellationToken),
-            (LexwareProductLine.Pro, "top-items") => PartyBusinessViews.CreateTopArticlesAsync(this, party, new(2026, 12, 1), cancellationToken),
+            "orders" => PartyBusinessViews.CreateOrdersAsync(this, party, new(2026, 12, 1), cancellationToken),
+            "top-items" => PartyBusinessViews.CreateTopArticlesAsync(this, party, new(2026, 12, 1), cancellationToken),
             _ => Task.FromResult(CreateView(id, party))
         };
 

@@ -14,7 +14,7 @@ internal static class PartyTopArticles
     {
         var lines = from order in orders
                     from position in order.Positions
-                    where position.Quantity is not null && !string.IsNullOrWhiteSpace(position.Unit)
+                    where position.CountsAsOrderedArticle && position.Quantity is not null && !string.IsNullOrWhiteSpace(position.Unit)
                         && (position.ArticleId is > 0 || !string.IsNullOrWhiteSpace(position.ArticleNumber))
                     select (Order: order, Position: position);
 

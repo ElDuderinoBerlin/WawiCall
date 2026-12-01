@@ -1,6 +1,8 @@
 using System.Collections.Concurrent;
 using System.Data;
 using Dapper;
+using DevExpress.XtraGrid;
+using DevExpress.XtraGrid.Views.Grid;
 using Microsoft.Extensions.DependencyInjection;
 using Quantarix.Pcfk.DataAccess.Domain;
 using Quantarix.Pcfk.DataAccess.Entities;
@@ -15,6 +17,9 @@ using WawiCallPro.Interfaces.Common;
 using WawiCallPro.Interfaces.Parties;
 using WawiCallPro.Core.Companies;
 using WawiCallPro.Core.Threading;
+using WawiCallPro.Interfaces.History;
+using WawiCallPro.Interfaces.Hosting;
+using WawiCallPro.Plugin.Windows;
 
 namespace WawiCallPro.Plugins.Lexware.FinOffice.Tests;
 
@@ -666,7 +671,7 @@ public sealed class FinOfficeAdapterTests
         CollectionAssert.AreEqual(new[]
         {
             new PartyOrderPosition("7", 51, "A-001", "Stift", "Stück", 2.5m),
-            new PartyOrderPosition(null, null, null, "Hinweis", null, null)
+            new PartyOrderPosition(null, null, null, "Hinweis", null, null) { CountsAsOrderedArticle = false }
         }, customer[1].Positions.ToArray());
 
         var supplier = (await source.ReadOrdersAsync(new(companyA, PartyKind.Supplier, "12"), from, before, default)).Single();
@@ -699,6 +704,88 @@ public sealed class FinOfficeAdapterTests
         Assert.IsEmpty(_manager.Connections);
     }
 
+    [STATestMethod(UseSTASynchronizationContext = true)]
+    public async Task FinOfficeViewsUseRealScopedSqliteRowsForBothDirections()
+    {
+        await SeedOrdersAsync();
+        using (var connection = await Open(_manager.CompanyPath(1), false))
+        {
+            var today = DateOnly.FromDateTime(DateTime.Today);
+            await connection.ExecuteAsync("""
+                INSERT INTO fk_kd_view (lNr, iKennung, szKundenNr) VALUES (22, 1, '00042');
+                INSERT INTO fk_auf_view VALUES
+                    (501, 22, 5, 801, @recent, @recent, 0), (502, 22, 5, 802, @older, @older, 0),
+                    (503, 22, 5, 803, @recent, @recent, 1);
+                INSERT INTO fk_plst_view VALUES
+                    (501, 501, 1, 1, 51, 'B-001', 'Artikel', NULL, @unit, 4, 0),
+                    (502, 501, 2, 2, 51, 'B-001', 'Alternative', NULL, @unit, 100, 5),
+                    (503, 502, 1, 1, 51, 'B-ALT', 'Artikel', NULL, @unit, 3, 0),
+                    (504, 502, 2, 2, 51, 'B-ALT', 'Artikel', NULL, @unit, -1, 0),
+                    (505, 502, 3, 3, 51, 'B-ALT', 'Artikel', NULL, 'Karton', 20, 0),
+                    (506, 503, 1, 1, 51, 'B-001', 'Storno', NULL, @unit, 80, 0);
+                """, new
+            {
+                recent = PcfkDateTimeConverter.ToLxDate(today.AddDays(-1)),
+                older = PcfkDateTimeConverter.ToLxDate(today.AddDays(-2)),
+                unit = PcfkDbString.Ansi("Stück", 20)
+            });
+        }
+
+        await using var provider = Build();
+        var host = new OrderViewHost();
+        var plugin = new LexwarePlugin(host, provider.GetRequiredService<IBusinessDirectory>());
+        plugin.Initialize(host);
+        plugin.Configure(host);
+        var party = new PartyKey(new(LexwareProductLine.FinOffice, "isolated-fin", "1"), PartyKind.Supplier, "22");
+        try
+        {
+            using var orders = await plugin.CreateViewAsync("orders", party, default);
+            var (master, detail) = ReadOrderGrids(orders);
+            Assert.AreEqual(2, master.DataRowCount);
+            Assert.AreEqual("801", master.GetRowCellValue(0, "Number"));
+            Assert.AreEqual(2, detail.DataRowCount);
+            Assert.AreEqual("Alternative", detail.GetRowCellValue(1, "Description"));
+            master.FocusedRowHandle = 1;
+            Assert.AreEqual(3, detail.DataRowCount);
+
+            using var topItems = await plugin.CreateViewAsync("top-items", party, default);
+            var (articles, documents) = ReadOrderGrids(topItems);
+            Assert.AreEqual(2, articles.DataRowCount);
+            Assert.AreEqual("Karton", articles.GetRowCellValue(0, "Unit"));
+            Assert.AreEqual(20m, articles.GetRowCellValue(0, "Quantity"));
+            Assert.AreEqual("802", documents.GetRowCellValue(0, "Number"));
+            articles.FocusedRowHandle = 1;
+            Assert.AreEqual("Stück", articles.GetRowCellValue(1, "Unit"));
+            Assert.AreEqual(6m, articles.GetRowCellValue(1, "Quantity"));
+            Assert.AreEqual(2, documents.DataRowCount);
+            Assert.AreEqual("801", documents.GetRowCellValue(0, "Number"));
+            Assert.AreEqual("802", documents.GetRowCellValue(1, "Number"));
+            Assert.AreEqual(2m, documents.GetRowCellValue(1, "Quantity"));
+        }
+        finally { plugin.Shutdown(); }
+        Assert.IsTrue(_manager.ReadOnlyRequests.All(readOnly => readOnly));
+        AssertConnectionsDisposed();
+    }
+
+    private static (GridView Master, GridView Detail) ReadOrderGrids(IPluginViewLease lease)
+    {
+        Assert.IsInstanceOfType<PartyOrderPage>(lease.View);
+        Assert.IsFalse(lease.View.IsHandleCreated);
+        var master = (GridControl)lease.View.Controls.Find("masterGrid", true).Single();
+        var detail = (GridControl)lease.View.Controls.Find("detailGrid", true).Single();
+        master.ForceInitialize();
+        detail.ForceInitialize();
+        return ((GridView)master.MainView, (GridView)detail.MainView);
+    }
+
+    private sealed class OrderViewHost : Quantarix.Plugin.Abstractions.IPluginHost, IWawiCallHostServices
+    {
+        public Quantarix.Plugin.Abstractions.ILogger Logger => throw new NotSupportedException();
+        public ICompanyContext Companies => throw new NotSupportedException();
+        public IUiDispatcher UiDispatcher => throw new NotSupportedException();
+        public ICallHistoryService History => throw new NotSupportedException();
+    }
+
     private async Task SeedOrdersAsync()
     {
         await SeedPartiesAsync();
@@ -709,7 +796,7 @@ public sealed class FinOfficeAdapterTests
                 CREATE TABLE fk_auf_view (lNr INTEGER PRIMARY KEY, lKunde INTEGER, iKennung INTEGER,
                     lBelegNr INTEGER, datErfass INTEGER, datBeleg INTEGER, fStorniert INTEGER);
                 CREATE TABLE fk_plst_view (lNr INTEGER PRIMARY KEY, lAuftrNr INTEGER, iLfdNr INTEGER, iPos INTEGER,
-                    lArtikelNr INTEGER, szArtikelNr TEXT, szBezeichnung TEXT, szText TEXT, szEinheit TEXT, dftMenge REAL);
+                    lArtikelNr INTEGER, szArtikelNr TEXT, szBezeichnung TEXT, szText TEXT, szEinheit TEXT, dftMenge REAL, iTyp INTEGER);
                 """);
             var dates = new
             {
@@ -724,7 +811,7 @@ public sealed class FinOfficeAdapterTests
                 await connection.ExecuteAsync("""
                     INSERT INTO fk_kd_view (lNr, iKennung, szKundenNr) VALUES (11, 0, '00042');
                     INSERT INTO fk_auf_view VALUES (101, 11, 1, 701, @first, @first, 0);
-                    INSERT INTO fk_plst_view VALUES (1, 101, 1, 7, 51, 'C-001', 'Artikel Mandant 2', NULL, @unit, 99);
+                    INSERT INTO fk_plst_view VALUES (1, 101, 1, 7, 51, 'C-001', 'Artikel Mandant 2', NULL, @unit, 99, 0);
                     """, dates);
                 continue;
             }
@@ -741,11 +828,11 @@ public sealed class FinOfficeAdapterTests
                     (202, 12, 1, 702, @second, @second, 0),
                     (301, 13, 1, 701, @second, @second, 0);
                 INSERT INTO fk_plst_view VALUES
-                    (1, 101, 2, NULL, NULL, NULL, ' ', 'Hinweis', NULL, NULL),
-                    (2, 101, 1, 7, 51, 'A-001' || char(0) || 'alt', 'Stift', NULL, @unit, 2.5),
-                    (3, 201, 1, 7, 51, 'B-001', 'Artikel Lieferant', NULL, @unit, 5),
-                    (4, 301, 1, 7, 51, 'FREMD', 'Gleiche sichtbare Kundennummer', NULL, @unit, 100),
-                    (5, 105, 1, 7, 51, 'STORNO', 'Stornierter Beleg', NULL, @unit, 100);
+                    (1, 101, 2, NULL, NULL, NULL, ' ', 'Hinweis', NULL, NULL, 2),
+                    (2, 101, 1, 7, 51, 'A-001' || char(0) || 'alt', 'Stift', NULL, @unit, 2.5, 0),
+                    (3, 201, 1, 7, 51, 'B-001', 'Artikel Lieferant', NULL, @unit, 5, 0),
+                    (4, 301, 1, 7, 51, 'FREMD', 'Gleiche sichtbare Kundennummer', NULL, @unit, 100, 0),
+                    (5, 105, 1, 7, 51, 'STORNO', 'Stornierter Beleg', NULL, @unit, 100, 0);
                 """, dates);
         }
     }
