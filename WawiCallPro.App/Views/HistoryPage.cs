@@ -46,7 +46,11 @@ public partial class HistoryPage : XtraUserControl
     {
         if (!_stopping && keyData == (Keys.Control | Keys.F))
         {
-            historyTabs.SelectedTabPage = callsTab;
+            if (historyTabs.SelectedTabPage != callsTab)
+            {
+                historyTabs.SelectedTabPage = callsTab;
+                grid.Focus();
+            }
             view.ShowFindPanel();
             return true;
         }
