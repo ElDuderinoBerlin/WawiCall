@@ -4,12 +4,14 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using WawiCallPro.App.Hosting;
 using WawiCallPro.App.Views;
+using WawiCallPro.Audio;
 using WawiCallPro.Automation;
 using WawiCallPro.Core.Directory;
 using WawiCallPro.Interfaces.Companies;
 using WawiCallPro.Interfaces.Directory;
 using WawiCallPro.Interfaces.Parties;
 using WawiCallPro.Plugin.Windows;
+using WawiCallPro.Utilities.Persistence;
 
 namespace WawiCallPro.App.Tests;
 
@@ -272,6 +274,37 @@ public sealed partial class AppShellTests
         await verification;
         Assert.IsTrue(verified); Assert.AreEqual(0, form.OwnedForms.Length);
         await form.PrepareToCloseAsync();
+    });
+
+    [TestMethod]
+    [DataRow("recording-inventory", typeof(FrmRecordingInventory))]
+    [DataRow("announcements", typeof(FrmAnnouncements))]
+    public Task AutomationAudioViewsOpenExistingModalDialogs(string viewId, Type dialogType) => WithWorkspace(async (workspace, services, _) =>
+    {
+        CollectionAssert.Contains(AppAutomationCatalog.BaseViews.Select(view => view.Id).ToArray(), viewId);
+        var state = services.GetRequiredService<AppUiState>();
+        using var form = new MainForm(workspace.Application, workspace.Configuration, workspace, state,
+            new LogWindowService(), new AnnouncementCatalogDouble());
+        form.PrepareForBackgroundRun();
+        form.Show();
+        await form.PresentAutomationAsync(new(viewId), default).WaitAsync(TimeSpan.FromSeconds(5));
+        var dialog = form.OwnedForms.Single(owned => owned.Modal);
+        try
+        {
+            Assert.AreEqual(dialogType, dialog.GetType());
+            Assert.AreSame(form, dialog.Owner);
+        }
+        finally { dialog.Close(); }
+        await form.PrepareToCloseAsync();
+    }, configure: services =>
+    {
+        services.AddSingleton<IRecordingDirectoryInventory>(new InventoryProbe
+        {
+            Read = _ => Task.FromResult(new RecordingDirectoryInventoryResult(0, 0, 0, 0, []))
+        });
+        services.AddSingleton<IAnnouncementAudio, AnnouncementAudioDouble>();
+        services.AddSingleton<IAnnouncementSpeech, AnnouncementSpeechDouble>();
+        services.AddSingleton<IAudioFileConversion, AnnouncementConversionDouble>();
     });
 
     private static async Task<WawiCallPro.Automation.Contracts.IOperationV1> AutomationDone(WawiCallPro.Automation.Contracts.IApplicationV1 app, string id)

@@ -22,6 +22,7 @@ internal sealed class AppAutomationCatalog(IProductPluginRuntime runtime, IBusin
     internal static ImmutableArray<AutomationView> BaseViews { get; } = [
         new("home", "Startseite"), new("history", "Gesprächshistorie"), new("mail", "E-Mails"),
         new("help", "Hilfe"), new("about", "Über WawiCallPro"), new("log", "Log-Fenster"),
+        new("recording-inventory", "Aufnahmebestand"), new("announcements", "Ansagenverwaltung"),
         new("call", "Gesprächsdetails") { Context = "callId" }, new("database", "Datenbank einrichten"),
         new("settings", "Einstellungen"), new("settings-general", "Allgemein"), new("plugin", "Plugins"),
         new("settings-hotkeys", "Tastenkürzel"), new("settings-sip", "SIP-Konto"), new("settings-sip-advanced", "SIP – Erweitert"),

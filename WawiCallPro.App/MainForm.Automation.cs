@@ -61,6 +61,20 @@ public partial class MainForm
             if (_databaseBusy || _operation?.IsRunning == true) throw new AutomationFault(AutomationFailure.Busy);
             await ShowAutomationModalAsync(CreateDatabaseSetupDialog); return;
         }
+        if (id == "recording-inventory")
+        {
+            if (_workspace.RecordingInventory is null) throw new AutomationFault(AutomationFailure.NotSupported);
+            await ShowAutomationModalAsync(CreateRecordingInventoryDialog);
+            return;
+        }
+        if (id == "announcements")
+        {
+            if (_workspace.AnnouncementAudio is null || _workspace.AnnouncementSpeech is null
+                || _workspace.AudioFiles is null || _audioDevices is null)
+                throw new AutomationFault(AutomationFailure.NotSupported);
+            await ShowAutomationModalAsync(CreateAnnouncementsDialog);
+            return;
+        }
         if (id == "log") { outputDock.Show(); return; }
         if (id == "parties")
         {
@@ -165,6 +179,16 @@ public partial class MainForm
         var shown = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         BeginInvoke(new Action(() =>
         {
+            if (_closing)
+            {
+                shown.TrySetException(new AutomationFault(AutomationFailure.Stopping));
+                return;
+            }
+            if (FindModalWindow() is not null)
+            {
+                shown.TrySetException(new AutomationFault(AutomationFailure.Busy));
+                return;
+            }
             try
             {
                 using var waiting = new UiWaitCursor(this);
