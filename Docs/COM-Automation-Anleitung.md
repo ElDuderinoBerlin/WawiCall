@@ -167,6 +167,10 @@ app = null;
 CollectGarbage();
 ```
 
+Die Audioansichten `recording-inventory`, `announcements`, `audio-convert` und `audio-mix`
+werden mit leerem Kontext geöffnet. Der Auftrag ist erfolgreich, sobald der Dialog angezeigt
+wurde. Dateiauswahl, Aufnahme, Konvertierung und Export bedient der Benutzer im Dialog.
+
 ## Telefonie und Aufträge
 
 SIP-Konfiguration, Lizenz und Quellenzugriff müssen vorbereitet sein. Für `ConnectTelephony` und
