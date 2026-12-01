@@ -5,13 +5,14 @@ param(
     [switch]$AllowVisibleWindows,
     [switch]$Views,
     [switch]$Lifetime,
+    [switch]$CallCatalog,
     [switch]$CallerSecurity,
     [switch]$FromDesktop
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
-if (-not $Lifetime -and -not $AllowVisibleWindows) { throw 'The native application test opens windows. Use -AllowVisibleWindows only after agreement.' }
-if ($Lifetime -and $Views) { throw 'Choose either the windowless lifetime tests or the visible view tests.' }
+if (-not $Lifetime -and -not $CallCatalog -and -not $AllowVisibleWindows) { throw 'The native application test opens windows. Use -AllowVisibleWindows only after agreement.' }
+if (@($Lifetime, $Views, $CallCatalog).Where({ $_ }).Count -gt 1) { throw 'Choose a single test mode.' }
 if ($CallerSecurity -and -not $Lifetime) { throw 'Caller security checks require the windowless fixture.' }
 $repository = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 if (-not $OutputDirectory) { $OutputDirectory = Join-Path $repository "artifacts/com-app/$ProductLine/$([DateTime]::Now.ToString('yyyyMMdd-HHmmss'))" }
@@ -31,9 +32,11 @@ if ($CallerSecurity -and -not $FromDesktop) {
 $principal = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
 if ($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     if ($FromDesktop) { throw 'HKCU COM testing requires a normal desktop token.' }
-    $arguments = '-NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -File "{0}" -ProductLine {1} -Configuration {2} -OutputDirectory "{3}" -AllowVisibleWindows -FromDesktop' -f $PSCommandPath,$ProductLine,$Configuration,$output
+    $arguments = '-NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -File "{0}" -ProductLine {1} -Configuration {2} -OutputDirectory "{3}" -FromDesktop' -f $PSCommandPath,$ProductLine,$Configuration,$output
+    if ($AllowVisibleWindows) { $arguments += ' -AllowVisibleWindows' }
     if ($Views) { $arguments += ' -Views' }
     if ($Lifetime) { $arguments += ' -Lifetime' }
+    if ($CallCatalog) { $arguments += ' -CallCatalog' }
     if ($CallerSecurity) { $arguments += ' -CallerSecurity' }
     $shell = New-Object -ComObject Shell.Application
     $desktopHandle = 0
@@ -228,7 +231,12 @@ try {
     }
 }
 try {
-    if ($Lifetime) {
+    if ($CallCatalog) {
+        . (Join-Path $PSScriptRoot 'ComPrototype/CallCatalog.ps1')
+        $fixture = New-Fixture 'call-catalog'
+        Test-CallCatalog $fixture
+        Stop-Fixture $fixture
+    } elseif ($Lifetime) {
         $fixture = New-Fixture 'native-lifetime'
         $a = Start-Client $fixture 'x64' 'x64'; $first = Ready $a
         $b = Start-Client $fixture 'x86' 'x86'; $second = Ready $b

@@ -7,6 +7,9 @@ Set app = Nothing : Set status = Nothing : Set operation = Nothing : Set callInf
 exitCode = 0
 If args.Count < 1 Then Usage
 edition = CStr(args(0))
+Dim fixture : fixture = Split(edition, "@")
+If UBound(fixture) > 1 Then Usage
+edition = fixture(0)
 If edition = "Pro" Then
     progId = "WawiCallPro.Pro.Application.1"
 ElseIf edition = "FinOffice" Then
@@ -16,6 +19,13 @@ Else
 End If
 action = "smoke"
 If args.Count > 1 Then action = LCase(CStr(args(1)))
+If UBound(fixture) = 1 Then
+    Dim fixtureId : Set fixtureId = New RegExp
+    fixtureId.Pattern = "^WCP\.p[0-9a-f]{32}$"
+    If Not fixtureId.Test(fixture(1)) Then Usage
+    If action <> "watch" And action <> "watch-calls" And action <> "connect" Then Usage
+    progId = fixture(1)
+End If
 count = args.Count
 Select Case action
     Case "smoke": If count > 2 Then Usage
@@ -25,12 +35,13 @@ Select Case action
     Case "dial": If count <> 5 Then Usage
     Case "hangup", "call": If count <> 3 Then Usage
     Case "watch": If count < 4 Or count > 5 Then Usage
+    Case "watch-calls": If count <> 4 Then Usage
     Case Else: Usage
 End Select
 For i = 0 To count - 1
     If Len(CStr(args(i))) > 2048 Or InStr(CStr(args(i)), vbCr) > 0 Or InStr(CStr(args(i)), vbLf) > 0 Or InStr(CStr(args(i)), Chr(0)) > 0 Then Usage
 Next
-If action = "watch" Then
+If action = "watch" Or action = "watch-calls" Then
     Dim digits : Set digits = New RegExp
     digits.Pattern = "^[0-9]{1,4}$"
     If Not digits.Test(args(2)) Or Not digits.Test(args(3)) Then Usage
@@ -44,7 +55,7 @@ CheckError "activation"
 Set status = app.GetStatus()
 CheckError "status"
 If status.ProductLine <> edition Then Fail "EditionMismatch", 1
-If action <> "status" And action <> "watch" Then
+If action <> "status" And action <> "watch" And action <> "watch-calls" Then
     ready = False
     For i = 1 To 400
         If status.State <> "Starting" Then ready = True : Exit For
@@ -87,7 +98,7 @@ Select Case action
         Set callInfo = app.GetCall(CStr(args(2)))
         CheckError "call"
         WScript.Echo "Call=" & callInfo.Id & "; State=" & callInfo.State
-    Case "watch"
+    Case "watch", "watch-calls"
         For i = 1 To samples
             If i > 1 Then
                 WScript.Sleep interval
@@ -95,6 +106,11 @@ Select Case action
                 CheckError "watch-status"
             End If
             WScript.Echo "Sample=" & i & "; ProductLine=" & status.ProductLine & "; State=" & status.State & "; SIP=" & status.SipState & "; Visible=" & status.IsVisible & "; ErrorCode=" & status.ErrorCode
+            If action = "watch-calls" And status.State = "Ready" Then
+                Dim currentCalls : currentCalls = app.GetCurrentCallsJson()
+                CheckError "watch-catalog"
+                WScript.Echo "Sample=" & i & "; Calls=" & currentCalls
+            End If
             If count = 5 And status.State = "Ready" Then
                 Set callInfo = app.GetCall(CStr(args(4)))
                 CheckError "watch-call"
@@ -127,7 +143,7 @@ ReleaseObjects
 WScript.Quit exitCode
 
 Sub Usage
-    WScript.StdErr.WriteLine "automation.vbs Pro|FinOffice [smoke|status|views|show|view|companies|customer|supplier|connect|dial|hangup|call|watch] [arguments according to COM-Automation-Anleitung.md]"
+    WScript.StdErr.WriteLine "automation.vbs Pro|FinOffice [smoke|status|views|show|view|companies|customer|supplier|connect|dial|hangup|call|watch|watch-calls] [arguments according to COM-Automation-Anleitung.md]"
     WScript.Quit 2
 End Sub
 Sub CheckError(stage)

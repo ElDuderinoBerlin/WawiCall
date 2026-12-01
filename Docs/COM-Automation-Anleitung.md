@@ -176,16 +176,26 @@ wurde. Dateiauswahl, Aufnahme, Konvertierung und Export bedient der Benutzer im 
 [`Watch-WawiCallPro.ps1`](../scripts/ComExamples/Watch-WawiCallPro.ps1) hält für die Messung einen
 COM-Client offen. Das Skript meldet App-Zustand, SIP-Zustand, Sichtbarkeit und Fehlercode pro
 Abfrage. Mit `-CallId` liest es zusätzlich den Zustand eines bereits bekannten Gesprächs und
-endet bei `Ended` oder `Failed`. Ohne Call-ID beobachtet es den Anwendungsstart.
+endet bei `Ended` oder `Failed`. Mit `-Incoming` entdeckt es eingehende Gespräche im Katalog
+und protokolliert Änderungen pro Call-ID. `LeftCatalog` zeigt an, dass ein Gespräch aus dem
+Katalog gefallen ist. Den letzten Zustand kann `-CallId` separat bestätigen. Ohne diese
+beiden Optionen beobachtet das Skript den Anwendungsstart.
 
 ```powershell
 & .\scripts\ComExamples\Watch-WawiCallPro.ps1 -ProductLine Pro -ClientBitness 64 -Samples 8 -IntervalMilliseconds 500
+& .\scripts\ComExamples\Watch-WawiCallPro.ps1 -ProductLine Pro -ClientBitness 64 -Incoming -Samples 30 -IntervalMilliseconds 500
 & .\scripts\ComExamples\Watch-WawiCallPro.ps1 -ProductLine Pro -ClientBitness 32 -CallId '<Call-ID>'
 ```
 
 Die einzelnen Abfragen sind lesend. Das Skript öffnet kein Fenster und meldet das SIP-Konto
 beim fensterlosen COM-Start nicht an. `Ready` zusammen mit `SIP=Stopped` ist in diesem Modus
 zu erwarten. Eine unbekannte Call-ID liefert `0x8004A101` und einen Fehlerexitcode.
+
+Der native Hintergrundtest `scripts/test-com-app.ps1 -ProductLine Pro -CallCatalog` verwendet
+die regulären Debug/Pro-Builds von App und Konsole. Er legt ein isoliertes Profil mit eigener
+SQLite-Datenbank und temporärer HKCU-Testklasse an. Die SIP-Gegenstelle läuft lokal auf
+`127.0.0.1`. Das Skript protokolliert die x86- und x64-Abfragen sowie den letzten Gesprächszustand
+im angegebenen Ausgabeordner.
 
 ## Telefonie und Aufträge
 

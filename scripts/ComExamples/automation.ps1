@@ -1,6 +1,6 @@
 param(
     [ValidateSet('Pro','FinOffice')][string]$ProductLine = 'Pro',
-    [ValidateSet('smoke','status','views','show','view','companies','customer','supplier','connect','dial','hangup','call','watch')][string]$Action = 'smoke',
+    [ValidateSet('smoke','status','views','show','view','companies','customer','supplier','connect','dial','hangup','call','watch','watch-calls')][string]$Action = 'smoke',
     [ValidateSet('Auto','32','64')][string]$ClientBitness = 'Auto',
     [string]$ViewId,
     [string]$ContextJson,
@@ -11,6 +11,7 @@ param(
     [string]$CallId,
     [ValidateRange(1,60)][int]$Samples = 10,
     [ValidateRange(100,5000)][int]$IntervalMilliseconds = 500,
+    [Parameter(DontShow)][guid]$FixtureClassId,
     [Parameter(DontShow)][string]$DesktopRequest
 )
 $ErrorActionPreference = 'Stop'
@@ -91,7 +92,12 @@ $folder = if ($bits -eq '32' -and [Environment]::Is64BitOperatingSystem) { 'SysW
     elseif ($bits -eq '64' -and -not [Environment]::Is64BitProcess) { 'Sysnative' } else { 'System32' }
 $hostPath = Join-Path $env:WINDIR "$folder\cscript.exe"
 if (-not (Test-Path -LiteralPath $hostPath -PathType Leaf)) { throw 'The selected Windows Script Host is unavailable.' }
-$arguments = @($ProductLine, $Action)
+$clientProduct = $ProductLine
+if ($PSBoundParameters.ContainsKey('FixtureClassId')) {
+    if ($FixtureClassId -eq [guid]::Empty -or $Action -notin 'connect','watch','watch-calls') { throw 'Unsupported fixture request.' }
+    $clientProduct += '@WCP.p' + $FixtureClassId.ToString('N')
+}
+$arguments = @($clientProduct, $Action)
 $contextFile = $null
 $contextPayload = $null
 switch ($Action) {
@@ -124,7 +130,7 @@ switch ($Action) {
         if (-not [guid]::TryParse($CallId, [ref]$callGuid) -or $callGuid -eq [guid]::Empty) { throw 'CallId must be a non-empty GUID.' }
         $arguments += $CallId
     }
-    'watch' {
+    { $_ -in 'watch','watch-calls' } {
         if (($Samples - 1) * $IntervalMilliseconds -gt 60000) { throw 'The polling interval and sample count may span at most 60 seconds.' }
         $arguments += [string]$Samples, [string]$IntervalMilliseconds
         if ($CallId) {
