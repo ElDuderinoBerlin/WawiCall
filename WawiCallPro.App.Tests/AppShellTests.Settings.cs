@@ -201,6 +201,50 @@ public sealed partial class AppShellTests
     });
 
     [TestMethod]
+    [DataRow(10F)]
+    [DataRow(16F)]
+    public Task SettingsFooterStaysCompactAfterMinimizeAndRestore(float fontSize) => WithWorkspace(async (workspace, _, _) =>
+    {
+        using var font = new Font("Segoe UI", fontSize);
+        using var form = new FrmSettings(workspace);
+        form.PrepareForBackgroundRun();
+        form.Font = font;
+        await form.PrepareAsync();
+        form.SelectAutomationTab("settings-hotkeys");
+        form.Show();
+        await Task.Yield();
+
+        var page = Field<SettingsPage>(form, "settingsPage");
+        var footer = Field<TableLayoutPanel>(page, "footer");
+        var buttons = new[] { "importButton", "exportButton", "saveButton", "cancelButton" }
+            .Select(name => Field<SimpleButton>(page, name)).ToArray();
+        foreach (var width in new[] { 980, 680, 980 })
+        {
+            form.ClientSize = new Size(width, 700);
+            form.WindowState = FormWindowState.Minimized;
+            await Task.Yield();
+            form.WindowState = FormWindowState.Normal;
+            await Task.Yield();
+
+            var available = footer.ClientSize.Width - footer.Padding.Horizontal;
+            var cellWidth = buttons.Max(button => button.Width + button.Margin.Horizontal);
+            var rows = available >= 4 * cellWidth ? 1 : available >= 2 * cellWidth ? 2 : 4;
+            var expectedHeight = footer.Padding.Vertical + rows * buttons.Max(button => button.Height + button.Margin.Vertical);
+            Assert.AreEqual(expectedHeight, footer.Height,
+                $"Footer is {footer.Height}px at client width {form.ClientSize.Width}px.");
+            Assert.AreEqual(page.ClientSize.Height, footer.Bottom);
+            Assert.AreEqual(footer.Top, form.SettingsTabs.Bottom);
+            foreach (var button in buttons)
+                Assert.IsTrue(footer.ClientRectangle.Contains(footer.RectangleToClient(button.RectangleToScreen(button.ClientRectangle))), button.Name);
+        }
+        var output = Path.Combine(RenderOutput(), "settings-footer");
+        Directory.CreateDirectory(output);
+        using var screenshot = WawiCallPro.App.Diagnostics.UiAudit.Capture(form);
+        screenshot.Save(Path.Combine(output, $"restored-{fontSize:0}.png"), ImageFormat.Png);
+        await form.StopAsync();
+    });
+
+    [TestMethod]
     public Task SettingsGeneralAndFooterRenderLikeReferenceWithoutVisibleWindows() => WithWorkspace(async (workspace, services, plugin) =>
     {
         AppUiStartup.Apply();

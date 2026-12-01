@@ -7,27 +7,33 @@ public partial class SettingsPage
 {
     private void ArrangeTransferActions()
     {
-        var available = Math.Max(1, footer.ClientSize.Width - footer.Padding.Horizontal);
+        var available = Math.Max(1, ClientSize.Width - layout.Padding.Horizontal - footer.Margin.Horizontal - footer.Padding.Horizontal);
+        var cell = UiButtonSizing.Apply(saveButton, cancelButton, importButton, exportButton) + saveButton.Margin.Size;
+        var columns = available >= 2 * cell.Width ? 2 : 1;
+        var rowsPerGroup = 2 / columns;
+        var wrap = 2 * columns * cell.Width > available;
         foreach (var (table, buttons) in new[] { (transferActions, new[] { importButton, exportButton }), (dialogActions, new[] { saveButton, cancelButton }) })
         {
             table.SuspendLayout();
-            var cell = buttons.Max(button => button.Width + button.Margin.Horizontal);
-            var columns = Math.Clamp(available / Math.Max(1, cell), 1, buttons.Length);
-            table.ColumnCount = columns; table.RowCount = (buttons.Length + columns - 1) / columns;
+            table.ColumnCount = columns; table.RowCount = rowsPerGroup;
             table.ColumnStyles.Clear(); table.RowStyles.Clear();
             for (var column = 0; column < columns; column++) table.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             for (var row = 0; row < table.RowCount; row++) table.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             for (var index = 0; index < buttons.Length; index++) table.SetCellPosition(buttons[index], new(index % columns, index / columns));
             table.ResumeLayout(true);
         }
-        var wrap = transferActions.GetPreferredSize(Size.Empty).Width + dialogActions.GetPreferredSize(Size.Empty).Width
-            > footer.ClientSize.Width - footer.Padding.Horizontal;
+        footer.SetColumnSpan(dialogActions, 1);
+        if (wrap) footer.RowCount = 2;
+        footer.SetCellPosition(dialogActions, wrap ? new(0, 1) : new(1, 0));
+        if (!wrap) footer.RowCount = 1;
         footer.SetColumnSpan(transferActions, wrap ? 2 : 1);
         footer.SetColumnSpan(dialogActions, wrap ? 2 : 1);
-        footer.RowCount = wrap ? 2 : 1;
         footer.RowStyles.Clear(); footer.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         if (wrap) footer.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        footer.SetCellPosition(dialogActions, wrap ? new(0, 1) : new(1, 0));
+        // The minimized window can leave an inflated preferred height in the nested tables.
+        // Cap the auto-sized row at the space needed by the buttons in the current layout.
+        var height = rowsPerGroup * (wrap ? 2 : 1) * cell.Height + footer.Padding.Vertical;
+        footer.MaximumSize = new Size(0, height);
     }
 
     private async void ImportSettings_Click(object? sender, EventArgs e) => await BrowseSettingsTransferAsync(true);

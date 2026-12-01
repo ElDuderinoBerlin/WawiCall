@@ -57,10 +57,8 @@ public partial class SettingsPage : XtraUserControl
     internal int GetMinimumWindowHeight()
     {
         if (tabs.SelectedTabPage == sipTab || tabs.SelectedTabPage == generalTab || tabs.SelectedTabPage == audioTab) return GetRequiredGeneralHeight();
-        var width = Math.Max(1, layout.ClientSize.Width - layout.Padding.Horizontal);
-
         return layout.Padding.Vertical + tabs.Margin.Vertical + generalTab.Top + generalTab.Left + Font.Height * 4
-            + footer.GetPreferredSize(new(width, 0)).Height + footer.Margin.Vertical;
+            + footer.MaximumSize.Height + footer.Margin.Vertical;
     }
     internal int GetRequiredGeneralHeight()
     {
@@ -85,7 +83,7 @@ public partial class SettingsPage : XtraUserControl
 
         // Hidden pages may retain an old Height. Derive chrome from content and stable header/border offsets instead.
         return content + layout.Padding.Vertical + tabs.Margin.Vertical + generalTab.Top + generalTab.Left
-            + footer.GetPreferredSize(new(layout.ClientSize.Width, 0)).Height + footer.Margin.Vertical;
+            + footer.MaximumSize.Height + footer.Margin.Vertical;
     }
     public SettingsPage()
     {
@@ -93,7 +91,7 @@ public partial class SettingsPage : XtraUserControl
         InitializeRecordingStorageEditor();
         SetSipPasswordVisibility(false);
         databaseLayout.Layout += DatabaseLayout_Changed;
-        footer.SizeChanged += ButtonLayout_Changed;
+        SizeChanged += ButtonLayout_Changed;
         footer.Layout += General_Layout;
         generalLayout.Layout += General_Layout;
         tabs.SelectedPageChanged += SettingsTab_Changed;
@@ -137,7 +135,6 @@ public partial class SettingsPage : XtraUserControl
             var actionMargin = new Padding(LogicalToDeviceUnits(6));
             foreach (var button in new[] { saveButton, cancelButton, importButton, exportButton }) button.Margin = actionMargin;
             footer.Padding = new Padding(LogicalToDeviceUnits(6), LogicalToDeviceUnits(6), LogicalToDeviceUnits(6), 0);
-            UiButtonSizing.Apply(saveButton, cancelButton, importButton, exportButton);
             ArrangeTransferActions();
             UiButtonSizing.Apply(logDirectoryBrowseButton);
             UiButtonSizing.Apply(recordingFolderBrowse, recordingFolderReset);
