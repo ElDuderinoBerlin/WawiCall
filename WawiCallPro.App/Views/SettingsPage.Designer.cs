@@ -571,7 +571,7 @@ partial class SettingsPage
         generalLayout.SetColumnSpan(minimizedEdit, 2);
         showWindowHotkeyTrayEdit.Name = "showWindowHotkeyTrayEdit";
         showWindowHotkeyTrayEdit.Text = "Hauptfenster in den Infobereich minimieren";
-        showWindowHotkeyTrayEdit.ToolTip = "Das Kürzel „Hauptfenster anzeigen“ minimiert in den Infobereich. Ohne diese Option minimiert es in die Taskleiste.";
+        showWindowHotkeyTrayEdit.ToolTip = "Die Minimieren-Schaltfläche und das Kürzel „Hauptfenster anzeigen“ minimieren in den Infobereich. Standard ist die Taskleiste.";
         showWindowHotkeyTrayEdit.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
         showWindowHotkeyTrayEdit.Margin = new System.Windows.Forms.Padding(6);
         showWindowHotkeyTrayEdit.Properties.AutoHeight = true;

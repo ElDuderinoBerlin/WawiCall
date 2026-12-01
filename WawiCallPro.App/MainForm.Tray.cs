@@ -5,8 +5,18 @@ namespace WawiCallPro.App;
 
 public partial class MainForm
 {
+    private const int SystemCommandMessage = 0x0112;
+    private const int SystemCommandMask = 0xFFF0;
+    private const int MinimizeSystemCommand = 0xF020;
     private bool _inTray;
     private FormWindowState _lastWindowState = FormWindowState.Normal;
+
+    private bool MinimizeToTrayEnabled =>
+        (_configuration?.UserSettings ?? _hotkeySettings)?.ShowWindowHotkeyMinimizesToTray == true;
+
+    private bool TryMinimizeToTray(Message message) =>
+        message.Msg == SystemCommandMessage && (message.WParam.ToInt64() & SystemCommandMask) == MinimizeSystemCommand
+        && _loaded && Visible && MinimizeToTrayEnabled && MoveToTray();
 
     internal bool MoveToTray()
     {

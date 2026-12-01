@@ -36,6 +36,7 @@ public partial class MainForm
     protected override void WndProc(ref Message message)
     {
         if (message.Msg == AppHotkeySession.MessageId && _hotkeys?.TryDispatch(message.WParam, message.LParam) == true) return;
+        if (TryMinimizeToTray(message)) return;
         base.WndProc(ref message);
     }
 
@@ -62,7 +63,7 @@ public partial class MainForm
         {
             if (Visible && WindowState != FormWindowState.Minimized && foreground == Handle && FindModalWindow() is null)
             {
-                if ((_configuration?.UserSettings ?? _hotkeySettings)?.ShowWindowHotkeyMinimizesToTray == true)
+                if (MinimizeToTrayEnabled)
                     MoveToTray();
                 else
                 {

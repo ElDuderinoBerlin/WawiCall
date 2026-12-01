@@ -801,6 +801,32 @@ public sealed partial class AppShellTests
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
+    public Task MainWindowMinimizeButtonUsesTheSavedTrayPreference(bool minimizeToTray) => WithWorkspace(async (workspace, services, _) =>
+    {
+        var snapshot = await workspace.Settings.LoadAsync();
+        await workspace.Settings.SaveAsync(snapshot.Options with
+        {
+            User = snapshot.Options.User with { ShowWindowHotkeyMinimizesToTray = minimizeToTray }
+        }, snapshot);
+        using var form = new MainForm(workspace.Application, workspace.Configuration, workspace, services.GetRequiredService<AppUiState>());
+        form.PrepareForBackgroundRun();
+        form.Show();
+        form.WindowState = FormWindowState.Maximized;
+
+        // WM_SYSCOMMAND carries SC_MINIMIZE plus four bits reserved by Windows.
+        typeof(MainForm).GetMethod("WndProc", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(form,
+            [Message.Create(form.Handle, 0x0112, new IntPtr(0xF022), IntPtr.Zero)]);
+        Assert.AreEqual(!minimizeToTray, form.Visible);
+        if (!minimizeToTray) Assert.AreEqual(FormWindowState.Minimized, form.WindowState);
+        form.RestoreFromTray();
+        Assert.IsTrue(form.Visible);
+        Assert.AreEqual(FormWindowState.Maximized, form.WindowState);
+        await form.PrepareToCloseAsync();
+    });
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
     public Task TrayRestorePreservesWindowStateAndDocumentsWithoutDisplayingATrayIcon(bool maximized) => WithWorkspace(async (workspace, services, plugin) =>
     {
         using var form = new MainForm(workspace.Application, workspace.Configuration, workspace, services.GetRequiredService<AppUiState>());
