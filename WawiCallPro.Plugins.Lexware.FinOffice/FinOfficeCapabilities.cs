@@ -20,6 +20,10 @@ internal static class FinOfficeCapabilities
         entries[BusinessFeature.ContactPersons] = new(FeatureAvailability.Partial, "Kontaktpersonen mit Besitzerbindung und eigenen Rufnummern; keine Kontaktanschriften.");
         entries[BusinessFeature.BillingAddresses] = new(FeatureAvailability.Supported, "Haupt-/Rechnungsanschrift mit belegten Quellfeldern.");
         entries[BusinessFeature.ShippingAddresses] = new(FeatureAvailability.Partial, "Lieferanschrift aus szLiefer-Feldern; keine ergänzten Firmennamen.");
+        entries[BusinessFeature.Orders] = new(FeatureAvailability.Partial, customer
+            ? "Lesende Auftragsbestätigungen mit Positionen und Erfassungsdatum."
+            : "Lesende Bestellungen mit Positionen und Erfassungsdatum.");
+        entries[BusinessFeature.ArticlesByOrder] = new(FeatureAvailability.Partial, "Artikel und Positionen der freigegebenen, nicht stornierten Belegarten.");
         entries[customer ? BusinessFeature.Suppliers : BusinessFeature.Customers] = new(FeatureAvailability.Unsupported, "Gehört zum jeweils anderen Geschäftspartnerkontext.");
         return new CapabilitySet(entries.ToImmutable());
     }

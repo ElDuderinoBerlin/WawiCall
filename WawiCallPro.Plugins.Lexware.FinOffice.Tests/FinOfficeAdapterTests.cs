@@ -649,6 +649,108 @@ public sealed class FinOfficeAdapterTests
     }
 
     [TestMethod]
+    public async Task OrderPositionsStayBoundToTheCompanyRoleAndInternalOrderId()
+    {
+        await SeedOrdersAsync();
+        await using var provider = Build();
+        var source = (IPartyOrderSource)provider.GetRequiredService<IBusinessDirectory>();
+        var companyA = new CompanyKey(LexwareProductLine.FinOffice, "isolated-fin", "1");
+        var companyB = new CompanyKey(LexwareProductLine.FinOffice, "isolated-fin", "2");
+        var from = new DateOnly(2026, 11, 6);
+        var before = new DateOnly(2026, 12, 1);
+        var customer = await source.ReadOrdersAsync(new(companyA, PartyKind.Customer, "11"), from, before, default);
+        CollectionAssert.AreEqual(new[] { 102, 101 }, customer.Select(order => order.Id).ToArray());
+        Assert.AreEqual("701", customer[1].Number);
+        Assert.AreEqual(from, customer[1].EntryDate);
+        Assert.IsEmpty(customer[0].Positions);
+        CollectionAssert.AreEqual(new[]
+        {
+            new PartyOrderPosition("7", 51, "A-001", "Stift", "Stück", 2.5m),
+            new PartyOrderPosition(null, null, null, "Hinweis", null, null)
+        }, customer[1].Positions.ToArray());
+
+        var supplier = (await source.ReadOrdersAsync(new(companyA, PartyKind.Supplier, "12"), from, before, default)).Single();
+        Assert.AreEqual(201, supplier.Id);
+        Assert.AreEqual("701", supplier.Number);
+        Assert.AreEqual("B-001", supplier.Positions.Single().ArticleNumber);
+        Assert.IsEmpty(await source.ReadOrdersAsync(new(companyA, PartyKind.Supplier, "11"), from, before, default));
+        var otherCompany = (await source.ReadOrdersAsync(new(companyB, PartyKind.Customer, "11"), from, before, default)).Single();
+        Assert.AreEqual(101, otherCompany.Id);
+        Assert.AreEqual("C-001", otherCompany.Positions.Single().ArticleNumber);
+        Assert.IsTrue(_manager.ReadOnlyRequests.All(readOnly => readOnly));
+        AssertConnectionsDisposed();
+    }
+
+    [TestMethod]
+    public async Task OrderReadRefusesNonCanonicalPartyKeysAndForeignInstallations()
+    {
+        await using var provider = Build();
+        var source = (IPartyOrderSource)provider.GetRequiredService<IBusinessDirectory>();
+        var company = new CompanyKey(LexwareProductLine.FinOffice, "isolated-fin", "1");
+        var from = new DateOnly(2026, 11, 6);
+        var before = new DateOnly(2026, 12, 1);
+        var invalid = await Assert.ThrowsExactlyAsync<FinOfficeAdapterException>(() =>
+            source.ReadOrdersAsync(new(company, PartyKind.Customer, "011"), from, before, default));
+        Assert.AreEqual(FinOfficeFailure.InvalidCatalog, invalid.Failure);
+        var foreign = new CompanyKey(LexwareProductLine.FinOffice, "foreign-installation", "1");
+        var blocked = await Assert.ThrowsExactlyAsync<FinOfficeAdapterException>(() =>
+            source.ReadOrdersAsync(new(foreign, PartyKind.Customer, "11"), from, before, default));
+        Assert.AreEqual(FinOfficeFailure.ForeignCompany, blocked.Failure);
+        Assert.IsEmpty(_manager.Connections);
+    }
+
+    private async Task SeedOrdersAsync()
+    {
+        await SeedPartiesAsync();
+        foreach (var nr in new[] { 1, 2 })
+        {
+            using var connection = await Open(_manager.CompanyPath(nr), false);
+            await connection.ExecuteAsync("""
+                CREATE TABLE fk_auf_view (lNr INTEGER PRIMARY KEY, lKunde INTEGER, iKennung INTEGER,
+                    lBelegNr INTEGER, datErfass INTEGER, datBeleg INTEGER, fStorniert INTEGER);
+                CREATE TABLE fk_plst_view (lNr INTEGER PRIMARY KEY, lAuftrNr INTEGER, iLfdNr INTEGER, iPos INTEGER,
+                    lArtikelNr INTEGER, szArtikelNr TEXT, szBezeichnung TEXT, szText TEXT, szEinheit TEXT, dftMenge REAL);
+                """);
+            var dates = new
+            {
+                first = PcfkDateTimeConverter.ToLxDate(new DateOnly(2026, 11, 6)),
+                second = PcfkDateTimeConverter.ToLxDate(new DateOnly(2026, 11, 7)),
+                before = PcfkDateTimeConverter.ToLxDate(new DateOnly(2026, 12, 1)),
+                outside = PcfkDateTimeConverter.ToLxDate(new DateOnly(2026, 11, 5)),
+                unit = PcfkDbString.Ansi("Stück ", 20)
+            };
+            if (nr == 2)
+            {
+                await connection.ExecuteAsync("""
+                    INSERT INTO fk_kd_view (lNr, iKennung, szKundenNr) VALUES (11, 0, '00042');
+                    INSERT INTO fk_auf_view VALUES (101, 11, 1, 701, @first, @first, 0);
+                    INSERT INTO fk_plst_view VALUES (1, 101, 1, 7, 51, 'C-001', 'Artikel Mandant 2', NULL, @unit, 99);
+                    """, dates);
+                continue;
+            }
+            await connection.ExecuteAsync("""
+                UPDATE fk_kd_view SET szKundenNr = '00042' WHERE lNr = 13;
+                INSERT INTO fk_auf_view VALUES
+                    (101, 11, 1, 701, @first, @outside, 0),
+                    (102, 11, 1, 702, 0, @second, NULL),
+                    (103, 11, 1, 703, @before, @second, 0),
+                    (104, 11, 1, 704, NULL, @outside, 0),
+                    (105, 11, 1, 705, @second, @second, 1),
+                    (106, 11, 3, 706, @second, @second, 0),
+                    (201, 12, 5, 701, @second, @second, 0),
+                    (202, 12, 1, 702, @second, @second, 0),
+                    (301, 13, 1, 701, @second, @second, 0);
+                INSERT INTO fk_plst_view VALUES
+                    (1, 101, 2, NULL, NULL, NULL, ' ', 'Hinweis', NULL, NULL),
+                    (2, 101, 1, 7, 51, 'A-001' || char(0) || 'alt', 'Stift', NULL, @unit, 2.5),
+                    (3, 201, 1, 7, 51, 'B-001', 'Artikel Lieferant', NULL, @unit, 5),
+                    (4, 301, 1, 7, 51, 'FREMD', 'Gleiche sichtbare Kundennummer', NULL, @unit, 100),
+                    (5, 105, 1, 7, 51, 'STORNO', 'Stornierter Beleg', NULL, @unit, 100);
+                """, dates);
+        }
+    }
+
+    [TestMethod]
     [DataRow(0)]
     [DataRow(1)]
     public async Task BothContactMailsAndMainDeliveryOverrideRemainBoundToCustomersAndSuppliers(int enabled)

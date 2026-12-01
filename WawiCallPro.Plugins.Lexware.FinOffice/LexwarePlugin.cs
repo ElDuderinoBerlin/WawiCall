@@ -9,7 +9,8 @@ using WawiCallPro.Plugin.Windows;
 namespace WawiCallPro.Plugins.Lexware.FinOffice;
 
 [PluginServices(typeof(FinOfficePluginServices))]
-public sealed class LexwarePlugin(IWawiCallHostServices services, IBusinessDirectory directory) : IWawiCallPlugin, IWawiCallPluginWorkspaces, IWawiCallPluginSettings, IWawiCallPluginShell, IWawiCallPluginViews
+public sealed class LexwarePlugin(IWawiCallHostServices services, IBusinessDirectory directory)
+    : IWawiCallPlugin, IWawiCallPluginWorkspaces, IWawiCallPluginSettings, IWawiCallPluginShell, IWawiCallPluginViews, IAsyncWawiCallPluginViews
 {
     private bool _initialized;
     private bool _configured;
@@ -42,6 +43,15 @@ public sealed class LexwarePlugin(IWawiCallHostServices services, IBusinessDirec
     public IReadOnlyList<PluginViewDescriptor> GetViews() => PartyBusinessViews.Descriptors;
     public IPluginViewLease CreateView(string id, PartyKey party) => _configured && party.Company.ProductLine == ProductLine
         ? PartyBusinessViews.CreatePlaceholder(id, party) : throw new InvalidOperationException("Plugin context is not available.");
+
+    public Task<IPluginViewLease> CreateViewAsync(string id, PartyKey party, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (id != "orders") return Task.FromResult(CreateView(id, party));
+        if (!_configured || party.Company.ProductLine != ProductLine || directory is not IPartyOrderSource source)
+            throw new InvalidOperationException("Plugin context is not available.");
+        return PartyBusinessViews.CreateOrdersAsync(source, party, DateOnly.FromDateTime(DateTime.Today), cancellationToken);
+    }
     public void Execute() => throw new NotSupportedException("Fachoperationen werden über den Datenadapter ausgeführt.");
     public void Shutdown() { _configured = false; _initialized = false; }
 }

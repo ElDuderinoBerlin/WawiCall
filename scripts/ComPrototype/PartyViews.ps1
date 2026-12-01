@@ -25,7 +25,7 @@ function Test-PartyView($Fixture, [string]$View) {
         @{ Role = 'Customer'; Company = 'a'; Key = $companyA[0].Key; Field = 'customerNumber'; Bits = '32'; Count = 2 }
         @{ Role = 'Supplier'; Company = 'b'; Key = $companyB[0].Key; Field = 'supplierNumber'; Bits = '64'; Count = 2 }
     )
-    $orders = $View -eq 'orders' -and $ProductLine -eq 'Pro'
+    $orders = $View -eq 'orders'
     $topItems = $View -eq 'top-items' -and $ProductLine -eq 'Pro'
     $viewType = if ($View -eq 'master-data') { 'PartySearchPage' } elseif ($orders -or $topItems) { 'PartyOrderPage' } else { 'PartyBusinessPage' }
     foreach ($case in $expectations) {

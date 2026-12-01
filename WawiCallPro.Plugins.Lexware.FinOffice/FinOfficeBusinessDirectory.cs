@@ -6,8 +6,14 @@ using WawiCallPro.Interfaces.Parties;
 
 namespace WawiCallPro.Plugins.Lexware.FinOffice;
 
-public sealed class FinOfficeBusinessDirectory(IFinOfficeInstallationSource source, FinOfficePartyDirectory parties, IFinOfficeCompanySession sessions) : IBusinessDirectory
+public sealed class FinOfficeBusinessDirectory(IFinOfficeInstallationSource source, FinOfficePartyDirectory parties, IFinOfficeCompanySession sessions)
+    : IBusinessDirectory, IPartyOrderSource
 {
+    private readonly FinOfficePartyOrders _orders = new(sessions);
+
+    public Task<ImmutableArray<PartyOrder>> ReadOrdersAsync(PartyKey party, DateOnly from, DateOnly before, CancellationToken cancellationToken) =>
+        _orders.ReadOrdersAsync(party, from, before, cancellationToken);
+
     public async Task<ImmutableArray<Company>> GetCompaniesAsync(CancellationToken cancellationToken = default)
         => (await source.DetectAsync(cancellationToken).ConfigureAwait(false)).Companies;
 
