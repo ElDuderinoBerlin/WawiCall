@@ -42,6 +42,8 @@ foreach(var item in configurations)
     var full = args[4] is "full" or "providers";
     if(args[4] == "providers")
     {
+        await DatabaseAutoUpdateServerAcceptance.RunAsync(target.Type, item.ConnectionString, args[1]);
+        Console.WriteLine(item.Engine + ": automatic startup update of a populated schema passed.");
         await DatabaseSetupAcceptance.RunAsync(target.Type, item.ConnectionString, args[1]);
         Console.WriteLine(item.Engine + ": setup wizard service probe, create, migrate, protected save and reload passed.");
         await using(var connection = factory.CreateConnection(target))
