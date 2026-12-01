@@ -21,6 +21,8 @@ public sealed class ApplicationOptionsValidator(ISecretProtector secrets)
                 || !float.IsFinite(user.FontSize) || user.FontSize is < 6 or > 48)
                 issues.Add(new("user.font", "Schriftfamilie und Schriftgröße (6 bis 48 Punkt) prüfen."));
             if (!Enum.IsDefined(user.LogLevel)) issues.Add(new("user.logLevel", "Ein gültiges Log-Level auswählen."));
+            if (!Enum.IsDefined(user.CallerWindowAttention) || !Enum.IsDefined(user.MainWindowAttention))
+                issues.Add(new("user.incomingWindowAttention", "Die Hervorhebung für Anruffenster und Hauptfenster prüfen."));
             if (user.LogDirectory is { } directory && !IsValidLogDirectory(directory))
                 issues.Add(new("user.logDirectory", "Für das Log-Verzeichnis einen absoluten lokalen Ordnerpfad angeben."));
             string?[] hotkeys = [user.ShowWindowHotkey, user.DialHotkey, user.CallerLookupHotkey,

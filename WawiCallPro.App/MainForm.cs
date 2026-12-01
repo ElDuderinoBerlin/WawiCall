@@ -273,6 +273,7 @@ public partial class MainForm : RibbonForm
         EnsureViewsCanClose();
         await EndActiveCallsAsync();
         _closing = true; tray.Visible = false;
+        _incomingMainWindowAttention.Stop();
         if (_settingsDialog is { Visible: false } preparingSettings) await preparingSettings.StopAsync();
         await StopPluginShellAsync();
         var stopCompanies = StopCompanyRestoreAsync();
@@ -320,6 +321,7 @@ public partial class MainForm : RibbonForm
             await call.Value.Page.Notes.StopAsync();
             foreach (var lookup in OwnedForms.OfType<FrmCallerLookup>().Where(form => form.CallId == call.Key).ToArray()) { await lookup.StopAsync(); lookup.Close(); }
             _callPages.Remove(call.Key);
+            StopMainWindowAttention(call.Key);
         }
         await StopPageAsync(page.Control);
         if (_pluginPages.Remove(page, out var handle)) await handle.DisposeAsync();

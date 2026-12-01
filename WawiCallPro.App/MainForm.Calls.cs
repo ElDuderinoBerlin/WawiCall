@@ -3,6 +3,7 @@ using WawiCallPro.App.Hosting;
 using WawiCallPro.App.Views;
 using WawiCallPro.Interfaces.Telephony;
 using WawiCallPro.Plugin.Windows;
+using WawiCallPro.Utilities.Configuration;
 
 namespace WawiCallPro.App;
 
@@ -10,6 +11,8 @@ public partial class MainForm
 {
     private readonly Dictionary<Guid, (BaseDocument Document, CallDetailsPage Page)> _callPages = [];
     private readonly HashSet<Guid> _callNotificationsHandled = [];
+    private readonly HashSet<Guid> _callsDrawingMainWindowAttention = [];
+    private readonly IncomingCallWindowAttention _incomingMainWindowAttention = new();
     private readonly Dictionary<Guid, FrmToast> _callToasts = [];
     private AppToast? _incomingCallToast;
     private readonly List<Task> _callUpdates = [];
@@ -35,6 +38,7 @@ public partial class MainForm
         {
             await existing.Page.ObserveAsync(call);
             var current = existing.Page.Call;
+            if (current.State != CallState.Ringing) StopMainWindowAttention(current.Id);
             if (_callToasts.TryGetValue(current.Id, out var toast))
             {
                 if (current.State == CallState.Ringing) UpdateIncomingToast(toast, current, FindCallLookup(current.Id));
@@ -121,20 +125,55 @@ public partial class MainForm
     private Task ShowCallNotificationAsync(CallDetailsPage page)
     {
         if (_closing || page.IsDisposed || page.Call.Direction != CallDirection.Incoming || page.Call.State != CallState.Ringing
-            || FindCallLookup(page.Call.Id) is not { } lookup
             || !_callNotificationsHandled.Add(page.Call.Id)) return Task.CompletedTask;
         try
         {
             var preferences = _workspace!.Configuration.UserSettings;
+            var lookup = FindCallLookup(page.Call.Id);
             if (preferences.ShowIncomingCallToasts)
             {
                 try { ShowIncomingCallToast(page, lookup); }
                 catch (Exception) { _workspace!.LogWindow?.LogWarning("Anruf-Toast konnte nicht angezeigt werden."); }
             }
-            if (preferences.ShowCallNotifications) lookup.ShowForIncoming(this);
+            PresentMainWindowForIncomingCall(page.Call.Id, preferences.MainWindowAttention);
+            if (preferences.ShowCallNotifications && lookup is not null)
+            {
+                var attention = preferences.CallerWindowAttention;
+                if (attention == IncomingWindowAttention.Foreground && FindModalWindow() is not null)
+                    attention = IncomingWindowAttention.TaskbarFlash;
+                lookup.ShowForIncoming(this, attention);
+            }
         }
         catch (Exception exception) { if (!_closing && !IsDisposed) connectionLabel.Text = PageOperation.Describe(exception); }
         return Task.CompletedTask;
+    }
+
+    private void PresentMainWindowForIncomingCall(Guid callId, IncomingWindowAttention attention)
+    {
+        switch (attention)
+        {
+            case IncomingWindowAttention.Foreground:
+                if (RestoreFromTray() is { } target && !_backgroundRun)
+                {
+                    _callsDrawingMainWindowAttention.Add(callId);
+                    _incomingMainWindowAttention.BringToFront(target);
+                }
+                break;
+            case IncomingWindowAttention.TaskbarFlash:
+                ShowMinimizedInTaskbar();
+                if (!_backgroundRun)
+                {
+                    _callsDrawingMainWindowAttention.Add(callId);
+                    _incomingMainWindowAttention.Flash(this);
+                }
+                break;
+        }
+    }
+
+    private void StopMainWindowAttention(Guid callId)
+    {
+        if (_callsDrawingMainWindowAttention.Remove(callId) && _callsDrawingMainWindowAttention.Count == 0)
+            _incomingMainWindowAttention.Stop();
     }
 
     private FrmCallerLookup? FindCallLookup(Guid id) =>

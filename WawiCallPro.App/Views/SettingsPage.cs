@@ -118,6 +118,8 @@ public partial class SettingsPage : XtraUserControl
         ArrangeButtons();
     }
     private void General_Layout(object? sender, LayoutEventArgs e) => ContentSizeChanged?.Invoke(this, EventArgs.Empty);
+    private void Notifications_CheckedChanged(object? sender, EventArgs e) =>
+        callerWindowAttentionEdit.Enabled = notificationsEdit.Checked;
     private void SettingsTab_Changed(object? sender, DevExpress.XtraTab.TabPageChangedEventArgs e)
     {
         ArrangeButtons();
@@ -358,6 +360,8 @@ public partial class SettingsPage : XtraUserControl
         ApplyPluginConnectionSnapshot(snapshot);
         var options = snapshot.Options;
         notificationsEdit.Checked = options.User.ShowCallNotifications;
+        callerWindowAttentionEdit.SelectedIndex = (int)options.User.CallerWindowAttention;
+        mainWindowAttentionEdit.SelectedIndex = (int)options.User.MainWindowAttention;
         reuseCallDialogEdit.Checked = options.User.ReuseCallDialog;
         incomingCallToastEdit.Checked = options.User.ShowIncomingCallToasts;
         minimizedEdit.Checked = options.User.StartMinimized;
@@ -410,6 +414,8 @@ public partial class SettingsPage : XtraUserControl
         var options = old with
         {
             User = old.User with { LoggingEnabled = loggingEnabledEdit.Checked, ShowCallNotifications = notificationsEdit.Checked, StartMinimized = minimizedEdit.Checked,
+                CallerWindowAttention = (IncomingWindowAttention)callerWindowAttentionEdit.SelectedIndex,
+                MainWindowAttention = (IncomingWindowAttention)mainWindowAttentionEdit.SelectedIndex,
                 AllowComTelephony = comTelephonyEdit.Checked,
                 ReuseCallDialog = reuseCallDialogEdit.Checked,
                 ShowIncomingCallToasts = incomingCallToastEdit.Checked,

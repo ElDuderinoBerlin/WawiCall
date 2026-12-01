@@ -1,4 +1,5 @@
 using DevExpress.XtraBars;
+using WawiCallPro.App.Hosting;
 
 namespace WawiCallPro.App;
 
@@ -16,6 +17,8 @@ public partial class MainForm
             return false;
         }
         if (!_inTray && WindowState != FormWindowState.Minimized) _lastWindowState = WindowState;
+        _incomingMainWindowAttention.Stop();
+        _callsDrawingMainWindowAttention.Clear();
         if (!_backgroundRun)
         {
             tray.Icon = Icon ?? SystemIcons.Application;
@@ -38,6 +41,17 @@ public partial class MainForm
         if (target.WindowState == FormWindowState.Minimized) target.WindowState = FormWindowState.Normal;
         if (!_backgroundRun) target.Activate();
         return target;
+    }
+
+    private void ShowMinimizedInTaskbar()
+    {
+        if (Visible) return;
+        WindowState = FormWindowState.Minimized;
+        ShowAfterStartup(preserveForeground: true);
+        if (WindowState != FormWindowState.Minimized)
+            IncomingCallWindowAttention.MinimizeWithoutActivation(this);
+        _inTray = false;
+        tray.Visible = false;
     }
 
     private Form? FindModalWindow()

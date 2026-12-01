@@ -5,6 +5,8 @@ using WawiCallPro.Utilities.Security;
 
 namespace WawiCallPro.Utilities.Configuration;
 
+public enum IncomingWindowAttention { None, Foreground, TaskbarFlash }
+
 /// <summary>Local user's preferences. PreferredCompany is a preference, not proof of a selectable/active company.</summary>
 public sealed record UserSettings
 {
@@ -17,6 +19,8 @@ public sealed record UserSettings
     public string? ActivePluginId { get; init; }
     public CompanyKey? PreferredCompany { get; init; }
     public bool ShowCallNotifications { get; init; } = true;
+    public IncomingWindowAttention CallerWindowAttention { get; init; } = IncomingWindowAttention.Foreground;
+    public IncomingWindowAttention MainWindowAttention { get; init; }
     public bool ShowIncomingCallToasts { get; init; }
     public bool ReuseCallDialog { get; init; }
     public bool StartMinimized { get; init; }

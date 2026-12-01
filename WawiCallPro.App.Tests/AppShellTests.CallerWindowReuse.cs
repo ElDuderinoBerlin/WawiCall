@@ -8,6 +8,7 @@ using WawiCallPro.App.Hosting;
 using WawiCallPro.App.Views;
 using WawiCallPro.Interfaces.PhoneNumbers;
 using WawiCallPro.Interfaces.Telephony;
+using WawiCallPro.Utilities.Configuration;
 
 namespace WawiCallPro.App.Tests;
 
@@ -45,12 +46,55 @@ public sealed partial class AppShellTests
         var toast = Field<CheckEdit>(page, "incomingCallToastEdit");
         Assert.IsFalse(toast.Checked);
         Field<CheckEdit>(page, "notificationsEdit").Checked = false;
+        var callerAttention = Field<ComboBoxEdit>(page, "callerWindowAttentionEdit");
+        var mainAttention = Field<ComboBoxEdit>(page, "mainWindowAttentionEdit");
+        Assert.IsFalse(callerAttention.Enabled);
+        Assert.IsTrue(mainAttention.Enabled);
+        callerAttention.SelectedIndex = (int)IncomingWindowAttention.None;
+        mainAttention.SelectedIndex = (int)IncomingWindowAttention.TaskbarFlash;
         toast.Checked = true;
         await page.SaveAsync(CancellationToken.None);
         var saved = (await workspace.Settings.LoadAsync()).Options.User;
         Assert.IsTrue(saved.ShowIncomingCallToasts);
         Assert.IsFalse(saved.ShowCallNotifications);
+        Assert.AreEqual(IncomingWindowAttention.None, saved.CallerWindowAttention);
+        Assert.AreEqual(IncomingWindowAttention.TaskbarFlash, saved.MainWindowAttention);
         await settings.StopAsync();
+    });
+
+    [TestMethod]
+    [DataRow(IncomingWindowAttention.TaskbarFlash, IncomingWindowAttention.None, true, false, FormWindowState.Normal, FormWindowState.Minimized)]
+    [DataRow(IncomingWindowAttention.None, IncomingWindowAttention.TaskbarFlash, true, true, FormWindowState.Minimized, FormWindowState.Normal)]
+    [DataRow(IncomingWindowAttention.TaskbarFlash, IncomingWindowAttention.TaskbarFlash, true, true, FormWindowState.Minimized, FormWindowState.Minimized)]
+    [DataRow(IncomingWindowAttention.TaskbarFlash, IncomingWindowAttention.Foreground, false, true, FormWindowState.Normal, FormWindowState.Normal)]
+    public Task IncomingWindowPreferencesAreIndependentFromTray(IncomingWindowAttention callerAttention, IncomingWindowAttention mainAttention,
+        bool showCaller, bool showMain, FormWindowState mainState, FormWindowState callerState) => WithWorkspace(async (workspace, services, _) =>
+    {
+        await SeedCallerCachesAsync(workspace, services);
+        var snapshot = await workspace.Settings.LoadAsync();
+        await workspace.Settings.SaveAsync(snapshot.Options with
+        {
+            User = snapshot.Options.User with
+            {
+                ShowCallNotifications = showCaller,
+                CallerWindowAttention = callerAttention,
+                MainWindowAttention = mainAttention
+            }
+        }, snapshot);
+        using var main = new MainForm(workspace.Application, workspace.Configuration, workspace, services.GetRequiredService<AppUiState>());
+        main.PrepareForBackgroundRun();
+        main.Show();
+        Assert.IsTrue(main.MoveToTray());
+        var call = (await CreateWorkspaceCallAsync(services)) with { Revision = 2, State = CallState.Ringing };
+        await main.ObserveCallAsync(call);
+        var caller = main.OwnedForms.OfType<FrmCallerLookup>().Single(dialog => dialog.CallId == call.Id);
+        Assert.AreEqual(showMain, main.Visible);
+        Assert.AreEqual(mainState, main.WindowState);
+        Assert.AreEqual(showCaller, caller.Visible);
+        if (showCaller) Assert.AreEqual(callerState, caller.WindowState);
+        Assert.IsFalse(main.TopMost);
+        Assert.IsFalse(caller.TopMost);
+        await main.PrepareToCloseAsync();
     });
 
     [TestMethod]

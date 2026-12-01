@@ -16,7 +16,11 @@ internal static class PortableSettingsFormat
         RespectNullableAnnotations = true,
         RespectRequiredConstructorParameters = true,
         MaxDepth = 8,
-        Converters = { new JsonStringEnumConverter<LogLevel>(allowIntegerValues: false) }
+        Converters =
+        {
+            new JsonStringEnumConverter<LogLevel>(allowIntegerValues: false),
+            new JsonStringEnumConverter<IncomingWindowAttention>(allowIntegerValues: false)
+        }
     };
 
     internal static byte[] Encode(ApplicationOptions options) => JsonSerializer.SerializeToUtf8Bytes(new Document(2, "WawiCallPro",
@@ -28,7 +32,9 @@ internal static class PortableSettingsFormat
                 HistoryHotkey = options.User.HistoryHotkey,
                 MuteMicrophoneHotkey = options.User.MuteMicrophoneHotkey,
                 ReuseCallDialog = options.User.ReuseCallDialog,
-                ShowIncomingCallToasts = options.User.ShowIncomingCallToasts
+                ShowIncomingCallToasts = options.User.ShowIncomingCallToasts,
+                CallerWindowAttention = options.User.CallerWindowAttention,
+                MainWindowAttention = options.User.MainWindowAttention
             },
         new(options.Devices.PlaybackVolumePercent, options.Devices.RingVolumePercent, options.Devices.MicrophoneMuted)) { MailCache = options.MailCache }, JsonOptions);
 
@@ -48,6 +54,8 @@ internal static class PortableSettingsFormat
                     ShowCallNotifications = user.ShowCallNotifications, StartMinimized = user.StartMinimized,
                     ReuseCallDialog = user.ReuseCallDialog ?? local.User.ReuseCallDialog,
                     ShowIncomingCallToasts = user.ShowIncomingCallToasts ?? local.User.ShowIncomingCallToasts,
+                    CallerWindowAttention = user.CallerWindowAttention ?? local.User.CallerWindowAttention,
+                    MainWindowAttention = user.MainWindowAttention ?? local.User.MainWindowAttention,
                     ShowWindowHotkey = user.ShowWindowHotkey, DialHotkey = user.DialHotkey,
                     CallerLookupHotkey = user.CallerLookupHotkey, HistoryHotkey = user.HistoryHotkey,
                     MuteMicrophoneHotkey = user.MuteMicrophoneHotkey },
@@ -69,6 +77,8 @@ internal static class PortableSettingsFormat
         public string? MuteMicrophoneHotkey { get; init; }
         public bool? ReuseCallDialog { get; init; }
         public bool? ShowIncomingCallToasts { get; init; }
+        public IncomingWindowAttention? CallerWindowAttention { get; init; }
+        public IncomingWindowAttention? MainWindowAttention { get; init; }
         [JsonInclude]
         [JsonPropertyName("useDirectXRendering")]
         internal bool LegacyDirectXRendering { init { } }

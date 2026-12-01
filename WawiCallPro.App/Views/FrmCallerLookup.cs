@@ -1,8 +1,8 @@
-using System.Runtime.InteropServices;
 using DevExpress.XtraEditors;
 using Quantarix.Windows.Win32;
 using WawiCallPro.App.Hosting;
 using WawiCallPro.Interfaces.Telephony;
+using WawiCallPro.Utilities.Configuration;
 
 namespace WawiCallPro.App.Views;
 
@@ -14,7 +14,7 @@ public partial class FrmCallerLookup : XtraForm
     private bool _passive;
     private bool _ended;
     private bool _reused;
-    private bool _aboveOtherWindowsWhileRinging;
+    private readonly IncomingCallWindowAttention _incomingAttention = new();
     private AppWorkspace? _workspace;
     private AppUiState? _state;
     private WawiCallPro.Interfaces.Telephony.ITelephonyService? _telephony;
@@ -81,11 +81,7 @@ public partial class FrmCallerLookup : XtraForm
     internal void ObserveCall(WawiCallPro.Interfaces.Telephony.CallSnapshot call)
     {
         if (CallId != call.Id) return;
-        if (call.State != CallState.Ringing && _aboveOtherWindowsWhileRinging)
-        {
-            _aboveOtherWindowsWhileRinging = false;
-            TopMost = false;
-        }
+        if (call.State != CallState.Ringing) _incomingAttention.Stop();
         callerPage.ObserveCallAddress(call);
         callControls.Observe(call);
         UpdateCaption(call);
@@ -145,7 +141,7 @@ public partial class FrmCallerLookup : XtraForm
         if (CallId != notes.CallId) throw new InvalidOperationException("Call notes must belong to this caller window.");
         callerPage.BindNotes(notes);
     }
-    internal void ShowForIncoming(IWin32Window owner)
+    internal void ShowForIncoming(IWin32Window owner, IncomingWindowAttention attention)
     {
         if (Visible && !_reused) return;
         var opacity = Opacity;
@@ -155,25 +151,28 @@ public partial class FrmCallerLookup : XtraForm
         {
             if (Visible)
             {
-                if (WindowState == FormWindowState.Minimized) ShowWindow(Handle, ShowNoActivate);
+                if (attention == IncomingWindowAttention.Foreground && WindowState == FormWindowState.Minimized)
+                    User32.ShowWindow(Handle, ShowWindowOptions.SW_SHOWNOACTIVATE);
             }
             else
             {
-                if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+                if (attention == IncomingWindowAttention.TaskbarFlash) WindowState = FormWindowState.Minimized;
+                else if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
                 Show(owner);
+                if (attention == IncomingWindowAttention.TaskbarFlash && WindowState != FormWindowState.Minimized)
+                    IncomingCallWindowAttention.MinimizeWithoutActivation(this);
             }
             PerformLayout();
             layout.PerformLayout();
             Refresh();
-            if (_reused && _backgroundRun)
-                SetWindowPos(Handle, IntPtr.Zero, 0, 0, 0, 0, NoSize | NoMove | NoActivate | NoOwnerZOrder);
-            else if (_reused && !User32.SetForegroundWindow(Handle))
+            if (attention == IncomingWindowAttention.Foreground)
             {
-                // Windows may reserve the keyboard focus for another application.
-                // Keep the new call visible until it leaves the ringing state.
-                _aboveOtherWindowsWhileRinging = true;
-                TopMost = true;
+                if (!_backgroundRun) _incomingAttention.BringToFront(this);
+                else if (_reused)
+                    User32.SetWindowPos(Handle, IntPtr.Zero, 0, 0, 0, 0, SetWindowPosFlags.SWP_NOSIZE |
+                        SetWindowPosFlags.SWP_NOMOVE | SetWindowPosFlags.SWP_NOACTIVATE | SetWindowPosFlags.SWP_NOOWNERZORDER);
             }
+            else if (attention == IncomingWindowAttention.TaskbarFlash && !_backgroundRun) _incomingAttention.Flash(this);
         }
         finally
         {
@@ -182,16 +181,6 @@ public partial class FrmCallerLookup : XtraForm
         }
     }
 
-    private const int ShowNoActivate = 4;
-    private const uint NoSize = 0x0001, NoMove = 0x0002, NoActivate = 0x0010, NoOwnerZOrder = 0x0200;
-
-    [DllImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool ShowWindow(IntPtr window, int command);
-
-    [DllImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool SetWindowPos(IntPtr window, IntPtr insertAfter, int x, int y, int width, int height, uint flags);
     internal Task StopAsync() => Task.WhenAll(callerPage.StopAsync(), callControls.StopAsync());
     internal void PrepareForBackgroundRun() { _backgroundRun = true; ShowInTaskbar = false; Opacity = 0; }
     protected override bool ShowWithoutActivation => _backgroundRun || _passive || base.ShowWithoutActivation;
@@ -219,6 +208,7 @@ public partial class FrmCallerLookup : XtraForm
         e.Cancel = true;
         if (_closing) return;
         _closing = true;
+        _incomingAttention.Stop();
         try { await StopAsync(); _canClose = true; if (!IsDisposed && IsHandleCreated) BeginInvoke(new Action(Close)); }
         finally { _closing = false; }
     }
