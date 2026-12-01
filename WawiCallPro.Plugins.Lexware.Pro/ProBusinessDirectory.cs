@@ -8,8 +8,13 @@ using WawiCallPro.Interfaces.Parties;
 namespace WawiCallPro.Plugins.Lexware.Pro;
 
 public sealed class ProBusinessDirectory(IProApiSession session, IProPropertyStore propertyStore, ProPartyDirectory parties)
-    : IBusinessDirectory, IBusinessDirectoryConnectionState
+    : IBusinessDirectory, IBusinessDirectoryConnectionState, IPartyOrderSource
 {
+    private readonly ProPartyOrders _orders = new(session, parties);
+
+    public Task<ImmutableArray<PartyOrder>> ReadOrdersAsync(PartyKey party, DateOnly from, DateOnly before, CancellationToken cancellationToken)
+        => _orders.ReadOrdersAsync(party, from, before, cancellationToken);
+
     public bool IsConnectionConfigured => session.IsConnectionConfigured;
     public async Task<ImmutableArray<Company>> GetCompaniesAsync(CancellationToken cancellationToken = default)
     {

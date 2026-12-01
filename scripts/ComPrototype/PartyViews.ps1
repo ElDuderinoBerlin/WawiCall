@@ -25,7 +25,8 @@ function Test-PartyView($Fixture, [string]$View) {
         @{ Role = 'Customer'; Company = 'a'; Key = $companyA[0].Key; Field = 'customerNumber'; Bits = '32'; Count = 2 }
         @{ Role = 'Supplier'; Company = 'b'; Key = $companyB[0].Key; Field = 'supplierNumber'; Bits = '64'; Count = 2 }
     )
-    $viewType = if ($View -eq 'master-data') { 'PartySearchPage' } else { 'PartyBusinessPage' }
+    $orders = $View -eq 'orders' -and $ProductLine -eq 'Pro'
+    $viewType = if ($View -eq 'master-data') { 'PartySearchPage' } elseif ($orders) { 'PartyOrderPage' } else { 'PartyBusinessPage' }
     foreach ($case in $expectations) {
         $context = @{ companyKey = $case.Key }
         $context[$case.Field] = '0007'
@@ -41,7 +42,11 @@ function Test-PartyView($Fixture, [string]$View) {
                 $active.Type -eq $viewType -and $runtime.Views.PartyViews -eq $case.Count -and
                 $runtime.WindowOpacity -eq 0 -and -not $runtime.WindowInTaskbar -and -not $runtime.Views.GlobalCompanySelected -and
                 $runtime.Views.VisibleOwnedViews.Count -eq 0 -and
-                ($View -ne 'master-data' -or ($active.DisplayedRole -eq $case.Role -and $active.DisplayedCompany -eq $case.Company))
+                ($View -ne 'master-data' -or ($active.DisplayedRole -eq $case.Role -and $active.DisplayedCompany -eq $case.Company)) -and
+                (-not $orders -or ($runtime.Views.ActiveOrderRows.Orders.Count -eq 2 -and
+                    $runtime.Views.ActiveOrderRows.Orders[0] -eq "$($case.Company)-$($case.Role)-01" -and
+                    $runtime.Views.ActiveOrderRows.Articles.Count -eq 1 -and
+                    $runtime.Views.ActiveOrderRows.Articles[0] -eq "$($case.Company)-$($case.Role)-Artikel"))
         } "active $viewId tab for $name with the correct company, role and document count"
         Check $true "$viewId $name activates the expected tab in the background without setting the global company"
     }

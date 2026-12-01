@@ -1,3 +1,4 @@
+using WawiCallPro.Interfaces.Directory;
 using WawiCallPro.Interfaces.Parties;
 
 namespace WawiCallPro.Plugin.Windows;
@@ -27,7 +28,19 @@ public static class PartyBusinessViews
         return new Lease(new PartyBusinessPage(descriptor, party));
     }
 
-    private sealed class Lease(PartyBusinessPage page) : IPluginViewLease
+    /// <summary>Loads the closed date range shown in the view before handing the read-only tab to the host.</summary>
+    public static async Task<IPluginViewLease> CreateOrdersAsync(IPartyOrderSource source, PartyKey party, DateOnly today, CancellationToken token)
+    {
+        var from = today.AddMonths(-12);
+        var before = today.AddDays(1);
+        var orders = await source.ReadOrdersAsync(party, from, before, token);
+        token.ThrowIfCancellationRequested();
+        var page = new PartyOrderPage();
+        try { page.BindOrders(orders, party.Kind, from, before); return new Lease(page); }
+        catch { page.Dispose(); throw; }
+    }
+
+    private sealed class Lease(Control page) : IPluginViewLease
     {
         public Control View => page;
         public void Dispose() => page.Dispose();

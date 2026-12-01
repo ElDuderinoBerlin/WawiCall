@@ -12,7 +12,7 @@ namespace WawiCallPro.Plugins.Lexware.Pro;
 public sealed class LexwarePlugin(
     IWawiCallHostServices services,
     IBusinessDirectory directory,
-    IProDirectoryFactory directories) : IWawiCallPlugin, IWawiCallPluginWorkspaces, IWawiCallPluginSettings, IWawiCallPluginShell, IBusinessDirectoryConnectionState, IWawiCallPluginViews
+    IProDirectoryFactory directories) : IWawiCallPlugin, IWawiCallPluginWorkspaces, IWawiCallPluginSettings, IWawiCallPluginShell, IBusinessDirectoryConnectionState, IWawiCallPluginViews, IAsyncWawiCallPluginViews
 {
     private bool _initialized;
     private bool _configured;
@@ -50,6 +50,15 @@ public sealed class LexwarePlugin(
 
     public IPluginViewLease CreateView(string id, PartyKey party) => _configured && party.Company.ProductLine == ProductLine
         ? PartyBusinessViews.CreatePlaceholder(id, party) : throw new InvalidOperationException("Plugin context is not available.");
+
+    public Task<IPluginViewLease> CreateViewAsync(string id, PartyKey party, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (id != "orders") return Task.FromResult(CreateView(id, party));
+        if (!_configured || party.Company.ProductLine != ProductLine || directory is not IPartyOrderSource source)
+            throw new InvalidOperationException("Plugin context is not available.");
+        return PartyBusinessViews.CreateOrdersAsync(source, party, DateOnly.FromDateTime(DateTime.Today), cancellationToken);
+    }
 
     public IPluginSettingsView CreateConnectionSettings(IPluginConnectionEditContext context)
     {

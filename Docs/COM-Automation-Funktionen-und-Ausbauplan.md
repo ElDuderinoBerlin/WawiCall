@@ -133,7 +133,9 @@ Die IDs gelten für beide Rollen. Der Client ermittelt den Mandantenschlüssel �
 COM-Kontext für einen Kunden ist `{"companyKey":"<Schlüssel>","customerNumber":"00123"}`. Für einen Lieferanten `supplierNumber` mit dessen Nummer einsetzen. Mit `GetOperation(operationId)` den Öffnungsauftrag bis zum Ergebnis abfragen.
 
 - [x] ✅ Datenquellen, Anzeigegrenzen und Mandantenzuordnung für alle acht Ansichten festgelegt. Die Matrix unten vergleicht den Pro-API-Client, die FinOffice-Leserepositories und die vorhandenen Stammdatenadapter. Die Quellenanbindung und fachliche Abnahme bleiben eigene Punkte.
-- [ ] Auftrags- und Artikelansichten mit beiden Master-Detail-Richtungen anbinden. Top-Artikel-Kennzahl und Betrachtungszeitraum festlegen.
+- [x] ✅ Lexware Pro, Aufträge zu Artikeln. Die Auswahl einer Auftragsbestätigung beim Kunden beziehungsweise einer Bestellung beim Lieferanten zeigt deren Positionen. Die Ansicht umfasst die letzten zwölf Monate einschließlich des heutigen Tages. Stornierte Belege sind ausgeschlossen. Die Debug/Pro-Adaptertests mit isoliertem HTTP-Transport, der Fensterentest mit wechselnder Zeilenauswahl und die nativen COM-Hintergrundtests auf x86 und x64 bestanden. [Testprotokoll](../artifacts/com-app/Pro/phase6-orders-linked-final/results.json)
+- [ ] Lexware Pro, Top-Artikel zu Aufträgen. Kennzahl und Betrachtungszeitraum festlegen und die zugehörigen Belege anzeigen.
+- [ ] Beide Master-Detail-Ansichten in FinOffice anbinden und abnehmen.
 - [x] ✅ `plugin:master-data` an den vorhandenen lesenden Stammdateneinstieg angebunden. Debug/Pro-Tests bestätigten Kunden- und Lieferantenaufrufe mit führenden Nullen in ihrem jeweiligen Mandanten und die Wiederverwendung des passenden Tabs.
 - [ ] Einkäufe und Projekte anbinden. Fehlende Fähigkeiten und fehlende Zuordnungen fachlich verständlich anzeigen.
 - [ ] Offene Posten, Zahlungsverhalten und Umsatzentwicklung anbinden. Je Rolle Definitionen für Beträge, Zahlungsstatus und Zeitaggregation festlegen und mit isolierten Testdaten prüfen.

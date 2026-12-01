@@ -933,6 +933,59 @@ public sealed class ProAdapterTests
         Assert.AreEqual(ProFailure.InvalidResponse, error.Failure);
     }
 
+    [TestMethod]
+    [DataRow(PartyKind.Customer, "customerNumber", "AUFTRAGSBESTAETIGUNG")]
+    [DataRow(PartyKind.Supplier, "supplierNumber", "BESTELLUNG")]
+    public async Task PartyOrdersReadScopedPagesAndKeepAssociatedPositions(PartyKind role, string field, string type)
+    {
+        var handler = new ScriptedHandler((request, _) =>
+        {
+            if (IsLogin(request)) return Task.FromResult(Json("""{"data":{"token":"opaque-token"}}"""));
+            if (request.Query.Contains("party:", StringComparison.Ordinal))
+                return Task.FromResult(Json("{\"data\":{\"party\":" + (role == PartyKind.Customer ? PartyCustomer : PartySupplier) + "}}"));
+            var first = request.Query.Contains("skip: 0", StringComparison.Ordinal);
+            var result = $$"""
+                {"data":{"ordersWithOffsetPaging":{"items":[{"id":{{(first ? 12 : 13)}},"orderNumber":"Beleg-{{(first ? 12 : 13)}}",
+                  "orderType":"{{type}}","{{field}}":"00042","entryDate":"2026-11-06T12:00:00","stateCanceled":{{(first ? 0 : 1)}},
+                  "positions":[{"orderLinePositionNumber":"0001","itemId":4,"itemNumber":"A-1","itemName":"Stift","itemUnit":"Stück","quantity":2.5}]}],
+                  "pageInfo":{"hasNextPage":{{(first ? "true" : "false")}} } } } }
+                """;
+            return Task.FromResult(Json(result));
+        });
+        await using var provider = Build(handler);
+        var source = (IPartyOrderSource)provider.GetRequiredService<IBusinessDirectory>();
+        var company = new CompanyKey(LexwareProductLine.Pro, "isolated-installation", "7");
+        var orders = await source.ReadOrdersAsync(new(company, role, "1"), new(2026, 11, 6), new(2026, 12, 1), default);
+        var order = orders.Single();
+        Assert.AreEqual("Beleg-12", order.Number);
+        Assert.AreEqual(new PartyOrderPosition("0001", 4, "A-1", "Stift", "Stück", 2.5m), order.Positions.Single());
+        var requests = handler.Requests.Where(request => request.Query.Contains("ordersWithOffsetPaging", StringComparison.Ordinal)).ToArray();
+        Assert.HasCount(2, requests);
+        Assert.IsTrue(requests.All(request => request.Headers["CompanyId"] == "7" &&
+            request.Query.Contains(field + ": { eq: \"00042\" }", StringComparison.Ordinal) &&
+            request.Query.Contains("orderType: { eq: " + type + " }", StringComparison.Ordinal) &&
+            request.Query.Contains("entryDate: { gte: \"2026-11-06T00:00:00.0000000\", lt: \"2026-12-01T00:00:00.0000000\" }", StringComparison.Ordinal)));
+        StringAssert.Contains(requests[1].Query, "skip: 1");
+    }
+
+    [TestMethod]
+    public async Task PartyOrdersRejectAnOrderFromAnotherPartnerEvenIfTheApiReturnsIt()
+    {
+        var handler = new ScriptedHandler((request, _) => Task.FromResult(IsLogin(request)
+            ? Json("""{"data":{"token":"opaque-token"}}""")
+            : request.Query.Contains("party:", StringComparison.Ordinal) ? Json("{\"data\":{\"party\":" + PartyCustomer + "}}")
+            : Json("""
+                {"data":{"ordersWithOffsetPaging":{"items":[{"id":12,"orderNumber":"fremd","orderType":"AUFTRAGSBESTAETIGUNG",
+                "customerNumber":"42","entryDate":"2026-11-06","positions":[]}],"pageInfo":{"hasNextPage":false}}}}
+                """)));
+        await using var provider = Build(handler);
+        var source = (IPartyOrderSource)provider.GetRequiredService<IBusinessDirectory>();
+        var party = new PartyKey(new(LexwareProductLine.Pro, "isolated-installation", "7"), PartyKind.Customer, "1");
+        var error = await Assert.ThrowsExactlyAsync<ProAdapterException>(() =>
+            source.ReadOrdersAsync(party, new(2026, 11, 1), new(2026, 12, 1), default));
+        Assert.AreEqual(ProFailure.InvalidResponse, error.Failure);
+    }
+
     private static ScriptedHandler AddressHandler(string record) => new((request, _) => Task.FromResult(IsLogin(request)
         ? Json("""{"data":{"token":"opaque-token"}}""")
         : Json(request.Query.Contains("party:", StringComparison.Ordinal) ? "{\"data\":{\"party\":" + record + "}}" : "{\"data\":{\"parties\":[" + record + "]}}")));

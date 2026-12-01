@@ -27,10 +27,22 @@ public partial class MainForm
                 DisplayedRole = (GetActiveDocumentView() as PartySearchPage)?.DisplayedParty?.Kind.ToString(),
                 DisplayedCompany = (GetActiveDocumentView() as PartySearchPage)?.DisplayedParty?.Company.ExternalId
             }).FirstOrDefault(),
+        ActiveOrderRows = GetActiveDocumentView() is PartyOrderPage orders ? ReadOrderGridDiagnostics(orders) : null,
         OwnedViews = OwnedForms.Where(form => !form.IsDisposed).Select(form => form.GetType().Name).ToArray(),
         VisibleOwnedViews = OwnedForms.Where(form => !form.IsDisposed && form.Visible).Select(form => form.GetType().Name).ToArray(),
         ModalViews = OwnedForms.Where(form => form is { Modal: true, Visible: true }).Select(form => form.GetType().Name).ToArray()
     };
+
+    private static object ReadOrderGridDiagnostics(PartyOrderPage page)
+    {
+        var master = (DevExpress.XtraGrid.GridControl)page.Controls.Find("masterGrid", true).Single();
+        var detail = (DevExpress.XtraGrid.GridControl)page.Controls.Find("detailGrid", true).Single();
+        return new
+        {
+            Orders = ((IEnumerable<Interfaces.Directory.PartyOrder>)master.DataSource).Select(order => order.Number).ToArray(),
+            Articles = ((IEnumerable<Interfaces.Directory.PartyOrderPosition>)detail.DataSource).Select(position => position.ArticleNumber).ToArray()
+        };
+    }
 
 #endif
     private readonly Dictionary<(PartyKey Party, string View), BaseDocument> _automationParties = [];
@@ -188,12 +200,17 @@ public partial class MainForm
             }
             catch { await handle.DisposeAsync(); throw; }
         }
-        else handle = await _workspace.Views.OpenAsync(pluginView!, party, token);
+        else
+        {
+            using var loading = pluginView == "orders" ? LoadingIndicator.Show(this) : null;
+            handle = await _workspace.Views.OpenAsync(pluginView!, party, token);
+        }
         try
         {
             token.ThrowIfCancellationRequested();
             if (_closing || !_workspace.CanUseBusinessDirectory || sourcePlugin != (_workspace.Plugins as Interfaces.Plugins.IProductPluginSelection)?.ActivePluginId
                 || handle.View.IsDisposed) throw new AutomationFault(AutomationFailure.NotReady);
+            if (handle.View is PartyOrderPage orders && _state is { } state) orders.AttachLayout(state.Restore, state.Save);
             var host = new Panel { Dock = DockStyle.Fill }; handle.View.Dock = DockStyle.Fill; host.Controls.Add(handle.View);
             var document = tabbedView.AddDocument(host);
             document.Caption = (party.Kind == PartyKind.Customer ? "Kunde " : "Lieferant ") + number;

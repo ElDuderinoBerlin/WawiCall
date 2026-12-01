@@ -9,7 +9,7 @@ namespace WawiCallPro.Plugins.Lexware.Pro;
 
 /// <summary>Serializes credential replacement, drains old requests and discards results from an obsolete account.</summary>
 public sealed class ReloadingProBusinessDirectory(IPluginConnectionConfiguration? configuration, IProDirectoryFactory factory,
-    ProBusinessDirectory fallback) : IBusinessDirectory, IBusinessDirectoryConnectionState, IAsyncDisposable
+    ProBusinessDirectory fallback) : IBusinessDirectory, IBusinessDirectoryConnectionState, IPartyOrderSource, IAsyncDisposable
 {
     private readonly SemaphoreSlim _gate = new(1);
     private IProDirectoryLease? _session;
@@ -21,6 +21,9 @@ public sealed class ReloadingProBusinessDirectory(IPluginConnectionConfiguration
     public Task<CapabilitySet> GetCapabilitiesAsync(CompanyKey company, CancellationToken cancellationToken = default) => Read(directory => directory.GetCapabilitiesAsync(company, cancellationToken), cancellationToken);
     public Task<PartyPage> GetPartiesAsync(PartyQuery query, CancellationToken cancellationToken = default) => Read(directory => directory.GetPartiesAsync(query, cancellationToken), cancellationToken);
     public Task<Party?> GetPartyAsync(PartyKey key, CancellationToken cancellationToken = default) => Read(directory => directory.GetPartyAsync(key, cancellationToken), cancellationToken);
+    public Task<ImmutableArray<PartyOrder>> ReadOrdersAsync(PartyKey party, DateOnly from, DateOnly before, CancellationToken cancellationToken) =>
+        Read(directory => directory is IPartyOrderSource orders ? orders.ReadOrdersAsync(party, from, before, cancellationToken)
+            : throw new NotSupportedException("Die Datenquelle bietet keine Aufträge."), cancellationToken);
     private async Task<T> Read<T>(Func<IBusinessDirectory, Task<T>> read, CancellationToken token)
     {
         await _gate.WaitAsync(token).ConfigureAwait(false);

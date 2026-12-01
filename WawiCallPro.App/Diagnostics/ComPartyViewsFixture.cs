@@ -14,7 +14,7 @@ namespace WawiCallPro.App.Diagnostics;
 
 internal sealed class ComPartyViewsFixture :
     IProductPluginRuntime, IProductPluginSelection, IWawiCallPlugin, IWawiCallPluginWorkspaces,
-    IWawiCallPluginViews, IBusinessDirectory
+    IWawiCallPluginViews, IAsyncWawiCallPluginViews, IBusinessDirectory, IPartyOrderSource
 {
     public LexwareProductLine ProductLine { get; }
     private readonly ImmutableArray<Company> _companies;
@@ -53,6 +53,24 @@ internal sealed class ComPartyViewsFixture :
     public IPluginLifetimeResource CreatePartySearch(IPartySearchWorkspaceFactory factory) => factory.Create();
     public IReadOnlyList<PluginViewDescriptor> GetViews() => PartyBusinessViews.Descriptors;
     public IPluginViewLease CreateView(string id, PartyKey party) => PartyBusinessViews.CreatePlaceholder(id, party);
+    public Task<IPluginViewLease> CreateViewAsync(string id, PartyKey party, CancellationToken cancellationToken) =>
+        id == "orders" && ProductLine == LexwareProductLine.Pro
+            ? PartyBusinessViews.CreateOrdersAsync(this, party, new DateOnly(2026, 12, 1), cancellationToken)
+            : Task.FromResult(CreateView(id, party));
+
+    public Task<ImmutableArray<PartyOrder>> ReadOrdersAsync(PartyKey party, DateOnly from, DateOnly before, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!_parties.Any(record => record.Key == party)) throw new InvalidOperationException("Unknown test party.");
+        var prefix = party.Company.ExternalId + "-" + party.Kind;
+        var date = new DateOnly(2026, 11, 12);
+        ImmutableArray<PartyOrder> orders =
+        [
+            new(1, prefix + "-01", date, [new("1", 1, prefix + "-Artikel", "Testartikel", "Stück", 2m)]),
+            new(2, prefix + "-02", date.AddDays(-1), [new("1", 2, prefix + "-Zweitartikel", "Zweiter Testartikel", "Stück", 1m)])
+        ];
+        return Task.FromResult(orders.Where(order => order.EntryDate >= from && order.EntryDate < before).ToImmutableArray());
+    }
 
     public Task<ImmutableArray<Company>> GetCompaniesAsync(CancellationToken cancellationToken = default) => Task.FromResult(_companies);
     public Task<CapabilitySet> GetCapabilitiesAsync(CompanyKey company, CancellationToken cancellationToken = default) =>
