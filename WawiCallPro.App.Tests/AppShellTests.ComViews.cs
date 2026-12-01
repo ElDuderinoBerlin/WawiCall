@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using DevExpress.XtraEditors;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using WawiCallPro.App.Hosting;
 using WawiCallPro.App.Views;
@@ -295,6 +296,11 @@ public sealed partial class AppShellTests
         {
             Assert.AreEqual(dialogType, dialog.GetType());
             Assert.AreSame(form, dialog.Owner);
+            var repeated = await Assert.ThrowsAsync<AutomationFault>(() => form.PresentAutomationAsync(new(viewId), default));
+            Assert.AreEqual(AutomationFailure.Busy, repeated.Failure);
+            var blocked = await Assert.ThrowsAsync<AutomationFault>(() => form.PresentAutomationAsync(new("history"), default));
+            Assert.AreEqual(AutomationFailure.Busy, blocked.Failure);
+            Assert.AreSame(dialog, form.OwnedForms.Single(owned => owned.Modal));
         }
         finally { dialog.Close(); }
         await form.PrepareToCloseAsync();
@@ -307,6 +313,27 @@ public sealed partial class AppShellTests
         services.AddSingleton<IAnnouncementAudio, AnnouncementAudioDouble>();
         services.AddSingleton<IAnnouncementSpeech, AnnouncementSpeechDouble>();
         services.AddSingleton<IAudioFileConversion, AnnouncementConversionDouble>();
+    });
+
+    [TestMethod]
+    [DataRow("recording-inventory")]
+    [DataRow("announcements")]
+    [DataRow("audio-convert")]
+    [DataRow("audio-mix")]
+    public Task AutomationAudioViewsReportMissingServices(string viewId) => WithWorkspace(async (workspace, services, _) =>
+    {
+        using var form = new MainForm(workspace.Application, workspace.Configuration, workspace, services.GetRequiredService<AppUiState>());
+        form.PrepareForBackgroundRun();
+        form.Show();
+        var ownedBefore = form.OwnedForms;
+        var unavailable = await Assert.ThrowsAsync<AutomationFault>(() => form.PresentAutomationAsync(new(viewId), default));
+        Assert.AreEqual(AutomationFailure.NotSupported, unavailable.Failure);
+        CollectionAssert.AreEqual(ownedBefore, form.OwnedForms);
+        await form.PrepareToCloseAsync();
+    }, configure: services =>
+    {
+        services.RemoveAll<IRecordingDirectoryInventory>();
+        services.RemoveAll<IAudioFileConversion>();
     });
 
     private static async Task<WawiCallPro.Automation.Contracts.IOperationV1> AutomationDone(WawiCallPro.Automation.Contracts.IApplicationV1 app, string id)

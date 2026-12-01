@@ -80,7 +80,8 @@ In Pro lautet die ProgID `WawiCallPro.Pro.Application.1`, in FinOffice `WawiCall
 - [x] ✅ `recording-inventory` und `announcements` im Viewkatalog veröffentlicht und an die vorhandenen Dialogfabriken angebunden. Isolierte Debug/Pro-Tests bestätigten, dass beide Dialoge mit dem Hauptfenster als Owner modal öffnen und der Auftrag nach der Anzeige zurückkehrt.
 - [x] ✅ `audio-convert` und `audio-mix` verwenden die vorhandenen Dialogfabriken und Modalitätsprüfungen. Beide Einstiege wurden mit isolierten Debug/Pro-Tests geprüft. Den Audio-Selbsttest kann der Benutzer über `settings-audio` im Audiotab starten, wo die Geräteauswahl zur Verfügung steht.
 - [x] ✅ Die vier Audio-View-IDs öffnen ausschließlich die vorhandenen Dialoge. Datei- und Aufnahmeaktionen bleiben dort bedienbar und verwenden die vorhandenen Abläufe. Der COM-Vertrag enthält dafür keine zusätzlichen Aktionen. [COM-Anleitung](COM-Automation-Anleitung.md)
-- [ ] Bei blockierendem Dialog, fehlendem Dienst und wiederholtem Aufruf das Ergebnis prüfen. Geänderte Ansichten nach Absprache gezielt im sichtbaren Desktop prüfen. [Dialogfabriken](../WawiCallPro.App/MainForm.AudioFiles.cs) · [Audioeinstellungen](../WawiCallPro.App/Views/SettingsPage.Audio.cs)
+- [x] ✅ Acht Debug/Pro-Hintergrundtests bestätigten `Busy` bei blockierendem Dialog und wiederholtem Aufruf sowie `NotSupported` bei fehlendem Dienst. Dabei blieb jeweils nur der bereits geöffnete Dialog erhalten.
+- [ ] Die vier Audio-Direkteinstiege nach Absprache am sichtbaren Desktop abnehmen. [Dialogfabriken](../WawiCallPro.App/MainForm.AudioFiles.cs) · [Audioeinstellungen](../WawiCallPro.App/Views/SettingsPage.Audio.cs)
 
 ### Phase 5 – Bedarf aus CRM oder Warenwirtschaft aufnehmen
 
