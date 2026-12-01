@@ -75,6 +75,28 @@ internal sealed class AppAutomationTelephony(ITelephonyService phone, ITelephony
     }
     public Task AnswerAsync(Guid callId, CancellationToken token) => ControlIncomingAsync(callId, phone.AnswerAsync, token);
     public Task RejectAsync(Guid callId, CancellationToken token) => ControlIncomingAsync(callId, phone.RejectAsync, token);
+    public Task SendDtmfAsync(Guid callId, char digit, CancellationToken token) =>
+        ControlMediaAsync(callId, () => phone.SendDtmfAsync(callId, digit, token));
+
+    private Task ControlMediaAsync(Guid callId, Func<Task> action) => SafeAsync(async () =>
+    {
+        CheckCallControl();
+        if (state.GetStatus().State != "Ready") throw new AutomationFault(AutomationFailure.NotReady);
+        RequireConnectedOrHeld(callId);
+        try { await action().ConfigureAwait(false); }
+        catch (TelephonyException error) when (error.Code is "NotConnected" or "InvalidState" or "AudioUnavailable")
+        {
+            RequireConnectedOrHeld(callId);
+            throw;
+        }
+        return true;
+    });
+
+    private void RequireConnectedOrHeld(Guid callId)
+    {
+        if (RequireActiveCall(callId).State is not (CallState.Connected or CallState.Held))
+            throw new AutomationFault(AutomationFailure.CallStateConflict);
+    }
 
     private Task ControlIncomingAsync(Guid callId, Func<Guid, CancellationToken, Task> action, CancellationToken token) => SafeAsync(async () =>
     {

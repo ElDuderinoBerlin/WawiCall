@@ -77,7 +77,10 @@ Der erweiterte Late-Binding-Vertrag verwendet `IApplicationV2` auf denselben Pro
 
 ### Phase 3 – Funktionen während eines Gesprächs ergänzen
 
-- [ ] DTMF für Sprachmenüs und Mikrofon gezielt stummschalten bzw. freigeben. Pro Call-ID zulässige Zustände prüfen. Den vorhandenen `AppTelephonyService` verwenden.
+`SendDtmf(callId, digit)` erweitert V2 um Dispatch-ID 17. Die Funktion verwendet dieselbe lokale Zugriffsschranke wie die bestehende Gesprächssteuerung. Sie nimmt genau ein Tonwahlzeichen an und liefert einen Auftrag mit der Call-ID. Zulässig sind `Connected` und `Held`.
+
+- [x] ✅ DTMF per `SendDtmf` über den vorhandenen Telefoniedienst angebunden. Der native Debug/Pro-Hintergrundtest bestätigte `Signal=#` im richtigen SIP-Dialog und einen erfolgreichen Auftrag nach `200 OK` auf das SIP INFO. Klingelnde und beendete Gespräche wurden abgewiesen. Nachweis in `.artifacts/com-dtmf/20261201-200133/results.json`.
+- [ ] Das Mikrofon eines verbundenen oder gehaltenen Gesprächs anhand der Call-ID stummschalten und wieder freigeben.
 - [ ] Halten, Fortsetzen und Weiterleiten nach Bedarf des Fremdprogramms ergänzen. Weiterleitungsziel, Zustand und Berechtigung prüfen. Zustandswechsel und Fehler im COM-Auftrag auswertbar machen.
 - [ ] SIP-Abmeldung nur für einen konkreten Anwendungsfall ergänzen. Das Verhalten bei laufenden Gesprächen und paralleler UI-Nutzung vorher festlegen.
 

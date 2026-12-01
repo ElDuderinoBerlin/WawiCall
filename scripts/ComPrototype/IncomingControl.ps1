@@ -43,6 +43,26 @@ function Send-IncomingSipRequest($Socket, $Dialog, [string]$Method, [int]$Sequen
     $null = $Socket.Send($bytes, $bytes.Length, $Dialog.Peer)
 }
 
+function Test-ConnectedDtmf($Fixture, $Socket, $Dialog, [string]$Automation, [string[]]$Arguments, [string]$CallId) {
+    $worker = Start-CallCatalogClient $Automation ($Arguments + @('-ClientBitness','64'))
+    try {
+        Wait-Until {
+            if ($worker.Process.HasExited) { throw 'DTMF client exited before sending SIP INFO.' }
+            $message = Read-CallCatalogSip $Socket
+            if (-not $message -or $message.Text -notmatch '^INFO ' -or
+                $message.Text -notmatch ('(?im)^Call-ID:\s*' + [regex]::Escape($Dialog.PacketId) + '\s*$')) { return $false }
+            Check ($message.Text -match '(?im)^Content-Type:\s*application/dtmf-relay\s*$' -and
+                $message.Text -match '(?m)^Signal=#\r?$') 'SIP peer receives exactly the requested # tone in the active dialog'
+            $headers = [regex]::Matches($message.Text, '(?im)^(Via|From|To|Call-ID|CSeq):[^\r\n]*') | ForEach-Object Value
+            Send-CallCatalogSip $Socket $message.Peer (@('SIP/2.0 200 OK') + $headers + 'Content-Length: 0')
+            return $true
+        } 'DTMF transmitted via SIP INFO'
+        $result = Complete-CallCatalogClient $worker (Join-Path $Fixture.Profile 'dtmf-connected.log')
+        Check ($result -match "Result=Succeeded[\s\S]*Call=$CallId") 'DTMF completes after the SIP peer confirms INFO'
+    }
+    finally { Stop-CallCatalogClient $worker }
+}
+
 function Test-IncomingCallControl($Fixture, $Socket, [int]$LocalPort, [string[]]$Parameters) {
     $exampleDir = Join-Path $repository 'scripts/ComExamples'
     $automation = Join-Path $exampleDir 'automation.ps1'
@@ -71,6 +91,11 @@ function Test-IncomingCallControl($Fixture, $Socket, [int]$LocalPort, [string[]]
             $match = [regex]::Match($observed, 'Call=([0-9a-f-]{36}); Direction=Incoming; CallState=Ringing')
             Check $match.Success "PowerShell discovers the incoming call for $action"
             $callId = $match.Groups[1].Value
+            if ($VerifyDtmf -and $action -eq 'answer') {
+                $dtmfArguments = $Parameters + @('-Action','dtmf','-CallId',$callId,'-Digit','#')
+                $blocked = Invoke-IncomingClient $automation $dtmfArguments (Join-Path $Fixture.Profile 'dtmf-ringing.log') -AllowFailure
+                Check ($blocked -match 'Result=Failed; ErrorCode=CallStateConflict') 'DTMF is rejected while the call is ringing'
+            }
             $arguments = $Parameters + @('-Action', $action, '-CallId', $callId)
             $bits = if ($action -eq 'answer') { '64' } else { '32' }
             $worker = $null; $concurrent = $null
@@ -103,12 +128,17 @@ function Test-IncomingCallControl($Fixture, $Socket, [int]$LocalPort, [string[]]
                 $logPath = Join-Path $Fixture.Profile 'answer-connected.log'
                 $connected = Invoke-IncomingClient $watch ($Parameters + @('-CallId', $callId, '-Samples', '2')) $logPath
                 Check ($connected -match "Call=$callId; CallState=Connected") 'PowerShell observes Connected after answer'
+                if ($VerifyDtmf) { Test-ConnectedDtmf $Fixture $Socket $dialog $automation $dtmfArguments $callId }
                 Send-IncomingSipRequest $Socket $dialog 'BYE' 2
                 $null = Read-IncomingSipResponse $Socket $dialog.PacketId 'BYE' 200
             }
             $logPath = Join-Path $Fixture.Profile "$action-ended.log"
             $terminal = Invoke-IncomingClient $watch ($Parameters + @('-CallId', $callId, '-Samples', '4','-IntervalMilliseconds','200')) $logPath
             Check ($terminal -match "Call=$callId; CallState=Ended") "PowerShell observes Ended after $action and SIP completion"
+            if ($VerifyDtmf -and $action -eq 'answer') {
+                $blocked = Invoke-IncomingClient $automation $dtmfArguments (Join-Path $Fixture.Profile 'dtmf-ended.log') -AllowFailure
+                Check ($blocked -match 'Result=Failed; ErrorCode=NotFound') 'DTMF is rejected after the call ends'
+            }
             $result = Invoke-IncomingClient $automation $arguments (Join-Path $Fixture.Profile "$action-after-end.log") -AllowFailure
             Check ($result -match 'Result=Failed; ErrorCode=NotFound') "Repeating $action for an ended CallId reports NotFound"
         }

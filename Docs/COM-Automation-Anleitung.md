@@ -226,6 +226,17 @@ Der native Hintergrundtest `scripts/test-com-app.ps1 -ProductLine Pro -IncomingC
 prüft beide Aufträge per PowerShell gegen die isolierte Loopback-Gegenstelle. Er protokolliert
 die SIP-Antworten, den beobachteten Gesprächszustand und die Fehler konkurrierender Aufträge.
 
+`SendDtmf(callId, digit)` sendet ein einzelnes Tonwahlzeichen (`0–9`, `*`, `#`, `A–D`) in
+einem verbundenen oder gehaltenen Gespräch. Der SIP-Dienst verwendet das konfigurierte bzw.
+ausgehandelte Verfahren. Der COM-Auftrag liefert bei Erfolg die Call-ID.
+
+```powershell
+& .\scripts\ComExamples\automation.ps1 -ProductLine Pro -Action dtmf -CallId '<Call-ID>' -Digit '#'
+```
+
+`scripts/test-com-app.ps1 -ProductLine Pro -IncomingControl -VerifyDtmf` prüft die Tonwahl
+per SIP INFO im Hintergrund.
+
 SIP-Konfiguration, Lizenz und Quellenzugriff müssen vorbereitet sein. Für `ConnectTelephony` und
 `Dial` unter **Einstellungen → Allgemein** die Option **SIP-Anmeldung und Wählen per COM erlauben**
 aktivieren und speichern. Die Freigabe ist standardmäßig aus und gilt lokal für dieses Profil.
@@ -271,7 +282,7 @@ Verbindungszeichenfolgen ins Skript oder in Diagnoseausgaben aufnehmen.
 | NotSupported | `0x8004A105` | Funktion/View nicht verfügbar |
 | Conflict | `0x8004A106` | Request-ID gehört zu einer anderen Aktion |
 | Busy | `0x8004A107` | Laufender Vorgang, Gespräch oder Kapazitätsgrenze |
-| CallStateConflict | `0x8004A10B` | Der Anruf klingelt nicht mehr oder ist ausgehend. |
+| CallStateConflict | `0x8004A10B` | Der Gesprächszustand passt nicht zur angeforderten Aktion. |
 | ProviderUnavailable | `0x8004A108` | Quelle/Funktion derzeit nicht verfügbar |
 | Timeout | `0x8004A109` | Bearbeitungsfrist abgelaufen; Ausgang erst prüfen |
 | Stopping | `0x8004A10A` | App wird beendet |

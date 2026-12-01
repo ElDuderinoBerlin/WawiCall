@@ -59,6 +59,7 @@ public interface IAutomationTelephony
     ImmutableArray<AutomationCurrentCall> GetCurrentCalls() => throw new AutomationFault(AutomationFailure.NotSupported);
     Task AnswerAsync(Guid callId, CancellationToken token) => throw new AutomationFault(AutomationFailure.NotSupported);
     Task RejectAsync(Guid callId, CancellationToken token) => throw new AutomationFault(AutomationFailure.NotSupported);
+    Task SendDtmfAsync(Guid callId, char digit, CancellationToken token) => throw new AutomationFault(AutomationFailure.NotSupported);
 }
 
 /// <summary>Bounded in-memory requests. Completed entries and their deduplication keys remain until Retention expires.</summary>
@@ -96,7 +97,7 @@ public sealed class AutomationFault(AutomationFailure failure) : Exception(Messa
         AutomationFailure.Busy => "Die Aktion ist derzeit belegt. Laufende Vorgänge oder Gespräche prüfen.",
         AutomationFailure.Timeout => "Die Bearbeitungsfrist ist abgelaufen. Den vorhandenen Auftrag prüfen, bevor erneut gewählt wird.",
         AutomationFailure.Stopping => "Die Anwendung wird beendet.",
-        AutomationFailure.CallStateConflict => "Die Aktion setzt einen klingelnden eingehenden Anruf voraus.",
+        AutomationFailure.CallStateConflict => "Der aktuelle Gesprächszustand lässt diese Aktion nicht zu.",
         _ => "Die Datenquelle oder Funktion ist derzeit nicht verfügbar."
     };
 }
