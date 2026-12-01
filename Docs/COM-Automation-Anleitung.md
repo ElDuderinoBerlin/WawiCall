@@ -78,6 +78,32 @@ prüft `Ready` und registriert am Ende wieder die Ausgabe eines regulären Debug
 
 ## VBS- und PowerShell-Testskripte
 
+### COM-Hintergrundtests gesammelt starten
+
+Die [Batch-Datei](../scripts/test-com-feature-suite.bat) startet den
+[PowerShell-Testlauf](../scripts/test-com-feature-suite.ps1) per Doppelklick oder im Terminal.
+Voraussetzungen sind Windows x64, PowerShell 7 und die regulären Debug-Ausgaben von App und Konsole
+derselben Edition. Ohne Parameter erkennt das Skript die Edition am vorhandenen App-Build.
+
+```powershell
+.\scripts\test-com-feature-suite.bat
+.\scripts\test-com-feature-suite.bat -ProductLine FinOffice
+pwsh -File .\scripts\test-com-feature-suite.ps1 -ProductLine Pro
+```
+
+Der Lauf testet SIP-Bereitschaft, den Anrufkatalog, Annehmen und Ablehnen, DTMF, Mikrofon, Halten,
+Fortsetzen, Weiterleiten und SIP-Abmeldung, außerdem die Gesprächshistorie und die acht Kunden-
+und Lieferantenansichten. Für die Telefonietests verwendet er eine lokale SIP-Gegenstelle.
+Bei offenen Posten, Zahlungsverhalten und Umsatzentwicklung prüft er den COM-Einstieg in den
+jeweiligen Platzhalter.
+Die Testprofile erhalten eigene temporäre HKCU-Einträge. Jede Testgruppe protokolliert ihre
+Prüfungen und die Bereinigung. `suite-results.json` fasst den Lauf unter
+`artifacts/com-feature-suite/<Edition>/` zusammen. `-OutputDirectory` setzt ein eigenes Ziel.
+Der Exitcode ist 0 bei vollständig bestandenem Lauf und 1 bei einem Fehler. Die verbleibenden
+Testgruppen werden auch nach einem fehlgeschlagenen Einzeltest ausgeführt.
+
+### Einzelne COM-Aufrufe prüfen
+
 Zusätzlich stehen [automation.vbs](../scripts/ComExamples/automation.vbs) und
 [automation.ps1](../scripts/ComExamples/automation.ps1) bereit. Vorgabe ist `smoke`: Aktivierung,
 begrenztes Warten auf Startbereitschaft, Status und verfügbarer Viewkatalog. Es wird kein Fenster
