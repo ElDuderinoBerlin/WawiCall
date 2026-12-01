@@ -149,7 +149,7 @@ Einzelne Ansichten lassen sich mit `pwsh -File scripts/test-com-app.ps1 -PartyVi
 - [x] ✅ `plugin:purchases` · Einkäufe. Nachweis in `artifacts/com-app/Pro/phase6-purchases/results.json`.
 - [x] ✅ `plugin:master-data` · Stammdaten. Nachweis in `artifacts/com-app/Pro/phase6-master-data-final/results.json`.
 - [x] ✅ `plugin:top-items` · Top-Artikel zu Aufträgen. Nachweis in `artifacts/com-app/Pro/phase6-top-items-final/results.json`.
-- [ ] `plugin:projects` · Projekte
+- [x] ✅ `plugin:projects` · Projekte. Nachweis in `artifacts/com-app/Pro/phase6-projects-final/results.json`.
 - [ ] `plugin:open-items` · Offene Posten
 - [ ] `plugin:payment-behavior` · Zahlungsverhalten
 - [ ] `plugin:revenue-trend` · Umsatzentwicklung
