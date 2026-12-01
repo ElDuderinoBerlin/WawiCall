@@ -29,6 +29,28 @@ public partial class MainForm
         if (_backgroundRun) dial.PrepareForBackgroundRun();
         dial.Show(this);
     }
+
+    private void PrepareHistoryCallback(string number)
+    {
+        if (_closing || FindModalWindow() is not null || _workspace?.CanUseBusinessDirectory != true) return;
+        var dial = OwnedForms.OfType<FrmDial>().FirstOrDefault(form => !form.IsDisposed);
+        if (dial is null)
+        {
+            using var waiting = new Hosting.UiWaitCursor(this);
+            dial = CreateDialDialog();
+            if (_backgroundRun) dial.PrepareForBackgroundRun();
+            dial.SetAutomationNumber(number);
+            dial.Show(this);
+        }
+        else
+        {
+            if (dial.CallId.HasValue) return;
+            dial.SetAutomationNumber(number);
+            if (dial.WindowState == FormWindowState.Minimized) dial.WindowState = FormWindowState.Normal;
+            dial.Show();
+        }
+        if (!_backgroundRun) dial.Activate();
+    }
     private readonly CancellationTokenSource _telephonyUiLifetime = new();
     private bool _startingSipRegistration;
 

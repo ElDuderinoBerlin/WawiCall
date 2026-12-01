@@ -57,7 +57,11 @@ public sealed partial class AppShellTests
         CheckTableBounds(dialog);
 
         lookup.EditValue = new List<object> { dummy.Key };
-        await dialog.DialAsync();
+        Field<TextEdit>(dialog, "destinationEdit").Focus();
+        Assert.IsTrue(SendShortcut(dialog, Keys.Enter, repeat: true));
+        Assert.AreEqual(0, telephony.Attempts);
+        Assert.IsTrue(SendShortcut(dialog, Keys.Enter));
+        await WaitForDialStateAsync(() => telephony.Attempts == 1);
         Assert.AreEqual(dummy.Key, telephony.Company);
         Assert.AreEqual(1, telephony.Attempts);
         await dialog.StopAsync();

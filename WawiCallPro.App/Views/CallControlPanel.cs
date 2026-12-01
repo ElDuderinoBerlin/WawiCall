@@ -300,16 +300,19 @@ public partial class CallControlPanel : XtraUserControl
         else if (_call?.State == CallState.Connected) await CommandAsync((service, id, token) => service.HoldAsync(id, token));
     }
 
-    internal bool TryCallShortcut(Keys key)
+    internal bool TryCallShortcut(Keys key, bool canExecute)
     {
         var button = key switch
         {
             Keys.Alt | Keys.A => answerButton,
             Keys.Alt | Keys.H => holdButton,
+            Keys.Alt | Keys.B when IsIncomingRinging => endButton,
+            Keys.Alt | Keys.L when _call?.State is CallState.Connected or CallState.Held => endButton,
+            Keys.Alt | Keys.R => recordingButton,
             _ => null
         };
-        if (button is null) return false;
-        if (button.Enabled) button.PerformClick();
+        if (button is null) return key is (Keys.Alt | Keys.B) or (Keys.Alt | Keys.L);
+        if (canExecute && button.Enabled) button.PerformClick();
         return true;
     }
 

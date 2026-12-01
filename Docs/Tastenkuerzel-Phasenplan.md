@@ -36,8 +36,10 @@ Hintergrundprüfung bestanden. Die sichtbare Fokusprüfung bleibt offen.
 
 ## Phase 4 – Weitere Gesprächsaktionen
 
-- [ ] **Ablehnen und Auflegen** getrennt belegen. Ablehnen gilt während des Klingelns, Auflegen während eines laufenden Gesprächs.
-- [ ] **Rückruf vorbereiten**. Die Nummer des ausgewählten Historieneintrags im Wähldialog vorbelegen. Der Anruf startet mit der üblichen Wählaktion.
-- [ ] **Aufnahme starten oder stoppen**. Nur im passenden Gesprächszustand und mit den vorhandenen Aufnahmefreigaben ausführen.
-- [ ] Konkrete Belegungen für diese Aktionen festlegen und auf Konflikte mit vorhandenen Tasten prüfen. Die Kürzel gelten im jeweiligen Fenster.
+- [x] ✅ **Ablehnen** (`Alt+B`) und **Auflegen** (`Alt+L`) getrennt belegen. Ablehnen gilt während des Klingelns, Auflegen während eines laufenden Gesprächs.
+- [x] ✅ **Rückruf vorbereiten** (`Strg+R`, Historienliste). Die Nummer des ausgewählten Historieneintrags im Wähldialog vorbelegen. Der Anruf startet mit der üblichen Wählaktion.
+- [x] ✅ **Aufnahme starten oder stoppen** (`Alt+R`, Anrufzuordnung). Nur im passenden Gesprächszustand und mit den vorhandenen Aufnahmefreigaben ausführen.
+- [x] ✅ Konkrete Belegungen für diese Aktionen festlegen und auf Konflikte mit vorhandenen Tasten prüfen. Die Kürzel gelten im jeweiligen Fenster.
 - [ ] In der normalen App Rufzustände, wiederholte Tastendrücke und die Bedienung bei aktivem Eingabefeld prüfen.
+
+Hintergrundprüfung bestanden. Die sichtbare Prüfung bleibt offen. Ablehnen, Auflegen und Aufnahme sind bei aktivem Notiz- oder Rufnummernfeld gesperrt.

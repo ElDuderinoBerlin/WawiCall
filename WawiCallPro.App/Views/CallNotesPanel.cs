@@ -46,6 +46,7 @@ public partial class CallNotesPanel : XtraUserControl
     }
     private void Session_Changed(object? sender, EventArgs e) => ShowSession();
     internal void FocusDraft() => draftEdit.Focus();
+    internal bool IsEditingDraft => draftEdit.ContainsFocus;
     private void ShowSession()
     {
         if (_session is null || IsDisposed || Disposing) return;

@@ -575,18 +575,33 @@ public sealed partial class AppShellTests
         dialog.Show();
         Assert.IsTrue(SendShortcut(dialog, Keys.Alt | Keys.H));
         Assert.IsEmpty(service.Commands);
+        Assert.IsTrue(SendShortcut(dialog, Keys.Alt | Keys.L));
+        Assert.IsTrue(SendShortcut(dialog, Keys.Alt | Keys.B, repeat: true));
+        Assert.IsEmpty(service.Commands);
+        Assert.IsTrue(SendShortcut(dialog, Keys.Alt | Keys.B));
+        Assert.AreEqual(("Reject", call.Id), service.Commands.Single());
+        service.Commands.Clear();
         Assert.IsTrue(SendShortcut(dialog, Keys.Alt | Keys.A));
         Assert.AreEqual(("Answer", call.Id), service.Commands.Single());
         Assert.IsTrue(SendShortcut(dialog, Keys.Alt | Keys.N));
         Assert.AreSame(Field<XtraTabPage>(dialog.Page, "notesTab"), Field<XtraTabControl>(dialog.Page, "tabs").SelectedTabPage);
         service.Current = call with { Revision = call.Revision + 1, State = CallState.Connected };
         dialog.ObserveCall(service.Current);
+        Assert.IsTrue(SendShortcut(dialog, Keys.Alt | Keys.B));
+        Assert.IsTrue(controls.TryCallShortcut(Keys.Alt | Keys.L, canExecute: false));
+        Assert.HasCount(1, service.Commands);
         Assert.IsTrue(SendShortcut(dialog, Keys.Alt | Keys.H));
         Assert.AreEqual(("Hold", call.Id), service.Commands.Last());
         service.Current = call with { Revision = call.Revision + 2, State = CallState.Held };
         dialog.ObserveCall(service.Current);
         Assert.IsTrue(SendShortcut(dialog, Keys.Alt | Keys.H));
         Assert.AreEqual(("Resume", call.Id), service.Commands.Last());
+        Assert.IsTrue(dialog.Page.IsEditingText);
+        Assert.IsTrue(SendShortcut(dialog, Keys.Alt | Keys.L));
+        Assert.AreEqual(("Resume", call.Id), service.Commands.Last());
+        Field<SimpleButton>(controls, "endButton").Focus();
+        Assert.IsTrue(SendShortcut(dialog, Keys.Alt | Keys.L));
+        Assert.AreEqual(("HangUp", call.Id), service.Commands.Last());
         await dialog.StopAsync();
     });
 
@@ -613,7 +628,9 @@ public sealed partial class AppShellTests
         Assert.IsTrue(gridView.IsFindPanelVisible);
         var call = await CreateWorkspaceCallAsync(services);
         await history.ShowCallAsync(call.Id, CancellationToken.None);
-        Assert.IsTrue(history.OpenSelectedDetails());
+        var grid = Field<DevExpress.XtraGrid.GridControl>(history, "grid");
+        grid.Focus();
+        Assert.IsTrue(SendShortcut(history, Keys.Enter));
         var tabs = Field<XtraTabControl>(history, "historyTabs");
         Assert.AreSame(Field<XtraTabPage>(history, "notesTab"), tabs.SelectedTabPage);
         Assert.IsTrue(SendShortcut(history, Keys.Control | Keys.F));
@@ -623,6 +640,34 @@ public sealed partial class AppShellTests
         log.Hide();
         Assert.IsTrue(SendShortcut(form, Keys.Control | Keys.Shift | Keys.L));
         Assert.AreEqual(DevExpress.XtraBars.Docking.DockVisibility.Visible, log.Visibility);
+        await form.PrepareToCloseAsync();
+    });
+
+    [TestMethod]
+    public Task HistoryCallbackOnlyPrefillsTheDialDialog() => WithWorkspace(async (workspace, services, _) =>
+    {
+        await SeedCallerCachesAsync(workspace, services);
+        using var form = new MainForm(workspace.Application, workspace.Configuration, workspace, services.GetRequiredService<AppUiState>());
+        form.PrepareForBackgroundRun();
+        form.Show();
+        form.Navigate("history");
+        var history = (HistoryPage)form.GetActiveDocumentView()!;
+        history.PrepareSelectedCallback();
+        Assert.IsEmpty(form.OwnedForms.OfType<FrmDial>());
+        var call = await CreateWorkspaceCallAsync(services);
+        await history.ShowCallAsync(call.Id, CancellationToken.None);
+        var grid = Field<DevExpress.XtraGrid.GridControl>(history, "grid");
+        grid.Focus();
+        Assert.IsTrue(SendShortcut(history, Keys.Control | Keys.R, repeat: true));
+        Assert.IsEmpty(form.OwnedForms.OfType<FrmDial>());
+        Assert.IsTrue(SendShortcut(history, Keys.Control | Keys.R));
+        var dialog = form.OwnedForms.OfType<FrmDial>().Single();
+        Assert.AreEqual(call.RemoteAddress.E164 ?? call.RemoteAddress.OriginalValue,
+            Field<TextEdit>(dialog, "destinationEdit").Text);
+        history.PrepareSelectedCallback();
+        Assert.AreSame(dialog, form.OwnedForms.OfType<FrmDial>().Single());
+        Assert.IsNull(dialog.CallId);
+        Assert.IsEmpty(workspace.Telephony!.GetCalls());
         await form.PrepareToCloseAsync();
     });
 

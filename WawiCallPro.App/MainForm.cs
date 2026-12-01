@@ -206,6 +206,7 @@ public partial class MainForm : RibbonForm
                 content = dashboard; caption = "Startseite"; break;
             case "history":
                 var history = new HistoryPage(); if (_workspace is not null) history.Bind(_workspace, _state);
+                history.CallbackRequested += PrepareHistoryCallback;
                 content = history; caption = "Gesprächshistorie"; break;
             case "mail":
                 var mail = new MailPage(); if (_mailSource is not null) mail.Bind(_mailSource, _state);

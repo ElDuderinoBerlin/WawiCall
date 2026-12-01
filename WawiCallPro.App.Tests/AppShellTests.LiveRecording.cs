@@ -158,9 +158,13 @@ public sealed partial class AppShellTests
     {
         var call = CommandCall() with { State = CallState.Connected };
         var service = new RecordingTelephony(call);
-        using var declined = new CallControlPanel(() => false);
+        var consentRequests = 0;
+        using var declined = new CallControlPanel(() => { consentRequests++; return false; });
         declined.Bind(service, call);
-        await declined.ToggleRecordingAsync();
+        Assert.IsTrue(declined.TryCallShortcut(Keys.Alt | Keys.R, canExecute: false));
+        Assert.AreEqual(0, consentRequests);
+        Assert.IsTrue(declined.TryCallShortcut(Keys.Alt | Keys.R, canExecute: true));
+        Assert.AreEqual(1, consentRequests);
         Assert.AreEqual(0, service.Starts);
 
         CallControlPanel? endingPanel = null;
@@ -171,8 +175,10 @@ public sealed partial class AppShellTests
         });
         endingPanel = ending;
         ending.Bind(service, call);
-        await ending.ToggleRecordingAsync();
+        Assert.IsTrue(ending.TryCallShortcut(Keys.Alt | Keys.R, canExecute: true));
         Assert.AreEqual(0, service.Starts);
+        await declined.StopAsync();
+        await ending.StopAsync();
     });
 
     [TestMethod]

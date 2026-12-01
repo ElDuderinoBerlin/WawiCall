@@ -40,6 +40,7 @@ public partial class HistoryPage : XtraUserControl
     private ImmutableArray<CallNote> _renderedNoteList;
     private ImmutableArray<CallPartySnapshot> _renderedParties;
     internal bool HasUnsavedNotes => _notes.Values.Any(notes => notes.HasUnsavedChanges);
+    internal event Action<string>? CallbackRequested;
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
@@ -51,6 +52,11 @@ public partial class HistoryPage : XtraUserControl
         }
         if (keyData == Keys.Enter && grid.Focused && view.IsFocusedView && view.ActiveEditor is null
             && OpenSelectedDetails()) return true;
+        if (keyData == (Keys.Control | Keys.R) && grid.Focused && view.IsFocusedView && view.ActiveEditor is null)
+        {
+            if ((msg.LParam.ToInt64() & 0x40000000) == 0) PrepareSelectedCallback();
+            return true;
+        }
         return base.ProcessCmdKey(ref msg, keyData);
     }
 
@@ -59,6 +65,12 @@ public partial class HistoryPage : XtraUserControl
         if (_stopping || view.GetFocusedRow() is not HistoryRow) return false;
         historyTabs.SelectedTabPage = notesTab;
         return true;
+    }
+
+    internal void PrepareSelectedCallback()
+    {
+        if (!_stopping && view.GetFocusedRow() is HistoryRow { CallbackNumber: { } number })
+            CallbackRequested?.Invoke(number);
     }
 
     internal async Task ShowCallAsync(Guid id, CancellationToken token)
@@ -446,6 +458,16 @@ public partial class HistoryPage : XtraUserControl
     private sealed class HistoryRow(CallHistoryEntry entry, string companyName, List<PlayerRow> playerDetails)
     {
         private CallSnapshot Call => entry.Call;
+        internal string? CallbackNumber
+        {
+            get
+            {
+                var address = Call.RemoteAddress;
+                if (address.Presentation != NumberPresentation.Available) return null;
+                var number = address.Extension is null ? address.E164 ?? address.OriginalValue : address.OriginalValue;
+                return string.IsNullOrWhiteSpace(number) ? null : number.Trim();
+            }
+        }
         public Guid Id => Call.Id;
         public DateTime Beginn => Call.StartedAtUtc.LocalDateTime;
         public string Richtung => Call.Direction == CallDirection.Incoming ? "Eingehend" : "Ausgehend";

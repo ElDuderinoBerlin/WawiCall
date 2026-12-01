@@ -203,7 +203,10 @@ public partial class FrmCallerLookup : XtraForm
             callerPage.FocusNotes();
             return true;
         }
-        if ((msg.LParam.ToInt64() & 0x40000000) == 0 && callControls.TryCallShortcut(keyData)) return true;
+        var requiresNoTextEditor = keyData is (Keys.Alt | Keys.B) or (Keys.Alt | Keys.L) or (Keys.Alt | Keys.R);
+        var canExecute = (msg.LParam.ToInt64() & 0x40000000) == 0
+            && (!requiresNoTextEditor || !callerPage.IsEditingText);
+        if (callControls.TryCallShortcut(keyData, canExecute)) return true;
         return base.ProcessCmdKey(ref msg, keyData);
     }
     protected override CreateParams CreateParams
