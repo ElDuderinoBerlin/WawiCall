@@ -10,6 +10,44 @@ namespace WawiCallPro.App.Tests;
 public sealed partial class AppShellTests
 {
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public Task MainWindowAppliesSavedPlacementBeforeItsFirstShow(bool startMinimized) => WithWorkspace(async (workspace, _, _) =>
+    {
+        var product = "StartupPlacement-" + Guid.NewGuid().ToString("N");
+        var root = @"Software\WawiCallPro\" + product;
+        var descriptor = new ApplicationDescriptor("Startup placement test", product);
+        var area = new Rectangle(0, 0, 1600, 1000);
+        var bounds = new Rectangle(120, 80, 980, 740);
+        var displays = new TestWindowDisplays(96, area, "Display");
+        var state = new AppUiState(descriptor, new(false), displays);
+        try
+        {
+            using (var original = new Form { Bounds = bounds })
+                state.SaveWindow(original, "MainForm");
+            using var form = new MainForm(workspace.Application, workspace.Configuration, workspace, state);
+            form.PrepareForBackgroundRun();
+            if (startMinimized) form.WindowState = FormWindowState.Minimized;
+            var restoredBeforeLoad = false;
+            displays.Restoring = target =>
+            {
+                Assert.AreSame(form, target);
+                Assert.IsFalse(target.IsHandleCreated, "Initial placement must begin before the first window handle is shown.");
+                Assert.IsFalse(target.Visible);
+                restoredBeforeLoad = true;
+            };
+            form.Load += (_, _) => Assert.IsTrue(restoredBeforeLoad);
+            form.ShowAfterStartup(preserveForeground: true);
+            Assert.IsTrue(restoredBeforeLoad);
+            Assert.AreEqual(startMinimized ? FormWindowState.Minimized : FormWindowState.Normal, form.WindowState);
+            form.RestoreFromTray();
+            Assert.AreEqual(bounds, form.Bounds);
+            await form.PrepareToCloseAsync();
+        }
+        finally { Registry.CurrentUser.DeleteSubKeyTree(root, false); }
+    });
+
+    [TestMethod]
     [DataRow(9F)]
     [DataRow(16F)]
     public Task WindowDpiNativeRestoredSettingsRenderWithVisibleActionsWithoutForegroundWindows(float fontSize) => WithWorkspace(async (workspace, _, _) =>
@@ -219,10 +257,15 @@ public sealed partial class AppShellTests
     {
         internal WindowMonitor Monitor { get; } = new(name, area);
         internal string? RequestedMonitor { get; private set; }
+        internal Action<Form>? Restoring { get; set; }
         public WindowMonitor GetCurrent(Form form) => Monitor;
         public WindowMonitor Select(string deviceName, Rectangle bounds) { RequestedMonitor = deviceName; return Monitor; }
         public int GetDpi(Form form) => dpi;
-        public int PrepareRestore(Form form, WindowMonitor monitor) => dpi;
+        public int PrepareRestore(Form form, WindowMonitor monitor)
+        {
+            Restoring?.Invoke(form);
+            return dpi;
+        }
     }
 
     private sealed class ThrowingWindowDisplays : IWindowDisplayEnvironment

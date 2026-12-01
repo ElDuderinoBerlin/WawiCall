@@ -33,6 +33,7 @@ public partial class MainForm : RibbonForm
     private Task _selectionTask = Task.CompletedTask;
     private bool _backgroundRun;
     private bool _startupWithoutActivation;
+    private bool _startupPlacementPrepared;
     private bool _removingDocument;
     private bool _openingAbout;
     private bool _loaded;
@@ -77,6 +78,23 @@ public partial class MainForm : RibbonForm
     }
 
     protected override bool ShowWithoutActivation => _backgroundRun || _startupWithoutActivation || base.ShowWithoutActivation;
+    protected override void SetVisibleCore(bool value)
+    {
+        if (value && !_startupPlacementPrepared && _state is { } state)
+        {
+            _startupPlacementPrepared = true;
+            var startMinimized = WindowState == FormWindowState.Minimized;
+            // DPI restoration first moves the HWND to the working area's origin. Do that while it is hidden.
+            state.Restore(this);
+            if (startMinimized)
+            {
+                _lastWindowState = WindowState == FormWindowState.Maximized ? FormWindowState.Maximized : FormWindowState.Normal;
+                WindowState = FormWindowState.Minimized;
+            }
+        }
+        base.SetVisibleCore(value);
+    }
+
     protected override CreateParams CreateParams
     {
         get
@@ -104,7 +122,6 @@ public partial class MainForm : RibbonForm
         UpdateBusinessActions();
         UpdateDatabaseActions();
         ConfigureAppearanceRibbon();
-        _state?.Restore(this);
         windowsAppModeItem.Checked = WindowsFormsSettings.TrackWindowsAppMode == DevExpress.Utils.DefaultBoolean.True;
         windowsAccentItem.Checked = WindowsFormsSettings.TrackWindowsAccentColor == DevExpress.Utils.DefaultBoolean.True;
         windowsAccentItem.CheckedChanged += WindowsAccent_CheckedChanged;
