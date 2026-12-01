@@ -23,13 +23,13 @@ If UBound(fixture) = 1 Then
     Dim fixtureId : Set fixtureId = New RegExp
     fixtureId.Pattern = "^WCP\.p[0-9a-f]{32}$"
     If Not fixtureId.Test(fixture(1)) Then Usage
-    If action <> "watch" And action <> "watch-calls" And action <> "connect" And action <> "answer" And action <> "reject" And action <> "dtmf" And action <> "microphone" And action <> "hold" And action <> "resume" And action <> "transfer" Then Usage
+    If action <> "watch" And action <> "watch-calls" And action <> "connect" And action <> "disconnect" And action <> "answer" And action <> "reject" And action <> "dtmf" And action <> "microphone" And action <> "hold" And action <> "resume" And action <> "transfer" Then Usage
     progId = fixture(1)
 End If
 count = args.Count
 Select Case action
     Case "smoke": If count > 2 Then Usage
-    Case "status", "views", "companies", "show", "connect": If count <> 2 Then Usage
+    Case "status", "views", "companies", "show", "connect", "disconnect": If count <> 2 Then Usage
     Case "view": If count < 3 Or count > 4 Then Usage
     Case "customer", "supplier": If count <> 4 Then Usage
     Case "dial": If count <> 5 Then Usage
@@ -96,6 +96,7 @@ Select Case action
     Case "customer": id = app.ShowCustomer(CStr(args(2)), CStr(args(3)))
     Case "supplier": id = app.ShowSupplier(CStr(args(2)), CStr(args(3)))
     Case "connect": id = app.ConnectTelephony()
+    Case "disconnect": id = app.DisconnectTelephony()
     Case "dial": id = app.Dial(CStr(args(3)), CStr(args(2)), CStr(args(4)))
     Case "hangup": id = app.HangUp(CStr(args(2)))
     Case "answer": id = app.AnswerCall(CStr(args(2)))

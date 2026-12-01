@@ -106,7 +106,7 @@ internal sealed class ComTelephonyFixture : IAsyncDisposable
         public Task<PartyPage> GetPartiesAsync(PartyQuery query, CancellationToken token = default) => throw new NotSupportedException();
         public Task<Party?> GetPartyAsync(PartyKey party, CancellationToken token = default) => throw new NotSupportedException();
     }
-    internal sealed class Backend : ITelephonyService, ITelephonyConnection, ICallLineContextProvider, IDtmfReceiver
+    internal sealed class Backend : ITelephonyService, ITelephonyConnection, IIdleTelephonyDisconnect, ICallLineContextProvider, IDtmfReceiver
     {
         private readonly object _gate = new();
         private ImmutableArray<CallSnapshot> _calls = [];
@@ -143,6 +143,12 @@ internal sealed class ComTelephonyFixture : IAsyncDisposable
             Register(RegisterOnConnect ? RegistrationState.Registered : RegistrationState.Registering); return Task.CompletedTask;
         }
         public Task DisconnectAsync(CancellationToken token = default) { Disconnects++; Register(RegistrationState.Stopped); return Task.CompletedTask; }
+        public Task DisconnectWhenIdleAsync(CancellationToken token = default)
+        {
+            token.ThrowIfCancellationRequested();
+            if (GetCalls().Any(AppTelephonyService.IsActive)) throw new TelephonyException("Busy");
+            return DisconnectAsync(token);
+        }
         internal async Task PublishAsync(CallSnapshot call)
         {
             if (Persist is not null) await Persist(call);

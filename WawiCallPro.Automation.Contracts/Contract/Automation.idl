@@ -81,6 +81,7 @@ library WawiCallProAutomation
         [id(19)] BSTR HoldCall([in] BSTR callId);
         [id(20)] BSTR ResumeCall([in] BSTR callId);
         [id(21)] BSTR TransferCall([in] BSTR callId, [in] BSTR destination);
+        [id(22)] BSTR DisconnectTelephony();
     };
     [uuid(B24140A1-859F-4A8F-97F6-962668F0D20D)]
     coclass ProApplication { [default] dispinterface IApplicationV1; dispinterface IApplicationV2; };

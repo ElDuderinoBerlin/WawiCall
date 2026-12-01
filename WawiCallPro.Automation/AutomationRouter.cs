@@ -35,7 +35,7 @@ internal sealed class AutomationRouter(
     {
         var access = command.Kind switch
         {
-            "connect" or "dial" or "transfer" => AutomationAccess.TelephonyInitiation,
+            "connect" or "disconnect" or "dial" or "transfer" => AutomationAccess.TelephonyInitiation,
             "hangup" or "dtmf" or "microphone" or "hold" or "resume" => AutomationAccess.Telephony,
             "answer" or "reject" => AutomationAccess.IncomingCallControl,
             _ => command.Company is null ? AutomationAccess.Presentation : AutomationAccess.Business
@@ -44,6 +44,7 @@ internal sealed class AutomationRouter(
         if (access == AutomationAccess.Business && command.Company is { } authorizedCompany)
             await businessAccess.RequireAsync(authorizedCompany, token).ConfigureAwait(false);
         if (command.Kind == "connect") { await telephony.ConnectAsync(token).ConfigureAwait(false); return null; }
+        if (command.Kind == "disconnect") { await telephony.DisconnectAsync(token).ConfigureAwait(false); return null; }
         if (command.Kind == "dial") return await telephony.DialAsync(command.Company!, command.Value, token).ConfigureAwait(false);
         if (command.Kind == "transfer")
         {

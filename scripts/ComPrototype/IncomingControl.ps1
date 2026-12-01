@@ -169,6 +169,37 @@ function Test-ConnectedMicrophone($Fixture, [string]$Automation, [string[]]$Argu
     }
 }
 
+function Test-DisconnectBlocked($Fixture, [string]$Automation, [string]$Watch, [string[]]$Parameters, [string]$CallId, [string]$State) {
+    $result = Invoke-IncomingClient $Automation ($Parameters + @('-Action','disconnect','-ClientBitness','32')) (Join-Path $Fixture.Profile "disconnect-$State.log") -AllowFailure
+    Check ($result -match 'Result=Failed; ErrorCode=Busy') "SIP disconnect reports Busy when the call is $State"
+    $observation = Invoke-IncomingClient $Watch ($Parameters + @('-CallId',$CallId,'-Samples','1')) (Join-Path $Fixture.Profile "disconnect-$State-state.log")
+    Check ($observation -match '; SIP=Registered;' -and $observation -match "Call=$CallId; CallState=$State") "Registration and the $State call remain active"
+}
+
+function Test-IdleDisconnect($Fixture, $Socket, [string]$Automation, [string]$Watch, [string[]]$Parameters) {
+    $arguments = $Parameters + @('-Action','disconnect','-ClientBitness','64')
+    $worker = Start-CallCatalogClient $Automation $arguments
+    try {
+        Wait-Until {
+            if ($worker.Process.HasExited) { throw 'Disconnect client exited before sending an unregister request.' }
+            $message = Read-CallCatalogSip $Socket
+            if (-not $message -or $message.Text -notmatch '^REGISTER ' -or
+                $message.Text -notmatch '(?im)^(?:Expires:\s*0\s*$|Contact:[^\r\n]*;expires=0(?:[;,>\s]|$))') { return $false }
+            $headers = [regex]::Matches($message.Text, '(?im)^(Via|From|To|Call-ID|CSeq|Contact):[^\r\n]*') | ForEach-Object Value
+            Send-CallCatalogSip $Socket $message.Peer (@('SIP/2.0 200 OK') + $headers + 'Expires: 0', 'Content-Length: 0')
+            return $true
+        } 'SIP REGISTER with Expires 0'
+        Check $true 'Loopback SIP peer receives and confirms the unregister request'
+        $result = Complete-CallCatalogClient $worker (Join-Path $Fixture.Profile 'disconnect-idle.log')
+        Check ($result -match 'Result=Succeeded') 'Disconnect succeeds once all calls have ended'
+    }
+    finally { Stop-CallCatalogClient $worker }
+    $observation = Invoke-IncomingClient $Watch ($Parameters + @('-Samples','1')) (Join-Path $Fixture.Profile 'disconnect-stopped.log')
+    Check ($observation -match '; SIP=Stopped;') 'The COM status reports SIP Stopped'
+    $again = Invoke-IncomingClient $Automation $arguments (Join-Path $Fixture.Profile 'disconnect-repeated.log')
+    Check ($again -match 'Result=Succeeded') 'Disconnect is idempotent when SIP is already stopped'
+}
+
 function Test-IncomingCallControl($Fixture, $Socket, [int]$LocalPort, [string[]]$Parameters) {
     $exampleDir = Join-Path $repository 'scripts/ComExamples'
     $automation = Join-Path $exampleDir 'automation.ps1'
@@ -197,6 +228,7 @@ function Test-IncomingCallControl($Fixture, $Socket, [int]$LocalPort, [string[]]
             $match = [regex]::Match($observed, 'Call=([0-9a-f-]{36}); Direction=Incoming; CallState=Ringing')
             Check $match.Success "PowerShell discovers the incoming call for $action"
             $callId = $match.Groups[1].Value
+            if ($VerifyDisconnect -and $action -eq 'answer') { Test-DisconnectBlocked $Fixture $automation $watch $Parameters $callId 'Ringing' }
             if ($VerifyDtmf -and $action -eq 'answer') {
                 $dtmfArguments = $Parameters + @('-Action','dtmf','-CallId',$callId,'-Digit','#')
                 $blocked = Invoke-IncomingClient $automation $dtmfArguments (Join-Path $Fixture.Profile 'dtmf-ringing.log') -AllowFailure
@@ -239,9 +271,11 @@ function Test-IncomingCallControl($Fixture, $Socket, [int]$LocalPort, [string[]]
                 $logPath = Join-Path $Fixture.Profile 'answer-connected.log'
                 $connected = Invoke-IncomingClient $watch ($Parameters + @('-CallId', $callId, '-Samples', '2')) $logPath
                 Check ($connected -match "Call=$callId; CallState=Connected") 'PowerShell observes Connected after answer'
+                if ($VerifyDisconnect) { Test-DisconnectBlocked $Fixture $automation $watch $Parameters $callId 'Connected' }
                 if ($VerifyDtmf) { Test-ConnectedDtmf $Fixture $Socket $dialog $automation $dtmfArguments $callId }
                 if ($VerifyMicrophone) { Test-ConnectedMicrophone $Fixture $automation $microphoneArguments $callId }
                 if ($VerifyHold -or $VerifyResume) { Test-HoldTransition $Fixture $Socket $dialog $mediaPort $automation $watch $Parameters $callId $true }
+                if ($VerifyDisconnect -and ($VerifyHold -or $VerifyResume)) { Test-DisconnectBlocked $Fixture $automation $watch $Parameters $callId 'Held' }
                 if ($VerifyResume) { Test-HoldTransition $Fixture $Socket $dialog $mediaPort $automation $watch $Parameters $callId $false }
                 if ($VerifyTransfer) { Test-ConnectedTransfer $Fixture $Socket $dialog $automation $watch $Parameters $callId }
                 Send-IncomingSipRequest $Socket $dialog 'BYE' 2
@@ -267,6 +301,7 @@ function Test-IncomingCallControl($Fixture, $Socket, [int]$LocalPort, [string[]]
             $result = Invoke-IncomingClient $automation ($Parameters + @('-Action', $action, '-CallId', $unknown)) $logPath -AllowFailure
             Check ($result -match 'Result=Failed; ErrorCode=NotFound') "Unknown CallId for $action reports NotFound"
         }
+        if ($VerifyDisconnect) { Test-IdleDisconnect $Fixture $Socket $automation $watch $Parameters }
         $runtime = Runtime $Fixture
         Check ($runtime -and -not $runtime.FormCreated -and $runtime.Forms -eq 0) 'Neither COM command opened an app window'
     }

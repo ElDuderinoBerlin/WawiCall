@@ -611,8 +611,8 @@ partial class SettingsPage
         generalLayout.Controls.Add(generalHint, 0, 12);
         generalLayout.SetColumnSpan(generalHint, 3);
         comTelephonyEdit.Name = "comTelephonyEdit";
-        comTelephonyEdit.Text = "SIP-Anmeldung, Wählen und Weiterleiten per COM";
-        comTelephonyEdit.ToolTip = "Autorisierten COM-Clients erlauben, sich per SIP anzumelden, Rufnummern zu wählen und Gespräche ohne Rückfrage weiterzuleiten.";
+        comTelephonyEdit.Text = "SIP an-/abmelden, wählen und weiterleiten per COM";
+        comTelephonyEdit.ToolTip = "Erlaubt autorisierten COM-Clients die SIP-Anmeldung, die Abmeldung ohne aktives Gespräch, das Wählen und das Weiterleiten.";
         comTelephonyEdit.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
         comTelephonyEdit.Margin = new System.Windows.Forms.Padding(6);
         comTelephonyEdit.Properties.AutoHeight = true;

@@ -17,6 +17,7 @@ public abstract class AutomationApplication(AutomationOperations operations, IAu
     public string ShowCustomer(string companyKey, string customerNumber) => WithCompany("customer", companyKey, customerNumber, AutomationAccess.Business);
     public string ShowSupplier(string companyKey, string supplierNumber) => WithCompany("supplier", companyKey, supplierNumber, AutomationAccess.Business);
     public string ConnectTelephony() => Submit(new("connect"), AutomationAccess.TelephonyInitiation);
+    public string DisconnectTelephony() => Submit(new("disconnect"), AutomationAccess.TelephonyInitiation);
     public string Dial(string number, string companyKey, string requestId) => Boundary(() =>
     {
         environment.RequireAccess(AutomationAccess.TelephonyInitiation);

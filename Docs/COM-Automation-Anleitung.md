@@ -211,7 +211,7 @@ Versionsangabe des V1-Statusobjekts. Skript-Clients rufen die Erweiterung über 
 eingehenden Anruf. Die Call-ID kommt aus `GetCurrentCallsJson()`. Dafür unter **Einstellungen →
 Allgemein** die Option **Eingehende Anrufe per COM annehmen und ablehnen** speichern.
 Die Freigabe ist standardmäßig deaktiviert. Sie gilt sofort und bleibt lokal im Profil.
-Die Freigabe für SIP-Anmeldung, Wählen und Weiterleiten ist davon unabhängig. `HangUp` benötigt die
+Die Freigabe für SIP-Kontosteuerung, Wählen und Weiterleiten ist davon unabhängig. `HangUp` benötigt die
 Freigabe ebenfalls, solange der eingehende Ruf noch nicht angenommen wurde.
 Ein erfolgreicher Auftrag enthält die Call-ID. Hat eine andere Aktion das Gespräch bereits
 beendet, meldet der Auftrag `NotFound`. Hat sie den Ruf schon angenommen, meldet er
@@ -268,7 +268,7 @@ während die Gegenstelle den Transfer ausführt.
 ```
 
 SIP-Konfiguration, Lizenz und Quellenzugriff müssen vorbereitet sein. Für `ConnectTelephony`,
-`Dial` und `TransferCall` unter **Einstellungen → Allgemein** die Option **SIP-Anmeldung, Wählen und Weiterleiten per COM**
+`DisconnectTelephony`, `Dial` und `TransferCall` unter **Einstellungen → Allgemein** die Option **SIP an-/abmelden, wählen und weiterleiten per COM**
 aktivieren und speichern. Die Freigabe ist standardmäßig aus und gilt lokal für dieses Profil.
 Nach dem Ausschalten bleiben Statusabfrage und Auflegen verfügbar. Nach der Freigabe können
 zugelassene COM-Clients ohne weitere Rückfrage wählen. **Die folgenden Befehle können einen
@@ -280,6 +280,15 @@ $requestId = [guid]::NewGuid().ToString('D')
 cscript.exe //nologo .\scripts\ComExamples\automation.js Pro dial "<companyKey>" "+49301234567" "$requestId"
 cscript.exe //nologo .\scripts\ComExamples\automation.js Pro call "<callId>"
 cscript.exe //nologo .\scripts\ComExamples\automation.js Pro hangup "<callId>"
+```
+
+`DisconnectTelephony()` meldet das SIP-Konto per Auftrag ab. Bei einem aktiven Gespräch liefert
+der Auftrag `Busy`. Klingelnde, verbundene und gehaltene Gespräche bleiben bestehen.
+Bei erfolgreicher Abmeldung meldet der lokale SIP-Status `Stopped`. Eine erneute Abmeldung im
+bereits abgemeldeten Zustand ist ebenfalls erfolgreich.
+
+```powershell
+& .\scripts\ComExamples\automation.ps1 -ProductLine Pro -Action disconnect
 ```
 
 `Dial(number, companyKey, requestId)` liefert eine **Auftrags-ID**. Erst der erfolgreiche Auftrag

@@ -17,7 +17,7 @@ using WawiCallPro.Utilities.Operations;
 namespace WawiCallPro.Telephony.Sip;
 
 /// <summary>One account and one live call per workstation. Observations are persisted and published in queue order.</summary>
-public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyConnection, IDtmfReceiver, ICallLineContextProvider, IAsyncDisposable
+public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyConnection, IIdleTelephonyDisconnect, IDtmfReceiver, ICallLineContextProvider, IAsyncDisposable
 {
     private readonly ConfigurationStore _settings;
     private readonly ApplicationConfigurationService _configuration;
@@ -255,16 +255,24 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
             Failure("OptionsResponseFailed");
     }
 
-    public async Task DisconnectAsync(CancellationToken cancellationToken = default)
+    public Task DisconnectAsync(CancellationToken cancellationToken = default) => DisconnectCoreAsync(false, cancellationToken);
+
+    public Task DisconnectWhenIdleAsync(CancellationToken cancellationToken = default) => DisconnectCoreAsync(true, cancellationToken);
+
+    private async Task DisconnectCoreAsync(bool idleOnly, CancellationToken cancellationToken)
     {
         await _commands.WaitAsync(cancellationToken).ConfigureAwait(false);
+        var disconnectStarted = false;
         try
         {
             Agent? agent;
             lock (_gate)
             {
+                if (idleOnly && _agent?.State?.Current.State is { } state && state is not (CallState.Ended or CallState.Failed))
+                    throw new TelephonyException("Busy");
                 _stopping = true;
-                agent = _agent;
+                disconnectStarted = true;
+                agent = idleOnly ? null : _agent;
             }
             if (agent?.State is not null)
             {
@@ -293,7 +301,14 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
             await EnqueueAsync(FlushPendingAsync).ConfigureAwait(false);
             SetRegistration(RegistrationState.Stopped);
         }
-        finally { CleanupTransport(); SetRegistration(RegistrationState.Stopped); _commands.Release(); }
+        finally
+        {
+            try
+            {
+                if (disconnectStarted) { CleanupTransport(); SetRegistration(RegistrationState.Stopped); }
+            }
+            finally { _commands.Release(); }
+        }
     }
 
     public async Task<Guid> DialAsync(CompanyKey company, string destination, CancellationToken cancellationToken = default)

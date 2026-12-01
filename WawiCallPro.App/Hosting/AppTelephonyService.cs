@@ -59,7 +59,7 @@ internal sealed class AppTelephonyAccess(IProductLicenseService licenses, Licens
 /// <summary>One shared UI/COM command gate around the existing SIP runtime; events and snapshots retain their original ownership.</summary>
 internal sealed class AppTelephonyService(ITelephonyService backend, ITelephonyConnection connection, AppTelephonyAccess access,
     ICompanyRepository historyCompanies, TimeProvider clock)
-    : ITelephonyService, ITelephonyConnection, ICallLineContextProvider, IDtmfReceiver, ICallRecordingService, ILiveCallRecordingService,
+    : ITelephonyService, ITelephonyConnection, IIdleTelephonyDisconnect, ICallLineContextProvider, IDtmfReceiver, ICallRecordingService, ILiveCallRecordingService,
         IConversationAudioService, IAsyncDisposable
 {
     private readonly SemaphoreSlim _commands = new(1);
@@ -168,6 +168,16 @@ internal sealed class AppTelephonyService(ITelephonyService backend, ITelephonyC
     {
         await _commands.WaitAsync(cancellationToken).ConfigureAwait(false);
         try { await connection.DisconnectAsync(cancellationToken).ConfigureAwait(false); }
+        finally { _commands.Release(); }
+    }
+    public async Task DisconnectWhenIdleAsync(CancellationToken cancellationToken = default)
+    {
+        await _commands.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (connection is not IIdleTelephonyDisconnect idle) throw new TelephonyException("NotSupported");
+            await idle.DisconnectWhenIdleAsync(cancellationToken).ConfigureAwait(false);
+        }
         finally { _commands.Release(); }
     }
     public async ValueTask DisposeAsync()

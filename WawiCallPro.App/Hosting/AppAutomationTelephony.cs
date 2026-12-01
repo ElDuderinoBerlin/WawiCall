@@ -52,6 +52,13 @@ internal sealed class AppAutomationTelephony(ITelephonyService phone, ITelephony
         Check();
         return await phone.DialAsync(company, destination, token).ConfigureAwait(false);
     });
+    public Task DisconnectAsync(CancellationToken token) => SafeAsync(async () =>
+    {
+        Check();
+        if (connection is not IIdleTelephonyDisconnect idle) throw new AutomationFault(AutomationFailure.NotSupported);
+        await idle.DisconnectWhenIdleAsync(token).ConfigureAwait(false);
+        return true;
+    });
     public async Task HangUpAsync(Guid callId, CancellationToken token)
     {
         await SafeAsync(async () =>
@@ -200,6 +207,7 @@ internal sealed class AppAutomationTelephony(ITelephonyService phone, ITelephony
                 TelephonyException { Code: "Busy" or "AccountInUse" } => AutomationFailure.Busy,
                 TelephonyException { Code: "NotRegistered" or "AccountMissing" or "DatabaseNotReady" } => AutomationFailure.NotReady,
                 TelephonyException { Code: "CallNotActive" } => AutomationFailure.NotFound,
+                TelephonyException { Code: "NotSupported" } => AutomationFailure.NotSupported,
                 TelephonyException { Code: "HoldRejected" or "TransferRejected" } => AutomationFailure.PeerRejected,
                 TelephonyException { Code: "HoldTimedOut" } => AutomationFailure.Timeout,
                 TelephonyException { Code: "InvalidDestination" } or ArgumentException => AutomationFailure.InvalidArgument,

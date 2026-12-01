@@ -12,6 +12,7 @@ param(
     [switch]$VerifyHold,
     [switch]$VerifyResume,
     [switch]$VerifyTransfer,
+    [switch]$VerifyDisconnect,
     [switch]$CallerSecurity,
     [switch]$FromDesktop
 )
@@ -25,6 +26,7 @@ if ($VerifyMicrophone -and -not $IncomingControl) { throw 'Microphone checks req
 if ($VerifyHold -and -not $IncomingControl) { throw 'Hold checks require the incoming control fixture.' }
 if ($VerifyResume -and -not $IncomingControl) { throw 'Resume checks require the incoming control fixture.' }
 if ($VerifyTransfer -and -not $IncomingControl) { throw 'Transfer checks require the incoming control fixture.' }
+if ($VerifyDisconnect -and -not $IncomingControl) { throw 'Disconnect checks require the incoming control fixture.' }
 $repository = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 if (-not $OutputDirectory) { $OutputDirectory = Join-Path $repository "artifacts/com-app/$ProductLine/$([DateTime]::Now.ToString('yyyyMMdd-HHmmss'))" }
 $output = [IO.Path]::GetFullPath($OutputDirectory)
@@ -54,6 +56,7 @@ if ($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator))
     if ($VerifyHold) { $arguments += ' -VerifyHold' }
     if ($VerifyResume) { $arguments += ' -VerifyResume' }
     if ($VerifyTransfer) { $arguments += ' -VerifyTransfer' }
+    if ($VerifyDisconnect) { $arguments += ' -VerifyDisconnect' }
     if ($CallerSecurity) { $arguments += ' -CallerSecurity' }
     $shell = New-Object -ComObject Shell.Application
     $desktopHandle = 0

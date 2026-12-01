@@ -34,13 +34,14 @@ COM stößt hier die Navigation an. Eingaben, Speichern, Assistentenschritte und
 | App- und SIP-Status lesen | `GetStatus()` liefert unter anderem Startzustand, Sichtbarkeit, SIP-Zustand und Fehlercode. Aktivierung und Statusabfrage können fensterlos erfolgen. |
 | Mandanten und Ansichten ermitteln | `GetCompaniesJson()` und `GetViewsJson()` liefern die Kataloge. Mandantenschlüssel aus dem Katalog übernehmen. |
 | SIP anmelden | `ConnectTelephony()` startet einen Auftrag. Erfolg setzt die SIP-Registrierung voraus. |
+| SIP abmelden | `DisconnectTelephony()` startet einen Auftrag. Ein aktives Gespräch sperrt die Abmeldung mit `Busy`. |
 | Anrufen | `Dial(number, companyKey, requestId)` startet den Rufaufbau fensterlos. Der erfolgreiche Auftrag liefert die `CallId`. Ob die Gegenstelle angenommen hat, zeigt der Gesprächszustand. Bei unklarem Ergebnis den bestehenden Auftrag prüfen und für dieselbe Wählabsicht dieselbe Request-ID verwenden. |
 | Gesprächszustand lesen | `GetCall(callId)` liefert ID und Zustand eines bekannten Gesprächs. |
 | Aktuelle Gespräche finden | `GetCurrentCallsJson()` aus der V2-Erweiterung liefert Call-ID, Richtung und Zustand aktiver Gespräche. |
 | Auflegen | `HangUp(callId)` beendet ein aktives Gespräch per Auftrag. |
 | Aufträge prüfen | `GetOperation(operationId)` liefert Zustand, Fehlercode, Meldung und gegebenenfalls `CallId`. Auftrags-ID und Gesprächs-ID haben unterschiedliche Aufgaben. |
 
-In Pro lautet die ProgID `WawiCallPro.Pro.Application.1`, in FinOffice `WawiCallPro.FinOffice.Application.1`. SIP-Anmeldung, direktes Wählen und Weiterleiten benötigen die standardmäßig ausgeschaltete Profilfreigabe unter **Einstellungen → Allgemein**. Die technische COM-Abnahme mit Test-Doubles und nativen x86-/x64-Clients ist dokumentiert. Diese Bestandsaufnahme beruht auf Quellcode und vorhandenen Nachweisen. Die Live-Abnahme mit Fachquelle, SIP-Gegenstelle und Audio ist als eigener Prüfschritt eingeplant. [COM-Vertrag](../WawiCallPro.Automation.Contracts/Contract/Automation.idl) · [Telefonieadapter](../WawiCallPro.App/Hosting/AppAutomationTelephony.cs) · [Technische Abnahme](COM-Automation-Phase8-Abnahme.md)
+In Pro lautet die ProgID `WawiCallPro.Pro.Application.1`, in FinOffice `WawiCallPro.FinOffice.Application.1`. SIP-Anmeldung, SIP-Abmeldung, direktes Wählen und Weiterleiten benötigen die standardmäßig ausgeschaltete Profilfreigabe unter **Einstellungen → Allgemein**. Die technische COM-Abnahme mit Test-Doubles und nativen x86-/x64-Clients ist dokumentiert. Diese Bestandsaufnahme beruht auf Quellcode und vorhandenen Nachweisen. Die Live-Abnahme mit Fachquelle, SIP-Gegenstelle und Audio ist als eigener Prüfschritt eingeplant. [COM-Vertrag](../WawiCallPro.Automation.Contracts/Contract/Automation.idl) · [Telefonieadapter](../WawiCallPro.App/Hosting/AppAutomationTelephony.cs) · [Technische Abnahme](COM-Automation-Phase8-Abnahme.md)
 
 ## Ausbauphasen
 
@@ -75,7 +76,7 @@ Der erweiterte Late-Binding-Vertrag verwendet `IApplicationV2` auf denselben Pro
 - [x] ✅ Zwei Hintergrundläufe mit `Watch-WawiCallPro.ps1 -Incoming` am regulären Debug/Pro-Host bestanden. Beim lokalen SIP-Anruf über `127.0.0.1` erkannten x86 und x64 dieselbe Call-ID ohne Vorgabe mit `Incoming / Ringing`. Nach Ablauf der Klingelzeit meldeten beide `LeftCatalog`, und `GetCall` bestätigte `Ended`. Im letzten Lauf bestanden alle elf Prüfungen einschließlich null App-Fenstern und Bereinigung der Testregistrierung. Nachweis in `.artifacts/com-call-catalog/20261201-194322/results.json`.
 - [x] ✅ 18 native PowerShell-Prüfungen im regulären Debug/Pro-Host mit isolierter SIP-Gegenstelle auf `127.0.0.1` bestanden. Für die beobachteten Call-IDs erhielt die Gegenstelle beim Annehmen `200 OK` und beim Ablehnen `603 Decline`. Genau eine parallele Annahme aus x86/x64 war erfolgreich. Der zweite Auftrag meldete `CallStateConflict`. Beendete und unbekannte Call-IDs lieferten `NotFound`. Die Tests beobachteten `Connected` und `Ended` ohne App-Fenster oder physische Audiogeräte. Nachweis in `.artifacts/com-incoming-control/20261201-195510/results.json`.
 
-### Phase 3 – Funktionen während eines Gesprächs ergänzen
+### Phase 3 – ✅ Funktionen während eines Gesprächs und SIP-Abmeldung
 
 `SendDtmf(callId, digit)` erweitert V2 um Dispatch-ID 17. Die Funktion verwendet dieselbe lokale Zugriffsschranke wie die bestehende Gesprächssteuerung. Sie nimmt genau ein Tonwahlzeichen an und liefert einen Auftrag mit der Call-ID. Zulässig sind `Connected` und `Held`.
 
@@ -87,12 +88,14 @@ Der erweiterte Late-Binding-Vertrag verwendet `IApplicationV2` auf denselben Pro
 
 `TransferCall(callId, destination)` erhält Dispatch-ID 21. Der Auftrag verlangt die lokale Freigabe für SIP-Anmeldung, Wählen und Weiterleiten sowie einen verbundenen oder gehaltenen Anruf. Er prüft die Rufnummer oder SIP-Adresse und meldet, ob der SIP-Peer das REFER akzeptiert hat. Den weiteren Gesprächszustand liefert `GetCall`.
 
+`DisconnectTelephony()` erhält Dispatch-ID 22. Die SIP-Abmeldung verlangt dieselbe lokale Freigabe wie die SIP-Anmeldung. Der SIP-Dienst entscheidet unter seiner bestehenden Synchronisierung, ob ein Gespräch aktiv ist. In diesem Fall liefert der Auftrag `Busy`. Anmeldestatus und Gespräch bleiben erhalten. Ohne aktives Gespräch endet die lokale SIP-Anmeldung mit `Stopped`.
+
 - [x] ✅ DTMF per `SendDtmf` über den vorhandenen Telefoniedienst angebunden. Der native Debug/Pro-Hintergrundtest bestätigte `Signal=#` im richtigen SIP-Dialog und einen erfolgreichen Auftrag nach `200 OK` auf das SIP INFO. Klingelnde und beendete Gespräche wurden abgewiesen. Nachweis in `.artifacts/com-dtmf/20261201-200133/results.json`.
 - [x] ✅ Mikrofonzustand per `SetMicrophoneMuted` an derselben Call-ID geändert. PowerShell schaltete mit x64 stumm und gab mit x86 wieder frei. Der gemeinsame Audiostatus der isolierten Gesprächssitzung meldete `true` und danach `false`. Klingelnde und beendete Gespräche wurden abgewiesen. Der kombinierte Debug/Pro-Hintergrundtest mit DTMF bestand alle 28 Prüfungen. Nachweis in `.artifacts/com-microphone/20261201-200514/results.json`.
 - [x] ✅ `HoldCall` für verbundene Gespräche angebunden. PowerShell beobachtete nach dem bestätigten Re-INVITE `Held` an derselben Call-ID. Ein zweites Halten lieferte `CallStateConflict`. Alle 22 Prüfungen des Debug/Pro-Hintergrundtests bestanden. Nachweis in `.artifacts/com-hold/20261201-200953/results.json`.
 - [x] ✅ `ResumeCall` für gehaltene Gespräche angebunden. Ein nativer x86-Client löste ein bestätigtes Re-INVITE mit `sendrecv` aus. PowerShell beobachtete `Held → Connected` an derselben Call-ID. Eine Wiederholung lieferte `CallStateConflict`. Alle 26 Prüfungen bestanden. Nachweis in `.artifacts/com-resume/20261201-201242/results.json`.
 - [x] ✅ `TransferCall` an den vorhandenen Blindtransfer angebunden. Native PowerShell-Clients prüften beide Zielformate im REFER, `486` als `PeerRejected`, `202` als angenommenen Auftrag und den weiter beobachtbaren ursprünglichen Gesprächszustand. Zwei ungültige Ziele lieferten `InvalidArgument`. Die Profilfreigabe und der klingelnde Zustand wurden mit Test-Doubles geprüft. Der getrennte SIP-Test bestätigte den vollständigen Hand-off an einen lokalen Zielteilnehmer. Alle 44 Prüfungen des kombinierten COM-Hintergrundtests bestanden. Nachweis in `.artifacts/com-transfer/20261201-201802/results.json`.
-- [ ] SIP-Abmeldung nur für einen konkreten Anwendungsfall ergänzen. Das Verhalten bei laufenden Gesprächen und paralleler UI-Nutzung vorher festlegen.
+- [x] ✅ `DisconnectTelephony` an die lokale SIP-Freigabe gebunden. Der SIP-Dienst prüft unter derselben Sperre, unter der er neue Anrufe annimmt. Im PowerShell-Hintergrundtest meldete x86 für klingelnde, verbundene und gehaltene Gespräche jeweils `Busy`. Anmeldestatus und Call-ID blieben aktiv. Nach Gesprächsende bestätigte der SIP-Peer `REGISTER` mit Ablaufzeit 0. Der x64-Aufruf und seine Wiederholung waren erfolgreich. Alle 36 Prüfungen bestanden. Nachweis in `.artifacts/com-disconnect/20261201-202432/results.json`.
 
 ### Phase 4 – Direkteinstiege für Aufnahmen und Audio
 

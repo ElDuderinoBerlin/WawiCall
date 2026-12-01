@@ -53,6 +53,7 @@ public interface IAutomationPresentation
 public interface IAutomationTelephony
 {
     Task ConnectAsync(CancellationToken cancellationToken);
+    Task DisconnectAsync(CancellationToken cancellationToken) => throw new AutomationFault(AutomationFailure.NotSupported);
     Task<Guid> DialAsync(CompanyKey company, string destination, CancellationToken cancellationToken);
     Task HangUpAsync(Guid callId, CancellationToken cancellationToken);
     AutomationCall GetCall(Guid callId);

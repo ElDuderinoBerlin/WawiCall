@@ -8,6 +8,12 @@ public interface ITelephonyConnection
     string? LastFailureCode { get; }
 }
 
+/// <summary>Stops registration only when the runtime can atomically exclude a new or active call.</summary>
+public interface IIdleTelephonyDisconnect
+{
+    Task DisconnectWhenIdleAsync(CancellationToken cancellationToken = default);
+}
+
 public interface IDtmfReceiver
 {
     event EventHandler<DtmfReceivedEventArgs>? DtmfReceived;

@@ -61,6 +61,31 @@ public sealed class AppComTelephonyTests
     }
 
     [TestMethod]
+    public async Task DisconnectRequiresTheLocalPermissionAndPreservesAnActiveCall()
+    {
+        await using var h = await Harness.CreateAsync();
+        var client = (IApplicationV2)h.App;
+        await h.SetTelephonyPermissionAsync(false);
+        Assert.AreEqual(unchecked((int)0x80070005), Assert.Throws<COMException>(() => client.DisconnectTelephony()).HResult);
+
+        await h.SetTelephonyPermissionAsync(true);
+        Assert.AreEqual("Succeeded", (await Done(h.App, h.App.ConnectTelephony())).State);
+        var call = RingingIncoming();
+        var id = call.Id.ToString("D");
+        await h.Fixture.Phone.PublishAsync(call);
+        Assert.AreEqual("Busy", (await Done(h.App, client.DisconnectTelephony())).ErrorCode);
+        Assert.AreEqual("Ringing", h.App.GetCall(id).State);
+        Assert.AreEqual("Registered", h.App.GetStatus().SipState);
+        Assert.AreEqual(0, h.Fixture.Phone.Disconnects);
+
+        await h.Fixture.Service.RejectAsync(call.Id);
+        Assert.AreEqual("Succeeded", (await Done(h.App, client.DisconnectTelephony())).State);
+        Assert.AreEqual("Stopped", h.App.GetStatus().SipState);
+        Assert.AreEqual(1, h.Fixture.Phone.Disconnects);
+        Assert.AreEqual(0, h.Presentation.Shown);
+    }
+
+    [TestMethod]
     public async Task TransferUsesOutboundPermissionAndTheSelectedConnectedCall()
     {
         await using var h = await Harness.CreateAsync();
