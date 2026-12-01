@@ -136,8 +136,17 @@ public sealed partial class AppShellTests
             var monitor = Field<SimpleButton>(page, "microphoneMonitorButton");
             var probe = (AudioSelfTestProbe)services.GetRequiredService<IAudioSelfTest>();
             Assert.IsTrue(monitor.Visible && monitor.Enabled);
+            Assert.IsTrue(Field<Control>(page, "capturePeak").Right <= monitor.Left);
+            var deviceEditors = new[] { "captureDeviceEdit", "playbackDeviceEdit", "ringDeviceEdit" };
+            var idleBounds = deviceEditors.Select(name => Field<LookUpEdit>(page, name).Bounds).ToArray();
+            var idleButtonBounds = monitor.Bounds;
             monitor.PerformClick();
             Assert.AreEqual("Stopp", monitor.Text);
+            Application.DoEvents();
+            Assert.AreEqual(idleButtonBounds, monitor.Bounds);
+            CollectionAssert.AreEqual(idleBounds, deviceEditors.Select(name => Field<LookUpEdit>(page, name).Bounds).ToArray());
+            using (var running = UiAudit.Capture(settings))
+                running.Save(Path.Combine(path, "settings-devices-live.png"), ImageFormat.Png);
             Assert.AreEqual("self-test-mic", probe.MonitorSettings?.CaptureDeviceId);
             Assert.AreEqual("self-test-headset", probe.MonitorSettings?.PlaybackDeviceId);
             Assert.AreEqual(70, probe.MonitorSettings?.CaptureBufferMilliseconds);
@@ -147,6 +156,8 @@ public sealed partial class AppShellTests
             Field<SimpleButton>(page, "microphoneMonitorButton").PerformClick();
             await Field<Task>(page, "_microphoneMonitorTask");
             Assert.AreEqual("Mithören", monitor.Text);
+            Assert.AreEqual(idleButtonBounds, monitor.Bounds);
+            CollectionAssert.AreEqual(idleBounds, deviceEditors.Select(name => Field<LookUpEdit>(page, name).Bounds).ToArray());
             monitor.PerformClick();
             settings.SelectAutomationTab("settings-audio-levels");
             await Field<Task>(page, "_microphoneMonitorTask");

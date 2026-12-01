@@ -104,6 +104,7 @@ public partial class SettingsPage : XtraUserControl
         sipProfilesLayout.Layout += General_Layout;
         sipLayout.Layout += General_Layout;
         UiButtonSizing.Attach(this);
+        UiButtonSizing.ReserveCaption(microphoneMonitorButton, MicrophoneMonitorCaption);
         transportEdit.Properties.Items.AddRange(new object[] { "UDP", "TCP", "TLS" });
         sipCodecOrderEdit.Items.AddRange(new object[] { SipAdvancedSettings.DefaultCodecOrder, SipAdvancedSettings.DefaultCodecOrderWithoutG722 });
         sipCodecOrderEdit.Items.AddRange(SipCodecOrders.Choices.ToArray());

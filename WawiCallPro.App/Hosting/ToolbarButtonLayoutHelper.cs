@@ -53,6 +53,13 @@ internal static class ToolbarButtonLayoutHelper
         binding.Group?.Resize();
     }
 
+    internal static void ReserveCaption(SimpleButton button, string caption)
+    {
+        var binding = GetBinding(button);
+        binding.ReservedCaption = caption;
+        binding.Group?.Resize();
+    }
+
     private static ButtonBinding GetBinding(SimpleButton button) => Buttons.GetValue(button, static control =>
     {
         var binding = new ButtonBinding();
@@ -70,8 +77,14 @@ internal static class ToolbarButtonLayoutHelper
     internal static Size GetPreferredSize(SimpleButton button)
     {
         var text = TextRenderer.MeasureText(button.Text, button.Font);
+        Buttons.TryGetValue(button, out var binding);
+        if (binding?.ReservedCaption is { } caption)
+        {
+            var reserved = TextRenderer.MeasureText(caption, button.Font);
+            text = new Size(Math.Max(text.Width, reserved.Width), Math.Max(text.Height, reserved.Height));
+        }
         var best = button.CalcBestSize();
-        var extraHeight = Buttons.TryGetValue(button, out var binding) && binding.UseNativeHeight
+        var extraHeight = binding?.UseNativeHeight == true
             ? 0 : button.LogicalToDeviceUnits(AdditionalHeight);
         return new Size(
             Math.Max(best.Width, text.Width + button.Padding.Horizontal),
@@ -82,6 +95,7 @@ internal static class ToolbarButtonLayoutHelper
     {
         internal ButtonGroup? Group;
         internal bool UseNativeHeight;
+        internal string? ReservedCaption;
     }
 
     private sealed class ButtonGroup(SimpleButton[] buttons)

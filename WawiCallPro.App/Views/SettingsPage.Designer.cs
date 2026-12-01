@@ -1295,8 +1295,8 @@ partial class SettingsPage
         microphoneMonitorButton.Padding = new System.Windows.Forms.Padding(12, 0, 12, 0);
         microphoneMonitorButton.Enabled = false;
         microphoneMonitorButton.Click += MicrophoneMonitor_Click;
-        microphoneActions.Controls.Add(microphoneMonitorButton, 0, 0);
-        microphoneActions.Controls.Add(capturePeak, 1, 0);
+        microphoneActions.Controls.Add(capturePeak, 0, 0);
+        microphoneActions.Controls.Add(microphoneMonitorButton, 1, 0);
         audioLayout.Controls.Add(microphoneActions, 2, 0);
         playbackDeviceEdit.Name = "playbackDeviceEdit";
         playbackDeviceEdit.Properties.DisplayMember = "Name";
@@ -1317,7 +1317,7 @@ partial class SettingsPage
         playbackPeak.Name = "playbackPeak";
         playbackPeak.AccessibleName = "Pegel der Gesprächsausgabe";
         playbackPeak.Size = new System.Drawing.Size(96, 11);
-        playbackPeak.Anchor = System.Windows.Forms.AnchorStyles.Right;
+        playbackPeak.Anchor = System.Windows.Forms.AnchorStyles.Left;
         playbackPeak.Margin = new System.Windows.Forms.Padding(4, 4, 4, 4);
         audioLayout.Controls.Add(playbackPeak, 2, 1);
         ringDeviceEdit.Name = "ringDeviceEdit";
@@ -1339,7 +1339,7 @@ partial class SettingsPage
         ringPeak.Name = "ringPeak";
         ringPeak.AccessibleName = "Pegel der Klingelausgabe";
         ringPeak.Size = new System.Drawing.Size(96, 11);
-        ringPeak.Anchor = System.Windows.Forms.AnchorStyles.Right;
+        ringPeak.Anchor = System.Windows.Forms.AnchorStyles.Left;
         ringPeak.Margin = new System.Windows.Forms.Padding(4, 4, 4, 4);
         audioLayout.Controls.Add(ringPeak, 2, 2);
         windowsRingtoneLabel.Text = "Klingelton";

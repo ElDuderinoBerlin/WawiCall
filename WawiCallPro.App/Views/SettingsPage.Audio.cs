@@ -11,6 +11,7 @@ namespace WawiCallPro.App.Views;
 public partial class SettingsPage
 {
     private const string CustomRingtone = "{custom-wav}";
+    private const string MicrophoneMonitorCaption = "Mithören";
     private IAudioDeviceCatalog? _audioDevices;
     private IDisposable? _audioDeviceSubscription;
     private int _audioDevicesChanged;
@@ -189,7 +190,7 @@ public partial class SettingsPage
         finally
         {
             _microphoneMonitor = null;
-            if (!_audioStopped && !IsDisposed) microphoneMonitorButton.Text = "Mithören";
+            if (!_audioStopped && !IsDisposed) microphoneMonitorButton.Text = MicrophoneMonitorCaption;
         }
     }
 
