@@ -15,12 +15,12 @@ function Start-CallCatalogClient([string]$Script, [string[]]$Arguments) {
     }
 }
 
-function Complete-CallCatalogClient($Client, [string]$LogPath) {
+function Complete-CallCatalogClient($Client, [string]$LogPath, [switch]$AllowFailure) {
     if (-not $Client.Process.WaitForExit(30000)) { throw 'Call catalog client timed out.' }
     $stdout = $Client.Output.GetAwaiter().GetResult()
     $stderr = $Client.ErrorOutput.GetAwaiter().GetResult()
     [IO.File]::WriteAllText($LogPath, $stdout + $stderr)
-    if ($Client.Process.ExitCode -ne 0) { throw "Call catalog client failed. See $LogPath" }
+    if ($Client.Process.ExitCode -ne 0 -and -not $AllowFailure) { throw "Call catalog client failed. See $LogPath" }
     return $stdout
 }
 
@@ -30,7 +30,7 @@ function Stop-CallCatalogClient($Client) {
     $Client.Process.Dispose()
 }
 
-function Set-CallCatalogProfile($Fixture, [int]$RegistrarPort, [int]$LocalPort) {
+function Set-CallCatalogProfile($Fixture, [int]$RegistrarPort, [int]$LocalPort, [switch]$ExerciseIncomingControl) {
     $entropy = [Text.Encoding]::UTF8.GetBytes('WawiCallPro/credentials/v1/sip-account-password')
     $secret = [Text.Encoding]::UTF8.GetBytes([guid]::NewGuid().ToString('N'))
     try {
@@ -47,6 +47,11 @@ function Set-CallCatalogProfile($Fixture, [int]$RegistrarPort, [int]$LocalPort) 
                 connection = @{ bindAddress = '127.0.0.1'; localPort = $LocalPort; ringTimeoutSeconds = 6 }
             }
         }
+    }
+    if ($ExerciseIncomingControl) {
+        $settings.settings.user.allowComIncomingCalls = $true
+        $settings.settings.sipAccount.connection.ringTimeoutSeconds = 30
+        [IO.File]::WriteAllText((Join-Path $Fixture.Profile 'loopback-media.fixture'), '')
     }
     $settings | ConvertTo-Json -Depth 7 | Set-Content -LiteralPath (Join-Path $Fixture.Profile 'appsettings.json')
     $console = Join-Path $repository "WawiCallPro.Console/bin/$Configuration/net11.0-windows10.0.19041.0/WawiCallPro.Console.$ProductLine.exe"
@@ -76,7 +81,7 @@ function Send-CallCatalogSip($Socket, $Peer, [string[]]$Lines) {
     $null = $Socket.Send($bytes, $bytes.Length, $Peer)
 }
 
-function Test-CallCatalog($Fixture) {
+function Test-CallCatalog($Fixture, [switch]$ExerciseIncomingControl) {
     $observer64 = $null; $observer32 = $null; $connection = $null; $terminal = $null
     $socket = [Net.Sockets.UdpClient]::new([Net.IPEndPoint]::new([Net.IPAddress]::Loopback, 0))
     $socket.Client.ReceiveTimeout = 200
@@ -84,7 +89,7 @@ function Test-CallCatalog($Fixture) {
         $port = $socket.Client.LocalEndPoint.Port
         $reservation = [Net.Sockets.UdpClient]::new([Net.IPEndPoint]::new([Net.IPAddress]::Loopback, 0))
         try { $localPort = $reservation.Client.LocalEndPoint.Port } finally { $reservation.Dispose() }
-        Set-CallCatalogProfile $Fixture $port $localPort
+        Set-CallCatalogProfile $Fixture $port $localPort -ExerciseIncomingControl:$ExerciseIncomingControl
         $exampleDir = Join-Path $repository 'scripts/ComExamples'
         $watch = Join-Path $exampleDir 'Watch-WawiCallPro.ps1'
         $parameters = @('-ProductLine', $ProductLine, '-FixtureClassId', $Fixture.ClassId.ToString('D'))
@@ -103,6 +108,10 @@ function Test-CallCatalog($Fixture) {
         } 'local SIP registration'
         $connectLog = Complete-CallCatalogClient $connection (Join-Path $Fixture.Profile 'connect.log')
         Check ($connectLog -match 'Result=Succeeded') 'Regular Pro host registers with the loopback SIP peer'
+        if ($ExerciseIncomingControl) {
+            Test-IncomingCallControl $Fixture $socket $localPort $parameters
+            return
+        }
         $arguments = $parameters + @('-Incoming', '-Samples', '35', '-IntervalMilliseconds', '300')
         $observer64 = Start-CallCatalogClient $watch ($arguments + @('-ClientBitness', '64'))
         $observer32 = Start-CallCatalogClient $watch ($arguments + @('-ClientBitness', '32'))

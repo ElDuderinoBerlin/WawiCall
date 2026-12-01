@@ -92,6 +92,14 @@ internal static class AppCompositionRoot
                 services.AddAudioConversion();
                 if (!mode.SuppressNetwork) AddCloudAnnouncementSpeech(services);
                 if (!mode.SuppressNetwork) services.AddSingleton<IIncomingRingtone>(provider => provider.GetRequiredService<WindowsIncomingRingtone>());
+#if WAWI_APP_TEST_HOOKS
+                if (identity?.FixtureDirectory is { } fixture && File.Exists(Path.Combine(fixture, "loopback-media.fixture")))
+                {
+                    services.AddSingleton<Diagnostics.ComLoopbackTelephony>();
+                    services.Replace(ServiceDescriptor.Singleton<ISipMediaSessionFactory>(provider => provider.GetRequiredService<Diagnostics.ComLoopbackTelephony>()));
+                    services.Replace(ServiceDescriptor.Singleton<IIncomingRingtone>(provider => provider.GetRequiredService<Diagnostics.ComLoopbackTelephony>()));
+                }
+#endif
                 services.AddPersistedRecordings();
                 services.AddSingleton<WawiCallPro.Database.Repositories.RecordingPlaybackCatalog>();
                 services.AddSingleton<IHistoryRecordingPlayback, HistoryRecordingPlayback>();

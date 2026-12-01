@@ -6,13 +6,14 @@ param(
     [switch]$Views,
     [switch]$Lifetime,
     [switch]$CallCatalog,
+    [switch]$IncomingControl,
     [switch]$CallerSecurity,
     [switch]$FromDesktop
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
-if (-not $Lifetime -and -not $CallCatalog -and -not $AllowVisibleWindows) { throw 'The native application test opens windows. Use -AllowVisibleWindows only after agreement.' }
-if (@($Lifetime, $Views, $CallCatalog).Where({ $_ }).Count -gt 1) { throw 'Choose a single test mode.' }
+if (-not $Lifetime -and -not $CallCatalog -and -not $IncomingControl -and -not $AllowVisibleWindows) { throw 'The native application test opens windows. Use -AllowVisibleWindows only after agreement.' }
+if (@($Lifetime, $Views, $CallCatalog, $IncomingControl).Where({ $_ }).Count -gt 1) { throw 'Choose a single test mode.' }
 if ($CallerSecurity -and -not $Lifetime) { throw 'Caller security checks require the windowless fixture.' }
 $repository = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 if (-not $OutputDirectory) { $OutputDirectory = Join-Path $repository "artifacts/com-app/$ProductLine/$([DateTime]::Now.ToString('yyyyMMdd-HHmmss'))" }
@@ -37,6 +38,7 @@ if ($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator))
     if ($Views) { $arguments += ' -Views' }
     if ($Lifetime) { $arguments += ' -Lifetime' }
     if ($CallCatalog) { $arguments += ' -CallCatalog' }
+    if ($IncomingControl) { $arguments += ' -IncomingControl' }
     if ($CallerSecurity) { $arguments += ' -CallerSecurity' }
     $shell = New-Object -ComObject Shell.Application
     $desktopHandle = 0
@@ -231,10 +233,11 @@ try {
     }
 }
 try {
-    if ($CallCatalog) {
+    if ($CallCatalog -or $IncomingControl) {
         . (Join-Path $PSScriptRoot 'ComPrototype/CallCatalog.ps1')
+        if ($IncomingControl) { . (Join-Path $PSScriptRoot 'ComPrototype/IncomingControl.ps1') }
         $fixture = New-Fixture 'call-catalog'
-        Test-CallCatalog $fixture
+        Test-CallCatalog $fixture -ExerciseIncomingControl:$IncomingControl
         Stop-Fixture $fixture
     } elseif ($Lifetime) {
         $fixture = New-Fixture 'native-lifetime'

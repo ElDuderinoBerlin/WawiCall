@@ -217,6 +217,15 @@ Ein erfolgreicher Auftrag enthält die Call-ID. Hat eine andere Aktion das Gespr
 beendet, meldet der Auftrag `NotFound`. Hat sie den Ruf schon angenommen, meldet er
 `CallStateConflict`. Den aktuellen Zustand liefert `GetCall(callId)`.
 
+```powershell
+& .\scripts\ComExamples\automation.ps1 -ProductLine Pro -Action answer -CallId '<Call-ID>'
+& .\scripts\ComExamples\automation.ps1 -ProductLine Pro -Action reject -CallId '<Call-ID>'
+```
+
+Der native Hintergrundtest `scripts/test-com-app.ps1 -ProductLine Pro -IncomingControl`
+prüft beide Aufträge per PowerShell gegen die isolierte Loopback-Gegenstelle. Er protokolliert
+die SIP-Antworten, den beobachteten Gesprächszustand und die Fehler konkurrierender Aufträge.
+
 SIP-Konfiguration, Lizenz und Quellenzugriff müssen vorbereitet sein. Für `ConnectTelephony` und
 `Dial` unter **Einstellungen → Allgemein** die Option **SIP-Anmeldung und Wählen per COM erlauben**
 aktivieren und speichern. Die Freigabe ist standardmäßig aus und gilt lokal für dieses Profil.

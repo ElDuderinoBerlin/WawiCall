@@ -1,6 +1,6 @@
 param(
     [ValidateSet('Pro','FinOffice')][string]$ProductLine = 'Pro',
-    [ValidateSet('smoke','status','views','show','view','companies','customer','supplier','connect','dial','hangup','call','watch','watch-calls')][string]$Action = 'smoke',
+    [ValidateSet('smoke','status','views','show','view','companies','customer','supplier','connect','dial','hangup','call','watch','watch-calls','answer','reject')][string]$Action = 'smoke',
     [ValidateSet('Auto','32','64')][string]$ClientBitness = 'Auto',
     [string]$ViewId,
     [string]$ContextJson,
@@ -94,7 +94,7 @@ $hostPath = Join-Path $env:WINDIR "$folder\cscript.exe"
 if (-not (Test-Path -LiteralPath $hostPath -PathType Leaf)) { throw 'The selected Windows Script Host is unavailable.' }
 $clientProduct = $ProductLine
 if ($PSBoundParameters.ContainsKey('FixtureClassId')) {
-    if ($FixtureClassId -eq [guid]::Empty -or $Action -notin 'connect','watch','watch-calls') { throw 'Unsupported fixture request.' }
+    if ($FixtureClassId -eq [guid]::Empty -or $Action -notin 'connect','watch','watch-calls','answer','reject') { throw 'Unsupported fixture request.' }
     $clientProduct += '@WCP.p' + $FixtureClassId.ToString('N')
 }
 $arguments = @($clientProduct, $Action)
@@ -125,7 +125,7 @@ switch ($Action) {
         Write-Output "RequestId=$RequestId"
         $arguments += $CompanyKey, $Destination, $RequestId
     }
-    { $_ -in 'hangup','call' } {
+    { $_ -in 'hangup','call','answer','reject' } {
         $callGuid = [guid]::Empty
         if (-not [guid]::TryParse($CallId, [ref]$callGuid) -or $callGuid -eq [guid]::Empty) { throw 'CallId must be a non-empty GUID.' }
         $arguments += $CallId

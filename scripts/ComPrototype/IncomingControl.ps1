@@ -1,0 +1,125 @@
+function Invoke-IncomingClient([string]$Script, [string[]]$Arguments, [string]$LogPath, [switch]$AllowFailure) {
+    $client = Start-CallCatalogClient $Script $Arguments
+    try { Complete-CallCatalogClient $client $LogPath -AllowFailure:$AllowFailure }
+    finally { Stop-CallCatalogClient $client }
+}
+
+function Read-IncomingSipResponse($Socket, [string]$PacketId, [string]$Method, [int]$Code) {
+    $result = @{ Message = $null }
+    Wait-Until {
+        $message = Read-CallCatalogSip $Socket
+        if (-not $message) { return $false }
+        if ($message.Text -notmatch ('(?im)^Call-ID:\s*' + [regex]::Escape($PacketId) + '\s*$') -or
+            $message.Text -notmatch "(?im)^CSeq:\s*\d+ $Method\s*$" -or
+            $message.Text -notmatch "^SIP/2\.0 $Code ") { return $false }
+        $result.Message = $message
+        return $true
+    } "SIP $Code for $Method"
+    return $result.Message
+}
+
+function Send-IncomingSipRequest($Socket, $Dialog, [string]$Method, [int]$Sequence, [switch]$OriginalBranch, [string[]]$Body = @()) {
+    $port = $Socket.Client.LocalEndPoint.Port
+    $branch = if ($OriginalBranch) { $Dialog.Branch } else { 'z9hG4bK' + [guid]::NewGuid().ToString('N') }
+    $via = 'Via: SIP/2.0/UDP 127.0.0.1:{0};branch={1};rport' -f $port,$branch
+    $lines = @(
+        "$Method $($Dialog.Target) SIP/2.0"
+        $via
+        'Max-Forwards: 70'
+        $Dialog.From
+        $Dialog.To
+        "Call-ID: $($Dialog.PacketId)"
+        "CSeq: $Sequence $Method"
+        "Contact: <sip:fixture@127.0.0.1:$port>"
+    )
+    $crlf = [string][char]13 + [char]10
+    $content = ''
+    if ($Body.Count -gt 0) {
+        $content = ($Body -join $crlf) + $crlf
+        $lines += 'Content-Type: application/sdp'
+    }
+    $lines += "Content-Length: $([Text.Encoding]::ASCII.GetByteCount($content))"
+    $bytes = [Text.Encoding]::ASCII.GetBytes(($lines -join $crlf) + $crlf + $crlf + $content)
+    $null = $Socket.Send($bytes, $bytes.Length, $Dialog.Peer)
+}
+
+function Test-IncomingCallControl($Fixture, $Socket, [int]$LocalPort, [string[]]$Parameters) {
+    $exampleDir = Join-Path $repository 'scripts/ComExamples'
+    $automation = Join-Path $exampleDir 'automation.ps1'
+    $watch = Join-Path $exampleDir 'Watch-WawiCallPro.ps1'
+    $port = $Socket.Client.LocalEndPoint.Port
+    $rtp = [Net.Sockets.UdpClient]::new([Net.IPEndPoint]::new([Net.IPAddress]::Loopback, 0))
+    $mediaPort = $rtp.Client.LocalEndPoint.Port
+    try {
+        foreach ($action in @('answer', 'reject')) {
+            $target = "sip:workstation@127.0.0.1:$LocalPort"
+            $dialog = @{
+                Target = $target
+                Peer = [Net.IPEndPoint]::new([Net.IPAddress]::Loopback, $LocalPort)
+                PacketId = [guid]::NewGuid().ToString('N') + '@127.0.0.1'
+                Branch = 'z9hG4bK' + [guid]::NewGuid().ToString('N')
+                From = 'From: <sip:fixture@127.0.0.1:{0}>;tag=loopback' -f $port
+                To = "To: <$target>"
+            }
+            Send-IncomingSipRequest $Socket $dialog 'INVITE' 1 -OriginalBranch -Body @(
+                'v=0', 'o=- 10 10 IN IP4 127.0.0.1', 's=COM test', 'c=IN IP4 127.0.0.1', 't=0 0',
+                "m=audio $mediaPort RTP/AVP 0 8", 'a=rtpmap:0 PCMU/8000', 'a=rtpmap:8 PCMA/8000', 'a=sendrecv'
+            )
+            $null = Read-IncomingSipResponse $Socket $dialog.PacketId 'INVITE' 180
+            $logPath = Join-Path $Fixture.Profile "$action-ringing.log"
+            $observed = Invoke-IncomingClient $watch ($Parameters + @('-Incoming', '-Samples','3','-IntervalMilliseconds','150')) $logPath
+            $match = [regex]::Match($observed, 'Call=([0-9a-f-]{36}); Direction=Incoming; CallState=Ringing')
+            Check $match.Success "PowerShell discovers the incoming call for $action"
+            $callId = $match.Groups[1].Value
+            $arguments = $Parameters + @('-Action', $action, '-CallId', $callId)
+            $bits = if ($action -eq 'answer') { '64' } else { '32' }
+            $worker = $null; $concurrent = $null
+            try {
+                $worker = Start-CallCatalogClient $automation ($arguments + @('-ClientBitness', $bits))
+                if ($action -eq 'answer') {
+                    $concurrent = Start-CallCatalogClient $automation ($arguments + @('-ClientBitness', '32'))
+                }
+                $code = if ($action -eq 'answer') { 200 } else { 603 }
+                $response = Read-IncomingSipResponse $Socket $dialog.PacketId 'INVITE' $code
+                $dialog.To = [regex]::Match($response.Text, '(?im)^To:[^\r\n]+').Value
+                Send-IncomingSipRequest $Socket $dialog 'ACK' 1 -OriginalBranch:($code -ne 200)
+                Check $true "Loopback peer receives SIP $code for $action"
+
+                $result = Complete-CallCatalogClient $worker (Join-Path $Fixture.Profile "$action-x$bits.log") -AllowFailure:($null -ne $concurrent)
+                if ($concurrent) {
+                    $second = Complete-CallCatalogClient $concurrent (Join-Path $Fixture.Profile "$action-x32.log") -AllowFailure
+                    $results = @($result, $second)
+                    Check (@($results | Where-Object { $_ -match "Result=Succeeded[\s\S]*Call=$callId" }).Count -eq 1) 'Exactly one parallel COM answer succeeds for the observed CallId'
+                    Check (@($results | Where-Object { $_ -match 'Result=Failed; ErrorCode=CallStateConflict' }).Count -eq 1) 'The competing answer reports CallStateConflict'
+                } else {
+                    Check ($result -match "Result=Succeeded[\s\S]*Call=$callId") 'COM reject completes for the observed CallId'
+                }
+            }
+            finally {
+                Stop-CallCatalogClient $worker
+                Stop-CallCatalogClient $concurrent
+            }
+            if ($action -eq 'answer') {
+                $logPath = Join-Path $Fixture.Profile 'answer-connected.log'
+                $connected = Invoke-IncomingClient $watch ($Parameters + @('-CallId', $callId, '-Samples', '2')) $logPath
+                Check ($connected -match "Call=$callId; CallState=Connected") 'PowerShell observes Connected after answer'
+                Send-IncomingSipRequest $Socket $dialog 'BYE' 2
+                $null = Read-IncomingSipResponse $Socket $dialog.PacketId 'BYE' 200
+            }
+            $logPath = Join-Path $Fixture.Profile "$action-ended.log"
+            $terminal = Invoke-IncomingClient $watch ($Parameters + @('-CallId', $callId, '-Samples', '4','-IntervalMilliseconds','200')) $logPath
+            Check ($terminal -match "Call=$callId; CallState=Ended") "PowerShell observes Ended after $action and SIP completion"
+            $result = Invoke-IncomingClient $automation $arguments (Join-Path $Fixture.Profile "$action-after-end.log") -AllowFailure
+            Check ($result -match 'Result=Failed; ErrorCode=NotFound') "Repeating $action for an ended CallId reports NotFound"
+        }
+        $unknown = [guid]::NewGuid().ToString('D')
+        foreach ($action in @('answer', 'reject')) {
+            $logPath = Join-Path $Fixture.Profile "$action-unknown.log"
+            $result = Invoke-IncomingClient $automation ($Parameters + @('-Action', $action, '-CallId', $unknown)) $logPath -AllowFailure
+            Check ($result -match 'Result=Failed; ErrorCode=NotFound') "Unknown CallId for $action reports NotFound"
+        }
+        $runtime = Runtime $Fixture
+        Check ($runtime -and -not $runtime.FormCreated -and $runtime.Forms -eq 0) 'Neither COM command opened an app window'
+    }
+    finally { $rtp.Dispose() }
+}

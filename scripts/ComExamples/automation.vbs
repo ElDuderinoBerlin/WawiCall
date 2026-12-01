@@ -1,5 +1,5 @@
 Option Explicit
-' cscript.exe //nologo automation.vbs Pro|FinOffice smoke|status|views|show|view|companies|customer|supplier|connect|dial|hangup|call|watch [arguments]
+' cscript.exe //nologo automation.vbs Pro|FinOffice action [arguments according to COM-Automation-Anleitung.md]
 ' Default smoke only reads status/views. Only explicit actions open windows or perform telephony.
 Dim args, edition, action, progId, app, status, operation, callInfo, id, exitCode, errorCode, i, ready, count
 Set args = WScript.Arguments
@@ -23,7 +23,7 @@ If UBound(fixture) = 1 Then
     Dim fixtureId : Set fixtureId = New RegExp
     fixtureId.Pattern = "^WCP\.p[0-9a-f]{32}$"
     If Not fixtureId.Test(fixture(1)) Then Usage
-    If action <> "watch" And action <> "watch-calls" And action <> "connect" Then Usage
+    If action <> "watch" And action <> "watch-calls" And action <> "connect" And action <> "answer" And action <> "reject" Then Usage
     progId = fixture(1)
 End If
 count = args.Count
@@ -33,7 +33,7 @@ Select Case action
     Case "view": If count < 3 Or count > 4 Then Usage
     Case "customer", "supplier": If count <> 4 Then Usage
     Case "dial": If count <> 5 Then Usage
-    Case "hangup", "call": If count <> 3 Then Usage
+    Case "hangup", "call", "answer", "reject": If count <> 3 Then Usage
     Case "watch": If count < 4 Or count > 5 Then Usage
     Case "watch-calls": If count <> 4 Then Usage
     Case Else: Usage
@@ -94,6 +94,8 @@ Select Case action
     Case "connect": id = app.ConnectTelephony()
     Case "dial": id = app.Dial(CStr(args(3)), CStr(args(2)), CStr(args(4)))
     Case "hangup": id = app.HangUp(CStr(args(2)))
+    Case "answer": id = app.AnswerCall(CStr(args(2)))
+    Case "reject": id = app.RejectCall(CStr(args(2)))
     Case "call"
         Set callInfo = app.GetCall(CStr(args(2)))
         CheckError "call"
@@ -143,7 +145,7 @@ ReleaseObjects
 WScript.Quit exitCode
 
 Sub Usage
-    WScript.StdErr.WriteLine "automation.vbs Pro|FinOffice [smoke|status|views|show|view|companies|customer|supplier|connect|dial|hangup|call|watch|watch-calls] [arguments according to COM-Automation-Anleitung.md]"
+    WScript.StdErr.WriteLine "automation.vbs Pro|FinOffice [smoke|status|views|show|view|companies|customer|supplier|connect|dial|hangup|call|watch|watch-calls|answer|reject] [arguments according to COM-Automation-Anleitung.md]"
     WScript.Quit 2
 End Sub
 Sub CheckError(stage)
