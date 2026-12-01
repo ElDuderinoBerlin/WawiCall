@@ -152,7 +152,7 @@ Einzelne Ansichten lassen sich mit `pwsh -File scripts/test-com-app.ps1 -PartyVi
 - [x] ✅ `plugin:projects` · Projekte. Nachweis in `artifacts/com-app/Pro/phase6-projects-final/results.json`.
 - [x] ✅ `plugin:open-items` · Offene Posten. Nachweis in `artifacts/com-app/Pro/phase6-open-items-final/results.json`.
 - [x] ✅ `plugin:payment-behavior` · Zahlungsverhalten. Nachweis in `artifacts/com-app/Pro/phase6-payment-behavior-final/results.json`.
-- [ ] `plugin:revenue-trend` · Umsatzentwicklung
+- [x] ✅ `plugin:revenue-trend` · Umsatzentwicklung. Nachweis in `artifacts/com-app/Pro/phase6-revenue-trend-final/results.json`.
 
 #### Datenquellen für die Fachansichten
 
