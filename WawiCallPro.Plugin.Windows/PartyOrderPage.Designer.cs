@@ -44,7 +44,9 @@ partial class PartyOrderPage
         periodLabel.AutoSizeMode = LabelAutoSizeMode.Vertical;
         periodLabel.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
         masterCaption.Name = "masterCaption";
-        masterCaption.Anchor = AnchorStyles.Left;
+        masterCaption.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+        masterCaption.AutoSizeMode = LabelAutoSizeMode.Vertical;
+        masterCaption.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
         masterCaption.Appearance.FontStyleDelta = FontStyle.Bold;
         detailCaption.Name = "detailCaption";
         detailCaption.Anchor = AnchorStyles.Left;
@@ -61,7 +63,7 @@ partial class PartyOrderPage
         masterView.OptionsDetail.EnableMasterViewMode = false;
         masterView.OptionsView.ColumnHeaderAutoHeight = DevExpress.Utils.DefaultBoolean.True;
         masterView.OptionsFind.Behavior = FindPanelBehavior.Search;
-        masterView.FocusedRowChanged += MasterView_FocusedRowChanged;
+        masterView.FocusedRowObjectChanged += MasterView_FocusedRowObjectChanged;
         detailGrid.Name = "detailGrid";
         detailGrid.Dock = DockStyle.Fill;
         detailGrid.MainView = detailView;

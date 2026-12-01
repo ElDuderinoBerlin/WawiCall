@@ -35,13 +35,20 @@ public partial class MainForm
 
     private static object ReadOrderGridDiagnostics(PartyOrderPage page)
     {
-        var master = (DevExpress.XtraGrid.GridControl)page.Controls.Find("masterGrid", true).Single();
-        var detail = (DevExpress.XtraGrid.GridControl)page.Controls.Find("detailGrid", true).Single();
+        var master = GridViewOf("masterGrid");
+        var detail = GridViewOf("detailGrid");
+        var articlesFirst = master.Columns["ArticleNumber"] is not null;
         return new
         {
-            Orders = ((IEnumerable<Interfaces.Directory.PartyOrder>)master.DataSource).Select(order => order.Number).ToArray(),
-            Articles = ((IEnumerable<Interfaces.Directory.PartyOrderPosition>)detail.DataSource).Select(position => position.ArticleNumber).ToArray()
+            MasterCount = master.DataRowCount,
+            DetailCount = detail.DataRowCount,
+            FirstMaster = master.GetRowCellValue(0, articlesFirst ? "ArticleNumber" : "Number"),
+            FirstDetail = detail.GetRowCellValue(0, articlesFirst ? "Number" : "ArticleNumber"),
+            FirstArticleQuantity = articlesFirst ? master.GetRowCellValue(0, "Quantity") : null
         };
+
+        DevExpress.XtraGrid.Views.Grid.GridView GridViewOf(string name) =>
+            (DevExpress.XtraGrid.Views.Grid.GridView)((DevExpress.XtraGrid.GridControl)page.Controls.Find(name, true).Single()).MainView;
     }
 
 #endif
@@ -202,7 +209,7 @@ public partial class MainForm
         }
         else
         {
-            using var loading = pluginView == "orders" ? LoadingIndicator.Show(this) : null;
+            using var loading = pluginView is "orders" or "top-items" ? LoadingIndicator.Show(this) : null;
             handle = await _workspace.Views.OpenAsync(pluginView!, party, token);
         }
         try

@@ -40,6 +40,19 @@ public static class PartyBusinessViews
         catch { page.Dispose(); throw; }
     }
 
+    /// <summary>Ranks articles by ordered quantity within each unit and retains their corresponding orders.</summary>
+    public static async Task<IPluginViewLease> CreateTopArticlesAsync(IPartyOrderSource source, PartyKey party, DateOnly today, CancellationToken token)
+    {
+        var from = today.AddMonths(-12);
+        var before = today.AddDays(1);
+        var orders = await source.ReadOrdersAsync(party, from, before, token);
+        var articles = await Task.Run(() => PartyTopArticles.Rank(orders, token), token);
+        token.ThrowIfCancellationRequested();
+        var page = new PartyOrderPage();
+        try { page.BindTopArticles(articles, from, before); return new Lease(page); }
+        catch { page.Dispose(); throw; }
+    }
+
     private sealed class Lease(Control page) : IPluginViewLease
     {
         public Control View => page;

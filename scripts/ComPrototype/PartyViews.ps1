@@ -26,7 +26,8 @@ function Test-PartyView($Fixture, [string]$View) {
         @{ Role = 'Supplier'; Company = 'b'; Key = $companyB[0].Key; Field = 'supplierNumber'; Bits = '64'; Count = 2 }
     )
     $orders = $View -eq 'orders' -and $ProductLine -eq 'Pro'
-    $viewType = if ($View -eq 'master-data') { 'PartySearchPage' } elseif ($orders) { 'PartyOrderPage' } else { 'PartyBusinessPage' }
+    $topItems = $View -eq 'top-items' -and $ProductLine -eq 'Pro'
+    $viewType = if ($View -eq 'master-data') { 'PartySearchPage' } elseif ($orders -or $topItems) { 'PartyOrderPage' } else { 'PartyBusinessPage' }
     foreach ($case in $expectations) {
         $context = @{ companyKey = $case.Key }
         $context[$case.Field] = '0007'
@@ -43,10 +44,14 @@ function Test-PartyView($Fixture, [string]$View) {
                 $runtime.WindowOpacity -eq 0 -and -not $runtime.WindowInTaskbar -and -not $runtime.Views.GlobalCompanySelected -and
                 $runtime.Views.VisibleOwnedViews.Count -eq 0 -and
                 ($View -ne 'master-data' -or ($active.DisplayedRole -eq $case.Role -and $active.DisplayedCompany -eq $case.Company)) -and
-                (-not $orders -or ($runtime.Views.ActiveOrderRows.Orders.Count -eq 2 -and
-                    $runtime.Views.ActiveOrderRows.Orders[0] -eq "$($case.Company)-$($case.Role)-01" -and
-                    $runtime.Views.ActiveOrderRows.Articles.Count -eq 1 -and
-                    $runtime.Views.ActiveOrderRows.Articles[0] -eq "$($case.Company)-$($case.Role)-Artikel"))
+                (-not $orders -or ($runtime.Views.ActiveOrderRows.MasterCount -eq 2 -and
+                    $runtime.Views.ActiveOrderRows.FirstMaster -eq "$($case.Company)-$($case.Role)-01" -and
+                    $runtime.Views.ActiveOrderRows.DetailCount -eq 1 -and
+                    $runtime.Views.ActiveOrderRows.FirstDetail -eq "$($case.Company)-$($case.Role)-Artikel")) -and
+                (-not $topItems -or ($runtime.Views.ActiveOrderRows.MasterCount -eq 2 -and
+                    $runtime.Views.ActiveOrderRows.FirstMaster -eq "$($case.Company)-$($case.Role)-Artikel" -and
+                    $runtime.Views.ActiveOrderRows.FirstArticleQuantity -eq 5 -and $runtime.Views.ActiveOrderRows.DetailCount -eq 2 -and
+                    $runtime.Views.ActiveOrderRows.FirstDetail -eq "$($case.Company)-$($case.Role)-01"))
         } "active $viewId tab for $name with the correct company, role and document count"
         Check $true "$viewId $name activates the expected tab in the background without setting the global company"
     }

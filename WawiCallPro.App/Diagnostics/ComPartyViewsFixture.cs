@@ -54,9 +54,12 @@ internal sealed class ComPartyViewsFixture :
     public IReadOnlyList<PluginViewDescriptor> GetViews() => PartyBusinessViews.Descriptors;
     public IPluginViewLease CreateView(string id, PartyKey party) => PartyBusinessViews.CreatePlaceholder(id, party);
     public Task<IPluginViewLease> CreateViewAsync(string id, PartyKey party, CancellationToken cancellationToken) =>
-        id == "orders" && ProductLine == LexwareProductLine.Pro
-            ? PartyBusinessViews.CreateOrdersAsync(this, party, new DateOnly(2026, 12, 1), cancellationToken)
-            : Task.FromResult(CreateView(id, party));
+        (ProductLine, id) switch
+        {
+            (LexwareProductLine.Pro, "orders") => PartyBusinessViews.CreateOrdersAsync(this, party, new(2026, 12, 1), cancellationToken),
+            (LexwareProductLine.Pro, "top-items") => PartyBusinessViews.CreateTopArticlesAsync(this, party, new(2026, 12, 1), cancellationToken),
+            _ => Task.FromResult(CreateView(id, party))
+        };
 
     public Task<ImmutableArray<PartyOrder>> ReadOrdersAsync(PartyKey party, DateOnly from, DateOnly before, CancellationToken cancellationToken)
     {
@@ -67,7 +70,9 @@ internal sealed class ComPartyViewsFixture :
         ImmutableArray<PartyOrder> orders =
         [
             new(1, prefix + "-01", date, [new("1", 1, prefix + "-Artikel", "Testartikel", "Stück", 2m)]),
-            new(2, prefix + "-02", date.AddDays(-1), [new("1", 2, prefix + "-Zweitartikel", "Zweiter Testartikel", "Stück", 1m)])
+            new(2, prefix + "-02", date.AddDays(-1),
+                [new("1", 2, prefix + "-Zweitartikel", "Zweiter Testartikel", "Stück", 1m),
+                 new("2", 1, prefix + "-Artikel", "Testartikel", "Stück", 3m)])
         ];
         return Task.FromResult(orders.Where(order => order.EntryDate >= from && order.EntryDate < before).ToImmutableArray());
     }

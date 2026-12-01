@@ -10,6 +10,7 @@ public sealed partial class PartyOrderPage : XtraUserControl
 {
     private Action<GridView, string>? _saveLayout;
     private string? _layoutKey;
+    private bool _topArticles;
 
     public PartyOrderPage() => InitializeComponent();
 
@@ -28,6 +29,26 @@ public sealed partial class PartyOrderPage : XtraUserControl
         AddColumn(detailView, nameof(PartyOrderPosition.Quantity), "Menge", 85);
         AddColumn(detailView, nameof(PartyOrderPosition.Unit), "Einheit", 70);
         masterGrid.DataSource = orders.ToArray();
+        masterGrid.ForceInitialize();
+        UpdateDetail();
+    }
+
+    internal void BindTopArticles(ImmutableArray<PartyTopArticle> articles, DateOnly from, DateOnly before)
+    {
+        _topArticles = true;
+        _layoutKey = "PartyTopArticles-v1";
+        masterCaption.Text = "Top-Artikel nach bestellter Menge je Einheit";
+        detailCaption.Text = "Aufträge zum Artikel";
+        periodLabel.Text = articles.IsEmpty ? $"Keine auswertbaren Artikel im Zeitraum {from:d} bis {before.AddDays(-1):d}."
+            : $"{from:d} bis {before.AddDays(-1):d}";
+        AddColumn(masterView, nameof(PartyTopArticle.ArticleNumber), "Artikel-Nr.", 105);
+        AddColumn(masterView, nameof(PartyTopArticle.Unit), "Einheit", 75);
+        AddColumn(masterView, nameof(PartyTopArticle.Quantity), "Menge", 75);
+        AddColumn(masterView, nameof(PartyTopArticle.Description), "Bezeichnung", 220);
+        AddColumn(detailView, nameof(PartyArticleOrder.Number), "Belegnummer", 130);
+        AddColumn(detailView, nameof(PartyArticleOrder.Quantity), "Menge", 75);
+        AddColumn(detailView, nameof(PartyArticleOrder.EntryDate), "Erfasst am", 120);
+        masterGrid.DataSource = articles.ToArray();
         masterGrid.ForceInitialize();
         UpdateDetail();
     }
@@ -55,8 +76,13 @@ public sealed partial class PartyOrderPage : XtraUserControl
         column.AppearanceHeader.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
     }
 
-    private void MasterView_FocusedRowChanged(object sender, DevExpress.XtraGrid.Views.Base.FocusedRowChangedEventArgs e) => UpdateDetail();
+    private void MasterView_FocusedRowObjectChanged(object sender, DevExpress.XtraGrid.Views.Base.FocusedRowObjectChangedEventArgs e) => UpdateDetail();
 
-    private void UpdateDetail() => detailGrid.DataSource = masterView.GetFocusedRow() is PartyOrder order
-        ? order.Positions.ToArray() : Array.Empty<PartyOrderPosition>();
+    private void UpdateDetail()
+    {
+        var selected = masterView.GetFocusedRow();
+        detailGrid.DataSource = _topArticles
+            ? (selected as PartyTopArticle)?.Orders.ToArray() ?? Array.Empty<PartyArticleOrder>()
+            : (selected as PartyOrder)?.Positions.ToArray() ?? Array.Empty<PartyOrderPosition>();
+    }
 }

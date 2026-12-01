@@ -16,7 +16,7 @@ Für die laufende Installation liefert `GetViewsJson()` die verfügbaren View-ID
 | `history`, `call` | Gesprächshistorie bzw. ein aktives oder gespeichertes Gespräch. `call` benötigt `{"callId":"…"}`. |
 | `parties` | Gemeinsame Kunden- und Lieferantensuche, sofern das Plugin diesen Arbeitsbereich unterstützt. |
 | `ShowCustomer(companyKey, customerNumber)`, `ShowSupplier(companyKey, supplierNumber)` | Stammdaten des eindeutigen Geschäftspartners im passenden Mandanten öffnen. Nummern als Strings mit führenden Nullen übergeben. |
-| `plugin:<id>` | Pluginansicht aus dem Viewkatalog mit `companyKey` und genau einer Kunden- oder Lieferantennummer. `plugin:master-data` öffnet die lesenden Stammdaten. Die weiteren Fachansichten aus Phase 6 öffnen vorerst Platzhalter. |
+| `plugin:<id>` | Pluginansicht aus dem Viewkatalog mit `companyKey` und genau einer Kunden- oder Lieferantennummer. `plugin:master-data` öffnet die lesenden Stammdaten. Lexware Pro bietet mit `plugin:orders` und `plugin:top-items` zwei angebundene Master-Detail-Ansichten. |
 | `settings`, `plugin`, `settings-wawi` | Zentraler `FrmSettings`, Pluginverwaltung bzw. Warenwirtschaftszugang. `settings-wawi` wird angeboten, wenn das Plugin eine Einstellungsseite bereitstellt. |
 | `settings-general`, `settings-hotkeys`, `settings-sip`, `settings-sip-advanced`, `settings-database` | Allgemein, Tastenkürzel, SIP-Konto, erweiterte SIP-Optionen und Datenbankeinstellungen. |
 | `settings-audio`, `settings-audio-levels`, `settings-phone-cache`, `settings-cache-sources`, `settings-phone-matching`, `settings-auto-answer`, `number-diagnostics`, `settings-mail` | Audiogeräte, Aufnahme/Lautstärken, Telefon-Cache, Cachequellen, Stammnummernabgleich, Autoabnahme, Nummerndiagnostik und Office/Mail. |
@@ -117,7 +117,7 @@ Der erweiterte Late-Binding-Vertrag verwendet `IApplicationV2` auf denselben Pro
 
 - [x] ✅ Acht Platzhalter über den vorhandenen Viewkatalog veröffentlicht. Isolierte App-Tests in Debug/Pro öffnen alle Ansichten per COM-Fassade für beide Rollen, mit explizitem Mandanten und führenden Nullen. Erneuter Aufruf aktiviert den vorhandenen Tab. Designerprüfung und gezielte Renderprüfung mit heller und dunkler Darstellung, großer Schrift und simulierter Skalierung bestanden.
 
-Die IDs gelten für beide Rollen. Der Client ermittelt den Mandantenschlüssel über `GetCompaniesJson()` und prüft die verfügbaren Ansichten über `GetViewsJson()`. Der Aufruf aus einem anderen lokalen Windows-Programm öffnet den passenden Tab in WawiCallPro. Die Platzhalter liefern über COM den Auftragszustand.
+Die IDs gelten für beide Rollen. Der Client ermittelt den Mandantenschlüssel über `GetCompaniesJson()` und prüft die verfügbaren Ansichten über `GetViewsJson()`. Der Aufruf aus einem anderen lokalen Windows-Programm öffnet den passenden Tab in WawiCallPro. COM liefert den Auftragszustand für das Öffnen des Tabs.
 
 | View-ID | Vorgemerkter Inhalt |
 |---|---|
@@ -134,7 +134,7 @@ COM-Kontext für einen Kunden ist `{"companyKey":"<Schlüssel>","customerNumber"
 
 - [x] ✅ Datenquellen, Anzeigegrenzen und Mandantenzuordnung für alle acht Ansichten festgelegt. Die Matrix unten vergleicht den Pro-API-Client, die FinOffice-Leserepositories und die vorhandenen Stammdatenadapter. Die Quellenanbindung und fachliche Abnahme bleiben eigene Punkte.
 - [x] ✅ Lexware Pro, Aufträge zu Artikeln. Die Auswahl einer Auftragsbestätigung beim Kunden beziehungsweise einer Bestellung beim Lieferanten zeigt deren Positionen. Die Ansicht umfasst die letzten zwölf Monate einschließlich des heutigen Tages. Stornierte Belege sind ausgeschlossen. Die Debug/Pro-Adaptertests mit isoliertem HTTP-Transport, der Fensterentest mit wechselnder Zeilenauswahl und die nativen COM-Hintergrundtests auf x86 und x64 bestanden. [Testprotokoll](../artifacts/com-app/Pro/phase6-orders-linked-final/results.json)
-- [ ] Lexware Pro, Top-Artikel zu Aufträgen. Kennzahl und Betrachtungszeitraum festlegen und die zugehörigen Belege anzeigen.
+- [x] ✅ Lexware Pro, Top-Artikel zu Aufträgen. Die Ansicht summiert bestellte Mengen der letzten zwölf Monate einschließlich des heutigen Tages je Artikel und Einheit. Sie gruppiert nach interner Artikel-ID oder ersatzweise nach Artikelnummer. Ausgewählte Artikel zeigen je Beleg die Summe ihrer Positionen derselben Einheit. Positionen ohne Artikelkennung, Einheit oder Menge bleiben aus der Rangliste. Die Hintergrundprüfung deckte getrennte Einheiten, mehrere Positionen pro Beleg, die Artikelauswahl und beide COM-Clientarchitekturen ab. [Testprotokoll](../artifacts/com-app/Pro/phase6-top-items-linked/results.json)
 - [ ] Beide Master-Detail-Ansichten in FinOffice anbinden und abnehmen.
 - [x] ✅ `plugin:master-data` an den vorhandenen lesenden Stammdateneinstieg angebunden. Debug/Pro-Tests bestätigten Kunden- und Lieferantenaufrufe mit führenden Nullen in ihrem jeweiligen Mandanten und die Wiederverwendung des passenden Tabs.
 - [ ] Einkäufe und Projekte anbinden. Fehlende Fähigkeiten und fehlende Zuordnungen fachlich verständlich anzeigen.
@@ -160,7 +160,7 @@ Einzelne Ansichten lassen sich mit `pwsh -File scripts/test-com-app.ps1 -PartyVi
 
 | Ansicht | Pro | FinOffice | Zuordnung und Anzeige |
 |---|---|---|---|
-| Aufträge und Artikel | `GetOrdersPageAsync` und `GetOrderAsync` mit `Order.Positions` | `PcfkAuftragRepository` mit rollenbezogener Belegsuche und `GetPositionenAsync` | Kundenseite mit Verkaufsaufträgen, Lieferantenseite mit Bestellungen. Positionen anhand der internen Beleg-ID innerhalb desselben Mandanten laden. |
+| Aufträge und Artikel | `ordersWithOffsetPaging` mit Rollen-, Nummern- und Datumsfilter sowie `positions` je Beleg | `PcfkAuftragRepository` mit rollenbezogener Belegsuche und `GetPositionenAsync` vorgesehen | Kundenseite mit Auftragsbestätigungen, Lieferantenseite mit Bestellungen. Positionen sind über den Beleg innerhalb desselben Mandanten zugeordnet. |
 | Einkäufe | Lieferantenbelege über `GetOrdersBySupplierNumberAsync` bzw. die paginierte Bestellsuche | `PcfkAuftragRepository.GetByLieferantAsync` und die Einkaufsbelegtypen | Bestellungen, Wareneingänge und Eingangsrechnungen als getrennte Belegarten führen. Auf Kundenseite nur belegte Verknüpfungen zu Einkaufsbelegen anzeigen. Bis eine solche Verknüpfung nachgewiesen ist, bleibt der Kundeneinstieg als fachlich nicht verfügbar gekennzeichnet. |
 | Stammdaten | `ProPartyDirectory` | `FinOfficePartyDirectory` | Den bestehenden lesenden Einstieg mit Kunde oder Lieferant und genau einem Mandanten wiederverwenden. Gleichlautende Nummern anderer Rollen und Mandanten bleiben getrennt. |
 | Top-Artikel und Aufträge | Artikelpositionen derselben paginierten Belegquelle | Artikelnummer und Menge der zugeordneten `PcfkPositionView` | Mengen je Artikel und Einheit aus den passenden Aufträgen aggregieren. Positionen ohne Artikelkennung eignen sich für das Belegdetail. Sie fließen nicht in die Rangliste ein. |
