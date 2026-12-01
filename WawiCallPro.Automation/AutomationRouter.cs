@@ -36,7 +36,7 @@ internal sealed class AutomationRouter(
         var access = command.Kind switch
         {
             "connect" or "dial" => AutomationAccess.TelephonyInitiation,
-            "hangup" or "dtmf" => AutomationAccess.Telephony,
+            "hangup" or "dtmf" or "microphone" => AutomationAccess.Telephony,
             "answer" or "reject" => AutomationAccess.IncomingCallControl,
             _ => command.Company is null ? AutomationAccess.Presentation : AutomationAccess.Business
         };
@@ -50,6 +50,12 @@ internal sealed class AutomationRouter(
         {
             var callId = AutomationInput.Id(command.Value);
             await telephony.SendDtmfAsync(callId, command.Context[0], token).ConfigureAwait(false);
+            return callId;
+        }
+        if (command.Kind == "microphone")
+        {
+            var callId = AutomationInput.Id(command.Value);
+            await telephony.SetMicrophoneMutedAsync(callId, bool.Parse(command.Context), token).ConfigureAwait(false);
             return callId;
         }
         if (access == AutomationAccess.IncomingCallControl)

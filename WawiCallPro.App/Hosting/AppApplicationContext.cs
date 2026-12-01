@@ -265,11 +265,18 @@ internal sealed class AppApplicationContext : ApplicationContext
 #if WAWI_APP_TEST_HOOKS
         if (_fixtureDirectory is { } directory)
         {
+            var phone = _automation.Telephony;
+            var callAudio = System.IO.File.Exists(System.IO.Path.Combine(directory, "loopback-media.fixture"))
+                && phone is WawiCallPro.Interfaces.Audio.IConversationAudioService audio
+                    ? phone.GetCalls().Where(AppTelephonyService.IsActive)
+                        .Select(call => new { call.Id, MicrophoneMuted = audio.GetAudio(call.Id)?.MicrophoneMuted }).ToArray()
+                    : null;
             System.IO.File.WriteAllText(System.IO.Path.Combine(directory, "com-runtime.json"), JsonSerializer.Serialize(new
             {
                 Pid = Environment.ProcessId, Forms = Application.OpenForms.Count, FormCreated = _form is not null,
                 WindowHandle = _form is { IsHandleCreated: true } ? _form.Handle.ToInt64() : 0,
                 Views = _form?.AutomationDiagnostics(),
+                CallAudio = callAudio,
                 Visible = _form?.Visible == true, State = _automation.GetStatus().State, SipState = _automation.GetStatus().SipState,
                 ServerLocks = _automation.ServerLocks
             }));

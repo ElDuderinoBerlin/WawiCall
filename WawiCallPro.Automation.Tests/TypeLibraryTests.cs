@@ -100,7 +100,9 @@ public sealed class TypeLibraryTests
                     for (var parameter = 0; parameter < desc.cParams; parameter++)
                     {
                         var argument = Marshal.PtrToStructure<ELEMDESC>(IntPtr.Add(desc.lprgelemdescParam, parameter * Marshal.SizeOf<ELEMDESC>()));
-                        Assert.AreEqual((short)VarEnum.VT_BSTR, argument.tdesc.vt);
+                        var parameterType = member.GetParameters()[parameter].ParameterType;
+                        var argumentType = parameterType == typeof(bool) ? VarEnum.VT_BOOL : VarEnum.VT_BSTR;
+                        Assert.AreEqual((short)argumentType, argument.tdesc.vt);
                     }
                 }
                 finally { info.ReleaseFuncDesc(descPointer); }

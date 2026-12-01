@@ -34,6 +34,9 @@ public abstract class AutomationApplication(AutomationOperations operations, IAu
         return Submit(new("dtmf", Value: AutomationInput.Id(callId).ToString("D"),
             Context: digit.ToUpperInvariant()), AutomationAccess.Telephony);
     });
+    public string SetMicrophoneMuted(string callId, bool muted) => Boundary(() =>
+        Submit(new("microphone", Value: AutomationInput.Id(callId).ToString("D"), Context: muted ? "true" : "false"),
+            AutomationAccess.Telephony));
 
     private string SubmitIncomingCall(string action, string callId) => Boundary(() =>
         Submit(new(action, Value: AutomationInput.Id(callId).ToString("D")), AutomationAccess.IncomingCallControl));

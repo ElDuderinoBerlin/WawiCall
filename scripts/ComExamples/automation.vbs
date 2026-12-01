@@ -23,7 +23,7 @@ If UBound(fixture) = 1 Then
     Dim fixtureId : Set fixtureId = New RegExp
     fixtureId.Pattern = "^WCP\.p[0-9a-f]{32}$"
     If Not fixtureId.Test(fixture(1)) Then Usage
-    If action <> "watch" And action <> "watch-calls" And action <> "connect" And action <> "answer" And action <> "reject" And action <> "dtmf" Then Usage
+    If action <> "watch" And action <> "watch-calls" And action <> "connect" And action <> "answer" And action <> "reject" And action <> "dtmf" And action <> "microphone" Then Usage
     progId = fixture(1)
 End If
 count = args.Count
@@ -34,7 +34,7 @@ Select Case action
     Case "customer", "supplier": If count <> 4 Then Usage
     Case "dial": If count <> 5 Then Usage
     Case "hangup", "call", "answer", "reject": If count <> 3 Then Usage
-    Case "dtmf": If count <> 4 Then Usage
+    Case "dtmf", "microphone": If count <> 4 Then Usage
     Case "watch": If count < 4 Or count > 5 Then Usage
     Case "watch-calls": If count <> 4 Then Usage
     Case Else: Usage
@@ -42,6 +42,9 @@ End Select
 For i = 0 To count - 1
     If Len(CStr(args(i))) > 2048 Or InStr(CStr(args(i)), vbCr) > 0 Or InStr(CStr(args(i)), vbLf) > 0 Or InStr(CStr(args(i)), Chr(0)) > 0 Then Usage
 Next
+If action = "microphone" Then
+    If LCase(CStr(args(3))) <> "true" And LCase(CStr(args(3))) <> "false" Then Usage
+End If
 If action = "watch" Or action = "watch-calls" Then
     Dim digits : Set digits = New RegExp
     digits.Pattern = "^[0-9]{1,4}$"
@@ -98,6 +101,7 @@ Select Case action
     Case "answer": id = app.AnswerCall(CStr(args(2)))
     Case "reject": id = app.RejectCall(CStr(args(2)))
     Case "dtmf": id = app.SendDtmf(CStr(args(2)), CStr(args(3)))
+    Case "microphone": id = app.SetMicrophoneMuted(CStr(args(2)), LCase(CStr(args(3))) = "true")
     Case "call"
         Set callInfo = app.GetCall(CStr(args(2)))
         CheckError "call"
@@ -147,7 +151,7 @@ ReleaseObjects
 WScript.Quit exitCode
 
 Sub Usage
-    WScript.StdErr.WriteLine "automation.vbs Pro|FinOffice [smoke|status|views|show|view|companies|customer|supplier|connect|dial|hangup|call|watch|watch-calls|answer|reject|dtmf] [arguments according to COM-Automation-Anleitung.md]"
+    WScript.StdErr.WriteLine "automation.vbs Pro|FinOffice [smoke|status|views|show|view|companies|customer|supplier|connect|dial|hangup|call|watch|watch-calls|answer|reject|dtmf|microphone] [arguments according to COM-Automation-Anleitung.md]"
     WScript.Quit 2
 End Sub
 Sub CheckError(stage)

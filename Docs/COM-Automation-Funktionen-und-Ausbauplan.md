@@ -79,8 +79,10 @@ Der erweiterte Late-Binding-Vertrag verwendet `IApplicationV2` auf denselben Pro
 
 `SendDtmf(callId, digit)` erweitert V2 um Dispatch-ID 17. Die Funktion verwendet dieselbe lokale Zugriffsschranke wie die bestehende Gesprächssteuerung. Sie nimmt genau ein Tonwahlzeichen an und liefert einen Auftrag mit der Call-ID. Zulässig sind `Connected` und `Held`.
 
+`SetMicrophoneMuted(callId, muted)` erhält Dispatch-ID 18 und einen COM-Boolean. Die Funktion verwendet dieselbe Zugriffsschranke und gilt für `Connected` und `Held`. Sie setzt den Zustand der angegebenen Gesprächssitzung explizit.
+
 - [x] ✅ DTMF per `SendDtmf` über den vorhandenen Telefoniedienst angebunden. Der native Debug/Pro-Hintergrundtest bestätigte `Signal=#` im richtigen SIP-Dialog und einen erfolgreichen Auftrag nach `200 OK` auf das SIP INFO. Klingelnde und beendete Gespräche wurden abgewiesen. Nachweis in `.artifacts/com-dtmf/20261201-200133/results.json`.
-- [ ] Das Mikrofon eines verbundenen oder gehaltenen Gesprächs anhand der Call-ID stummschalten und wieder freigeben.
+- [x] ✅ Mikrofonzustand per `SetMicrophoneMuted` an derselben Call-ID geändert. PowerShell schaltete mit x64 stumm und gab mit x86 wieder frei. Der gemeinsame Audiostatus der isolierten Gesprächssitzung meldete `true` und danach `false`. Klingelnde und beendete Gespräche wurden abgewiesen. Der kombinierte Debug/Pro-Hintergrundtest mit DTMF bestand alle 28 Prüfungen. Nachweis in `.artifacts/com-microphone/20261201-200514/results.json`.
 - [ ] Halten, Fortsetzen und Weiterleiten nach Bedarf des Fremdprogramms ergänzen. Weiterleitungsziel, Zustand und Berechtigung prüfen. Zustandswechsel und Fehler im COM-Auftrag auswertbar machen.
 - [ ] SIP-Abmeldung nur für einen konkreten Anwendungsfall ergänzen. Das Verhalten bei laufenden Gesprächen und paralleler UI-Nutzung vorher festlegen.
 

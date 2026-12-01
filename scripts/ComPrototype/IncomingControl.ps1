@@ -63,6 +63,27 @@ function Test-ConnectedDtmf($Fixture, $Socket, $Dialog, [string]$Automation, [st
     finally { Stop-CallCatalogClient $worker }
 }
 
+function Wait-CallMicrophoneState($Fixture, [string]$CallId, [bool]$Muted) {
+    Wait-Until {
+        $runtime = Runtime $Fixture
+        if (-not $runtime) { return $false }
+        $call = $runtime.CallAudio | Where-Object { $_ -and $_.Id -eq $CallId }
+        return $call -and $call.MicrophoneMuted -is [bool] -and $call.MicrophoneMuted -eq $Muted
+    } "microphone muted = $Muted for active CallId"
+}
+
+function Test-ConnectedMicrophone($Fixture, [string]$Automation, [string[]]$Arguments, [string]$CallId) {
+    Wait-CallMicrophoneState $Fixture $CallId $false
+    foreach ($muted in @($true, $false)) {
+        $bits = if ($muted) { '64' } else { '32' }
+        $logPath = Join-Path $Fixture.Profile "microphone-$muted.log"
+        $result = Invoke-IncomingClient $Automation ($Arguments + @('-Muted', [string]$muted, '-ClientBitness', $bits)) $logPath
+        Check ($result -match "Result=Succeeded[\s\S]*Call=$CallId") "x$bits microphone command succeeds for the observed CallId"
+        Wait-CallMicrophoneState $Fixture $CallId $muted
+        Check $true "The shared call audio snapshot reports MicrophoneMuted=$muted for the same CallId"
+    }
+}
+
 function Test-IncomingCallControl($Fixture, $Socket, [int]$LocalPort, [string[]]$Parameters) {
     $exampleDir = Join-Path $repository 'scripts/ComExamples'
     $automation = Join-Path $exampleDir 'automation.ps1'
@@ -95,6 +116,11 @@ function Test-IncomingCallControl($Fixture, $Socket, [int]$LocalPort, [string[]]
                 $dtmfArguments = $Parameters + @('-Action','dtmf','-CallId',$callId,'-Digit','#')
                 $blocked = Invoke-IncomingClient $automation $dtmfArguments (Join-Path $Fixture.Profile 'dtmf-ringing.log') -AllowFailure
                 Check ($blocked -match 'Result=Failed; ErrorCode=CallStateConflict') 'DTMF is rejected while the call is ringing'
+            }
+            if ($VerifyMicrophone -and $action -eq 'answer') {
+                $microphoneArguments = $Parameters + @('-Action','microphone','-CallId',$callId)
+                $blocked = Invoke-IncomingClient $automation ($microphoneArguments + @('-Muted','true')) (Join-Path $Fixture.Profile 'microphone-ringing.log') -AllowFailure
+                Check ($blocked -match 'Result=Failed; ErrorCode=CallStateConflict') 'Microphone control is rejected while the call is ringing'
             }
             $arguments = $Parameters + @('-Action', $action, '-CallId', $callId)
             $bits = if ($action -eq 'answer') { '64' } else { '32' }
@@ -129,6 +155,7 @@ function Test-IncomingCallControl($Fixture, $Socket, [int]$LocalPort, [string[]]
                 $connected = Invoke-IncomingClient $watch ($Parameters + @('-CallId', $callId, '-Samples', '2')) $logPath
                 Check ($connected -match "Call=$callId; CallState=Connected") 'PowerShell observes Connected after answer'
                 if ($VerifyDtmf) { Test-ConnectedDtmf $Fixture $Socket $dialog $automation $dtmfArguments $callId }
+                if ($VerifyMicrophone) { Test-ConnectedMicrophone $Fixture $automation $microphoneArguments $callId }
                 Send-IncomingSipRequest $Socket $dialog 'BYE' 2
                 $null = Read-IncomingSipResponse $Socket $dialog.PacketId 'BYE' 200
             }
@@ -138,6 +165,10 @@ function Test-IncomingCallControl($Fixture, $Socket, [int]$LocalPort, [string[]]
             if ($VerifyDtmf -and $action -eq 'answer') {
                 $blocked = Invoke-IncomingClient $automation $dtmfArguments (Join-Path $Fixture.Profile 'dtmf-ended.log') -AllowFailure
                 Check ($blocked -match 'Result=Failed; ErrorCode=NotFound') 'DTMF is rejected after the call ends'
+            }
+            if ($VerifyMicrophone -and $action -eq 'answer') {
+                $blocked = Invoke-IncomingClient $automation ($microphoneArguments + @('-Muted','false')) (Join-Path $Fixture.Profile 'microphone-ended.log') -AllowFailure
+                Check ($blocked -match 'Result=Failed; ErrorCode=NotFound') 'Microphone control is rejected after the call ends'
             }
             $result = Invoke-IncomingClient $automation $arguments (Join-Path $Fixture.Profile "$action-after-end.log") -AllowFailure
             Check ($result -match 'Result=Failed; ErrorCode=NotFound') "Repeating $action for an ended CallId reports NotFound"

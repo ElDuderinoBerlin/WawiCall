@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Microsoft.Extensions.Hosting;
 using WawiCallPro.Automation;
+using WawiCallPro.Interfaces.Audio;
 using WawiCallPro.Interfaces.Companies;
 using WawiCallPro.Interfaces.Telephony;
 using WawiCallPro.Utilities.Licensing;
@@ -77,6 +78,10 @@ internal sealed class AppAutomationTelephony(ITelephonyService phone, ITelephony
     public Task RejectAsync(Guid callId, CancellationToken token) => ControlIncomingAsync(callId, phone.RejectAsync, token);
     public Task SendDtmfAsync(Guid callId, char digit, CancellationToken token) =>
         ControlMediaAsync(callId, () => phone.SendDtmfAsync(callId, digit, token));
+    public Task SetMicrophoneMutedAsync(Guid callId, bool muted, CancellationToken token) =>
+        ControlMediaAsync(callId, () => phone is IConversationAudioService audio
+            ? audio.SetMicrophoneMutedAsync(callId, muted, token)
+            : throw new AutomationFault(AutomationFailure.NotSupported));
 
     private Task ControlMediaAsync(Guid callId, Func<Task> action) => SafeAsync(async () =>
     {

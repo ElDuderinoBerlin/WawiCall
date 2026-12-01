@@ -237,6 +237,18 @@ ausgehandelte Verfahren. Der COM-Auftrag liefert bei Erfolg die Call-ID.
 `scripts/test-com-app.ps1 -ProductLine Pro -IncomingControl -VerifyDtmf` prüft die Tonwahl
 per SIP INFO im Hintergrund.
 
+`SetMicrophoneMuted(callId, muted)` setzt den Mikrofonzustand eines verbundenen oder gehaltenen
+Gesprächs. `true` schaltet stumm, `false` gibt das Mikrofon frei. Die Einstellung gilt für
+die angegebene Gesprächssitzung. Der Auftrag liefert bei Erfolg die Call-ID.
+
+```powershell
+& .\scripts\ComExamples\automation.ps1 -ProductLine Pro -Action microphone -CallId '<Call-ID>' -Muted true
+& .\scripts\ComExamples\automation.ps1 -ProductLine Pro -Action microphone -CallId '<Call-ID>' -Muted false
+```
+
+`scripts/test-com-app.ps1 -ProductLine Pro -IncomingControl -VerifyMicrophone` prüft beide
+Zustandswechsel im Hintergrund über den Audiostatus der isolierten SIP-Sitzung.
+
 SIP-Konfiguration, Lizenz und Quellenzugriff müssen vorbereitet sein. Für `ConnectTelephony` und
 `Dial` unter **Einstellungen → Allgemein** die Option **SIP-Anmeldung und Wählen per COM erlauben**
 aktivieren und speichern. Die Freigabe ist standardmäßig aus und gilt lokal für dieses Profil.

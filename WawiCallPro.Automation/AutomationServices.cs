@@ -60,6 +60,7 @@ public interface IAutomationTelephony
     Task AnswerAsync(Guid callId, CancellationToken token) => throw new AutomationFault(AutomationFailure.NotSupported);
     Task RejectAsync(Guid callId, CancellationToken token) => throw new AutomationFault(AutomationFailure.NotSupported);
     Task SendDtmfAsync(Guid callId, char digit, CancellationToken token) => throw new AutomationFault(AutomationFailure.NotSupported);
+    Task SetMicrophoneMutedAsync(Guid callId, bool muted, CancellationToken token) => throw new AutomationFault(AutomationFailure.NotSupported);
 }
 
 /// <summary>Bounded in-memory requests. Completed entries and their deduplication keys remain until Retention expires.</summary>

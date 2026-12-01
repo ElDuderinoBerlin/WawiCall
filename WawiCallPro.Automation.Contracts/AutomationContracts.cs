@@ -61,6 +61,7 @@ public interface IApplicationV2
     [DispId(15)] [return: MarshalAs(UnmanagedType.BStr)] string AnswerCall([MarshalAs(UnmanagedType.BStr)] string callId);
     [DispId(16)] [return: MarshalAs(UnmanagedType.BStr)] string RejectCall([MarshalAs(UnmanagedType.BStr)] string callId);
     [DispId(17)] [return: MarshalAs(UnmanagedType.BStr)] string SendDtmf([MarshalAs(UnmanagedType.BStr)] string callId, [MarshalAs(UnmanagedType.BStr)] string digit);
+    [DispId(18)] [return: MarshalAs(UnmanagedType.BStr)] string SetMicrophoneMuted([MarshalAs(UnmanagedType.BStr)] string callId, [MarshalAs(UnmanagedType.VariantBool)] bool muted);
 }
 
 /// <summary>Detached safe application status; properties perform no IO.</summary>
