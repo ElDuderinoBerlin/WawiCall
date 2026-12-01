@@ -1,6 +1,6 @@
 param(
     [ValidateSet('Pro','FinOffice')][string]$ProductLine = 'Pro',
-    [ValidateSet('smoke','status','views','show','view','companies','customer','supplier','connect','dial','hangup','call')][string]$Action = 'smoke',
+    [ValidateSet('smoke','status','views','show','view','companies','customer','supplier','connect','dial','hangup','call','watch')][string]$Action = 'smoke',
     [ValidateSet('Auto','32','64')][string]$ClientBitness = 'Auto',
     [string]$ViewId,
     [string]$ContextJson,
@@ -9,6 +9,8 @@ param(
     [string]$Destination,
     [string]$RequestId,
     [string]$CallId,
+    [ValidateRange(1,60)][int]$Samples = 10,
+    [ValidateRange(100,5000)][int]$IntervalMilliseconds = 500,
     [Parameter(DontShow)][string]$DesktopRequest
 )
 $ErrorActionPreference = 'Stop'
@@ -122,6 +124,15 @@ switch ($Action) {
         if (-not [guid]::TryParse($CallId, [ref]$callGuid) -or $callGuid -eq [guid]::Empty) { throw 'CallId must be a non-empty GUID.' }
         $arguments += $CallId
     }
+    'watch' {
+        if (($Samples - 1) * $IntervalMilliseconds -gt 60000) { throw 'The polling interval and sample count may span at most 60 seconds.' }
+        $arguments += [string]$Samples, [string]$IntervalMilliseconds
+        if ($CallId) {
+            $callGuid = [guid]::Empty
+            if (-not [guid]::TryParse($CallId, [ref]$callGuid) -or $callGuid -eq [guid]::Empty) { throw 'CallId must be a non-empty GUID.' }
+            $arguments += $callGuid.ToString('D')
+        }
+    }
 }
 foreach ($argument in $arguments) {
     if ($argument.Length -gt 2048 -or $argument -match '[\x00-\x1f"]') { throw 'Arguments must be bounded single-line values without quotes or control characters.' }
@@ -133,7 +144,7 @@ try {
         try { $writer = [IO.StreamWriter]::new($stream, [Text.Encoding]::Unicode); try { $writer.Write($contextPayload) } finally { $writer.Dispose() } }
         finally { $stream.Dispose() }
     }
-    & $hostPath //nologo (Join-Path $PSScriptRoot 'automation.vbs') @arguments
+    & $hostPath //nologo (Join-Path $PSScriptRoot 'automation.vbs') @arguments 2>&1 | ForEach-Object { [string]$_ }
     if ($LASTEXITCODE -ne 0) { throw "COM test failed (exit code $LASTEXITCODE). No action is retried automatically." }
 }
 finally { if ($contextFile -and (Test-Path -LiteralPath $contextFile)) { Remove-Item -LiteralPath $contextFile -Force } }

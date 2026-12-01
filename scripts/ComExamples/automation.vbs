@@ -1,5 +1,5 @@
 Option Explicit
-' cscript.exe //nologo automation.vbs Pro|FinOffice smoke|status|views|show|view|companies|customer|supplier|connect|dial|hangup|call [arguments]
+' cscript.exe //nologo automation.vbs Pro|FinOffice smoke|status|views|show|view|companies|customer|supplier|connect|dial|hangup|call|watch [arguments]
 ' Default smoke only reads status/views. Only explicit actions open windows or perform telephony.
 Dim args, edition, action, progId, app, status, operation, callInfo, id, exitCode, errorCode, i, ready, count
 Set args = WScript.Arguments
@@ -24,18 +24,27 @@ Select Case action
     Case "customer", "supplier": If count <> 4 Then Usage
     Case "dial": If count <> 5 Then Usage
     Case "hangup", "call": If count <> 3 Then Usage
+    Case "watch": If count < 4 Or count > 5 Then Usage
     Case Else: Usage
 End Select
 For i = 0 To count - 1
     If Len(CStr(args(i))) > 2048 Or InStr(CStr(args(i)), vbCr) > 0 Or InStr(CStr(args(i)), vbLf) > 0 Or InStr(CStr(args(i)), Chr(0)) > 0 Then Usage
 Next
+If action = "watch" Then
+    Dim digits : Set digits = New RegExp
+    digits.Pattern = "^[0-9]{1,4}$"
+    If Not digits.Test(args(2)) Or Not digits.Test(args(3)) Then Usage
+    Dim samples, interval
+    samples = CLng(args(2)) : interval = CLng(args(3))
+    If samples < 1 Or samples > 60 Or interval < 100 Or interval > 5000 Or (samples - 1) * interval > 60000 Then Usage
+End If
 On Error Resume Next
 Set app = CreateObject(progId)
 CheckError "activation"
 Set status = app.GetStatus()
 CheckError "status"
 If status.ProductLine <> edition Then Fail "EditionMismatch", 1
-If action <> "status" Then
+If action <> "status" And action <> "watch" Then
     ready = False
     For i = 1 To 400
         If status.State <> "Starting" Then ready = True : Exit For
@@ -78,6 +87,24 @@ Select Case action
         Set callInfo = app.GetCall(CStr(args(2)))
         CheckError "call"
         WScript.Echo "Call=" & callInfo.Id & "; State=" & callInfo.State
+    Case "watch"
+        For i = 1 To samples
+            If i > 1 Then
+                WScript.Sleep interval
+                Set status = app.GetStatus()
+                CheckError "watch-status"
+            End If
+            WScript.Echo "Sample=" & i & "; ProductLine=" & status.ProductLine & "; State=" & status.State & "; SIP=" & status.SipState & "; Visible=" & status.IsVisible & "; ErrorCode=" & status.ErrorCode
+            If count = 5 And status.State = "Ready" Then
+                Set callInfo = app.GetCall(CStr(args(4)))
+                CheckError "watch-call"
+                WScript.Echo "Sample=" & i & "; Call=" & callInfo.Id & "; CallState=" & callInfo.State
+                CheckError "watch-call-result"
+                If callInfo.State = "Ended" Or callInfo.State = "Failed" Then Exit For
+                Set callInfo = Nothing
+            End If
+            Set status = Nothing
+        Next
 End Select
 CheckError "invoke"
 If Len(id) > 0 Then
@@ -100,7 +127,7 @@ ReleaseObjects
 WScript.Quit exitCode
 
 Sub Usage
-    WScript.StdErr.WriteLine "automation.vbs Pro|FinOffice [smoke|status|views|show|view|companies|customer|supplier|connect|dial|hangup|call] [arguments according to COM-Automation-Anleitung.md]"
+    WScript.StdErr.WriteLine "automation.vbs Pro|FinOffice [smoke|status|views|show|view|companies|customer|supplier|connect|dial|hangup|call|watch] [arguments according to COM-Automation-Anleitung.md]"
     WScript.Quit 2
 End Sub
 Sub CheckError(stage)

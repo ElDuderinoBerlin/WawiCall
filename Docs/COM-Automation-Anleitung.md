@@ -171,6 +171,22 @@ Die Audioansichten `recording-inventory`, `announcements`, `audio-convert` und `
 werden mit leerem Kontext geöffnet. Der Auftrag ist erfolgreich, sobald der Dialog angezeigt
 wurde. Dateiauswahl, Aufnahme, Konvertierung und Export bedient der Benutzer im Dialog.
 
+### Status mit PowerShell beobachten
+
+[`Watch-WawiCallPro.ps1`](../scripts/ComExamples/Watch-WawiCallPro.ps1) hält für die Messung einen
+COM-Client offen. Das Skript meldet App-Zustand, SIP-Zustand, Sichtbarkeit und Fehlercode pro
+Abfrage. Mit `-CallId` liest es zusätzlich den Zustand eines bereits bekannten Gesprächs und
+endet bei `Ended` oder `Failed`. Ohne Call-ID beobachtet es den Anwendungsstart.
+
+```powershell
+& .\scripts\ComExamples\Watch-WawiCallPro.ps1 -ProductLine Pro -ClientBitness 64 -Samples 8 -IntervalMilliseconds 500
+& .\scripts\ComExamples\Watch-WawiCallPro.ps1 -ProductLine Pro -ClientBitness 32 -CallId '<Call-ID>'
+```
+
+Die einzelnen Abfragen sind lesend. Das Skript öffnet kein Fenster und meldet das SIP-Konto
+beim fensterlosen COM-Start nicht an. `Ready` zusammen mit `SIP=Stopped` ist in diesem Modus
+zu erwarten. Eine unbekannte Call-ID liefert `0x8004A101` und einen Fehlerexitcode.
+
 ## Telefonie und Aufträge
 
 SIP-Konfiguration, Lizenz und Quellenzugriff müssen vorbereitet sein. Für `ConnectTelephony` und

@@ -66,7 +66,8 @@ In Pro lautet die ProgID `WawiCallPro.Pro.Application.1`, in FinOffice `WawiCall
 
 - [ ] Einen lesenden Abruf für aktuell klingelnde und aktive Gespräche ergänzen. Mit minimalen Feldern starten, etwa Call-ID, Richtung und Zustand. Rufnummer und Mandantenbezug nur bei Bedarf und entsprechend der Freigabe liefern. Damit kann der Client das richtige Gespräch öffnen, auch wenn er dessen ID vorher nicht kennt.
 - [ ] Annehmen und Ablehnen per Call-ID ergänzen. Den vorhandenen Telefoniedienst verwenden. Für Fremdsteuerung von eingehenden Gesprächen eine explizite Profilfreigabe vorsehen und nach konkurrierenden UI-/COM-Aktionen einen eindeutigen Zustand zurückmelden.
-- [ ] Das Polling im vorgesehenen Client erproben. COM-Ereignisse erst einplanen, falls der Client damit eine konkrete Anforderung besser erfüllt.
+- [x] ✅ PowerShell-Client für das lesende Polling unter [`Watch-WawiCallPro.ps1`](../scripts/ComExamples/Watch-WawiCallPro.ps1) bereitgestellt. Mit nativem WSH x64 und x86 im regulären Debug/Pro-Build geprüft. Acht x64-Abfragen zeigten den Übergang von `Starting` zu `Ready`, vier x86-Abfragen meldeten `Ready`. Das Fenster blieb verborgen, SIP stand auf `Stopped`. Eine unbekannte Call-ID lieferte `0x8004A101`.
+- [ ] Mit dem PowerShell-Client das Polling eines aktiven eingehenden Gesprächs prüfen, sobald der lesende Gesprächskatalog verfügbar ist. COM-Ereignisse bei konkretem Integrationsbedarf beurteilen.
 - [ ] Mit Test-Doubles und nativen Clients nachweisen, dass parallele Annahme, bereits beendete Gespräche und unbekannte IDs kontrolliert behandelt werden. Einen eingehenden Testanruf nach Absprache mit der Gegenstelle abnehmen.
 
 ### Phase 3 – Funktionen während eines Gesprächs ergänzen
