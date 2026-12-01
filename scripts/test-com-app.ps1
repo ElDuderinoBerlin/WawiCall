@@ -90,7 +90,10 @@ if ($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator))
     }
     return
 }
-@{ Pid=$PID; Elevated=$false } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $output 'bootstrap.json')
+$bootstrapPath = Join-Path $output 'bootstrap.json'
+$bootstrapJson = @{ Pid=$PID; Elevated=$false } | ConvertTo-Json
+[IO.File]::WriteAllText("$bootstrapPath.tmp", $bootstrapJson)
+[IO.File]::Move("$bootstrapPath.tmp", $bootstrapPath)
 Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
