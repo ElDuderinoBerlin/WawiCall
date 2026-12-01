@@ -35,6 +35,22 @@ public sealed partial class PartyBusinessListPage : XtraUserControl
         grid.ForceInitialize();
     }
 
+    internal void BindProjects(PartyBusinessList<PartyProject> result)
+    {
+        AddColumn(nameof(ProjectRow.Number), "Projekt-Nr.", 115);
+        AddColumn(nameof(ProjectRow.Type), "Status", 110);
+        AddColumn(nameof(ProjectRow.Name), "Bezeichnung", 200);
+        AddColumn(nameof(ProjectRow.StartedOn), "Beginn", 110);
+        AddColumn(nameof(ProjectRow.EndedOn), "Ende", 110);
+        var rows = result.Items.Select(row => new ProjectRow(row.Number, row.Completed switch
+        {
+            true => "Abgeschlossen",
+            false => "Offen",
+            _ => "Unbekannt"
+        }, row.Name, row.StartedOn, row.EndedOn)).ToArray();
+        Bind(rows, "PartyProjects-v1", result.Message ?? (rows.Length == 0 ? "Für diesen Kunden sind keine Projekte hinterlegt." : ""));
+    }
+
     public void AttachLayout(Action<GridView, string> restore, Action<GridView, string> save)
     {
         if (_layoutKey is not { } key) return;
@@ -54,4 +70,5 @@ public sealed partial class PartyBusinessListPage : XtraUserControl
     private void AddColumn(string field, string caption, int width) => view.Columns.AddVisible(field, caption).Width = width;
 
     private sealed record PurchaseRow(string Number, string Type, DateOnly Date);
+    private sealed record ProjectRow(string? Number, string Type, string? Name, DateOnly? StartedOn, DateOnly? EndedOn);
 }

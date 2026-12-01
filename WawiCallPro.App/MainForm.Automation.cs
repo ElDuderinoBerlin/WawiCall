@@ -215,7 +215,7 @@ public partial class MainForm
         }
         else
         {
-            using var loading = pluginView is "orders" or "top-items" or "purchases" ? LoadingIndicator.Show(this) : null;
+            using var loading = pluginView is "orders" or "top-items" or "purchases" or "projects" ? LoadingIndicator.Show(this) : null;
             handle = await _workspace.Views.OpenAsync(pluginView!, party, token);
         }
         try

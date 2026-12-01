@@ -65,6 +65,17 @@ public static class PartyBusinessViews
         catch { page.Dispose(); throw; }
     }
 
+    /// <summary>Shows projects resolved by the source or a reason why no association could be made.</summary>
+    public static async Task<IPluginViewLease> CreateProjectsAsync(IPartyProjectSource? source, PartyKey party, DateOnly today, CancellationToken token)
+    {
+        var result = source is null ? new PartyBusinessList<PartyProject>([], "Diese Warenwirtschaft stellt keine Projektdaten bereit.")
+            : await source.ReadProjectsAsync(party, today, token);
+        token.ThrowIfCancellationRequested();
+        var page = new PartyBusinessListPage();
+        try { page.BindProjects(result); return new Lease(page); }
+        catch { page.Dispose(); throw; }
+    }
+
     private sealed class Lease(Control page) : IPluginViewLease
     {
         public Control View => page;

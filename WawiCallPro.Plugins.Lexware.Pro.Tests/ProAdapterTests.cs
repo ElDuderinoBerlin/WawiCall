@@ -1017,6 +1017,58 @@ public sealed class ProAdapterTests
         StringAssert.Contains(request.Query, "[BESTELLUNG, WARENEINGANG, EINGANGSRECHNUNG]");
     }
 
+    [TestMethod]
+    public async Task ProjectsResolveExactCustomersAndOnlyUnambiguousSupplierReferences()
+    {
+        var noReferences = false;
+        var handler = new ScriptedHandler((request, _) =>
+        {
+            if (IsLogin(request)) return Task.FromResult(Json("""{"data":{"token":"opaque-token"}}"""));
+            if (request.Query.Contains("party:", StringComparison.Ordinal))
+                return Task.FromResult(Json("{\"data\":{\"party\":" +
+                    (request.Query.Contains("supplier(", StringComparison.Ordinal) ? PartySupplier : PartyCustomer) + "}}"));
+            if (request.Query.Contains("ordersWithOffsetPaging", StringComparison.Ordinal))
+                return Task.FromResult(Json(noReferences ? """{"data":{"ordersWithOffsetPaging":{"items":[],"pageInfo":{"hasNextPage":false}}}}"""
+                    : """
+                    {"data":{"ordersWithOffsetPaging":{"items":[
+                        {"id":5,"supplierNumber":"00042","entryDate":"2026-11-06","orderType":"BESTELLUNG","projectNumber":"P-LINK"},
+                        {"id":6,"supplierNumber":"00042","entryDate":"2026-11-06","orderType":"WARENEINGANG","projectNumber":"P-DUP"},
+                        {"id":7,"supplierNumber":"00042","entryDate":"2026-11-06","orderType":"BESTELLUNG","projectNumber":"P-STALE"}
+                    ],"pageInfo":{"hasNextPage":false}}}}
+                    """));
+            return Task.FromResult(Json(request.Query.Contains("customerNumber: { eq:", StringComparison.Ordinal)
+                ? """{"data":{"projects":[{"id":11,"projectNumber":"P-C","projectName":"Kundenprojekt","customerNumber":"00042","completed":1}]}}"""
+                : """
+                    {"data":{"projects":[
+                        {"id":12,"projectNumber":"P-LINK","projectName":"Lieferantenprojekt","customerNumber":"other","completed":0},
+                        {"id":13,"projectNumber":"P-DUP","projectName":"Mehrdeutig"},
+                        {"id":14,"projectNumber":"P-DUP","projectName":"Mehrdeutig"}
+                    ]}}
+                    """));
+        });
+        await using var provider = Build(handler);
+        var source = (IPartyProjectSource)provider.GetRequiredService<IBusinessDirectory>();
+        var company = new CompanyKey(LexwareProductLine.Pro, "isolated-installation", "7");
+        var today = new DateOnly(2026, 12, 1);
+        var customer = await source.ReadProjectsAsync(new(company, PartyKind.Customer, "1"), today, default);
+        Assert.AreEqual("P-C", customer.Items.Single().Number);
+        Assert.AreEqual(true, customer.Items.Single().Completed);
+        var supplier = await source.ReadProjectsAsync(new(company, PartyKind.Supplier, "1"), today, default);
+        Assert.AreEqual("P-LINK", supplier.Items.Single().Number);
+        Assert.AreEqual(false, supplier.Items.Single().Completed);
+        StringAssert.Contains(supplier.Message!, "mehrdeutig");
+        var requests = handler.Requests.Where(request => request.Query.Contains("projects(where:", StringComparison.Ordinal)).ToArray();
+        Assert.HasCount(2, requests);
+        Assert.IsTrue(requests.All(request => request.Headers["CompanyId"] == "7"));
+        StringAssert.Contains(requests[0].Query, "customerNumber: { eq: \"00042\" }");
+        StringAssert.Contains(requests[1].Query, "projectNumber: { in:");
+        noReferences = true;
+        var none = await source.ReadProjectsAsync(new(company, PartyKind.Supplier, "1"), today, default);
+        Assert.IsEmpty(none.Items);
+        StringAssert.Contains(none.Message!, "keine Projektzuordnung");
+        Assert.HasCount(2, handler.Requests.Where(request => request.Query.Contains("projects(where:", StringComparison.Ordinal)).ToArray());
+    }
+
     private static ScriptedHandler AddressHandler(string record) => new((request, _) => Task.FromResult(IsLogin(request)
         ? Json("""{"data":{"token":"opaque-token"}}""")
         : Json(request.Query.Contains("party:", StringComparison.Ordinal) ? "{\"data\":{\"party\":" + record + "}}" : "{\"data\":{\"parties\":[" + record + "]}}")));

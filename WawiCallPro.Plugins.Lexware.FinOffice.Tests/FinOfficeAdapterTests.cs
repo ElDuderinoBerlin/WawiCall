@@ -818,6 +818,53 @@ public sealed class FinOfficeAdapterTests
         AssertConnectionsDisposed();
     }
 
+    [TestMethod]
+    public async Task ProjectsRequireCustomerOwnershipOrTheSupplierPurchaseForeignKey()
+    {
+        await SeedOrdersAsync();
+        using (var connection = await Open(_manager.CompanyPath(1), false))
+        {
+            await connection.ExecuteAsync("""
+                CREATE TABLE fk_prj_view (lNr INTEGER PRIMARY KEY, lKunde INTEGER, szProjektNr TEXT,
+                    szBezeichnung TEXT, datStartIst INTEGER, datEndeIst INTEGER, fAbgeschlossen INTEGER);
+                ALTER TABLE fk_auf_view ADD COLUMN lProjektNr INTEGER;
+                INSERT INTO fk_prj_view VALUES
+                    (5, 11, 'P-C', 'Kundenprojekt', @day, NULL, 1),
+                    (6, 13, 'P-S', 'Lieferantenprojekt', NULL, NULL, 0),
+                    (7, 13, 'P-X', 'Falscher Belegtyp', NULL, NULL, 0),
+                    (8, 13, 'P-O', 'Ausserhalb des Zeitraums', NULL, NULL, NULL),
+                    (9, 13, 'P-K', 'Stornierter Beleg', NULL, NULL, NULL);
+                UPDATE fk_auf_view SET lProjektNr=6 WHERE lNr=201;
+                UPDATE fk_auf_view SET lProjektNr=7 WHERE lNr=202;
+                INSERT INTO fk_auf_view VALUES
+                    (211, 12, 5, 811, @old, @old, 0, 8),
+                    (212, 12, 18, 812, @day, @day, 1, 9),
+                    (213, 12, 16, 813, @day, @day, 0, 6);
+                """, new
+            {
+                day = PcfkDateTimeConverter.ToLxDate(new DateOnly(2026, 11, 6)),
+                old = PcfkDateTimeConverter.ToLxDate(new DateOnly(2024, 11, 6))
+            });
+        }
+        await using var provider = Build();
+        var source = (IPartyProjectSource)provider.GetRequiredService<IBusinessDirectory>();
+        var company = new CompanyKey(LexwareProductLine.FinOffice, "isolated-fin", "1");
+        var today = new DateOnly(2026, 12, 1);
+        var customer = (await source.ReadProjectsAsync(new(company, PartyKind.Customer, "11"), today, default)).Items.Single();
+        Assert.AreEqual(new PartyProject("P-C", "Kundenprojekt", new(2026, 11, 6), null, true), customer);
+        var supplier = await source.ReadProjectsAsync(new(company, PartyKind.Supplier, "12"), today, default);
+        Assert.AreEqual("P-S", supplier.Items.Single().Number);
+        Assert.AreEqual(false, supplier.Items.Single().Completed);
+        var unlinked = await source.ReadProjectsAsync(new(company, PartyKind.Supplier, "11"), today, default);
+        Assert.IsEmpty(unlinked.Items);
+        StringAssert.Contains(unlinked.Message!, "keine auflösbare Projektzuordnung");
+        var missing = await source.ReadProjectsAsync(new(new(LexwareProductLine.FinOffice, "isolated-fin", "2"), PartyKind.Customer, "11"), today, default);
+        Assert.IsEmpty(missing.Items);
+        StringAssert.Contains(missing.Message!, "konnte die Projektdaten nicht lesen");
+        Assert.IsTrue(_manager.ReadOnlyRequests.All(readOnly => readOnly));
+        AssertConnectionsDisposed();
+    }
+
     private async Task SeedOrdersAsync()
     {
         await SeedPartiesAsync();

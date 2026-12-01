@@ -28,8 +28,9 @@ function Test-PartyView($Fixture, [string]$View) {
     $orders = $View -eq 'orders'
     $topItems = $View -eq 'top-items'
     $purchases = $View -eq 'purchases'
+    $projects = $View -eq 'projects'
     $viewType = if ($View -eq 'master-data') { 'PartySearchPage' } elseif ($orders -or $topItems) { 'PartyOrderPage' }
-        elseif ($purchases) { 'PartyBusinessListPage' } else { 'PartyBusinessPage' }
+        elseif ($purchases -or $projects) { 'PartyBusinessListPage' } else { 'PartyBusinessPage' }
     foreach ($case in $expectations) {
         $context = @{ companyKey = $case.Key }
         $context[$case.Field] = '0007'
@@ -56,7 +57,10 @@ function Test-PartyView($Fixture, [string]$View) {
                     $runtime.Views.ActiveOrderRows.FirstDetail -eq "$($case.Company)-$($case.Role)-01")) -and
                 (-not $purchases -or ($case.Role -eq 'Supplier' -and $runtime.Views.ActiveBusinessList.Count -eq 3) -or
                     ($case.Role -eq 'Customer' -and $runtime.Views.ActiveBusinessList.Count -eq 0 -and
-                        $runtime.Views.ActiveBusinessList.Status -like '*fehlt die Zuordnung*'))
+                        $runtime.Views.ActiveBusinessList.Status -like '*fehlt die Zuordnung*')) -and
+                (-not $projects -or ($case.Role -eq 'Customer' -and $runtime.Views.ActiveBusinessList.Count -eq 1) -or
+                    ($case.Role -eq 'Supplier' -and $runtime.Views.ActiveBusinessList.Count -eq 0 -and
+                        $runtime.Views.ActiveBusinessList.Status -like '*fehlt eine Projektzuordnung*'))
         } "active $viewId tab for $name with the correct company, role and document count"
         Check $true "$viewId $name activates the expected tab in the background without setting the global company"
     }

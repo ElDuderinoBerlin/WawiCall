@@ -9,7 +9,7 @@ namespace WawiCallPro.Plugins.Lexware.Pro;
 
 /// <summary>Serializes credential replacement, drains old requests and discards results from an obsolete account.</summary>
 public sealed class ReloadingProBusinessDirectory(IPluginConnectionConfiguration? configuration, IProDirectoryFactory factory,
-    ProBusinessDirectory fallback) : IBusinessDirectory, IBusinessDirectoryConnectionState, IPartyOrderSource, IPartyPurchaseSource, IAsyncDisposable
+    ProBusinessDirectory fallback) : IBusinessDirectory, IBusinessDirectoryConnectionState, IPartyOrderSource, IPartyPurchaseSource, IPartyProjectSource, IAsyncDisposable
 {
     private readonly SemaphoreSlim _gate = new(1);
     private IProDirectoryLease? _session;
@@ -37,6 +37,19 @@ public sealed class ReloadingProBusinessDirectory(IPluginConnectionConfiguration
     public Task<ImmutableArray<PartyOrder>> ReadOrdersAsync(PartyKey party, DateOnly from, DateOnly before, CancellationToken cancellationToken) =>
         Read(directory => directory is IPartyOrderSource orders ? orders.ReadOrdersAsync(party, from, before, cancellationToken)
             : throw new NotSupportedException("Die Datenquelle bietet keine Aufträge."), cancellationToken);
+    public async Task<PartyBusinessList<PartyProject>> ReadProjectsAsync(PartyKey party, DateOnly today, CancellationToken token)
+    {
+        try
+        {
+            return await Read(directory => directory is IPartyProjectSource projects ? projects.ReadProjectsAsync(party, today, token)
+                : Task.FromResult(new PartyBusinessList<PartyProject>([], "Diese Lexware-Pro-Datenquelle stellt keine Projekte bereit.")), token)
+                .ConfigureAwait(false);
+        }
+        catch (ProAdapterException error) when (error.Failure is ProFailure.InvalidResponse or ProFailure.ApiUnavailable or ProFailure.PermissionDenied)
+        {
+            return new([], "Lexware Pro konnte die Projektdaten nicht bereitstellen. API-Verbindung und Freigabe prüfen.");
+        }
+    }
     private async Task<T> Read<T>(Func<IBusinessDirectory, Task<T>> read, CancellationToken token)
     {
         await _gate.WaitAsync(token).ConfigureAwait(false);

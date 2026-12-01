@@ -47,12 +47,13 @@ public sealed class LexwarePlugin(IWawiCallHostServices services, IBusinessDirec
     public Task<IPluginViewLease> CreateViewAsync(string id, PartyKey party, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (id == "purchases")
+        if (id is "purchases" or "projects")
         {
             if (!_configured || party.Company.ProductLine != ProductLine)
                 throw new InvalidOperationException("Plugin context is not available.");
-            return PartyBusinessViews.CreatePurchasesAsync(directory as IPartyPurchaseSource, party,
-                DateOnly.FromDateTime(DateTime.Today), cancellationToken);
+            var date = DateOnly.FromDateTime(DateTime.Today);
+            return id == "purchases" ? PartyBusinessViews.CreatePurchasesAsync(directory as IPartyPurchaseSource, party, date, cancellationToken)
+                : PartyBusinessViews.CreateProjectsAsync(directory as IPartyProjectSource, party, date, cancellationToken);
         }
         if (id is not ("orders" or "top-items")) return Task.FromResult(CreateView(id, party));
         if (!_configured || party.Company.ProductLine != ProductLine || directory is not IPartyOrderSource source)

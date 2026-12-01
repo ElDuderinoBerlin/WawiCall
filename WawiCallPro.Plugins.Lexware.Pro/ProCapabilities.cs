@@ -24,6 +24,9 @@ internal static class ProCapabilities
             ? new(FeatureAvailability.Supported, "Zusatzanschriften mit nativer Quell-ID.")
             : new(FeatureAvailability.Partial, "Nur die Bestellanschrift; keine allgemeine Zusatzadressverwaltung.");
         entries[customer ? BusinessFeature.Suppliers : BusinessFeature.Customers] = new(FeatureAvailability.Unsupported, "Gehört zum jeweils anderen Geschäftspartnerkontext.");
+        entries[BusinessFeature.Projects] = new(FeatureAvailability.Partial, customer
+            ? "Lesende Projektübersicht nach exakter Kundennummer."
+            : "Lesende Projektübersicht über eindeutige Projektreferenzen auf Einkaufsbelegen der letzten zwölf Monate.");
         return new CapabilitySet(entries.ToImmutable());
     }
 }

@@ -14,7 +14,7 @@ namespace WawiCallPro.App.Diagnostics;
 
 internal sealed class ComPartyViewsFixture :
     IProductPluginRuntime, IProductPluginSelection, IWawiCallPlugin, IWawiCallPluginWorkspaces,
-    IWawiCallPluginViews, IAsyncWawiCallPluginViews, IBusinessDirectory, IPartyOrderSource, IPartyPurchaseSource
+    IWawiCallPluginViews, IAsyncWawiCallPluginViews, IBusinessDirectory, IPartyOrderSource, IPartyPurchaseSource, IPartyProjectSource
 {
     public LexwareProductLine ProductLine { get; }
     private readonly ImmutableArray<Company> _companies;
@@ -59,6 +59,7 @@ internal sealed class ComPartyViewsFixture :
             "orders" => PartyBusinessViews.CreateOrdersAsync(this, party, new(2026, 12, 1), cancellationToken),
             "top-items" => PartyBusinessViews.CreateTopArticlesAsync(this, party, new(2026, 12, 1), cancellationToken),
             "purchases" => PartyBusinessViews.CreatePurchasesAsync(this, party, new(2026, 12, 1), cancellationToken),
+            "projects" => PartyBusinessViews.CreateProjectsAsync(this, party, new(2026, 12, 1), cancellationToken),
             _ => Task.FromResult(CreateView(id, party))
         };
 
@@ -93,6 +94,13 @@ internal sealed class ComPartyViewsFixture :
             .Add(BusinessFeature.Customers, new(FeatureAvailability.Supported))
             .Add(BusinessFeature.Suppliers, new(FeatureAvailability.Supported))
             .Add(BusinessFeature.MasterData, new(FeatureAvailability.Supported))));
+    public Task<PartyBusinessList<PartyProject>> ReadProjectsAsync(PartyKey party, DateOnly today, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        return Task.FromResult(party.Kind == PartyKind.Customer
+            ? new PartyBusinessList<PartyProject>([new("P-01", "Testprojekt", today, null, false)])
+            : new([], "Für diesen Lieferanten fehlt eine Projektzuordnung."));
+    }
     public Task<Party?> GetPartyAsync(PartyKey key, CancellationToken cancellationToken = default) =>
         Task.FromResult(_parties.FirstOrDefault(party => party.Key == key));
     public Task<PartyPage> GetPartiesAsync(PartyQuery query, CancellationToken cancellationToken = default)

@@ -20,11 +20,26 @@ public sealed partial class AppShellTests
         var today = new DateOnly(2026, 12, 1);
         var populated = new PurchasesFixture(new([new("E-1", today, PartyPurchaseKind.Invoice, null)]));
         await CheckBusinessListAsync("purchases-filled", () => PartyBusinessViews.CreatePurchasesAsync(populated, party, today, default),
-            1, "01.12.2025", "Eingangsrechnung");
+            1, today.AddMonths(-12).ToString("d"), "Eingangsrechnung");
         await CheckBusinessListAsync("purchases-empty", () => PartyBusinessViews.CreatePurchasesAsync(new PurchasesFixture(new([])), party, today, default),
             0, "Keine Einkaufsbelege im Zeitraum");
         await CheckBusinessListAsync("purchases-unavailable", () => PartyBusinessViews.CreatePurchasesAsync(null, party, today, default),
             0, "stellt keine Einkaufsbelege bereit");
+    });
+
+    [TestMethod]
+    public Task ProjectsDistinguishUnavailableSourceMissingLinksAndStatusInBackground() => RunStaAsync(async () =>
+    {
+        var party = new PartyKey(new(LexwareProductLine.FinOffice, "view-fixture", "1"), PartyKind.Supplier, "1");
+        var today = new DateOnly(2026, 12, 1);
+        const string linked = "Zuordnung über Einkaufsbelege der letzten zwölf Monate.";
+        const string missing = "Für diesen Lieferanten fehlt eine eindeutige Projektzuordnung.";
+        await CheckBusinessListAsync("projects-filled", () => PartyBusinessViews.CreateProjectsAsync(
+            new ProjectsFixture(new([new("P-1", "Beispiel", today, null, true)], linked)), party, today, default), 1, linked, "Abgeschlossen");
+        await CheckBusinessListAsync("projects-unlinked", () => PartyBusinessViews.CreateProjectsAsync(
+            new ProjectsFixture(new([], missing)), party, today, default), 0, missing);
+        await CheckBusinessListAsync("projects-unavailable", () => PartyBusinessViews.CreateProjectsAsync(null, party, today, default),
+            0, "stellt keine Projektdaten bereit");
     });
 
     private static async Task CheckBusinessListAsync(string name, Func<Task<IPluginViewLease>> open, int count,
@@ -76,6 +91,12 @@ public sealed partial class AppShellTests
     private sealed class PurchasesFixture(PartyBusinessList<PartyPurchase> result) : IPartyPurchaseSource
     {
         public Task<PartyBusinessList<PartyPurchase>> ReadPurchasesAsync(PartyKey party, DateOnly from, DateOnly before, CancellationToken token) =>
+            Task.FromResult(result);
+    }
+
+    private sealed class ProjectsFixture(PartyBusinessList<PartyProject> result) : IPartyProjectSource
+    {
+        public Task<PartyBusinessList<PartyProject>> ReadProjectsAsync(PartyKey party, DateOnly today, CancellationToken token) =>
             Task.FromResult(result);
     }
 }

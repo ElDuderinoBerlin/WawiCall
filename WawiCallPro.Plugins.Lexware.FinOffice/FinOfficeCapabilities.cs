@@ -27,6 +27,9 @@ internal static class FinOfficeCapabilities
         entries[BusinessFeature.OrdersByArticle] = new(FeatureAvailability.Partial, "Belege des Geschäftspartners zum ausgewählten Artikel und zur ausgewählten Einheit der letzten zwölf Monate.");
         entries[BusinessFeature.TopArticles] = new(FeatureAvailability.Partial, "Bestellte Menge je Artikel und Einheit aus nicht stornierten Belegen der letzten zwölf Monate.");
         entries[customer ? BusinessFeature.Suppliers : BusinessFeature.Customers] = new(FeatureAvailability.Unsupported, "Gehört zum jeweils anderen Geschäftspartnerkontext.");
+        entries[BusinessFeature.Projects] = new(FeatureAvailability.Partial, customer
+            ? "Lesende Projektübersicht nach interner Kunden-ID."
+            : "Lesende Projektübersicht über interne Projektreferenzen auf Einkaufsbelegen der letzten zwölf Monate.");
         return new CapabilitySet(entries.ToImmutable());
     }
 }
