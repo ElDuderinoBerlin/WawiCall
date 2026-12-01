@@ -82,7 +82,7 @@ internal sealed class AppAutomationTelephony(ITelephonyService phone, ITelephony
         _ when !state.HasSipAccount => SipReadinessReason.AccountMissing,
         RegistrationState.Failed => registration.ErrorCode switch
         {
-            "DatabaseNotReady" => SipReadinessReason.DatabaseNotReady,
+            "DatabaseNotReady" or "DatabaseMigrationRequired" => SipReadinessReason.DatabaseNotReady,
             "AccountInUse" => SipReadinessReason.AccountInUse,
             "TlsHandshakeFailed" => SipReadinessReason.TlsHandshakeFailed,
             "RegistrationFailed" => SipReadinessReason.RegistrationFailed,
@@ -237,7 +237,7 @@ internal sealed class AppAutomationTelephony(ITelephonyService phone, ITelephony
             {
                 LicenseAccessException or LexwareUnavailableException or UnauthorizedAccessException => AutomationFailure.AccessDenied,
                 TelephonyException { Code: "Busy" or "AccountInUse" } => AutomationFailure.Busy,
-                TelephonyException { Code: "NotRegistered" or "AccountMissing" or "DatabaseNotReady" } => AutomationFailure.NotReady,
+                TelephonyException { Code: "NotRegistered" or "AccountMissing" or "DatabaseNotReady" or "DatabaseMigrationRequired" } => AutomationFailure.NotReady,
                 TelephonyException { Code: "CallNotActive" } => AutomationFailure.NotFound,
                 TelephonyException { Code: "NotSupported" } => AutomationFailure.NotSupported,
                 TelephonyException { Code: "HoldRejected" or "TransferRejected" } => AutomationFailure.PeerRejected,

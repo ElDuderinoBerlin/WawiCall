@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using SIPSorcery.Net;
 using SIPSorcery.SIP;
 using SIPSorcery.SIP.App;
+using WawiCallPro.Database;
 using WawiCallPro.Interfaces.Companies;
 using WawiCallPro.Interfaces.History;
 using WawiCallPro.Interfaces.PhoneNumbers;
@@ -27,6 +28,7 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
     private readonly ISipMediaSessionFactory _media;
     private readonly IIncomingRingtone? _ringtone;
     private readonly IPhoneNumberParser? _phoneNumbers;
+    private bool _storageNeedsMigration;
     private readonly ISipCallPersistence _persistence;
     private readonly ISipCallOutbox _outbox;
     private readonly ICallOriginProvider _origins;
@@ -142,11 +144,17 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
                     }
                     _origin = await _origins.CaptureAsync(cancellationToken).ConfigureAwait(false);
                     await FlushPendingAsync().ConfigureAwait(false);
+                    if (Volatile.Read(ref _storageUnavailable) != 0)
+                        throw new TelephonyException(_storageNeedsMigration ? "DatabaseMigrationRequired" : "DatabaseNotReady");
                 }).ConfigureAwait(false);
-                if (Volatile.Read(ref _storageUnavailable) != 0) throw new TelephonyException("DatabaseNotReady");
                 await _persistence.RecoverAsync(cancellationToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException) { throw; }
+            catch (TelephonyException error) when (error.Code == "DatabaseMigrationRequired") { throw; }
+            catch (DatabaseOperationException error) when (error.SchemaState == DatabaseSchemaState.MigrationRequired)
+            {
+                throw new TelephonyException("DatabaseMigrationRequired");
+            }
             catch { throw new TelephonyException("DatabaseNotReady"); }
             var activeTransport = _transports.Create(account);
             lock (_gate)
@@ -705,6 +713,7 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
     private async Task FlushPendingAsync()
     {
         if (!_outboxLoaded) return;
+        _storageNeedsMigration = false;
         try
         {
             // Journal all observations first, even when the first database delivery keeps failing.
@@ -744,8 +753,9 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
                 _journaled.Remove((snapshot.Id, snapshot.Revision));
                 Failure("CallSnapshotRejected");
             }
-            catch
+            catch (Exception error)
             {
+                _storageNeedsMigration = error is DatabaseOperationException { SchemaState: DatabaseSchemaState.MigrationRequired };
                 StorageFailed();
                 return;
             }
@@ -826,7 +836,10 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
             if (state == RegistrationState.Registered) Volatile.Write(ref _failure, null);
             if (code is not null) Volatile.Write(ref _failure, code);
             snapshot = _registration = new(state, _clock.GetUtcNow(), code)
-                { SipProfileId = state == RegistrationState.Stopped ? null : _sipProfileId };
+            {
+                SipProfileId = state == RegistrationState.Stopped ? null : _sipProfileId,
+                CanDisconnect = state != RegistrationState.Stopped && _registrar is not null
+            };
         }
         if (code is not null)
         {

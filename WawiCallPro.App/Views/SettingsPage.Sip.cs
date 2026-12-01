@@ -75,7 +75,7 @@ public partial class SettingsPage
 
     private async void SipDisconnect_Click(object? sender, EventArgs e)
     {
-        if (_operation is null || _workspace?.TelephonyConnection is null) return;
+        if (_operation is null || _workspace?.TelephonyConnection is null || _workspace.Telephony?.Registration.CanDisconnect != true) return;
         await _operation.RunAsync(async token =>
         {
             await _workspace.TelephonyConnection.DisconnectAsync(token);
@@ -111,6 +111,6 @@ public partial class SettingsPage
             if (profileId != _editingSipProfileId) sipStatus.Text += " (anderes Profil für nächste Anmeldung ausgewählt)";
         }
         sipConnectButton.Enabled = _workspace?.TelephonyConnection is not null && state is RegistrationState.Stopped or RegistrationState.Failed;
-        sipDisconnectButton.Enabled = _workspace?.TelephonyConnection is not null && state != RegistrationState.Stopped;
+        sipDisconnectButton.Enabled = _workspace?.TelephonyConnection is not null && registration?.CanDisconnect == true;
     }
 }

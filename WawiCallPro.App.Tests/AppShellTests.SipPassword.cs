@@ -1,8 +1,14 @@
 using System.Reflection;
+using Dapper;
 using DevExpress.XtraEditors;
 using DevExpress.XtraEditors.Controls;
+using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.DependencyInjection;
 using WawiCallPro.App.Views;
+using WawiCallPro.Database;
+using WawiCallPro.Interfaces.History;
 using WawiCallPro.Interfaces.Telephony;
+using WawiCallPro.Telephony.Sip;
 using WawiCallPro.Utilities.Configuration;
 
 namespace WawiCallPro.App.Tests;
@@ -41,6 +47,62 @@ public partial class AppShellTests
             bitmap.Save(Path.Combine(directory, "database-not-ready.png"), System.Drawing.Imaging.ImageFormat.Png);
         await settings.StopAsync();
     }, new ComTelephonyFixture.Backend());
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public Task SipSchemaUpdateRequiredDisablesDisconnectBeforeStartingTheRegistrar(bool pendingCall) => WithWorkspace(async (workspace, services, _) =>
+    {
+        await workspace.Database.CreateAndMigrateAsync();
+        if (pendingCall)
+        {
+            using var outbox = new ProtectedSipCallOutbox(workspace.Paths, workspace.Secrets, workspace.Application);
+            await outbox.OpenAsync(workspace.Configuration.Current.Options.Database);
+            var now = DateTimeOffset.UtcNow;
+            await outbox.AppendAsync(new CallSnapshot
+            {
+                Id = Guid.NewGuid(), Revision = 0, State = CallState.Created, Direction = CallDirection.Incoming,
+                Origin = await services.GetRequiredService<ICallOriginProvider>().CaptureAsync(),
+                LocalAddress = new(NumberPresentation.Unknown), RemoteAddress = new(NumberPresentation.Withheld),
+                StartedAtUtc = now, StateChangedAtUtc = now
+            });
+        }
+        await using (var database = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = Path.Combine(workspace.Paths.RootDirectory, "communications.db"),
+            Mode = SqliteOpenMode.ReadWrite,
+            Pooling = false
+        }.ToString()))
+        {
+            await database.OpenAsync();
+            await database.ExecuteAsync("DROP INDEX ix_phonecalls_workstation_state; DELETE FROM VersionInfo WHERE Version = @version;",
+                new { version = 16 });
+        }
+        Assert.AreEqual(DatabaseSchemaState.MigrationRequired, (await workspace.Database.GetStatusAsync()).State);
+
+        using var settings = new FrmSettings(workspace);
+        settings.PrepareForBackgroundRun();
+        settings.Show();
+        var page = Field<SettingsPage>(settings, "settingsPage");
+        await page.ReloadAsync();
+        settings.SelectAutomationTab("settings-sip");
+        Field<TextEdit>(page, "serverEdit").Text = "127.0.0.1";
+        Field<TextEdit>(page, "usernameEdit").Text = "isolated-schema-test";
+        Field<ButtonEdit>(page, "passwordEdit").Text = "isolated-schema-secret";
+        await InvokeActionAsync(page, "SipConnect_Click");
+        Application.DoEvents();
+
+        var registration = workspace.Telephony!.Registration;
+        Assert.AreEqual(RegistrationState.Failed, registration.State);
+        Assert.AreEqual("DatabaseMigrationRequired", registration.ErrorCode);
+        Assert.IsFalse(registration.CanDisconnect);
+        Assert.IsFalse(Field<SimpleButton>(page, "sipDisconnectButton").Enabled);
+        Assert.IsTrue(Field<SimpleButton>(page, "sipConnectButton").Enabled);
+        StringAssert.Contains(Field<LabelControl>(page, "sipStatus").Text, "Schema-Update");
+        await InvokeActionAsync(page, "SipDisconnect_Click");
+        Assert.AreEqual(registration, workspace.Telephony.Registration);
+        await settings.StopAsync();
+    });
 
     [TestMethod]
     public Task SipPasswordSurvivesFailedRetriesAndDelayedRegistrationFailure() => WithWorkspace(async (workspace, _, _) =>

@@ -6,6 +6,7 @@ public static class SipRegistrationMessages
     public static OperationEvent ForCode(string code) => code switch
     {
         "DatabaseNotReady" => OperationEvent.SipRegistrationDatabaseNotReady,
+        "DatabaseMigrationRequired" => OperationEvent.SipRegistrationDatabaseMigrationRequired,
         "AccountMissing" => OperationEvent.SipRegistrationAccountMissing,
         "AccountInUse" => OperationEvent.SipRegistrationAccountInUse,
         "RegistrationRetry" => OperationEvent.SipRegistrationRetry,
@@ -21,6 +22,8 @@ public static class SipRegistrationMessages
         OperationEvent.SipRegistrationStopped => "SIP-Konto nicht angemeldet.",
         OperationEvent.SipRegistrationDatabaseNotReady =>
             "Die SIP-Anmeldung wurde nicht gestartet. Prüfen Sie die Kommunikationsdatenbank und den Arbeitsplatz unter „Datenbank → Datenbank einrichten“.",
+        OperationEvent.SipRegistrationDatabaseMigrationRequired =>
+            "Die Kommunikationsdatenbank benötigt ein Schema-Update. Aktualisieren Sie sie unter „Datenbank → Datenbank einrichten“ und starten Sie die SIP-Anmeldung erneut.",
         OperationEvent.SipRegistrationAccountMissing =>
             "Für die SIP-Anmeldung fehlt ein Konto. Wählen und speichern Sie unter „Einstellungen → SIP-Konto“ ein gültiges Profil.",
         OperationEvent.SipRegistrationAccountInUse =>

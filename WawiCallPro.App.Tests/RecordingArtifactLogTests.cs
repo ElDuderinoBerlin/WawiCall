@@ -21,6 +21,7 @@ public sealed class RecordingArtifactLogTests
     [DataRow(OperationEvent.RecordingConversionQueueIncomplete, "Konvertierungswarteschlange")]
     [DataRow(OperationEvent.AnnouncementRecordingLimitReached, "Höchstdauer von fünf Minuten")]
     [DataRow(OperationEvent.SipRegistrationDatabaseNotReady, "Datenbank → Datenbank einrichten")]
+    [DataRow(OperationEvent.SipRegistrationDatabaseMigrationRequired, "Schema-Update")]
     [DataRow(OperationEvent.SipRegistrationFailed, "SIP-Server")]
     [DataRow(OperationEvent.SipRegistrationRetry, "versucht es erneut")]
     [DataRow(OperationEvent.SipRegistrationTlsHandshakeFailed, "SIP-Anmeldung über TLS")]

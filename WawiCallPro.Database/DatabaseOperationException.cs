@@ -58,6 +58,8 @@ public sealed class DatabaseOperationException : Exception
     }) => Code = code;
 
     public DatabaseErrorCode Code { get; }
+    /// <summary>Observed schema state when an application data operation was refused.</summary>
+    public DatabaseSchemaState? SchemaState { get; init; }
 
     internal static DatabaseErrorCode Classify(Exception exception) => exception switch
     {

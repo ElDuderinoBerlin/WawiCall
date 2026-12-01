@@ -34,7 +34,8 @@ public sealed class AppComTelephonyTests
         Verify("Stopped", "NotRegistered");
         Assert.AreEqual(0, h.Fixture.Phone.Connects);
 
-        foreach (var (providerCode, reason) in new[] { ("DatabaseNotReady", "DatabaseNotReady"), ("private-provider-value", "ConnectionFailed") })
+        foreach (var (providerCode, reason) in new[] { ("DatabaseNotReady", "DatabaseNotReady"),
+            ("DatabaseMigrationRequired", "DatabaseNotReady"), ("private-provider-value", "ConnectionFailed") })
         {
             h.Fixture.Phone.ConnectFailure = new TelephonyException(providerCode);
             await Done(h.App, h.App.ConnectTelephony());
