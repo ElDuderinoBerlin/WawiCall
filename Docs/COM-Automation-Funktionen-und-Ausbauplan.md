@@ -146,7 +146,7 @@ Der Debug/Pro-Test verwendet jeweils einen Kunden und einen Lieferanten mit der 
 Einzelne Ansichten lassen sich mit `pwsh -File scripts/test-com-app.ps1 -PartyView orders` prüfen. Der Parameter `-PartyView` verwendet die View-ID ohne das Präfix `plugin:`.
 
 - [x] ✅ `plugin:orders` · Aufträge zu Artikeln. Nachweis in `artifacts/com-app/Pro/phase6-orders-final/results.json`.
-- [ ] `plugin:purchases` · Einkäufe
+- [x] ✅ `plugin:purchases` · Einkäufe. Nachweis in `artifacts/com-app/Pro/phase6-purchases/results.json`.
 - [ ] `plugin:master-data` · Stammdaten
 - [ ] `plugin:top-items` · Top-Artikel zu Aufträgen
 - [ ] `plugin:projects` · Projekte
