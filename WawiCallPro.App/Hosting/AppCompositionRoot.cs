@@ -114,7 +114,8 @@ internal static class AppCompositionRoot
                 services.AddSingleton<AppTelephonyAccess>();
                 services.AddSingleton(provider => new AppTelephonyService(provider.GetRequiredService<SipTelephonyService>(),
                     provider.GetRequiredService<SipTelephonyService>(), provider.GetRequiredService<AppTelephonyAccess>(),
-                    provider.GetRequiredService<WawiCallPro.Database.Contracts.ICompanyRepository>(), provider.GetRequiredService<TimeProvider>()));
+                    provider.GetRequiredService<WawiCallPro.Database.Contracts.ICompanyRepository>(), provider.GetRequiredService<TimeProvider>(),
+                    provider.GetService<DatabaseAutoUpdateStartup>()));
                 services.Replace(ServiceDescriptor.Singleton<WawiCallPro.Interfaces.Telephony.ITelephonyService>(provider => provider.GetRequiredService<AppTelephonyService>()));
                 services.Replace(ServiceDescriptor.Singleton<WawiCallPro.Interfaces.Telephony.ITelephonyConnection>(provider => provider.GetRequiredService<AppTelephonyService>()));
                 if (!mode.SuppressNetwork && !mode.ComActivated)

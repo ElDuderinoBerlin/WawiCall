@@ -124,7 +124,12 @@ public enum OperationEvent
     AudioDeviceUnavailable,
     AudioDevicePreferredAvailable,
     SipRegistrationTlsHandshakeFailed,
-    SipRegistrationDatabaseMigrationRequired
+    SipRegistrationDatabaseMigrationRequired,
+    DatabaseAutoUpdateStarted,
+    DatabaseAutoUpdateSucceeded,
+    DatabaseAutoUpdateCheckFailed,
+    DatabaseAutoUpdateBackupFailed,
+    DatabaseAutoUpdateMigrationFailed
 }
 
 internal enum RecordingConversionPhase { Start, Execution, Disposal }
@@ -162,6 +167,7 @@ public static class OperationEvents
             or OperationEvent.SipRegistrationAccountInUse or OperationEvent.SipRegistrationRetry
             or OperationEvent.SipRegistrationFailed or OperationEvent.SipRegistrationConnectionFailed
             or OperationEvent.SipRegistrationTlsHandshakeFailed
+            or OperationEvent.DatabaseAutoUpdateCheckFailed or OperationEvent.DatabaseAutoUpdateBackupFailed or OperationEvent.DatabaseAutoUpdateMigrationFailed
             or OperationEvent.RingtoneSettingsUnavailable or OperationEvent.RingtonePlaybackFailed
             or OperationEvent.AudioDeviceFallbackActive or OperationEvent.AudioDeviceUnavailable
             or OperationEvent.StartupSplashOpenFailed or OperationEvent.StartupSplashLoopFailed

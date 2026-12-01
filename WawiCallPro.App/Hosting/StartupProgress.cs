@@ -37,6 +37,7 @@ internal sealed class StartupProgress(StartupSplash splash, IProductPluginRuntim
         "AppUiStartup" => "Schrift, Skin und Darstellung",
         "StartupSplashHost" => "Startanzeige",
         "LicenseStartupGate" => "Lizenzprüfung",
+        "DatabaseAutoUpdateStartup" => "Automatische Datenbankpflege",
         "LicenseMonitor" => "Lizenzüberwachung",
         "CrashReportUploader" => "Fehlerberichts-Warteschlange",
         "ProductPluginRuntime" => "Warenwirtschaftsplugins",

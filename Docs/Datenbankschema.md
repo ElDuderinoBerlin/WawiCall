@@ -539,6 +539,14 @@ mit relativen Pfaden separat sichern. Eine vollständige Wiederherstellung verla
 fehlende Audiodateien bleiben als Metadaten sichtbar. Zugangsdaten und lokale Konfiguration werden separat behandelt.
 
 Vor jeder Schemaänderung Sicherung auf ein eigenes Ziel erzeugen und Wiederherstellbarkeit prüfen.
+Beim Desktopstart prüft WawiCallPro die lokale SQLite-Kommunikationsdatenbank. Bei ausstehenden
+Migrationen legt die App im Hintergrund eine geprüfte Sicherung im Unterordner `backups` des
+WawiCallPro-Profils ab und führt danach das Schema-Update über den regulären Migrationsdienst aus.
+Die SIP-Anmeldung wartet auf diesen Vorgang. Eine fehlgeschlagene Sicherung verhindert die
+automatische Migration. Start, Abschluss und Fehler stehen im Log. Neue Datenbanken werden weiterhin
+über den Einrichtungsdialog angelegt. Bei Serverdatenbanken erfolgen Sicherung und Migration weiterhin
+über die vorgesehenen Administrationsabläufe.
+
 Restore erfolgt zunächst in einen neuen isolierten Bestand; dort Eigentumskennung, Versionspräfix,
 Inhalte und Fremdschlüssel prüfen. Erst nach dieser Prüfung und gestoppten Clients die lokale
 Konfiguration auf das neue Ziel umstellen. Bestehende Produkt-/Lexware-Datenbanken werden nicht überschrieben.

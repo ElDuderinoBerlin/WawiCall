@@ -8,6 +8,7 @@ using Quantarix.License.Client.Validation;
 using WawiCallPro.Utilities.Diagnostics;
 using WawiCallPro.Utilities.Licensing;
 using WawiCallPro.Utilities.Operations;
+using WawiCallPro.Utilities.Persistence;
 
 namespace WawiCallPro.App.Hosting;
 
@@ -23,6 +24,11 @@ internal static class AppStartupServices
         services.AddHostedService<AppUiStartup>();
         services.AddHostedService<StartupSplashHost>();
         services.AddHostedService<LicenseStartupGate>();
+        if (!mode.SuppressNetwork)
+        {
+            services.AddSingleton<DatabaseAutoUpdateStartup>();
+            services.AddHostedService(provider => provider.GetRequiredService<DatabaseAutoUpdateStartup>());
+        }
         services.AddHostedService<LicenseMonitor>();
         services.AddHostedService<CrashReportUploader>();
         services.AddSingleton<CrashReportQueue>();

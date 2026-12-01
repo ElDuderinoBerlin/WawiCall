@@ -8,6 +8,7 @@ using WawiCallPro.Interfaces.Telephony;
 using WawiCallPro.Utilities.Hosting;
 using WawiCallPro.Utilities.Licensing;
 using WawiCallPro.Utilities.Operations;
+using WawiCallPro.Utilities.Persistence;
 using WawiCallPro.Utilities.Plugins;
 
 namespace WawiCallPro.App.Hosting;
@@ -63,8 +64,12 @@ internal sealed class AppTelephonyService(ITelephonyService backend, ITelephonyC
         IConversationAudioService, IAsyncDisposable
 {
     private readonly SemaphoreSlim _commands = new(1);
+    private readonly DatabaseAutoUpdateStartup? _databaseUpdate;
     private readonly CancellationTokenSource _stopping = new();
     private int _disposed;
+    internal AppTelephonyService(ITelephonyService backend, ITelephonyConnection connection, AppTelephonyAccess access,
+        ICompanyRepository historyCompanies, TimeProvider clock, DatabaseAutoUpdateStartup? databaseUpdate)
+        : this(backend, connection, access, historyCompanies, clock) => _databaseUpdate = databaseUpdate;
     public RegistrationSnapshot Registration => backend.Registration;
     public string? LastFailureCode => connection.LastFailureCode;
     public ImmutableArray<CallSnapshot> GetCalls() => backend.GetCalls();
@@ -113,6 +118,7 @@ internal sealed class AppTelephonyService(ITelephonyService backend, ITelephonyC
             await access.CheckLicenseAsync(token).ConfigureAwait(false);
             if (Registration.State is RegistrationState.Registered or RegistrationState.Registering or RegistrationState.Reconnecting) return;
             if (GetCalls().Any(IsActive)) throw new TelephonyException("Busy");
+            if (_databaseUpdate is not null) await _databaseUpdate.WaitForCompletionAsync(token).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
             await connection.ConnectAsync(token).ConfigureAwait(false);
         }
