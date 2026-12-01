@@ -249,6 +249,13 @@ die angegebene Gesprächssitzung. Der Auftrag liefert bei Erfolg die Call-ID.
 `scripts/test-com-app.ps1 -ProductLine Pro -IncomingControl -VerifyMicrophone` prüft beide
 Zustandswechsel im Hintergrund über den Audiostatus der isolierten SIP-Sitzung.
 
+`HoldCall(callId)` hält ein verbundenes Gespräch. Nach bestätigter SIP-Umschaltung liefert
+der Auftrag die Call-ID und `GetCall(callId)` den Zustand `Held`.
+
+```powershell
+& .\scripts\ComExamples\automation.ps1 -ProductLine Pro -Action hold -CallId '<Call-ID>'
+```
+
 SIP-Konfiguration, Lizenz und Quellenzugriff müssen vorbereitet sein. Für `ConnectTelephony` und
 `Dial` unter **Einstellungen → Allgemein** die Option **SIP-Anmeldung und Wählen per COM erlauben**
 aktivieren und speichern. Die Freigabe ist standardmäßig aus und gilt lokal für dieses Profil.
@@ -295,6 +302,7 @@ Verbindungszeichenfolgen ins Skript oder in Diagnoseausgaben aufnehmen.
 | Conflict | `0x8004A106` | Request-ID gehört zu einer anderen Aktion |
 | Busy | `0x8004A107` | Laufender Vorgang, Gespräch oder Kapazitätsgrenze |
 | CallStateConflict | `0x8004A10B` | Der Gesprächszustand passt nicht zur angeforderten Aktion. |
+| PeerRejected | `0x8004A10C` | Die SIP-Gegenstelle hat die Aktion abgelehnt. |
 | ProviderUnavailable | `0x8004A108` | Quelle/Funktion derzeit nicht verfügbar |
 | Timeout | `0x8004A109` | Bearbeitungsfrist abgelaufen; Ausgang erst prüfen |
 | Stopping | `0x8004A10A` | App wird beendet |

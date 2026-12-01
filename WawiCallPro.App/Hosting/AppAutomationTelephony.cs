@@ -76,6 +76,23 @@ internal sealed class AppAutomationTelephony(ITelephonyService phone, ITelephony
     }
     public Task AnswerAsync(Guid callId, CancellationToken token) => ControlIncomingAsync(callId, phone.AnswerAsync, token);
     public Task RejectAsync(Guid callId, CancellationToken token) => ControlIncomingAsync(callId, phone.RejectAsync, token);
+    public Task HoldAsync(Guid callId, CancellationToken token) =>
+        ChangeHoldAsync(callId, CallState.Connected, CallState.Held, phone.HoldAsync, token);
+
+    private Task ChangeHoldAsync(Guid callId, CallState expected, CallState requested,
+        Func<Guid, CancellationToken, Task> action, CancellationToken token) => ControlMediaAsync(callId, async () =>
+    {
+        if (RequireActiveCall(callId).State != expected)
+            throw new AutomationFault(AutomationFailure.CallStateConflict);
+        try { await action(callId, token).ConfigureAwait(false); }
+        catch (TelephonyException error) when (error.Code is "InvalidState" or "NotConnected")
+        {
+            RequireActiveCall(callId);
+            throw new AutomationFault(AutomationFailure.CallStateConflict);
+        }
+        if (RequireActiveCall(callId).State != requested)
+            throw new AutomationFault(AutomationFailure.CallStateConflict);
+    });
     public Task SendDtmfAsync(Guid callId, char digit, CancellationToken token) =>
         ControlMediaAsync(callId, () => phone.SendDtmfAsync(callId, digit, token));
     public Task SetMicrophoneMutedAsync(Guid callId, bool muted, CancellationToken token) =>
@@ -153,6 +170,8 @@ internal sealed class AppAutomationTelephony(ITelephonyService phone, ITelephony
                 TelephonyException { Code: "Busy" or "AccountInUse" } => AutomationFailure.Busy,
                 TelephonyException { Code: "NotRegistered" or "AccountMissing" or "DatabaseNotReady" } => AutomationFailure.NotReady,
                 TelephonyException { Code: "CallNotActive" } => AutomationFailure.NotFound,
+                TelephonyException { Code: "HoldRejected" } => AutomationFailure.PeerRejected,
+                TelephonyException { Code: "HoldTimedOut" } => AutomationFailure.Timeout,
                 TelephonyException { Code: "InvalidDestination" } or ArgumentException => AutomationFailure.InvalidArgument,
                 _ => AutomationFailure.ProviderUnavailable
             });

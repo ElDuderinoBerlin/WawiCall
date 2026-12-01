@@ -43,6 +43,54 @@ function Send-IncomingSipRequest($Socket, $Dialog, [string]$Method, [int]$Sequen
     $null = $Socket.Send($bytes, $bytes.Length, $Dialog.Peer)
 }
 
+function Read-InDialogRequest($Socket, $Dialog, [string]$Method, $Worker) {
+    $result = @{ Message = $null }
+    Wait-Until {
+        if ($Worker.Process.HasExited) { throw "Client exited before sending an in-dialog $Method." }
+        $message = Read-CallCatalogSip $Socket
+        if (-not $message -or $message.Text -notmatch "^$Method " -or
+            $message.Text -notmatch ('(?im)^Call-ID:\s*' + [regex]::Escape($Dialog.PacketId) + '\s*$')) { return $false }
+        $result.Message = $message
+        return $true
+    } "in-dialog SIP $Method"
+    return $result.Message
+}
+
+function Send-InDialogResponse($Socket, $Request, [string]$Status, [string[]]$Body = @()) {
+    $headers = [regex]::Matches($Request.Text, '(?im)^(Via|From|To|Call-ID|CSeq):[^\r\n]*') | ForEach-Object Value
+    $lines = @("SIP/2.0 $Status") + $headers
+    $crlf = [string][char]13 + [char]10
+    $content = ''
+    if ($Body.Count -gt 0) {
+        $content = ($Body -join $crlf) + $crlf
+        $lines += 'Content-Type: application/sdp'
+    }
+    $lines += "Content-Length: $([Text.Encoding]::ASCII.GetByteCount($content))"
+    $bytes = [Text.Encoding]::ASCII.GetBytes(($lines -join $crlf) + $crlf + $crlf + $content)
+    $null = $Socket.Send($bytes, $bytes.Length, $Request.Peer)
+}
+
+function Test-ConnectedHold($Fixture, $Socket, $Dialog, [int]$MediaPort, [string]$Automation, [string]$Watch, [string[]]$Parameters, [string]$CallId) {
+    $arguments = $Parameters + @('-Action','hold','-CallId',$CallId,'-ClientBitness','64')
+    $worker = Start-CallCatalogClient $Automation $arguments
+    try {
+        $invite = Read-InDialogRequest $Socket $Dialog 'INVITE' $worker
+        Check ($invite.Text -match '(?m)^a=(sendonly|inactive)\r?$') 'Holding offers sendonly or inactive media in the same SIP dialog'
+        $direction = if ($Matches[1] -eq 'inactive') { 'inactive' } else { 'recvonly' }
+        Send-InDialogResponse $Socket $invite '200 OK' @(
+            'v=0', 'o=- 10 11 IN IP4 127.0.0.1', 's=COM test', 'c=IN IP4 127.0.0.1', 't=0 0',
+            "m=audio $MediaPort RTP/AVP 0", 'a=rtpmap:0 PCMU/8000', "a=$direction"
+        )
+        $result = Complete-CallCatalogClient $worker (Join-Path $Fixture.Profile 'hold-connected.log')
+        Check ($result -match "Result=Succeeded[\s\S]*Call=$CallId") 'Hold succeeds after SIP confirmation for the selected CallId'
+    }
+    finally { Stop-CallCatalogClient $worker }
+    $held = Invoke-IncomingClient $Watch ($Parameters + @('-CallId',$CallId,'-Samples','1')) (Join-Path $Fixture.Profile 'hold-held.log')
+    Check ($held -match "Call=$CallId; CallState=Held") 'PowerShell observes Held for the selected CallId'
+    $repeat = Invoke-IncomingClient $Automation $arguments (Join-Path $Fixture.Profile 'hold-repeated.log') -AllowFailure
+    Check ($repeat -match 'Result=Failed; ErrorCode=CallStateConflict') 'A second hold reports CallStateConflict'
+}
+
 function Test-ConnectedDtmf($Fixture, $Socket, $Dialog, [string]$Automation, [string[]]$Arguments, [string]$CallId) {
     $worker = Start-CallCatalogClient $Automation ($Arguments + @('-ClientBitness','64'))
     try {
@@ -156,6 +204,7 @@ function Test-IncomingCallControl($Fixture, $Socket, [int]$LocalPort, [string[]]
                 Check ($connected -match "Call=$callId; CallState=Connected") 'PowerShell observes Connected after answer'
                 if ($VerifyDtmf) { Test-ConnectedDtmf $Fixture $Socket $dialog $automation $dtmfArguments $callId }
                 if ($VerifyMicrophone) { Test-ConnectedMicrophone $Fixture $automation $microphoneArguments $callId }
+                if ($VerifyHold) { Test-ConnectedHold $Fixture $Socket $dialog $mediaPort $automation $watch $Parameters $callId }
                 Send-IncomingSipRequest $Socket $dialog 'BYE' 2
                 $null = Read-IncomingSipResponse $Socket $dialog.PacketId 'BYE' 200
             }

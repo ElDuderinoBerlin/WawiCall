@@ -61,6 +61,7 @@ public interface IAutomationTelephony
     Task RejectAsync(Guid callId, CancellationToken token) => throw new AutomationFault(AutomationFailure.NotSupported);
     Task SendDtmfAsync(Guid callId, char digit, CancellationToken token) => throw new AutomationFault(AutomationFailure.NotSupported);
     Task SetMicrophoneMutedAsync(Guid callId, bool muted, CancellationToken token) => throw new AutomationFault(AutomationFailure.NotSupported);
+    Task HoldAsync(Guid callId, CancellationToken token) => throw new AutomationFault(AutomationFailure.NotSupported);
 }
 
 /// <summary>Bounded in-memory requests. Completed entries and their deduplication keys remain until Retention expires.</summary>
@@ -79,7 +80,7 @@ public sealed record AutomationOptions
 public enum AutomationFailure
 {
     InvalidArgument = 0, NotFound = 1, Ambiguous = 2, AccessDenied = 3, NotReady = 4, NotSupported = 5,
-    Conflict = 6, Busy = 7, ProviderUnavailable = 8, Timeout = 9, Stopping = 10, CallStateConflict = 11
+    Conflict = 6, Busy = 7, ProviderUnavailable = 8, Timeout = 9, Stopping = 10, CallStateConflict = 11, PeerRejected = 12
 }
 
 /// <summary>Only fixed safe messages cross the automation boundary. Provider exceptions are never sent to clients.</summary>
@@ -99,6 +100,7 @@ public sealed class AutomationFault(AutomationFailure failure) : Exception(Messa
         AutomationFailure.Timeout => "Die Bearbeitungsfrist ist abgelaufen. Den vorhandenen Auftrag prüfen, bevor erneut gewählt wird.",
         AutomationFailure.Stopping => "Die Anwendung wird beendet.",
         AutomationFailure.CallStateConflict => "Der aktuelle Gesprächszustand lässt diese Aktion nicht zu.",
+        AutomationFailure.PeerRejected => "Die SIP-Gegenstelle hat die Aktion abgelehnt.",
         _ => "Die Datenquelle oder Funktion ist derzeit nicht verfügbar."
     };
 }

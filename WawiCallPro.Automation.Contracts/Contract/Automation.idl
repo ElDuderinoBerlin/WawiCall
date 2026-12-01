@@ -78,6 +78,7 @@ library WawiCallProAutomation
         [id(16)] BSTR RejectCall([in] BSTR callId);
         [id(17)] BSTR SendDtmf([in] BSTR callId, [in] BSTR digit);
         [id(18)] BSTR SetMicrophoneMuted([in] BSTR callId, [in] VARIANT_BOOL muted);
+        [id(19)] BSTR HoldCall([in] BSTR callId);
     };
     [uuid(B24140A1-859F-4A8F-97F6-962668F0D20D)]
     coclass ProApplication { [default] dispinterface IApplicationV1; dispinterface IApplicationV2; };

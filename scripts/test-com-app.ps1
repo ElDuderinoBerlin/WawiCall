@@ -9,6 +9,7 @@ param(
     [switch]$IncomingControl,
     [switch]$VerifyDtmf,
     [switch]$VerifyMicrophone,
+    [switch]$VerifyHold,
     [switch]$CallerSecurity,
     [switch]$FromDesktop
 )
@@ -19,6 +20,7 @@ if (@($Lifetime, $Views, $CallCatalog, $IncomingControl).Where({ $_ }).Count -gt
 if ($CallerSecurity -and -not $Lifetime) { throw 'Caller security checks require the windowless fixture.' }
 if ($VerifyDtmf -and -not $IncomingControl) { throw 'DTMF checks require the incoming control fixture.' }
 if ($VerifyMicrophone -and -not $IncomingControl) { throw 'Microphone checks require the incoming control fixture.' }
+if ($VerifyHold -and -not $IncomingControl) { throw 'Hold checks require the incoming control fixture.' }
 $repository = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 if (-not $OutputDirectory) { $OutputDirectory = Join-Path $repository "artifacts/com-app/$ProductLine/$([DateTime]::Now.ToString('yyyyMMdd-HHmmss'))" }
 $output = [IO.Path]::GetFullPath($OutputDirectory)
@@ -45,6 +47,7 @@ if ($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator))
     if ($IncomingControl) { $arguments += ' -IncomingControl' }
     if ($VerifyDtmf) { $arguments += ' -VerifyDtmf' }
     if ($VerifyMicrophone) { $arguments += ' -VerifyMicrophone' }
+    if ($VerifyHold) { $arguments += ' -VerifyHold' }
     if ($CallerSecurity) { $arguments += ' -CallerSecurity' }
     $shell = New-Object -ComObject Shell.Application
     $desktopHandle = 0
