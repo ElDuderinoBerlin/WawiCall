@@ -147,6 +147,8 @@ public partial class FrmCallerLookup : XtraForm
     internal void ShowForIncoming(IWin32Window owner)
     {
         if (Visible && !_reused) return;
+        var opacity = Opacity;
+        Opacity = 0;
         _passive = true;
         try
         {
@@ -159,6 +161,9 @@ public partial class FrmCallerLookup : XtraForm
                 if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
                 Show(owner);
             }
+            PerformLayout();
+            layout.PerformLayout();
+            Refresh();
             if (_reused && _backgroundRun)
                 SetWindowPos(Handle, IntPtr.Zero, 0, 0, 0, 0, NoSize | NoMove | NoActivate | NoOwnerZOrder);
             else if (_reused && !User32.SetForegroundWindow(Handle))
@@ -169,7 +174,11 @@ public partial class FrmCallerLookup : XtraForm
                 TopMost = true;
             }
         }
-        finally { _passive = _reused = false; }
+        finally
+        {
+            _passive = _reused = false;
+            if (!IsDisposed) Opacity = opacity;
+        }
     }
 
     private const int ShowNoActivate = 4;

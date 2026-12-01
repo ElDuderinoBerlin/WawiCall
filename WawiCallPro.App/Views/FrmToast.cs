@@ -46,16 +46,17 @@ public partial class FrmToast : XtraForm
     internal void ShowAt(Form anchor, bool backgroundRun)
     {
         _backgroundRun = backgroundRun;
-        if (backgroundRun)
-        {
-            Opacity = 0;
-            TopMost = false;
-        }
+        Opacity = 0;
+        if (backgroundRun) TopMost = false;
         _screen = Screen.FromHandle(anchor.Handle);
         PlaceAtScreenEdge();
         // Showing an owned window would hide it together with its minimized owner.
         Show();
+        PerformLayout();
+        layout.PerformLayout();
         PlaceAtScreenEdge();
+        Refresh();
+        if (!backgroundRun) Opacity = 1;
     }
 
     private void PlaceAtScreenEdge()

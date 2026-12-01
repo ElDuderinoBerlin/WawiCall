@@ -73,60 +73,62 @@ public partial class MainForm
             if (!incoming) { _callNotificationsHandled.Add(page.Call.Id); existing.Show(); if (!_backgroundRun) existing.Activate(); }
             return;
         }
-        using var waiting = new UiWaitCursor(this);
+        using var waiting = incoming ? null : new UiWaitCursor(this);
+        var preferences = _workspace!.Configuration.UserSettings;
         FrmCallerLookup? reusable = null;
         if (incoming && page.Call.Direction == CallDirection.Incoming
-            && OwnedForms.OfType<FrmCallerLookup>().Any(form => form.CanReuse))
+            && preferences.ShowCallNotifications)
         {
-            var settings = await _workspace!.Settings.LoadAsync(_telephonyUiLifetime.Token);
-            if (_closing || page.IsDisposed || page.Call.State is CallState.Ended or CallState.Failed
-                || FindCallLookup(page.Call.Id) is not null) return;
-            if (settings.Options.User.ShowCallNotifications)
-            {
-                var candidates = OwnedForms.OfType<FrmCallerLookup>().Where(form => form.CanReuse).ToArray();
-                reusable = candidates.LastOrDefault(form => form.Page.MatchesIncomingNumber(page.Call));
-                if (reusable is null && settings.Options.User.ReuseCallDialog)
-                    reusable = candidates.LastOrDefault();
-            }
+            var candidates = OwnedForms.OfType<FrmCallerLookup>().Where(form => form.CanReuse).ToArray();
+            reusable = candidates.LastOrDefault(form => form.Page.MatchesIncomingNumber(page.Call));
+            if (reusable is null && preferences.ReuseCallDialog)
+                reusable = candidates.LastOrDefault();
         }
-        reusable?.PrepareForReuse();
         var lookup = reusable ?? CreateCallerDialog();
-        lookup.BindCall(page.Call, page.AcceptAsync);
-        lookup.BindNotes(page.Notes);
-        var callerPage = lookup.Page;
         if (_backgroundRun) lookup.PrepareForBackgroundRun();
-        // Retain lookup/selection work for every call, even when automatic windows are disabled.
-        // Ownership also keeps the hidden window in the normal close/cancellation lifecycle.
-        lookup.Owner = this;
-        if (incoming) await ShowCallNotificationAsync(page);
-        else { _callNotificationsHandled.Add(page.Call.Id); lookup.Show(this); }
+        var opacity = lookup.Opacity;
+        if (reusable is not null) lookup.Opacity = 0;
+        try
+        {
+            reusable?.PrepareForReuse();
+            lookup.BindCall(page.Call, page.AcceptAsync);
+            lookup.BindNotes(page.Notes);
+            // Hidden lookup windows still own the search and close with the main form.
+            lookup.Owner = this;
+            if (incoming) await ShowCallNotificationAsync(page);
+            else { _callNotificationsHandled.Add(page.Call.Id); lookup.Show(this); }
+        }
+        finally
+        {
+            if (reusable is not null && !lookup.IsDisposed) lookup.Opacity = opacity;
+        }
+        if (incoming) await Task.Yield();
+        if (_closing || page.IsDisposed || lookup.IsDisposed || lookup.CallId != page.Call.Id) return;
         if (page.Call.State is CallState.Ended or CallState.Failed)
         {
             await lookup.CompleteCallAsync(page.Call.Id);
             return;
         }
-        await callerPage.SearchAsync();
+        await lookup.Page.SearchAsync();
         await page.Notes.LoadAsync();
     }
-    private async Task ShowCallNotificationAsync(CallDetailsPage page)
+    private Task ShowCallNotificationAsync(CallDetailsPage page)
     {
         if (_closing || page.IsDisposed || page.Call.Direction != CallDirection.Incoming || page.Call.State != CallState.Ringing
-            || FindCallLookup(page.Call.Id) is null
-            || !_callNotificationsHandled.Add(page.Call.Id)) return;
+            || FindCallLookup(page.Call.Id) is not { } lookup
+            || !_callNotificationsHandled.Add(page.Call.Id)) return Task.CompletedTask;
         try
         {
-            var settings = await _workspace!.Settings.LoadAsync(_telephonyUiLifetime.Token);
-            if (_closing || page.IsDisposed || page.Call.State != CallState.Ringing) return;
-            var lookup = FindCallLookup(page.Call.Id);
-            if (settings.Options.User.ShowIncomingCallToasts)
+            var preferences = _workspace!.Configuration.UserSettings;
+            if (preferences.ShowIncomingCallToasts)
             {
                 try { ShowIncomingCallToast(page, lookup); }
                 catch (Exception) { _workspace!.LogWindow?.LogWarning("Anruf-Toast konnte nicht angezeigt werden."); }
             }
-            if (settings.Options.User.ShowCallNotifications) lookup?.ShowForIncoming(this);
+            if (preferences.ShowCallNotifications) lookup.ShowForIncoming(this);
         }
-        catch (OperationCanceledException) when (_closing || IsDisposed) { }
         catch (Exception exception) { if (!_closing && !IsDisposed) connectionLabel.Text = PageOperation.Describe(exception); }
+        return Task.CompletedTask;
     }
 
     private FrmCallerLookup? FindCallLookup(Guid id) =>

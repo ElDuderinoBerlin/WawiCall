@@ -38,6 +38,7 @@ public sealed class ConfigurationStore(
     public event Action<ErpConnectionSettings, bool>? ErpSaved;
     internal event Action<AudioDeviceSettings>? AudioDevicesSaved;
     internal event Action<bool>? ComTelephonyPermissionSaved;
+    internal event Action<UserSettings>? UserSettingsSaved;
 
     /// <summary>Creates dialog-local connection edits without changing the saved or running configuration.</summary>
     public PluginConnectionEditContext BeginPluginConnectionEdit(ConfigurationSnapshot snapshot, WawiCallPro.Utilities.Security.ISecretProtector secrets)
@@ -186,6 +187,7 @@ public sealed class ConfigurationStore(
             {
                 AudioDevicesSaved?.Invoke(options.Devices);
                 ComTelephonyPermissionSaved?.Invoke(options.User.AllowComTelephony);
+                UserSettingsSaved?.Invoke(options.User);
                 ErpSaved?.Invoke(options.Erp, options.ProductClientKeyEdit is not null);
                 phoneSearchChanges?.ConfigurationSaved(options);
             }

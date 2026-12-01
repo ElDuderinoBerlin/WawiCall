@@ -661,13 +661,21 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
     {
         var snapshot = agent.State!.Current;
         _pendingWrites.Enqueue(snapshot);
-        await FlushPendingAsync().ConfigureAwait(false);
-        snapshot = agent.State.Current;
+        var incomingAlert = snapshot.Direction == CallDirection.Incoming
+            && snapshot.State is CallState.Created or CallState.Ringing;
+        if (!incomingAlert)
+        {
+            await FlushPendingAsync().ConfigureAwait(false);
+            snapshot = agent.State.Current;
+        }
         _calls[snapshot.Id] = snapshot;
         if (_calls.Count > 128)
             foreach (var old in _calls.Values.Where(call => call.State is CallState.Ended or CallState.Failed).OrderBy(call => call.StartedAtUtc).Take(_calls.Count - 128))
             { _calls.TryRemove(old.Id, out _); _callLines.TryRemove(old.Id, out _); }
         Publish(CallChanged, new(snapshot));
+        // Keep both observations in order, but let the UI see ringing before delivering them to history.
+        if (incomingAlert && snapshot.State == CallState.Ringing)
+            await FlushPendingAsync().ConfigureAwait(false);
     }
 
     private async Task FlushPendingAsync()

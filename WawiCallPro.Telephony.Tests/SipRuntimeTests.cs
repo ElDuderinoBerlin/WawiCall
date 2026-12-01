@@ -296,6 +296,42 @@ public sealed partial class SipRuntimeTests
     }
 
     [TestMethod]
+    public async Task IncomingRingingIsPublishedWhileHistoryWriteIsPending()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        await fixture.Runtime.ConnectAsync();
+        await UntilAsync(() => fixture.Runtime.Registration.State == RegistrationState.Registered);
+        var saving = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var completeSave = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var ringing = new TaskCompletionSource<CallSnapshot>(TaskCreationOptions.RunContinuationsAsynchronously);
+        fixture.Runtime.CallChanged += (_, change) =>
+        {
+            if (change.Call.State == CallState.Ringing) ringing.TrySetResult(change.Call);
+        };
+        fixture.Persistence.BeforeSave = async token =>
+        {
+            saving.TrySetResult();
+            await completeSave.Task.WaitAsync(token);
+        };
+        using var transport = new SIPTransport();
+        transport.AddSIPChannel(new SIPUDPChannel(new IPEndPoint(IPAddress.Loopback, 0)));
+        using var peer = new SIPUserAgent(transport, null, false);
+        using var media = new TestMedia();
+        var outgoing = peer.Call(fixture.Destination, "caller", "synthetic", media.Session, 8);
+        try
+        {
+            await saving.Task.WaitAsync(TimeSpan.FromSeconds(3));
+            Assert.AreEqual(await ringing.Task.WaitAsync(TimeSpan.FromSeconds(3)), fixture.Runtime.GetCalls().Single());
+            Assert.IsEmpty(fixture.Persistence.Snapshots);
+        }
+        finally { completeSave.TrySetResult(); }
+        await fixture.Runtime.RejectAsync(fixture.Runtime.GetCalls().Single().Id);
+        Assert.IsFalse(await outgoing.WaitAsync(TimeSpan.FromSeconds(3)));
+        CollectionAssert.AreEqual(new[] { CallState.Created, CallState.Ringing, CallState.Ended },
+            fixture.Persistence.Snapshots.Select(snapshot => snapshot.State).ToArray());
+    }
+
+    [TestMethod]
     public async Task FailedRegistrationAndPortConflictsReleaseOwnershipAndCanBeRetried()
     {
         await using var fixture = await Fixture.CreateAsync();
@@ -812,15 +848,17 @@ public sealed partial class SipRuntimeTests
         internal int Recoveries;
         internal volatile bool Unavailable;
         internal Func<CallSnapshot, bool>? Reject;
+        internal Func<CancellationToken, Task>? BeforeSave;
         internal int Attempts;
         internal WawiCallPro.Interfaces.History.CallOrigin? CapturedOrigin;
-        public Task<CallSnapshot> SaveAsync(CallSnapshot snapshot, CancellationToken cancellationToken = default)
+        public async Task<CallSnapshot> SaveAsync(CallSnapshot snapshot, CancellationToken cancellationToken = default)
         {
             Interlocked.Increment(ref Attempts);
+            if (BeforeSave is { } beforeSave) await beforeSave(cancellationToken);
             if (Unavailable) throw new IOException("Isolated database outage.");
             if (Reject?.Invoke(snapshot) == true) throw new ArgumentException("Isolated permanent rejection.");
             var saved = snapshot with { Origin = CapturedOrigin ?? snapshot.Origin };
-            Snapshots.Enqueue(saved); return Task.FromResult(saved);
+            Snapshots.Enqueue(saved); return saved;
         }
         public Task RecoverAsync(CancellationToken cancellationToken = default) { Recoveries++; return Task.CompletedTask; }
     }
