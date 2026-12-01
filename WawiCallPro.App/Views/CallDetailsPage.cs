@@ -28,6 +28,7 @@ public partial class CallDetailsPage : XtraUserControl
     internal CallViewContext? Context => _scope?.Current;
     internal Task PendingLoads => _pendingLoads;
     internal CallNotesSession Notes => _notes!;
+    internal Task ToggleMicrophoneMuteAsync() => callControls.ToggleMicrophoneMuteAsync();
     internal bool HasUnsavedNotes => _notes?.HasUnsavedChanges == true;
     internal bool HasUnsavedChanges => _views.Values.Any(view => view.HasUnsavedChanges);
     public CallDetailsPage()

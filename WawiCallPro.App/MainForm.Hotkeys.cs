@@ -53,13 +53,14 @@ public partial class MainForm
                 AppHotkeyAction.OpenDial => _hotkeySettings?.DialHotkey,
                 AppHotkeyAction.OpenCallerLookup => _hotkeySettings?.CallerLookupHotkey,
                 AppHotkeyAction.OpenHistory => _hotkeySettings?.HistoryHotkey,
+                AppHotkeyAction.ToggleMicrophoneMute => _hotkeySettings?.MuteMicrophoneHotkey,
                 _ => null
             };
             if (settings.TryCaptureRegisteredHotkey(value)) return;
         }
         if (FindModalWindow() is not null)
         {
-            RestoreFromTray();
+            if (action != AppHotkeyAction.ToggleMicrophoneMute) RestoreFromTray();
             return;
         }
 
@@ -82,6 +83,12 @@ public partial class MainForm
             return;
         }
 
+        if (action == AppHotkeyAction.ToggleMicrophoneMute)
+        {
+            ToggleActiveMicrophone();
+            return;
+        }
+
         var dial = OwnedForms.OfType<FrmDial>().FirstOrDefault(form => form.Visible && form.IsHandleCreated && form.Handle == foreground);
         if (dial is not null)
         {
@@ -94,14 +101,28 @@ public partial class MainForm
 
     private async void OpenActiveCallerLookup()
     {
-        var active = _callPages.Values.Where(entry => !entry.Page.IsDisposed
-            && entry.Page.Call.State is CallState.Ringing or CallState.Connected or CallState.Held)
+        var active = FindHotkeyCall(state => state is CallState.Ringing or CallState.Connected or CallState.Held);
+        if (active is null || !ReferenceEquals(RestoreFromTray(), this)) return;
+        try { await OpenCallLookupAsync(active, false); }
+        catch (Exception error) { if (!_closing && !IsDisposed) connectionLabel.Text = PageOperation.Describe(error); }
+    }
+
+    private CallDetailsPage? FindHotkeyCall(Func<CallState, bool> matches) =>
+        _callPages.Values.Where(entry => !entry.Page.IsDisposed && matches(entry.Page.Call.State))
             .OrderByDescending(entry => ReferenceEquals(entry.Document, tabbedView.ActiveDocument))
             .ThenByDescending(entry => entry.Page.Call.State is CallState.Connected or CallState.Held)
             .ThenByDescending(entry => entry.Page.Call.StartedAtUtc)
             .FirstOrDefault().Page;
-        if (active is null || !ReferenceEquals(RestoreFromTray(), this)) return;
-        try { await OpenCallLookupAsync(active, false); }
+
+    private async void ToggleActiveMicrophone()
+    {
+        var active = FindHotkeyCall(state => state == CallState.Connected);
+        if (active is null) return;
+        try
+        {
+            if (FindCallLookup(active.Call.Id) is { } dialog) await dialog.ToggleMicrophoneMuteAsync();
+            else await active.ToggleMicrophoneMuteAsync();
+        }
         catch (Exception error) { if (!_closing && !IsDisposed) connectionLabel.Text = PageOperation.Describe(error); }
     }
 }

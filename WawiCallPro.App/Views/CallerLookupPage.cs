@@ -78,6 +78,13 @@ public partial class CallerLookupPage : XtraUserControl
 
     private void NotesTab_Changed(object? sender, EventArgs e) => actions.Visible = tabs.SelectedTabPage != notesTab;
 
+    internal void FocusNotes()
+    {
+        if (!notesTab.PageVisible) return;
+        tabs.SelectedTabPage = notesTab;
+        notesPanel.FocusDraft();
+    }
+
     internal void BindCall(CallSnapshot call, Func<CallerMatchDecision, CancellationToken, Task> accept)
     {
         _boundCall = call;

@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using DevExpress.XtraEditors;
+using Microsoft.Extensions.DependencyInjection;
 using Quantarix.DevExpressExtensions.Controls;
 using WawiCallPro.App.Diagnostics;
 using WawiCallPro.App.Hosting;
@@ -12,6 +13,29 @@ namespace WawiCallPro.App.Tests;
 
 public sealed partial class AppShellTests
 {
+    [TestMethod]
+    public Task GlobalMuteShortcutOnlyChangesTheConnectedCall()
+    {
+        var call = CommandCall() with { Direction = CallDirection.Incoming };
+        var phone = new CallAudioDouble(call with { State = CallState.Ended });
+        return WithWorkspace(async (workspace, services, _) =>
+        {
+            using var main = new MainForm(workspace.Application, workspace.Configuration, workspace, services.GetRequiredService<AppUiState>());
+            main.PrepareForBackgroundRun();
+            main.Show();
+            await main.PendingCallUpdates;
+            await main.ObserveCallAsync(call with { State = CallState.Connected, Revision = call.Revision + 1 });
+            main.ExecuteHotkey(AppHotkeyAction.ToggleMicrophoneMute, IntPtr.Zero);
+            Assert.IsTrue(phone.Audio.MicrophoneMuted);
+            var dialog = main.OwnedForms.OfType<FrmCallerLookup>().Single();
+            Assert.AreEqual("Stumm aufheben", Field<SimpleButton>(Field<CallControlPanel>(dialog, "callControls"), "muteMicrophone").Text);
+            await main.ObserveCallAsync(call with { State = CallState.Held, Revision = call.Revision + 2 });
+            main.ExecuteHotkey(AppHotkeyAction.ToggleMicrophoneMute, IntPtr.Zero);
+            Assert.IsTrue(phone.Audio.MicrophoneMuted);
+            await main.PrepareToCloseAsync();
+        }, phone);
+    }
+
     [TestMethod]
     public Task AudioMeterShowsTheCurrentLevelByDefaultAndKeepsHistoryOnlyInRollingMode() => RunStaAsync(() =>
     {

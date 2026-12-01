@@ -6,7 +6,7 @@ using WawiCallPro.Utilities.Operations;
 
 namespace WawiCallPro.App.Hosting;
 
-internal enum AppHotkeyAction { ShowWindow, OpenDial, OpenCallerLookup, OpenHistory }
+internal enum AppHotkeyAction { ShowWindow, OpenDial, OpenCallerLookup, OpenHistory, ToggleMicrophoneMute }
 
 internal interface IAppHotkeyBackend
 {
@@ -37,6 +37,7 @@ internal sealed class AppHotkeyFactory(IAppHotkeyBackend backend, StartupExecuti
         session.Register(NextId(), settings.DialHotkey, AppHotkeyAction.OpenDial);
         session.Register(NextId(), settings.CallerLookupHotkey, AppHotkeyAction.OpenCallerLookup);
         session.Register(NextId(), settings.HistoryHotkey, AppHotkeyAction.OpenHistory);
+        session.Register(NextId(), settings.MuteMicrophoneHotkey, AppHotkeyAction.ToggleMicrophoneMute);
         return session;
     }
     private int NextId() => Interlocked.Increment(ref _nextId);

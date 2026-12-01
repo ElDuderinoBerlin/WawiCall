@@ -436,7 +436,6 @@ partial class FrmDial
         // 
         // FrmDial
         // 
-        AcceptButton = dialButton;
         AutoScaleDimensions = new System.Drawing.SizeF(9F, 19F);
         AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
         CancelButton = cancelButton;

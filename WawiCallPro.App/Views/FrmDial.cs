@@ -85,6 +85,15 @@ public partial class FrmDial : XtraForm
             e.DisplayText = $"{values.Count} Mandanten ausgewählt";
     }
     protected override bool ShowWithoutActivation => _backgroundRun || base.ShowWithoutActivation;
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        if (keyData == Keys.Enter && destinationEdit.ContainsFocus)
+        {
+            if (dialButton.Enabled && (msg.LParam.ToInt64() & 0x40000000) == 0) dialButton.PerformClick();
+            return true;
+        }
+        return base.ProcessCmdKey(ref msg, keyData);
+    }
     protected override CreateParams CreateParams
     {
         get { var parameters = base.CreateParams; if (_backgroundRun) parameters.ExStyle |= 0x08000000; return parameters; }

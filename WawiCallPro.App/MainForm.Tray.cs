@@ -42,6 +42,11 @@ public partial class MainForm
 
     private Form? FindModalWindow()
     {
+        if (Form.ActiveForm is { Modal: true, Visible: true, IsDisposed: false } active)
+        {
+            for (var ancestor = active.Owner; ancestor is not null; ancestor = ancestor.Owner)
+                if (ReferenceEquals(ancestor, this)) return active;
+        }
         Form owner = this;
         Form? modal = null;
         while (owner.OwnedForms.LastOrDefault(form => form.Modal && form.Visible && !form.IsDisposed) is { } child)

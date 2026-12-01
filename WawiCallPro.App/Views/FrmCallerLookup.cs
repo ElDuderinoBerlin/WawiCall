@@ -38,6 +38,7 @@ public partial class FrmCallerLookup : XtraForm
     }
     internal CallerLookupPage Page => callerPage;
     internal Guid? CallId { get; private set; }
+    internal Task ToggleMicrophoneMuteAsync() => callControls.ToggleMicrophoneMuteAsync();
     internal bool CanReuse => _ended && Visible && !_closing && !_canClose && !IsDisposed && _workspace is not null;
 
     internal void BindCall(WawiCallPro.Interfaces.Telephony.CallSnapshot call, Func<WawiCallPro.Interfaces.PhoneNumbers.CallerMatchDecision, CancellationToken, Task> accept)
@@ -194,6 +195,17 @@ public partial class FrmCallerLookup : XtraForm
     internal Task StopAsync() => Task.WhenAll(callerPage.StopAsync(), callControls.StopAsync());
     internal void PrepareForBackgroundRun() { _backgroundRun = true; ShowInTaskbar = false; Opacity = 0; }
     protected override bool ShowWithoutActivation => _backgroundRun || _passive || base.ShowWithoutActivation;
+
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        if (keyData == (Keys.Alt | Keys.N) && CallId.HasValue)
+        {
+            callerPage.FocusNotes();
+            return true;
+        }
+        if ((msg.LParam.ToInt64() & 0x40000000) == 0 && callControls.TryCallShortcut(keyData)) return true;
+        return base.ProcessCmdKey(ref msg, keyData);
+    }
     protected override CreateParams CreateParams
     {
         get { var parameters = base.CreateParams; if (_backgroundRun) parameters.ExStyle |= 0x08000000; return parameters; }

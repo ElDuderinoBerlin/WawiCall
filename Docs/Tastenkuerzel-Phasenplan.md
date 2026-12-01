@@ -16,12 +16,14 @@ Hintergrundprüfung bestanden. Die sichtbare Prüfung mit Wechsel aus einem ande
 
 ## Phase 2 – Telefonie und Notizen
 
-- [ ] **Mikrofon stummschalten oder wieder einschalten** (`Strg+Umschalt+F4`, global und zunächst deaktiviert). Nur im verbundenen Gespräch ausführen und den Zustand im Anrufdialog anzeigen.
-- [ ] **Wählen** (`Enter`, Wähldialog). Die gültige Nummer wählen, wenn das Rufnummernfeld den Fokus hat.
-- [ ] **Annehmen** (`Alt+A`, Anrufzuordnung). Nur bei einem klingelnden Anruf ausführen.
-- [ ] **Gesprächsnotizen öffnen** (`Alt+N`, Anrufzuordnung). Den Notiz-Tab wählen und den Cursor ins Notizfeld setzen.
-- [ ] **Halten oder fortsetzen** (`Alt+H`, Anrufzuordnung). Bei einem verbundenen oder gehaltenen Gespräch die jeweils mögliche Aktion ausführen.
+- [x] ✅ **Mikrofon stummschalten oder wieder einschalten** (`Strg+Umschalt+F4`, global und zunächst deaktiviert). Nur im verbundenen Gespräch ausführen und den Zustand im Anrufdialog anzeigen.
+- [x] ✅ **Wählen** (`Enter`, Wähldialog). Die gültige Nummer wählen, wenn das Rufnummernfeld den Fokus hat.
+- [x] ✅ **Annehmen** (`Alt+A`, Anrufzuordnung). Nur bei einem klingelnden Anruf ausführen.
+- [x] ✅ **Gesprächsnotizen öffnen** (`Alt+N`, Anrufzuordnung). Den Notiz-Tab wählen und den Cursor ins Notizfeld setzen.
+- [x] ✅ **Halten oder fortsetzen** (`Alt+H`, Anrufzuordnung). Bei einem verbundenen oder gehaltenen Gespräch die jeweils mögliche Aktion ausführen.
 - [ ] In der normalen App die verfügbaren Gesprächszustände, die sichtbare Stummschaltung, den Notizfokus und die Bedienung bei geöffnetem modalen Dialog prüfen.
+
+Hintergrundprüfung bestanden. Die sichtbare Prüfung in der normalen App bleibt offen.
 
 ## Phase 3 – Gesprächshistorie und Logfenster
 

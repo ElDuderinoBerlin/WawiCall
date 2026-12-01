@@ -37,7 +37,6 @@ public partial class FrmDial
 
     private void DialTab_Changed(object? sender, TabPageChangedEventArgs e)
     {
-        AcceptButton = e.Page == searchTab ? null : dialButton;
         if (e.Page == searchTab) phoneSearchTimer.Start();
         else
         {

@@ -28,6 +28,7 @@ public sealed record UserSettings
     public string? DialHotkey { get; init; }
     public string? CallerLookupHotkey { get; init; }
     public string? HistoryHotkey { get; init; }
+    public string? MuteMicrophoneHotkey { get; init; }
     public override string ToString() => nameof(UserSettings);
 }
 

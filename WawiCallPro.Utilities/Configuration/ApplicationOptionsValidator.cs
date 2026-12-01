@@ -23,7 +23,8 @@ public sealed class ApplicationOptionsValidator(ISecretProtector secrets)
             if (!Enum.IsDefined(user.LogLevel)) issues.Add(new("user.logLevel", "Ein gültiges Log-Level auswählen."));
             if (user.LogDirectory is { } directory && !IsValidLogDirectory(directory))
                 issues.Add(new("user.logDirectory", "Für das Log-Verzeichnis einen absoluten lokalen Ordnerpfad angeben."));
-            string?[] hotkeys = [user.ShowWindowHotkey, user.DialHotkey, user.CallerLookupHotkey, user.HistoryHotkey];
+            string?[] hotkeys = [user.ShowWindowHotkey, user.DialHotkey, user.CallerLookupHotkey,
+                user.HistoryHotkey, user.MuteMicrophoneHotkey];
             if (hotkeys.Any(value => !GlobalHotkeySettings.IsSupported(value)))
                 issues.Add(new("user.hotkeys", "Erlaubt sind F1 bis F11 mit optionalem Strg, Alt oder Umschalt. Zum Deaktivieren das Feld leeren."));
             if (hotkeys.OfType<string>().GroupBy(value => value, StringComparer.Ordinal).Any(group => group.Count() > 1))

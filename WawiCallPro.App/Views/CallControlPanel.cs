@@ -300,6 +300,19 @@ public partial class CallControlPanel : XtraUserControl
         else if (_call?.State == CallState.Connected) await CommandAsync((service, id, token) => service.HoldAsync(id, token));
     }
 
+    internal bool TryCallShortcut(Keys key)
+    {
+        var button = key switch
+        {
+            Keys.Alt | Keys.A => answerButton,
+            Keys.Alt | Keys.H => holdButton,
+            _ => null
+        };
+        if (button is null) return false;
+        if (button.Enabled) button.PerformClick();
+        return true;
+    }
+
     private Action<string>? _externalStatus;
 
     internal string CompactStatusText

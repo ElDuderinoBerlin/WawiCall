@@ -76,7 +76,9 @@ public partial class CallControlPanel
         if (!_audioOperation.IsRunning) await ApplyAudioAsync(null);
     }
 
-    private async void MuteMicrophone_Click(object? sender, EventArgs e)
+    private async void MuteMicrophone_Click(object? sender, EventArgs e) => await ToggleMicrophoneMuteAsync();
+
+    internal async Task ToggleMicrophoneMuteAsync()
     {
         if (!CanControlAudio || _audioOperation.IsRunning) return;
         var audio = ((IConversationAudioService)_telephony!).GetAudio(_call!.Id);

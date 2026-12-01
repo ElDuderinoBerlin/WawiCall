@@ -561,6 +561,44 @@ public sealed partial class AppShellTests
     });
 
     [TestMethod]
+    public Task CallerDialogShortcutsRespectCallStateAndOpenNotes() => WithWorkspace(async (workspace, _, _) =>
+    {
+        var call = CommandCall() with { Direction = CallDirection.Incoming, State = CallState.Ringing };
+        var service = new CommandTelephony { Current = call };
+        using var dialog = new FrmCallerLookup(workspace, null);
+        dialog.PrepareForBackgroundRun();
+        using var notes = workspace.CallNotes.Create(call.Id);
+        dialog.BindCall(call, (_, _) => Task.CompletedTask);
+        dialog.BindNotes(notes);
+        var controls = Field<CallControlPanel>(dialog, "callControls");
+        controls.Bind(service, call);
+        dialog.Show();
+        Assert.IsTrue(SendShortcut(dialog, Keys.Alt | Keys.H));
+        Assert.IsEmpty(service.Commands);
+        Assert.IsTrue(SendShortcut(dialog, Keys.Alt | Keys.A));
+        Assert.AreEqual(("Answer", call.Id), service.Commands.Single());
+        Assert.IsTrue(SendShortcut(dialog, Keys.Alt | Keys.N));
+        Assert.AreSame(Field<XtraTabPage>(dialog.Page, "notesTab"), Field<XtraTabControl>(dialog.Page, "tabs").SelectedTabPage);
+        service.Current = call with { Revision = call.Revision + 1, State = CallState.Connected };
+        dialog.ObserveCall(service.Current);
+        Assert.IsTrue(SendShortcut(dialog, Keys.Alt | Keys.H));
+        Assert.AreEqual(("Hold", call.Id), service.Commands.Last());
+        service.Current = call with { Revision = call.Revision + 2, State = CallState.Held };
+        dialog.ObserveCall(service.Current);
+        Assert.IsTrue(SendShortcut(dialog, Keys.Alt | Keys.H));
+        Assert.AreEqual(("Resume", call.Id), service.Commands.Last());
+        await dialog.StopAsync();
+    });
+
+    private static bool SendShortcut(Control control, Keys key, bool repeat = false)
+    {
+        var message = Message.Create(control.Handle, 0x0100, new IntPtr((int)(key & Keys.KeyCode)),
+            new IntPtr(repeat ? 0x40000001 : 1));
+        return (bool)control.GetType().GetMethod("ProcessCmdKey", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(control, [message, key])!;
+    }
+
+    [TestMethod]
     public Task GlobalHotkeysToggleOnlyTheForegroundTarget() => WithWorkspace(async (workspace, services, plugin) =>
     {
         using var form = new MainForm(workspace.Application, workspace.Configuration, workspace, services.GetRequiredService<AppUiState>());
@@ -671,6 +709,9 @@ public sealed partial class AppShellTests
                 page.SettingsTabs.SelectedTabPage = Field<XtraTabPage>(page, "hotkeysTab");
                 Field<HotkeyCaptureEdit>(page, "showWindowHotkeyEdit").Hotkey = enabled ? Keys.Control | Keys.Alt | Keys.F1 : Keys.None;
                 Field<HotkeyCaptureEdit>(page, "dialHotkeyEdit").Hotkey = enabled ? Keys.F2 : Keys.None;
+                Field<HotkeyCaptureEdit>(page, "callerLookupHotkeyEdit").Hotkey = enabled ? Keys.Control | Keys.Shift | Keys.F2 : Keys.None;
+                Field<HotkeyCaptureEdit>(page, "historyHotkeyEdit").Hotkey = enabled ? Keys.Control | Keys.Shift | Keys.F3 : Keys.None;
+                Field<HotkeyCaptureEdit>(page, "muteMicrophoneHotkeyEdit").Hotkey = enabled ? Keys.Control | Keys.Shift | Keys.F4 : Keys.None;
                 if (scale != 1F) settings.Scale(new SizeF(scale, scale)); settings.PerformLayout(); Application.DoEvents();
                 CheckTableBounds(settings);
                 Assert.IsTrue(Field<LabelControl>(page, "hotkeysHint").Bottom <= Field<TableLayoutPanel>(page, "hotkeysLayout").Height);
