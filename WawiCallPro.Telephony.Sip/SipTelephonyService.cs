@@ -206,8 +206,17 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
                 Volatile.Write(ref _registeredPeer, response.RemoteSIPEndPoint);
                 SetRegistration(RegistrationState.Registered);
             };
-            registrar.RegistrationTemporaryFailure += (_, _, _) => { if (ReferenceEquals(_registrar, registrar) && !_stopping) SetRegistration(RegistrationState.Reconnecting, "RegistrationRetry"); };
-            registrar.RegistrationFailed += (_, _, _) => { if (ReferenceEquals(_registrar, registrar) && !_stopping) SetRegistration(RegistrationState.Failed, "RegistrationFailed"); };
+            var tls = activeTransport.GetSIPChannels().OfType<SipTlsClientChannel>().SingleOrDefault();
+            registrar.RegistrationTemporaryFailure += (_, _, _) =>
+            {
+                if (ReferenceEquals(_registrar, registrar) && !_stopping)
+                    SetRegistration(RegistrationState.Reconnecting, tls?.HandshakeFailed == true ? "TlsHandshakeFailed" : "RegistrationRetry");
+            };
+            registrar.RegistrationFailed += (_, _, _) =>
+            {
+                if (ReferenceEquals(_registrar, registrar) && !_stopping)
+                    SetRegistration(RegistrationState.Failed, tls?.HandshakeFailed == true ? "TlsHandshakeFailed" : "RegistrationFailed");
+            };
             registrar.RegistrationRemoved += (_, _) => { if (ReferenceEquals(_registrar, registrar) && !_stopping) SetRegistration(RegistrationState.Stopped); };
             SetRegistration(RegistrationState.Registering);
             if (account.Connection.KeepAliveIntervalSeconds > 0)

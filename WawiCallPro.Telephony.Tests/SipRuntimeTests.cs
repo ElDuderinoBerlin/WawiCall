@@ -332,6 +332,33 @@ public sealed partial class SipRuntimeTests
     }
 
     [TestMethod]
+    public async Task TlsRegistrationReportsHandshakeFailureAndAllowsUdpReconnect()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        using var plainListener = new TcpListener(IPAddress.Loopback, 0);
+        plainListener.Start();
+        var udpSettings = await fixture.UseTlsAsync(((IPEndPoint)plainListener.LocalEndpoint).Port);
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+        await fixture.Runtime.ConnectAsync(deadline.Token);
+        using (var client = await plainListener.AcceptTcpClientAsync(deadline.Token))
+        {
+            var stream = client.GetStream();
+            var clientHello = new byte[1];
+            await stream.ReadExactlyAsync(clientHello, deadline.Token);
+            Assert.AreEqual((byte)22, clientHello[0]);
+            await stream.WriteAsync("SIP/2.0 400 Bad Request\r\nContent-Length: 0\r\n\r\n"u8.ToArray(), deadline.Token);
+            await UntilAsync(() => fixture.Runtime.Registration.ErrorCode == "TlsHandshakeFailed");
+            Assert.AreEqual(RegistrationState.Reconnecting, fixture.Runtime.Registration.State);
+        }
+
+        await fixture.Runtime.DisconnectAsync(deadline.Token);
+        await fixture.RestoreSettingsAsync(udpSettings);
+        await fixture.Runtime.ConnectAsync(deadline.Token);
+        await UntilAsync(() => fixture.Runtime.Registration.State == RegistrationState.Registered);
+        Assert.IsNull(fixture.Runtime.Registration.ErrorCode);
+    }
+
+    [TestMethod]
     public async Task FailedRegistrationAndPortConflictsReleaseOwnershipAndCanBeRetried()
     {
         await using var fixture = await Fixture.CreateAsync();
@@ -702,6 +729,26 @@ public sealed partial class SipRuntimeTests
             await _settings.SaveAsync(snapshot.Options with { SipAccount = new() { Server = account.Server, Port = channel.Port,
                 Username = account.Username, Password = account.Password, Transport = SipTransport.Tcp,
                 Connection = account.Connection with { LocalPort = LocalPort } } }, snapshot);
+        }
+        internal async Task<ApplicationOptions> UseTlsAsync(int port)
+        {
+            var snapshot = await _settings.LoadAsync();
+            var account = snapshot.Options.SipAccount!;
+            await _settings.SaveAsync(snapshot.Options with
+            {
+                SipAccount = new()
+                {
+                    Server = account.Server, Port = port, Username = account.Username, Password = account.Password,
+                    AuthenticationUsername = account.AuthenticationUsername, Transport = SipTransport.Tls,
+                    Connection = account.Connection
+                }
+            }, snapshot);
+            return snapshot.Options;
+        }
+        internal async Task RestoreSettingsAsync(ApplicationOptions options)
+        {
+            var snapshot = await _settings.LoadAsync();
+            await _settings.SaveAsync(options, snapshot);
         }
         public async ValueTask DisposeAsync()
         {

@@ -24,7 +24,7 @@ public sealed class SipTransportFactory : ISipTransportFactory
             {
                 SipTransport.Udp => new SIPUDPChannel(local),
                 SipTransport.Tcp => new SIPTCPChannel(local),
-                SipTransport.Tls => new SIPTLSChannel(local),
+                SipTransport.Tls => new SipTlsClientChannel(local, account.Server!),
                 _ => throw new TelephonyException("InvalidTransport")
             };
             transport.AddSIPChannel(channel);

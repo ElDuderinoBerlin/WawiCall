@@ -23,6 +23,7 @@ public sealed class RecordingArtifactLogTests
     [DataRow(OperationEvent.SipRegistrationDatabaseNotReady, "Datenbank → Datenbank einrichten")]
     [DataRow(OperationEvent.SipRegistrationFailed, "SIP-Server")]
     [DataRow(OperationEvent.SipRegistrationRetry, "versucht es erneut")]
+    [DataRow(OperationEvent.SipRegistrationTlsHandshakeFailed, "SIP-Anmeldung über TLS")]
     [DataRow(OperationEvent.LiveRecordingSignalMissing, "Audiosignal fehlt")]
     [DataRow(OperationEvent.LiveRecordingInputFailed, "Audiofehler")]
     [DataRow(OperationEvent.LiveRecordingStorageFailed, "Kommunikationsdatenbank")]

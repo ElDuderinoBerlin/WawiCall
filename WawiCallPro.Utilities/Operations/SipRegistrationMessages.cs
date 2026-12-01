@@ -10,6 +10,7 @@ public static class SipRegistrationMessages
         "AccountInUse" => OperationEvent.SipRegistrationAccountInUse,
         "RegistrationRetry" => OperationEvent.SipRegistrationRetry,
         "RegistrationFailed" => OperationEvent.SipRegistrationFailed,
+        "TlsHandshakeFailed" => OperationEvent.SipRegistrationTlsHandshakeFailed,
         _ => OperationEvent.SipRegistrationConnectionFailed
     };
 
@@ -30,6 +31,8 @@ public static class SipRegistrationMessages
             "Der SIP-Server hat die Anmeldung nicht bestätigt. Prüfen Sie Serveradresse, Transport und Kontodaten.",
         OperationEvent.SipRegistrationConnectionFailed =>
             "Die SIP-Verbindung konnte nicht aufgebaut werden. Prüfen Sie Serveradresse, Port, Transport und die lokale Netzverbindung.",
+        OperationEvent.SipRegistrationTlsHandshakeFailed =>
+            "Die SIP-Anmeldung über TLS ist fehlgeschlagen. Prüfen Sie, ob der Server am eingestellten Port SIP über TLS anbietet und sein Zertifikat für die Serveradresse gültig ist.",
         _ => null
     };
 }

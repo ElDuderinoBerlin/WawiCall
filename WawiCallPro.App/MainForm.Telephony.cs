@@ -1,6 +1,7 @@
 using WawiCallPro.App.Views;
 using WawiCallPro.Interfaces.Telephony;
 using WawiCallPro.Utilities.Licensing;
+using WawiCallPro.Utilities.Operations;
 
 namespace WawiCallPro.App;
 
@@ -107,15 +108,16 @@ public partial class MainForm
     {
         sipConnectItem.Enabled = !_startingSipRegistration && _workspace?.TelephonyConnection is not null
             && _workspace.Telephony?.Registration.State is RegistrationState.Stopped or RegistrationState.Failed;
-        var text = _workspace?.Telephony?.Registration.State switch
+        var registration = _workspace?.Telephony?.Registration;
+        var text = registration?.State switch
         {
             RegistrationState.Registered => "SIP-Konto angemeldet.",
             RegistrationState.Registering => "SIP-Anmeldung läuft …",
-            RegistrationState.Reconnecting => "SIP-Verbindung unterbrochen; erneute Anmeldung …",
-            RegistrationState.Failed => "SIP-Anmeldung fehlgeschlagen. Einstellungen prüfen.",
+            RegistrationState.Reconnecting => SipRegistrationMessages.Get(SipRegistrationMessages.ForCode(registration.ErrorCode ?? "RegistrationRetry")),
+            RegistrationState.Failed => SipRegistrationMessages.Get(SipRegistrationMessages.ForCode(registration.ErrorCode ?? "RegistrationFailed")),
             _ => "SIP-Konto nicht angemeldet."
         };
-        telephonyStatusItem.Caption = _workspace?.Telephony?.Registration.State switch
+        telephonyStatusItem.Caption = registration?.State switch
         {
             RegistrationState.Registered => "SIP: Angemeldet",
             RegistrationState.Registering => "SIP: Anmeldung läuft …",

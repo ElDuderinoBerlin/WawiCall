@@ -99,7 +99,7 @@ public partial class SettingsPage
         {
             RegistrationState.Registering => "Anmeldung läuft …",
             RegistrationState.Registered => "Angemeldet",
-            RegistrationState.Reconnecting => SipRegistrationMessages.Get(OperationEvent.SipRegistrationRetry),
+            RegistrationState.Reconnecting => SipRegistrationMessages.Get(SipRegistrationMessages.ForCode(registration?.ErrorCode ?? "RegistrationRetry")),
             RegistrationState.Failed => SipRegistrationMessages.Get(SipRegistrationMessages.ForCode(registration?.ErrorCode ?? "RegistrationFailed")),
             _ => "Nicht angemeldet"
         };
