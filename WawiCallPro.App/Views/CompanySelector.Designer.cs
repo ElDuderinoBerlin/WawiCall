@@ -43,6 +43,7 @@ partial class CompanySelector
         companyLabel.Anchor = System.Windows.Forms.AnchorStyles.Left;
         companyLabel.Margin = new System.Windows.Forms.Padding(3);
         companyEdit.Name = "companyEdit";
+        companyEdit.ToolTip = "Den Mandanten für den aktuellen Arbeitsbereich auswählen.";
         companyEdit.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
         companyEdit.Margin = new System.Windows.Forms.Padding(3);
         companyEdit.Enabled = false;

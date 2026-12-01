@@ -40,6 +40,7 @@ partial class PluginCompanySettingsPage
         companyLabel.Appearance.FontStyleDelta = System.Drawing.FontStyle.Bold;
         companyLabel.Appearance.Options.UseFont = true;
         companyEdit.Name = "companyEdit";
+        companyEdit.ToolTip = "Die Mandanten für die gemeinsame Rufnummern- und Mailsuche auswählen.";
         companyEdit.AccessibleName = "Mandanten";
         companyEdit.Anchor = System.Windows.Forms.AnchorStyles.Left;
         companyEdit.Size = new System.Drawing.Size(300, 22);
@@ -71,11 +72,13 @@ partial class PluginCompanySettingsPage
         actions.Controls.Add(refreshButton, 0, 0);
         actions.Controls.Add(clearButton, 1, 0);
         refreshButton.Text = "Aktualisieren";
+        refreshButton.ToolTip = "Die verfügbaren Mandanten aus Lexware neu laden.";
         refreshButton.Name = "refreshButton";
         refreshButton.AutoSize = true;
         refreshButton.Margin = new System.Windows.Forms.Padding(4);
         refreshButton.Click += Refresh_Click;
         clearButton.Text = "Auswahl aufheben";
+        clearButton.ToolTip = "Die Auswahl der Mandanten für die gemeinsame Suche leeren.";
         clearButton.Name = "clearButton";
         clearButton.AutoSize = true;
         clearButton.Margin = new System.Windows.Forms.Padding(4);

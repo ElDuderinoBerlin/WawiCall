@@ -23,6 +23,7 @@ public sealed record UserSettings
     public IncomingWindowAttention MainWindowAttention { get; init; }
     public bool ShowIncomingCallToasts { get; init; }
     public bool ReuseCallDialog { get; init; }
+    public bool ShowToolTips { get; init; } = true;
     public bool StartMinimized { get; init; }
     public bool AllowComTelephony { get; init; }
     [System.Text.Json.Serialization.JsonInclude]

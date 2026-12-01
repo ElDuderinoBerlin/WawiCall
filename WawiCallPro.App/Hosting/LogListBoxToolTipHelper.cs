@@ -15,6 +15,7 @@ internal static class LogListBoxToolTipHelper
         ArgumentNullException.ThrowIfNull(components);
 
         var controller = new ToolTipController(components);
+        AppToolTips.Register(controller);
 
         controller.GetActiveObjectInfo += (_, e) => SetToolTipInfo(listLog, e);
 

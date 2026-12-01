@@ -148,6 +148,7 @@ namespace WawiCallPro.App.Views
             txtCsPreview.Location = new System.Drawing.Point(248, 331);
             txtCsPreview.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
             txtCsPreview.Name = "txtCsPreview";
+            txtCsPreview.ToolTip = "Vorschau der Datenbankverbindung aus den eingegebenen Einstellungen.";
             txtCsPreview.Properties.Appearance.ForeColor = System.Drawing.Color.Gray;
             txtCsPreview.Properties.Appearance.Options.UseForeColor = true;
             txtCsPreview.Properties.ReadOnly = true;

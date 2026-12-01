@@ -112,6 +112,7 @@ partial class SettingsPage
         muteMicrophoneHotkeyLabel = new DevExpress.XtraEditors.LabelControl();
         muteMicrophoneHotkeyEdit = new Quantarix.DevExpressExtensions.Controls.HotkeyCaptureEdit();
         hotkeysHint = new DevExpress.XtraEditors.LabelControl();
+        showToolTipsEdit = new DevExpress.XtraEditors.CheckEdit();
         showWindowHotkeyTrayEdit = new DevExpress.XtraEditors.CheckEdit();
         sipContainer = new System.Windows.Forms.TableLayoutPanel();
         sipProfilesLayout = new System.Windows.Forms.TableLayoutPanel();
@@ -437,7 +438,7 @@ partial class SettingsPage
         generalLayout.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
         generalLayout.Dock = System.Windows.Forms.DockStyle.Top;
         generalLayout.ColumnCount = 3;
-        generalLayout.RowCount = 15;
+        generalLayout.RowCount = 16;
         generalLayout.Padding = new System.Windows.Forms.Padding(6);
         generalLayout.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.AutoSize));
         generalLayout.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F));
@@ -456,8 +457,10 @@ partial class SettingsPage
         generalLayout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
         generalLayout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
         generalLayout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
+        generalLayout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
         generalLayout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100F));
         loggingEnabledEdit.Name = "loggingEnabledEdit";
+        loggingEnabledEdit.ToolTip = "Die Anwendungsprotokollierung ein- oder ausschalten. Gilt nach dem Neustart.";
         loggingEnabledEdit.Text = "Dateiprotokollierung aktivieren";
         loggingEnabledEdit.Checked = true;
         loggingEnabledEdit.Properties.AutoHeight = true;
@@ -482,6 +485,7 @@ partial class SettingsPage
         logDirectoryLabel.Appearance.Options.UseFont = true;
         generalLayout.Controls.Add(logDirectoryLabel, 0, 2);
         logLevelEdit.Name = "logLevelEdit";
+        logLevelEdit.ToolTip = "Die niedrigste Stufe für protokollierte Meldungen festlegen. Gilt nach dem Neustart.";
         logLevelEdit.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
         logLevelEdit.Margin = new System.Windows.Forms.Padding(6);
         generalLayout.Controls.Add(logLevelEdit, 1, 1);
@@ -562,6 +566,7 @@ partial class SettingsPage
         generalLayout.Controls.Add(incomingCallToastEdit, 1, 7);
         generalLayout.SetColumnSpan(incomingCallToastEdit, 2);
         minimizedEdit.Name = "minimizedEdit";
+        minimizedEdit.ToolTip = "WawiCallPro beim Start minimiert öffnen.";
         minimizedEdit.Text = "Minimiert starten";
         minimizedEdit.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
         minimizedEdit.Margin = new System.Windows.Forms.Padding(6);
@@ -612,6 +617,16 @@ partial class SettingsPage
         comTelephonyEdit.Properties.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
         generalLayout.Controls.Add(comTelephonyEdit, 1, 13);
         generalLayout.SetColumnSpan(comTelephonyEdit, 2);
+        showToolTipsEdit.Name = "showToolTipsEdit";
+        showToolTipsEdit.Text = "Tooltips in der gesamten App anzeigen";
+        showToolTipsEdit.Checked = true;
+        showToolTipsEdit.ToolTip = "Zeigt beim Überfahren von Bedienelementen deren Bedienhinweise an. Änderungen gelten direkt nach dem Speichern.";
+        showToolTipsEdit.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
+        showToolTipsEdit.Margin = new System.Windows.Forms.Padding(6);
+        showToolTipsEdit.Properties.AutoHeight = true;
+        showToolTipsEdit.Properties.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
+        generalLayout.Controls.Add(showToolTipsEdit, 1, 14);
+        generalLayout.SetColumnSpan(showToolTipsEdit, 2);
         sipTab.Text = "SIP-Konto";
         tabs.TabPages.Add(sipTab);
         sipTab.Controls.Add(sipContainer);
@@ -657,6 +672,7 @@ partial class SettingsPage
         sipProfileNameLabel.Appearance.FontStyleDelta = System.Drawing.FontStyle.Bold;
         sipProfileNameLabel.Appearance.Options.UseFont = true;
         sipProfileEdit.Name = "sipProfileEdit";
+        sipProfileEdit.ToolTip = "Das SIP-Profil wählen, dessen Zugangsdaten und Transport bearbeitet werden.";
         sipProfileEdit.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
         sipProfileEdit.Margin = new System.Windows.Forms.Padding(4, 6, 4, 6);
         sipProfileEdit.Properties.DisplayMember = "Name";
@@ -670,6 +686,7 @@ partial class SettingsPage
         sipProfileEdit.Properties.Columns.Add(new DevExpress.XtraEditors.Controls.LookUpColumnInfo("Name", "Profil"));
         sipProfileEdit.EditValueChanged += SipProfile_Changed;
         sipProfileNameEdit.Name = "sipProfileNameEdit";
+        sipProfileNameEdit.ToolTip = "Einen Anzeigenamen für das ausgewählte SIP-Profil eingeben.";
         sipProfileNameEdit.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
         sipProfileNameEdit.Margin = new System.Windows.Forms.Padding(4, 6, 4, 6);
         sipProfileNameEdit.Properties.MaxLength = 80;
@@ -686,11 +703,13 @@ partial class SettingsPage
         sipProfileActions.Controls.Add(addSipProfileButton, 0, 0);
         sipProfileActions.Controls.Add(removeSipProfileButton, 1, 0);
         addSipProfileButton.Name = "addSipProfileButton";
+        addSipProfileButton.ToolTip = "Ein weiteres SIP-Profil zur Einrichtung hinzufügen.";
         addSipProfileButton.Text = "Profil hinzufügen";
         addSipProfileButton.AutoSize = true;
         addSipProfileButton.Margin = new System.Windows.Forms.Padding(4, 4, 4, 6);
         addSipProfileButton.Click += AddSipProfile_Click;
         removeSipProfileButton.Name = "removeSipProfileButton";
+        removeSipProfileButton.ToolTip = "Das ausgewählte SIP-Profil aus der Einrichtung entfernen.";
         removeSipProfileButton.Text = "Profil entfernen";
         removeSipProfileButton.AutoSize = true;
         removeSipProfileButton.Margin = new System.Windows.Forms.Padding(4, 4, 4, 6);
@@ -735,12 +754,14 @@ partial class SettingsPage
         sipLayout.Layout += SipLayout_Layout;
         sipLayout.AutoScroll = false;
         sipEnabledEdit.Name = "sipEnabledEdit";
+        sipEnabledEdit.ToolTip = "Die Anmeldung mit dem ausgewählten SIP-Profil aktivieren.";
         sipEnabledEdit.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
         sipEnabledEdit.Margin = new System.Windows.Forms.Padding(4, 6, 4, 6);
         sipEnabledEdit.Text = "Beim Programmstart automatisch anmelden";
         sipLayout.Controls.Add(sipEnabledEdit, 0, 0);
         sipLayout.SetColumnSpan(sipEnabledEdit, 2);
         serverEdit.Name = "serverEdit";
+        serverEdit.ToolTip = "Den Hostnamen oder die IP-Adresse der SIP-Telefonanlage eingeben.";
         serverEdit.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
         serverEdit.Margin = new System.Windows.Forms.Padding(4, 6, 4, 6);
         serverLabel.Name = "serverLabel";
@@ -755,6 +776,7 @@ partial class SettingsPage
         sipLayout.Controls.Add(serverLabel, 0, 1);
         sipLayout.Controls.Add(serverEdit, 1, 1);
         portEdit.Name = "portEdit";
+        portEdit.ToolTip = "Den SIP-Port der Telefonanlage eingeben.";
         portEdit.Anchor = System.Windows.Forms.AnchorStyles.Left;
         portEdit.Margin = new System.Windows.Forms.Padding(4, 6, 4, 6);
         portLabel.Name = "portLabel";
@@ -772,6 +794,7 @@ partial class SettingsPage
         portEdit.Properties.MinValue = 0;
         portEdit.Properties.MaxValue = 65535;
         transportEdit.Name = "transportEdit";
+        transportEdit.ToolTip = "Das von der SIP-Telefonanlage unterstützte Transportprotokoll wählen.";
         transportEdit.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
         transportEdit.Margin = new System.Windows.Forms.Padding(4, 6, 4, 6);
         transportLabel.Name = "transportLabel";
@@ -787,6 +810,7 @@ partial class SettingsPage
         sipLayout.Controls.Add(transportEdit, 1, 3);
         transportEdit.Properties.TextEditStyle = DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor;
         usernameEdit.Name = "usernameEdit";
+        usernameEdit.ToolTip = "Den SIP-Benutzernamen für das Konto eingeben.";
         usernameEdit.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
         usernameEdit.Margin = new System.Windows.Forms.Padding(4, 6, 4, 6);
         usernameLabel.Name = "usernameLabel";
@@ -801,6 +825,7 @@ partial class SettingsPage
         sipLayout.Controls.Add(usernameLabel, 0, 4);
         sipLayout.Controls.Add(usernameEdit, 1, 4);
         authUserEdit.Name = "authUserEdit";
+        authUserEdit.ToolTip = "Einen abweichenden Benutzernamen für die SIP-Authentifizierung eingeben.";
         authUserEdit.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
         authUserEdit.Margin = new System.Windows.Forms.Padding(4, 6, 4, 6);
         authUserLabel.Name = "authUserLabel";
@@ -860,6 +885,7 @@ partial class SettingsPage
         sipConnectButton.Margin = new System.Windows.Forms.Padding(4);
         sipConnectButton.Click += SipConnect_Click;
         sipDisconnectButton.Name = "sipDisconnectButton";
+        sipDisconnectButton.ToolTip = "Die SIP-Anmeldung für das aktive Konto beenden.";
         sipDisconnectButton.Text = "Abmelden";
         sipDisconnectButton.AutoSize = true;
         sipDisconnectButton.Padding = new System.Windows.Forms.Padding(12, 6, 12, 6);
@@ -1002,6 +1028,7 @@ partial class SettingsPage
         standardSpeechProviderLabel.Margin = new System.Windows.Forms.Padding(4, 5, 16, 5);
         standardSpeechProviderLabel.Appearance.FontStyleDelta = System.Drawing.FontStyle.Bold;
         standardSpeechProviderEdit.Name = "standardSpeechProviderEdit";
+        standardSpeechProviderEdit.ToolTip = "Den Standarddienst für gesprochene Ansagen auswählen.";
         standardSpeechProviderEdit.AccessibleName = "Standardanbieter";
         standardSpeechProviderEdit.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
         standardSpeechProviderEdit.Enabled = false;
@@ -1012,6 +1039,7 @@ partial class SettingsPage
         standardSpeechVoiceLabel.Margin = new System.Windows.Forms.Padding(4, 5, 16, 5);
         standardSpeechVoiceLabel.Appearance.FontStyleDelta = System.Drawing.FontStyle.Bold;
         standardSpeechVoiceEdit.Name = "standardSpeechVoiceEdit";
+        standardSpeechVoiceEdit.ToolTip = "Die Standardstimme für gesprochene Ansagen auswählen.";
         standardSpeechVoiceEdit.AccessibleName = "Standardstimme";
         standardSpeechVoiceEdit.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
         standardSpeechVoiceEdit.Enabled = false;
@@ -1022,6 +1050,7 @@ partial class SettingsPage
         speechTestLabel.Margin = new System.Windows.Forms.Padding(4, 5, 16, 5);
         speechTestLabel.Appearance.FontStyleDelta = System.Drawing.FontStyle.Bold;
         speechTestEdit.Name = "speechTestEdit";
+        speechTestEdit.ToolTip = "Den Text eingeben, mit dem die gewählte Stimme ausprobiert wird.";
         speechTestEdit.AccessibleName = "Testtext";
         speechTestEdit.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
         speechTestEdit.Enabled = false;
@@ -1092,6 +1121,7 @@ partial class SettingsPage
         speechAzureRegionLabel.Margin = new System.Windows.Forms.Padding(4, 5, 16, 5);
         speechAzureRegionLabel.Appearance.FontStyleDelta = System.Drawing.FontStyle.Bold;
         speechAzureRegionEdit.Name = "speechAzureRegionEdit";
+        speechAzureRegionEdit.ToolTip = "Die Region der eingerichteten Azure-Speech-Ressource eingeben.";
         speechAzureRegionEdit.AccessibleName = "Region (Azure)";
         speechAzureRegionEdit.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
         speechAzureLayout.Controls.Add(speechAzureRegionLabel, 0, 0);
@@ -1102,6 +1132,7 @@ partial class SettingsPage
         speechAzureKeyLabel.Margin = new System.Windows.Forms.Padding(4, 5, 16, 5);
         speechAzureKeyLabel.Appearance.FontStyleDelta = System.Drawing.FontStyle.Bold;
         speechAzureKeyEdit.Name = "speechAzureKeyEdit";
+        speechAzureKeyEdit.ToolTip = "Den Schlüssel der eingerichteten Azure-Speech-Ressource eingeben.";
         speechAzureKeyEdit.AccessibleName = "API-Schlüssel (Azure)";
         speechAzureKeyEdit.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
         speechAzureLayout.Controls.Add(speechAzureKeyLabel, 0, 1);
@@ -1111,6 +1142,7 @@ partial class SettingsPage
         speechAzureKeyEdit.Properties.MaxLength = 256;
         speechAzureKeyEdit.Properties.UseSystemPasswordChar = true;
         speechAzureClear.Name = "speechAzureClear";
+        speechAzureClear.ToolTip = "Den gespeicherten Schlüssel für Azure Speech entfernen.";
         speechAzureClear.Text = "Gespeicherten Azure-Schlüssel entfernen";
         speechAzureClear.Properties.AutoHeight = true;
         speechAzureClear.Properties.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
@@ -1125,6 +1157,7 @@ partial class SettingsPage
         quotaAzureUsed.AutoSizeMode = DevExpress.XtraEditors.LabelAutoSizeMode.Vertical;
         quotaAzureUsed.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
         quotaAzureEdit.Name = "quotaAzureEdit";
+        quotaAzureEdit.ToolTip = "Das monatliche Budget für Azure-Neural-Zeichen festlegen.";
         quotaAzureEdit.AccessibleName = "Monatsbudget für WawiCallPro (Azure Neural)";
         quotaAzureEdit.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
         quotaAzureEdit.Properties.IsFloatValue = false;
@@ -1164,6 +1197,7 @@ partial class SettingsPage
         speechGoogleProjectLabel.Margin = new System.Windows.Forms.Padding(4, 5, 16, 5);
         speechGoogleProjectLabel.Appearance.FontStyleDelta = System.Drawing.FontStyle.Bold;
         speechGoogleProjectEdit.Name = "speechGoogleProjectEdit";
+        speechGoogleProjectEdit.ToolTip = "Die ID des Google-Cloud-Projekts für die Spracherzeugung eingeben.";
         speechGoogleProjectEdit.AccessibleName = "Projekt-ID (Google)";
         speechGoogleProjectEdit.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
         speechGoogleLayout.Controls.Add(speechGoogleProjectLabel, 0, 0);
@@ -1181,11 +1215,13 @@ partial class SettingsPage
         speechGoogleProjectEdit.Properties.MaxLength = 30;
         speechGoogleCredentialEdit.AutoSizeMode = DevExpress.XtraEditors.LabelAutoSizeMode.Vertical;
         speechGoogleBrowse.Name = "speechGoogleBrowse";
+        speechGoogleBrowse.ToolTip = "Die JSON-Datei mit den Google-Zugangsdaten auswählen.";
         speechGoogleBrowse.Text = "JSON importieren";
         speechGoogleBrowse.Anchor = System.Windows.Forms.AnchorStyles.Left;
         speechGoogleBrowse.Click += SpeechGoogleBrowse_Click;
         speechGoogleLayout.Controls.Add(speechGoogleBrowse, 2, 1);
         speechGoogleClear.Name = "speechGoogleClear";
+        speechGoogleClear.ToolTip = "Die gespeicherten Google-Zugangsdaten entfernen.";
         speechGoogleClear.Text = "Gespeichertes Google-Dienstkonto entfernen";
         speechGoogleClear.Properties.AutoHeight = true;
         speechGoogleClear.Properties.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
@@ -1206,6 +1242,7 @@ partial class SettingsPage
         quotaNeural2Used.AutoSizeMode = DevExpress.XtraEditors.LabelAutoSizeMode.Vertical;
         quotaNeural2Used.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
         quotaNeural2Edit.Name = "quotaNeural2Edit";
+        quotaNeural2Edit.ToolTip = "Das monatliche Budget für Google-Neural2-Zeichen festlegen.";
         quotaNeural2Edit.AccessibleName = "Monatsbudget für WawiCallPro (Google Neural2)";
         quotaNeural2Edit.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
         quotaNeural2Edit.Properties.IsFloatValue = false;
@@ -1222,6 +1259,7 @@ partial class SettingsPage
         quotaChirpUsed.AutoSizeMode = DevExpress.XtraEditors.LabelAutoSizeMode.Vertical;
         quotaChirpUsed.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
         quotaChirpEdit.Name = "quotaChirpEdit";
+        quotaChirpEdit.ToolTip = "Das monatliche Budget für Google-Chirp-3-HD-Zeichen festlegen.";
         quotaChirpEdit.AccessibleName = "Monatsbudget für WawiCallPro (Google Chirp 3 HD)";
         quotaChirpEdit.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
         quotaChirpEdit.Properties.IsFloatValue = false;
@@ -1257,6 +1295,7 @@ partial class SettingsPage
         speechDeepLKeyLabel.Margin = new System.Windows.Forms.Padding(4, 5, 16, 5);
         speechDeepLKeyLabel.Appearance.FontStyleDelta = System.Drawing.FontStyle.Bold;
         speechDeepLKeyEdit.Name = "speechDeepLKeyEdit";
+        speechDeepLKeyEdit.ToolTip = "Den DeepL-API-Schlüssel für die Übersetzung von Ansagen eingeben.";
         speechDeepLKeyEdit.AccessibleName = "API-Schlüssel (DeepL)";
         speechDeepLKeyEdit.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
         speechDeepLKeyEdit.Properties.MaxLength = 256;
@@ -1265,6 +1304,7 @@ partial class SettingsPage
         speechDeepLLayout.Controls.Add(speechDeepLKeyEdit, 1, 0);
         speechDeepLLayout.SetColumnSpan(speechDeepLKeyEdit, 2);
         speechDeepLClear.Name = "speechDeepLClear";
+        speechDeepLClear.ToolTip = "Den gespeicherten DeepL-API-Schlüssel entfernen.";
         speechDeepLClear.Text = "Gespeicherten DeepL-Schlüssel entfernen";
         speechDeepLClear.Properties.AutoHeight = true;
         speechDeepLClear.Properties.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
@@ -1354,6 +1394,7 @@ partial class SettingsPage
         ringDeviceLabel.Appearance.Options.UseFont = true;
         audioLayout.Controls.Add(ringDeviceLabel, 0, 2);
         captureDeviceEdit.Name = "captureDeviceEdit";
+        captureDeviceEdit.ToolTip = "Das bevorzugte Mikrofon für Gespräche auswählen.";
         captureDeviceEdit.Properties.DisplayMember = "Name";
         captureDeviceEdit.Properties.ValueMember = "Id";
         captureDeviceEdit.Properties.SearchMode = DevExpress.XtraEditors.Controls.SearchMode.OnlyInPopup;
@@ -1395,6 +1436,7 @@ partial class SettingsPage
         microphoneActions.Controls.Add(microphoneMonitorButton, 1, 0);
         audioLayout.Controls.Add(microphoneActions, 2, 0);
         playbackDeviceEdit.Name = "playbackDeviceEdit";
+        playbackDeviceEdit.ToolTip = "Das bevorzugte Gerät für die Wiedergabe der Gegenstelle auswählen.";
         playbackDeviceEdit.Properties.DisplayMember = "Name";
         playbackDeviceEdit.Properties.ValueMember = "Id";
         playbackDeviceEdit.Properties.SearchMode = DevExpress.XtraEditors.Controls.SearchMode.OnlyInPopup;
@@ -1417,6 +1459,7 @@ partial class SettingsPage
         playbackPeak.Margin = new System.Windows.Forms.Padding(4, 4, 4, 4);
         audioLayout.Controls.Add(playbackPeak, 2, 1);
         ringDeviceEdit.Name = "ringDeviceEdit";
+        ringDeviceEdit.ToolTip = "Das bevorzugte Gerät für den Klingelton auswählen.";
         ringDeviceEdit.Properties.DisplayMember = "Name";
         ringDeviceEdit.Properties.ValueMember = "Id";
         ringDeviceEdit.Properties.SearchMode = DevExpress.XtraEditors.Controls.SearchMode.OnlyInPopup;
@@ -1445,6 +1488,7 @@ partial class SettingsPage
         windowsRingtoneLabel.Appearance.Options.UseFont = true;
         audioLayout.Controls.Add(windowsRingtoneLabel, 0, 5);
         windowsRingtoneEdit.Name = "windowsRingtoneEdit";
+        windowsRingtoneEdit.ToolTip = "Den Windows-Klingelton auswählen, der bei eingehenden Anrufen abgespielt wird.";
         windowsRingtoneEdit.Properties.DisplayMember = "Name";
         windowsRingtoneEdit.Properties.ValueMember = "Id";
         windowsRingtoneEdit.Properties.SearchMode = DevExpress.XtraEditors.Controls.SearchMode.OnlyInPopup;
@@ -1481,6 +1525,7 @@ partial class SettingsPage
         customRingtoneInfo.Margin = new System.Windows.Forms.Padding(4, 4, 4, 4);
         audioLayout.Controls.Add(customRingtoneInfo, 1, 7);
         browseRingtoneButton.Name = "browseRingtoneButton";
+        browseRingtoneButton.ToolTip = "Eine eigene Audiodatei als Klingelton auswählen.";
         browseRingtoneButton.Text = "Datei wählen …";
         browseRingtoneButton.AutoSize = true;
         browseRingtoneButton.Anchor = System.Windows.Forms.AnchorStyles.Right;
@@ -1531,6 +1576,7 @@ partial class SettingsPage
         micVolumeLabel.Margin = new System.Windows.Forms.Padding(4, 4, 12, 4);
         audioLayout.Controls.Add(micVolumeLabel, 0, 3);
         micVolumeSlider.Name = "micVolumeSlider";
+        micVolumeSlider.ToolTip = "Die Standardlautstärke des Mikrofons für Gespräche einstellen.";
         micVolumeSlider.AccessibleName = "Mikrofonlautstärke in Prozent";
         micVolumeSlider.Properties.Maximum = 100;
         micVolumeSlider.Properties.SmallChange = 1;
@@ -1554,6 +1600,7 @@ partial class SettingsPage
         playVolumeLabel.Margin = new System.Windows.Forms.Padding(4, 4, 12, 4);
         audioLayout.Controls.Add(playVolumeLabel, 0, 4);
         playVolumeSlider.Name = "playVolumeSlider";
+        playVolumeSlider.ToolTip = "Die Standardlautstärke für die Gesprächsausgabe einstellen.";
         playVolumeSlider.AccessibleName = "Gesprächslautstärke in Prozent";
         playVolumeSlider.Properties.Maximum = 100;
         playVolumeSlider.Properties.SmallChange = 1;
@@ -1580,6 +1627,7 @@ partial class SettingsPage
         ringVolumeLabel.Anchor = System.Windows.Forms.AnchorStyles.Left;
         audioLayout.Controls.Add(ringVolumeLabel, 0, 6);
         ringVolumeSlider.Name = "ringVolumeSlider";
+        ringVolumeSlider.ToolTip = "Die Standardlautstärke des Klingeltons einstellen.";
         ringVolumeSlider.AccessibleName = "Klingellautstärke in Prozent";
         ringVolumeSlider.Properties.Maximum = 100;
         ringVolumeSlider.Properties.SmallChange = 1;
@@ -1595,6 +1643,7 @@ partial class SettingsPage
         ringVolumeSlider.BeforeShowValueToolTip += VolumeSlider_BeforeShowValueToolTip;
         ringVolumeSlider.EditValueChanged += RingVolumeSlider_EditValueChanged;
         mutedEdit.Name = "mutedEdit";
+        mutedEdit.ToolTip = "Das Mikrofon standardmäßig stummschalten.";
         mutedEdit.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
         mutedEdit.Margin = new System.Windows.Forms.Padding(4, 6, 4, 6);
         mutedEdit.Text = "Mikrofon stummschalten";
@@ -1616,6 +1665,7 @@ partial class SettingsPage
         recordingFormatLabel.Appearance.FontStyleDelta = System.Drawing.FontStyle.Bold;
         recordingFormatLabel.Appearance.Options.UseFont = true;
         recordingFormatEdit.Name = "recordingFormatEdit";
+        recordingFormatEdit.ToolTip = "Das Dateiformat für gespeicherte Gesprächsaufnahmen auswählen.";
         recordingFormatEdit.MaximumSize = new System.Drawing.Size(180, 0);
         recordingFormatEdit.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
         recordingFormatEdit.Margin = new System.Windows.Forms.Padding(4, 6, 4, 6);
@@ -1654,6 +1704,7 @@ partial class SettingsPage
         recordingPreviewLabel.Margin = new System.Windows.Forms.Padding(4, 6, 12, 6);
         audioLevelsLayout.Controls.Add(recordingPreviewLabel, 0, 8);
         recordingFolderEdit.Name = "recordingFolderEdit";
+        recordingFolderEdit.ToolTip = "Den Ordner für gespeicherte Gesprächsaufnahmen angeben.";
         recordingFolderEdit.Properties.NullValuePrompt = "Standardordner";
         recordingFolderEdit.AccessibleName = "Aufnahmeordner";
         recordingFolderEdit.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
@@ -1661,6 +1712,7 @@ partial class SettingsPage
         recordingFolderEdit.EditValueChanged += RecordingStorage_Changed;
         audioLevelsLayout.Controls.Add(recordingFolderEdit, 1, 4);
         recordingFolderBrowse.Name = "recordingFolderBrowse";
+        recordingFolderBrowse.ToolTip = "Den Ordner für gespeicherte Gesprächsaufnahmen auswählen.";
         recordingFolderBrowse.Text = "Durchsuchen …";
         recordingFolderBrowse.AutoSize = true;
         recordingFolderBrowse.Anchor = System.Windows.Forms.AnchorStyles.Left;
@@ -1674,6 +1726,7 @@ partial class SettingsPage
         recordingFolderReset.Click += RecordingFolderReset_Click;
         audioLevelsLayout.Controls.Add(recordingFolderReset, 2, 5);
         recordingPatternEdit.Name = "recordingPatternEdit";
+        recordingPatternEdit.ToolTip = "Den Aufbau der Dateinamen für neue Gesprächsaufnahmen festlegen.";
         recordingPatternEdit.AccessibleName = "Dateinamensmuster";
         recordingPatternEdit.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
         recordingPatternEdit.Margin = new System.Windows.Forms.Padding(4, 6, 4, 6);
@@ -1682,6 +1735,7 @@ partial class SettingsPage
         audioLevelsLayout.Controls.Add(recordingPatternEdit, 1, 6);
         audioLevelsLayout.SetColumnSpan(recordingPatternEdit, 2);
         recordingPatternChoices.Name = "recordingPatternChoices";
+        recordingPatternChoices.ToolTip = "Einen Platzhalter oder eine Vorlage für Aufnahme-Dateinamen auswählen.";
         recordingPatternChoices.AccessibleName = "Platzhalter oder Vorlage auswählen";
         recordingPatternChoices.Properties.TextEditStyle = DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor;
         recordingPatternChoices.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
@@ -1759,6 +1813,7 @@ partial class SettingsPage
         cacheHint.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
         cacheHint.Margin = new System.Windows.Forms.Padding(4, 6, 4, 6);
         loadCompaniesButton.Name = "loadCompaniesButton";
+        loadCompaniesButton.ToolTip = "Verfügbare Mandanten für die Telefon-Cache-Einstellungen laden.";
         loadCompaniesButton.Text = "Mandanten laden";
         loadCompaniesButton.AutoSize = true;
         loadCompaniesButton.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
@@ -1809,6 +1864,7 @@ partial class SettingsPage
         autoAnswerPatternsLabel.Text = "Rufnummernmuster";
         autoAnswerPatternsLabel.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Top;
         autoAnswerRings.Name = "autoAnswerRings";
+        autoAnswerRings.ToolTip = "Anzahl der Klingelzeichen bis zur automatischen Annahme.";
         autoAnswerRings.Anchor = System.Windows.Forms.AnchorStyles.Left;
         autoAnswerRings.Size = new System.Drawing.Size(90, 22);
         autoAnswerRings.MinimumSize = new System.Drawing.Size(90, 0);
@@ -1818,6 +1874,7 @@ partial class SettingsPage
         autoAnswerRings.Properties.Buttons.Add(new DevExpress.XtraEditors.Controls.EditorButton(DevExpress.XtraEditors.Controls.ButtonPredefines.Combo));
         autoAnswerRings.AccessibleName = "Klingelzyklen bis zur Autoabnahme";
         autoAnswerRegion.Name = "autoAnswerRegion";
+        autoAnswerRegion.ToolTip = "Das zweistellige Länderkürzel für nationale Rufnummern eingeben, zum Beispiel DE.";
         autoAnswerRegion.Anchor = System.Windows.Forms.AnchorStyles.Left;
         autoAnswerRegion.Size = new System.Drawing.Size(90, 22);
         autoAnswerRegion.MinimumSize = new System.Drawing.Size(90, 0);
@@ -1877,6 +1934,7 @@ partial class SettingsPage
         refreshCacheButton.Margin = new System.Windows.Forms.Padding(4, 6, 4, 6);
         refreshCacheButton.Click += RefreshCache_Click;
         cancelCacheButton.Name = "cancelCacheButton";
+        cancelCacheButton.ToolTip = "Die laufende Aktualisierung des Telefon-Caches abbrechen.";
         cancelCacheButton.Text = "Abbrechen";
         cancelCacheButton.AutoSize = true;
         cancelCacheButton.Enabled = false;
@@ -1920,13 +1978,19 @@ partial class SettingsPage
         matchingButtons.Name = "matchingButtons";
         matchingCompanyLabel.Name = "matchingCompanyLabel";
         matchingCompaniesEdit.Name = "matchingCompaniesEdit";
+        matchingCompaniesEdit.ToolTip = "Die Mandanten auswählen, für die die Rufnummernregel bearbeitet wird.";
         matchingEnabledEdit.Name = "matchingEnabledEdit";
+        matchingEnabledEdit.ToolTip = "Die ausgewählte Regel für den Rufnummernabgleich aktivieren.";
         matchingWidthLabel.Name = "matchingWidthLabel";
         matchingWidthEdit.Name = "matchingWidthEdit";
+        matchingWidthEdit.ToolTip = "Festlegen, wie viele Stellen beim Rufnummernabgleich verglichen werden.";
         matchingHint.Name = "matchingHint";
         loadMatchingCompaniesButton.Name = "loadMatchingCompaniesButton";
+        loadMatchingCompaniesButton.ToolTip = "Die verfügbaren Mandanten für den Rufnummernabgleich laden.";
         loadMatchingRuleButton.Name = "loadMatchingRuleButton";
+        loadMatchingRuleButton.ToolTip = "Die gespeicherte Regel für den ausgewählten Mandanten laden.";
         saveMatchingRuleButton.Name = "saveMatchingRuleButton";
+        saveMatchingRuleButton.ToolTip = "Die Regel zum Rufnummernabgleich für den ausgewählten Mandanten speichern.";
         matchingCompanyLabel.Text = "Mandant";
         matchingCompanyLabel.AutoSizeMode = DevExpress.XtraEditors.LabelAutoSizeMode.Vertical;
         matchingCompanyLabel.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
@@ -2131,6 +2195,7 @@ partial class SettingsPage
     private DevExpress.XtraEditors.LabelControl muteMicrophoneHotkeyLabel;
     private Quantarix.DevExpressExtensions.Controls.HotkeyCaptureEdit muteMicrophoneHotkeyEdit;
     private DevExpress.XtraEditors.LabelControl hotkeysHint;
+    private DevExpress.XtraEditors.CheckEdit showToolTipsEdit;
     private DevExpress.XtraEditors.CheckEdit showWindowHotkeyTrayEdit;
     private System.Windows.Forms.TableLayoutPanel sipContainer;
     private System.Windows.Forms.TableLayoutPanel sipProfilesLayout;

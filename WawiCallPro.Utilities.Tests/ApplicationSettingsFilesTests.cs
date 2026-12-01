@@ -16,6 +16,7 @@ public sealed class ApplicationSettingsFilesTests
         var first = await files.Store.LoadAsync();
         Assert.IsFalse(first.FileFound); Assert.IsTrue(first.Options.User.StartMinimized);
         Assert.IsFalse(first.Options.User.ShowCallNotifications);
+        Assert.IsTrue(first.Options.User.ShowToolTips);
         var legacy = Path.Combine(files.Profile, "connection.local.json");
         await files.Store.SaveAsync(first.Options with { User = first.Options.User with { StartMinimized = false } });
         File.Move(files.Location.FilePath, legacy);

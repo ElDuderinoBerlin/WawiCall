@@ -73,10 +73,12 @@ partial class CallDetailsPage
         actions.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.AutoSize));
         actions.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
         chooseButton.Text = "Zuordnung wählen";
+        chooseButton.ToolTip = "Den ausgewählten Treffer als Kontakt für den Anruf übernehmen.";
         chooseButton.AutoSize = true;
         chooseButton.Padding = new System.Windows.Forms.Padding(12, 6, 12, 6);
         chooseButton.Click += Choose_Click;
         reloadButton.Text = "Details nachladen";
+        reloadButton.ToolTip = "Die Details zum ausgewählten Kontakt neu laden.";
         reloadButton.AutoSize = true;
         reloadButton.Padding = new System.Windows.Forms.Padding(12, 6, 12, 6);
         reloadButton.Click += Reload_Click;

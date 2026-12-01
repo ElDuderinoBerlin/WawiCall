@@ -89,6 +89,7 @@ public partial class SettingsPage : XtraUserControl
     public SettingsPage()
     {
         InitializeComponent();
+        AppToolTips.Register(recordingSourceToolTips);
         InitializeRecordingStorageEditor();
         SetSipPasswordVisibility(false);
         databaseLayout.Layout += DatabaseLayout_Changed;
@@ -362,6 +363,7 @@ public partial class SettingsPage : XtraUserControl
         mainWindowAttentionEdit.SelectedIndex = (int)options.User.MainWindowAttention;
         reuseCallDialogEdit.Checked = options.User.ReuseCallDialog;
         incomingCallToastEdit.Checked = options.User.ShowIncomingCallToasts;
+        showToolTipsEdit.Checked = options.User.ShowToolTips;
         minimizedEdit.Checked = options.User.StartMinimized;
         comTelephonyEdit.Checked = options.User.AllowComTelephony;
         loggingEnabledEdit.Checked = options.User.LoggingEnabled;
@@ -415,6 +417,7 @@ public partial class SettingsPage : XtraUserControl
             User = old.User with { LoggingEnabled = loggingEnabledEdit.Checked, ShowCallNotifications = notificationsEdit.Checked, StartMinimized = minimizedEdit.Checked,
                 CallerWindowAttention = (IncomingWindowAttention)callerWindowAttentionEdit.SelectedIndex,
                 MainWindowAttention = (IncomingWindowAttention)mainWindowAttentionEdit.SelectedIndex,
+                ShowToolTips = showToolTipsEdit.Checked,
                 AllowComTelephony = comTelephonyEdit.Checked,
                 ReuseCallDialog = reuseCallDialogEdit.Checked,
                 ShowIncomingCallToasts = incomingCallToastEdit.Checked,
@@ -644,6 +647,7 @@ public partial class SettingsPage : XtraUserControl
             var options = ReadOptions();
             await ValidateRecordingDestinationAsync(options.RecordingStorage, token);
             await _workspace!.Settings.SaveAsync(options, _snapshot!, token);
+            AppToolTips.SetEnabled(options.User.ShowToolTips);
             Apply(await _workspace.Settings.LoadAsync(token));
             if (publishCompany) await _workspace.Companies.SelectAsync(company);
             if (_autoStartState is { CanChange: true } && startWithWindows != _autoStartState.Enabled)

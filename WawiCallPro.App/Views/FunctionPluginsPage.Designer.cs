@@ -61,6 +61,7 @@ public partial class FunctionPluginsPage
         versionColumn.Width = 90;
         executeButton.Anchor = System.Windows.Forms.AnchorStyles.Left;
         executeButton.Text = "Ausführen";
+        executeButton.ToolTip = "Die ausgewählte Pluginfunktion ausführen.";
         executeButton.Click += Execute_Click;
         AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi;
         Controls.Add(layout);

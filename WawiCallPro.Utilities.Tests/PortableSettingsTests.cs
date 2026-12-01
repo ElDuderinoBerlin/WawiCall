@@ -30,7 +30,7 @@ public sealed class PortableSettingsTests
     public async Task ImportPreservesAllLocalScopesWhileUpdatingPortablePreferencesAndPersistsThem()
     {
         using var source = new Files(); using var target = new Files();
-        await source.Store.SaveAsync(new() { User = new() { LogLevel = LogLevel.Trace, StartMinimized = true,
+        await source.Store.SaveAsync(new() { User = new() { LogLevel = LogLevel.Trace, StartMinimized = true, ShowToolTips = false,
             CallerWindowAttention = IncomingWindowAttention.None, MainWindowAttention = IncomingWindowAttention.TaskbarFlash,
             ShowCallNotifications = false, ShowIncomingCallToasts = true, ShowWindowHotkey = "Ctrl+Alt+F1", DialHotkey = "Ctrl+Alt+F2", LogDirectory = Path.Combine(source.Root, "logs") },
             Devices = new() { PlaybackVolumePercent = 35, RingVolumePercent = 65, MicrophoneMuted = true } });
@@ -46,6 +46,7 @@ public sealed class PortableSettingsTests
         Assert.AreEqual(LogLevel.Trace, options.User.LogLevel); Assert.IsTrue(options.User.StartMinimized);
         Assert.IsFalse(options.User.ShowCallNotifications); Assert.AreEqual(35, options.Devices.PlaybackVolumePercent); Assert.AreEqual(65, options.Devices.RingVolumePercent); Assert.IsTrue(options.Devices.MicrophoneMuted);
         Assert.IsTrue(options.User.ShowIncomingCallToasts);
+        Assert.IsFalse(options.User.ShowToolTips);
         Assert.AreEqual(IncomingWindowAttention.None, options.User.CallerWindowAttention);
         Assert.AreEqual(IncomingWindowAttention.TaskbarFlash, options.User.MainWindowAttention);
         Assert.AreEqual(before.Options.User.ActivePluginId, options.User.ActivePluginId); Assert.AreEqual(before.Options.User.PreferredCompany, options.User.PreferredCompany);
@@ -56,7 +57,14 @@ public sealed class PortableSettingsTests
         Assert.AreEqual(before.Options.SipAccount!.Server, options.SipAccount!.Server); Assert.AreEqual(before.Options.SipAccount.Username, options.SipAccount.Username);
         using var password = target.Protector.Unprotect(options.SipAccount.Password!, SipAccountOptions.PasswordPurpose); Assert.AreEqual("synthetic-secret", password.Reveal());
         CollectionAssert.AreEqual(before.Options.Companies.ToArray(), options.Companies.ToArray()); Assert.AreEqual(before.Options.CallerLineAssignment, options.CallerLineAssignment);
-        Assert.AreEqual(LogLevel.Trace, (await target.Store.LoadAsync()).Options.User.LogLevel);
+        var persisted = await target.Store.LoadAsync();
+        Assert.AreEqual(LogLevel.Trace, persisted.Options.User.LogLevel);
+        Assert.IsFalse(persisted.Options.User.ShowToolTips);
+
+        portable["user"]!.AsObject().Remove("showToolTips");
+        await File.WriteAllTextAsync(source.Export, portable.ToJsonString());
+        var legacy = await target.Store.ImportPortableAsync(source.Export, persisted);
+        Assert.IsFalse(legacy.Options.User.ShowToolTips);
     }
 
     [TestMethod]

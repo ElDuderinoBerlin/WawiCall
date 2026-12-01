@@ -65,6 +65,7 @@ partial class CallNotesPanel
         actions.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F));
         actions.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
         saveButton.Name = "saveButton";
+        saveButton.ToolTip = "Die Notiz zum aktuellen Gespräch speichern.";
         saveButton.Text = "Notiz speichern";
         saveButton.Padding = new System.Windows.Forms.Padding(12, 6, 12, 6);
         saveButton.Margin = new System.Windows.Forms.Padding(4, 2, 4, 2);
@@ -72,6 +73,7 @@ partial class CallNotesPanel
         saveButton.TabIndex = 1;
         saveButton.Click += Save_Click;
         discardButton.Name = "discardButton";
+        discardButton.ToolTip = "Den ungespeicherten Entwurf zu diesem Gespräch verwerfen.";
         discardButton.Text = "Entwurf verwerfen";
         discardButton.Padding = new System.Windows.Forms.Padding(12, 6, 12, 6);
         discardButton.Margin = new System.Windows.Forms.Padding(4, 2, 4, 2);
@@ -79,6 +81,7 @@ partial class CallNotesPanel
         discardButton.TabIndex = 2;
         discardButton.Click += Discard_Click;
         reloadButton.Name = "reloadButton";
+        reloadButton.ToolTip = "Die zuletzt gespeicherte Gesprächsnotiz laden.";
         reloadButton.Text = "Aktualisieren";
         reloadButton.Padding = new System.Windows.Forms.Padding(12, 6, 12, 6);
         reloadButton.Margin = new System.Windows.Forms.Padding(4, 2, 4, 2);

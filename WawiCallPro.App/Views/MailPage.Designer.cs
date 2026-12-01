@@ -61,6 +61,7 @@ partial class MailPage
         attachmentsLabel = new DevExpress.XtraEditors.LabelControl();
         attachmentActions = new System.Windows.Forms.TableLayoutPanel();
         attachmentEdit = new DevExpress.XtraEditors.LookUpEdit();
+        attachmentEdit.ToolTip = "Einen Anhang aus der angezeigten Nachricht auswählen.";
         saveAttachmentButton = new DevExpress.XtraEditors.SimpleButton();
         body = new DevExpress.XtraRichEdit.RichEditControl();
         searchTimer = new System.Windows.Forms.Timer(components);
@@ -88,7 +89,9 @@ partial class MailPage
         titleLabel.Name = "titleLabel";
         statusLabel.Name = "statusLabel";
         reloadButton.Name = "reloadButton";
+        reloadButton.ToolTip = "Die Nachrichten im ausgewählten Ordner neu laden.";
         readingPositionButton.Name = "readingPositionButton";
+        readingPositionButton.ToolTip = "Den Lesebereich zwischen der rechten und unteren Position umschalten.";
         foldersSplit.Name = "foldersSplit";
         contentSplit.Name = "contentSplit";
         foldersAccordion.Name = "foldersAccordion";
@@ -325,6 +328,7 @@ partial class MailPage
         attachmentEdit.Properties.TextEditStyle = DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor;
         attachmentEdit.Properties.NullText = "Anhang auswählen";
         saveAttachmentButton.Text = "Anhang speichern …";
+        saveAttachmentButton.ToolTip = "Den ausgewählten Anhang als Datei speichern.";
         saveAttachmentButton.AutoSize = true;
         saveAttachmentButton.Padding = new System.Windows.Forms.Padding(12, 6, 12, 6);
         saveAttachmentButton.Anchor = System.Windows.Forms.AnchorStyles.Left;

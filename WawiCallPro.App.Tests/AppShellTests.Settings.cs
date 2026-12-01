@@ -77,6 +77,58 @@ public sealed partial class AppShellTests
     });
 
     [TestMethod]
+    public Task SettingsToolTipsApplyImmediatelyToStandardAndCustomControllers() => WithWorkspace(async (workspace, _, _) =>
+    {
+        AppUiStartup.Apply();
+        var standard = ToolTipController.DefaultController;
+        var previous = standard.Active;
+        AppToolTips.SetEnabled(true);
+        try
+        {
+            using var form = new FrmSettings(workspace);
+            var page = Field<SettingsPage>(form, "settingsPage");
+            await page.ReloadAsync();
+            var toggle = Field<CheckEdit>(page, "showToolTipsEdit");
+            var recordingSource = Field<ComboBoxEdit>(page, "recordingSourceEdit");
+            var recording = recordingSource.ToolTipController;
+            using var components = new System.ComponentModel.Container();
+            using var list = new ListBoxControl();
+            LogListBoxToolTipHelper.Attach(list, components);
+            var log = list.ToolTipController;
+
+            Assert.IsTrue(toggle.Checked);
+            Assert.AreEqual(ToolTipType.SuperTip, standard.ToolTipType);
+            Assert.AreEqual(ToolTipType.SuperTip, recording.ToolTipType);
+            Assert.AreEqual(ToolTipType.SuperTip, log.ToolTipType);
+            toggle.Checked = false;
+            Assert.IsTrue(standard.Active);
+            await page.SaveAsync(default);
+
+            Assert.IsFalse(standard.Active);
+            Assert.IsFalse(recording.Active);
+            Assert.IsFalse(log.Active);
+            Assert.IsFalse((await workspace.Settings.LoadAsync()).Options.User.ShowToolTips);
+            await page.ReloadAsync();
+            Assert.IsFalse(toggle.Checked);
+
+            using var newForm = new FrmSettings(workspace);
+            var newPage = Field<SettingsPage>(newForm, "settingsPage");
+            var newController = Field<ComboBoxEdit>(newPage, "recordingSourceEdit").ToolTipController;
+            Assert.IsFalse(newController.Active);
+            toggle.Checked = true;
+            await page.SaveAsync(default);
+            Assert.IsTrue(standard.Active);
+            Assert.IsTrue(recording.Active);
+            Assert.IsTrue(log.Active);
+            Assert.IsTrue(newController.Active);
+        }
+        finally
+        {
+            AppToolTips.SetEnabled(previous);
+        }
+    });
+
+    [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
     public Task SettingsSaveClosesOnlyAfterSuccessfulPersistence(bool invalid) => WithWorkspace(async (workspace, services, plugin) =>

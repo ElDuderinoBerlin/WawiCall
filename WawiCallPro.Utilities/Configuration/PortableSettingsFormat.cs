@@ -28,6 +28,7 @@ internal static class PortableSettingsFormat
             options.User.ShowWindowHotkey, options.User.DialHotkey)
             {
                 LoggingEnabled = options.User.LoggingEnabled,
+                ShowToolTips = options.User.ShowToolTips,
                 ShowWindowHotkeyMinimizesToTray = options.User.ShowWindowHotkeyMinimizesToTray,
                 CallerLookupHotkey = options.User.CallerLookupHotkey,
                 HistoryHotkey = options.User.HistoryHotkey,
@@ -52,6 +53,7 @@ internal static class PortableSettingsFormat
             {
                 MailCache = document.MailCache ?? local.MailCache,
                 User = local.User with { LoggingEnabled = user.LoggingEnabled, LogLevel = user.LogLevel, LogDirectory = user.LogDirectory,
+                    ShowToolTips = user.ShowToolTips ?? local.User.ShowToolTips,
                     ShowCallNotifications = user.ShowCallNotifications, StartMinimized = user.StartMinimized,
                     ReuseCallDialog = user.ReuseCallDialog ?? local.User.ReuseCallDialog,
                     ShowIncomingCallToasts = user.ShowIncomingCallToasts ?? local.User.ShowIncomingCallToasts,
@@ -74,6 +76,7 @@ internal static class PortableSettingsFormat
         bool StartMinimized, string? ShowWindowHotkey, string? DialHotkey)
     {
         public bool LoggingEnabled { get; init; } = true;
+        public bool? ShowToolTips { get; init; }
         public bool? ShowWindowHotkeyMinimizesToTray { get; init; }
         public string? CallerLookupHotkey { get; init; }
         public string? HistoryHotkey { get; init; }

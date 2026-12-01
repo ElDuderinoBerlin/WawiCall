@@ -64,6 +64,7 @@ partial class HomeDashboard
         toolbar.Dock = System.Windows.Forms.DockStyle.Top;
         toolbar.Padding = new System.Windows.Forms.Padding(6);
         refreshButton.Text = "Aktualisieren";
+        refreshButton.ToolTip = "Die Übersicht mit den aktuellen Daten neu laden.";
         refreshButton.AutoSize = true;
         refreshButton.Padding = new System.Windows.Forms.Padding(12, 6, 12, 6);
         refreshButton.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
@@ -71,6 +72,7 @@ partial class HomeDashboard
         refreshButton.Click += Refresh_Click;
         toolbar.Controls.Add(refreshButton, 0, 0);
         historyButton.Text = "Gesprächshistorie";
+        historyButton.ToolTip = "Zur Liste der bisherigen Gespräche wechseln.";
         historyButton.AutoSize = true;
         historyButton.Padding = new System.Windows.Forms.Padding(12, 6, 12, 6);
         historyButton.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
@@ -78,6 +80,7 @@ partial class HomeDashboard
         historyButton.Click += History_Click;
         toolbar.Controls.Add(historyButton, 1, 0);
         settingsButton.Text = "Einstellungen";
+        settingsButton.ToolTip = "Die zentralen Programmeinstellungen öffnen.";
         settingsButton.AutoSize = true;
         settingsButton.Padding = new System.Windows.Forms.Padding(12, 6, 12, 6);
         settingsButton.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;

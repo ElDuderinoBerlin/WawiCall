@@ -63,6 +63,7 @@ partial class FrmUeber
         tableMain.Controls.Add(lblLicenseInfo, 0, 4);
         tableMain.SetColumnSpan(lblLicenseInfo, 2);
         linkLicenseNumber.Text = "Lizenznummer kopieren";
+        linkLicenseNumber.ToolTip = "Die Lizenznummer in die Zwischenablage kopieren.";
         linkLicenseNumber.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
         linkLicenseNumber.AutoSizeMode = DevExpress.XtraEditors.LabelAutoSizeMode.Vertical;
         linkLicenseNumber.Margin = new System.Windows.Forms.Padding(8, 4, 8, 4);
@@ -70,6 +71,7 @@ partial class FrmUeber
         tableMain.Controls.Add(linkLicenseNumber, 0, 5);
         tableMain.SetColumnSpan(linkLicenseNumber, 2);
         linkMachineKey.Text = "Machine Key für Lizenz in Zwischenablage kopieren";
+        linkMachineKey.ToolTip = "Den Rechnerschlüssel in die Zwischenablage kopieren.";
         linkMachineKey.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
         linkMachineKey.AutoSizeMode = DevExpress.XtraEditors.LabelAutoSizeMode.Vertical;
         linkMachineKey.Margin = new System.Windows.Forms.Padding(8, 4, 8, 12);

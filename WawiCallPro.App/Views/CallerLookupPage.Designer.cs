@@ -72,6 +72,7 @@ partial class CallerLookupPage
         numberLabel.Anchor = System.Windows.Forms.AnchorStyles.Left;
         numberLabel.Appearance.FontStyleDelta = System.Drawing.FontStyle.Bold;
         numberEdit.Name = "numberEdit";
+        numberEdit.ToolTip = "Die Rufnummer eingeben, nach der in den ausgewählten Mandanten gesucht wird.";
         numberEdit.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
         numberEdit.Properties.NullValuePrompt = "+49 …";
         numberEdit.Properties.MaxLength = 256;
@@ -198,6 +199,7 @@ partial class CallerLookupPage
         actions.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.AutoSize));
         actions.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
         searchButton.Name = "searchButton";
+        searchButton.ToolTip = "Die Rufnummer in den ausgewählten Mandanten suchen.";
         searchButton.Text = "Nummer suchen";
         searchButton.AutoSize = true;
         searchButton.Padding = new System.Windows.Forms.Padding(12, 6, 12, 6);
@@ -205,6 +207,7 @@ partial class CallerLookupPage
         searchButton.Click += Search_Click;
         actions.Controls.Add(searchButton, 0, 0);
         cancelButton.Name = "cancelButton";
+        cancelButton.ToolTip = "Den laufenden Suchvorgang abbrechen.";
         cancelButton.Text = "Abbrechen";
         cancelButton.AutoSize = true;
         cancelButton.Padding = new System.Windows.Forms.Padding(12, 6, 12, 6);

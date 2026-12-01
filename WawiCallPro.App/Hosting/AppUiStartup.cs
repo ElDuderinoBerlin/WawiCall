@@ -16,6 +16,7 @@ internal sealed class AppUiStartup(IUiDispatcher dispatcher, ApplicationConfigur
         ApplyRenderingPreference(appSettings.ReadDirectXRendering(), WindowsFormsSettings.ForceDirectXPaint);
         Apply();
         var settings = configuration.Current.Options.User;
+        AppToolTips.SetEnabled(settings.ShowToolTips);
         WindowsFormsSettings.DefaultFont = AppearanceObject.DefaultFont = new Font(settings.FontFamily, settings.FontSize);
     }, cancellationToken).AsTask();
     internal static void ApplyRenderingPreference(bool directX, Action enableDirectX)
@@ -25,6 +26,7 @@ internal sealed class AppUiStartup(IUiDispatcher dispatcher, ApplicationConfigur
     internal static void Apply()
     {
         BonusSkins.Register();
+        ToolTipController.DefaultController.ToolTipType = ToolTipType.SuperTip;
         SkinManager.EnableFormSkins();
         WindowsFormsSettings.UseDXDialogs = DefaultBoolean.True;
         // Unlike VerifyVersionInfo, the .NET check does not depend on an EXE compatibility manifest.

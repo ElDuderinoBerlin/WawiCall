@@ -82,6 +82,7 @@ partial class CallControlPanel
         layout.Padding = new System.Windows.Forms.Padding(4);
         layout.Layout += Layout_Controls;
         answerButton.Name = "answerButton";
+        answerButton.ToolTip = "Den eingehenden Anruf verbinden.";
         answerButton.Text = "Annehmen";
         answerButton.Dock = System.Windows.Forms.DockStyle.Fill;
         answerButton.TabIndex = 0;
@@ -89,6 +90,7 @@ partial class CallControlPanel
         layout.Controls.Add(answerButton, 0, 0);
         layout.SetColumnSpan(answerButton, 3);
         endButton.Name = "endButton";
+        endButton.ToolTip = "Den klingelnden Anruf ablehnen oder das aktive Gespräch beenden.";
         endButton.Text = "Auflegen";
         endButton.Dock = System.Windows.Forms.DockStyle.Fill;
         endButton.TabIndex = 1;
@@ -96,6 +98,7 @@ partial class CallControlPanel
         layout.Controls.Add(endButton, 3, 0);
         layout.SetColumnSpan(endButton, 3);
         holdButton.Name = "holdButton";
+        holdButton.ToolTip = "Das Gespräch halten. Erneut klicken, um es fortzusetzen.";
         holdButton.Text = "Halten";
         holdButton.Dock = System.Windows.Forms.DockStyle.Fill;
         holdButton.TabIndex = 2;
@@ -103,6 +106,7 @@ partial class CallControlPanel
         layout.Controls.Add(holdButton, 0, 1);
         layout.SetColumnSpan(holdButton, 3);
         recordingButton.Name = "recordingButton";
+        recordingButton.ToolTip = "Die Aufnahme für das aktuelle Gespräch starten oder beenden.";
         recordingButton.Text = "Aufnahme starten";
         recordingButton.Dock = System.Windows.Forms.DockStyle.Fill;
         recordingButton.TabIndex = 3;
@@ -110,6 +114,7 @@ partial class CallControlPanel
         layout.Controls.Add(recordingButton, 3, 1);
         layout.SetColumnSpan(recordingButton, 3);
         muteMicrophone.Name = "muteMicrophone";
+        muteMicrophone.ToolTip = "Das eigene Mikrofon für die Gegenstelle stummschalten oder wieder einschalten.";
         muteMicrophone.Text = "Stummschalten";
         muteMicrophone.Dock = System.Windows.Forms.DockStyle.Fill;
         muteMicrophone.TabIndex = 6;
@@ -127,6 +132,7 @@ partial class CallControlPanel
         layout.Controls.Add(microphoneLabel, 3, 2);
         layout.SetColumnSpan(microphoneLabel, 3);
         conversationVolume.Name = "conversationVolume";
+        conversationVolume.ToolTip = "Einstellen, wie laut du die Gegenstelle hörst.";
         conversationVolume.AccessibleName = "Gesprächslautstärke in Prozent";
         conversationVolume.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
         conversationVolume.Properties.Minimum = 0;
@@ -143,6 +149,7 @@ partial class CallControlPanel
         layout.Controls.Add(conversationVolume, 0, 3);
         layout.SetColumnSpan(conversationVolume, 3);
         microphoneVolume.Name = "microphoneVolume";
+        microphoneVolume.ToolTip = "Einstellen, wie laut deine Stimme übertragen wird.";
         microphoneVolume.AccessibleName = "Mikrofonstärke in Prozent";
         microphoneVolume.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
         microphoneVolume.Properties.Minimum = 0;

@@ -233,6 +233,8 @@ public partial class SettingsPage
 
     private void VolumeSlider_BeforeShowValueToolTip(object? sender, TrackBarValueToolTipEventArgs e)
     {
+        e.ShowArgs.Show = DevExpress.Utils.ToolTipController.DefaultController.Active;
+        e.ShowArgs.ToolTipType = DevExpress.Utils.ToolTipType.SuperTip;
         if (sender is TrackBarControl slider) e.ShowArgs.ToolTip = $"{slider.Value} %";
         e.ShowArgs.ToolTipLocation = DevExpress.Utils.ToolTipLocation.TopCenter;
     }

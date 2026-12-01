@@ -82,6 +82,7 @@ partial class FrmRecordingInventory
         actions.Dock = System.Windows.Forms.DockStyle.Top;
         actions.Margin = new System.Windows.Forms.Padding(0, 4, 0, 0);
         refreshButton.Text = "Erneut prüfen";
+        refreshButton.ToolTip = "Den Bestand und Status der Gesprächsaufnahmen neu laden.";
         refreshButton.Click += Refresh_Click;
         closeButton.Text = "Schließen";
         closeButton.Click += Close_Click;

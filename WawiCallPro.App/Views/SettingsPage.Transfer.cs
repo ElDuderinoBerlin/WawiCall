@@ -82,7 +82,9 @@ public partial class SettingsPage
     private async Task ImportSettingsCoreAsync(string path, CancellationToken token)
     {
         RequireCleanPluginDraft();
-        Apply(await _workspace!.Settings.ImportPortableAsync(path, _snapshot!, token));
+        var imported = await _workspace!.Settings.ImportPortableAsync(path, _snapshot!, token);
+        AppToolTips.SetEnabled(imported.Options.User.ShowToolTips);
+        Apply(imported);
         LoadAutoStart();
         ReportSettingsNotice(WawiCallPro.Utilities.Operations.OperationEvent.SettingsImported);
     }

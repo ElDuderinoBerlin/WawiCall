@@ -69,10 +69,12 @@ partial class FrmAudioMix
         filesActions.Margin = new System.Windows.Forms.Padding(0);
         filesActions.TabIndex = 1;
         add.Text = "Dateien hinzufügen";
+        add.ToolTip = "Eine oder mehrere Audiodateien zum Mix hinzufügen.";
         add.Anchor = System.Windows.Forms.AnchorStyles.Left;
         add.TabIndex = 0;
         add.Click += Add_Click;
         remove.Text = "Auswahl entfernen";
+        remove.ToolTip = "Die markierten Dateien aus der Mischung entfernen.";
         remove.Anchor = System.Windows.Forms.AnchorStyles.Left;
         remove.TabIndex = 1;
         remove.Click += Remove_Click;
@@ -84,6 +86,7 @@ partial class FrmAudioMix
         formatLabel.Text = "Zielformat";
         formatLabel.Anchor = System.Windows.Forms.AnchorStyles.Left;
         format.Name = "format";
+        format.ToolTip = "Das Audioformat der gemischten Aufnahme wählen.";
         format.Anchor = System.Windows.Forms.AnchorStyles.Left;
         format.Size = new System.Drawing.Size(100, 20);
         format.MinimumSize = new System.Drawing.Size(100, 0);
@@ -96,10 +99,12 @@ partial class FrmAudioMix
         targetLabel.Text = "Zieldatei";
         targetLabel.Anchor = System.Windows.Forms.AnchorStyles.Left;
         target.Name = "target";
+        target.ToolTip = "Pfad der Datei, in der die gemischte Aufnahme gespeichert wird.";
         target.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
         target.TabIndex = 3;
         target.EditValueChanged += Target_Changed;
         browse.Text = "Durchsuchen";
+        browse.ToolTip = "Einen Speicherort für die gemischte Aufnahme auswählen.";
         browse.Click += Browse_Click;
         browse.Anchor = System.Windows.Forms.AnchorStyles.Left;
         browse.TabIndex = 4;
@@ -124,10 +129,12 @@ partial class FrmAudioMix
         actions.RowCount = 1;
         actions.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
         mix.Name = "mix";
+        mix.ToolTip = "Die ausgewählten Audiodateien zu einer Datei zusammenmischen.";
         mix.Text = "Mischen und speichern";
         mix.TabIndex = 0;
         mix.Click += Mix_Click;
         cancel.Text = "Abbrechen";
+        cancel.ToolTip = "Den laufenden Audiomix abbrechen.";
         cancel.TabIndex = 1;
         cancel.Click += Cancel_Click;
         close.Text = "Schließen";

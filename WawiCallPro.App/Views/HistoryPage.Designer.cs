@@ -133,14 +133,17 @@ partial class HistoryPage
         toLabel.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
         toLabel.Margin = new System.Windows.Forms.Padding(4, 6, 4, 6);
         fromEdit.Name = "fromEdit";
+        fromEdit.ToolTip = "Den ersten Tag des Zeitraums für die Gesprächshistorie auswählen.";
         fromEdit.Anchor = System.Windows.Forms.AnchorStyles.Left;
         fromEdit.Margin = new System.Windows.Forms.Padding(4, 6, 4, 6);
         fromEdit.Properties.AllowNullInput = DevExpress.Utils.DefaultBoolean.False;
         toEdit.Name = "toEdit";
+        toEdit.ToolTip = "Den letzten Tag des Zeitraums für die Gesprächshistorie auswählen.";
         toEdit.Anchor = System.Windows.Forms.AnchorStyles.Left;
         toEdit.Margin = new System.Windows.Forms.Padding(4, 6, 4, 6);
         toEdit.Properties.AllowNullInput = DevExpress.Utils.DefaultBoolean.False;
         refreshButton.Name = "refreshButton";
+        refreshButton.ToolTip = "Die Gesprächshistorie für den gewählten Zeitraum neu laden.";
         refreshButton.Text = "Gespräche laden";
         refreshButton.AutoSize = true;
         refreshButton.Anchor = System.Windows.Forms.AnchorStyles.Left;
@@ -148,6 +151,7 @@ partial class HistoryPage
         refreshButton.Margin = new System.Windows.Forms.Padding(4, 6, 4, 6);
         refreshButton.Click += Refresh_Click;
         saveNoteButton.Name = "saveNoteButton";
+        saveNoteButton.ToolTip = "Die Notiz zum ausgewählten Gespräch speichern.";
         saveNoteButton.Text = "Notiz hinzufügen";
         saveNoteButton.AutoSize = true;
         saveNoteButton.Anchor = System.Windows.Forms.AnchorStyles.Right;
@@ -198,10 +202,12 @@ partial class HistoryPage
         recordingActionsLayout.Controls.Add(exportRecordingButton, 0, 0);
         recordingActionsLayout.Controls.Add(convertRecordingButton, 1, 0);
         exportRecordingButton.Name = "exportRecordingButton";
+        exportRecordingButton.ToolTip = "Die Aufnahme zum ausgewählten Gespräch als Datei speichern.";
         exportRecordingButton.Text = "Aufnahme exportieren";
         exportRecordingButton.AutoSize = true;
         exportRecordingButton.Click += ExportRecording_Click;
         convertRecordingButton.Name = "convertRecordingButton";
+        convertRecordingButton.ToolTip = "Die Aufnahme zum ausgewählten Gespräch in ein anderes Audioformat umwandeln.";
         convertRecordingButton.Text = "MP3 erstellen";
         convertRecordingButton.AutoSize = true;
         convertRecordingButton.Click += ConvertRecording_Click;

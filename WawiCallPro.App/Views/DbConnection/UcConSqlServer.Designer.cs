@@ -100,6 +100,7 @@ namespace WawiCallPro.App.Views.DbConnection
             txtSqlServer.Location = new System.Drawing.Point(136, 8);
             txtSqlServer.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
             txtSqlServer.Name = "txtSqlServer";
+            txtSqlServer.ToolTip = "Den Servernamen und bei Bedarf den Namen der SQL-Server-Instanz eingeben.";
 
             txtSqlServer.Size = new System.Drawing.Size(335, 26);
             txtSqlServer.TabIndex = 1;
@@ -124,6 +125,7 @@ namespace WawiCallPro.App.Views.DbConnection
             txtSqlPort.Location = new System.Drawing.Point(557, 8);
             txtSqlPort.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
             txtSqlPort.Name = "txtSqlPort";
+            txtSqlPort.ToolTip = "Den TCP-Port des SQL Servers eingeben.";
 
             txtSqlPort.Size = new System.Drawing.Size(335, 26);
             txtSqlPort.TabIndex = 3;
@@ -148,6 +150,7 @@ namespace WawiCallPro.App.Views.DbConnection
             txtSqlDb.Location = new System.Drawing.Point(136, 44);
             txtSqlDb.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
             txtSqlDb.Name = "txtSqlDb";
+            txtSqlDb.ToolTip = "Den Namen der Datenbank für WawiCallPro eingeben.";
 
             txtSqlDb.Size = new System.Drawing.Size(335, 26);
             txtSqlDb.TabIndex = 5;
@@ -159,6 +162,7 @@ namespace WawiCallPro.App.Views.DbConnection
             chkEncrypt.Location = new System.Drawing.Point(6, 78);
             chkEncrypt.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
             chkEncrypt.Name = "chkEncrypt";
+            chkEncrypt.ToolTip = "Die Verbindung zum SQL Server verschlüsseln.";
             chkEncrypt.Properties.Caption = "Encrypt";
 
             chkEncrypt.Size = new System.Drawing.Size(465, 27);
@@ -171,6 +175,7 @@ namespace WawiCallPro.App.Views.DbConnection
             chkTrustCert.Location = new System.Drawing.Point(6, 112);
             chkTrustCert.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
             chkTrustCert.Name = "chkTrustCert";
+            chkTrustCert.ToolTip = "Das Serverzertifikat ohne Überprüfung der Vertrauenskette akzeptieren.";
             chkTrustCert.Properties.Caption = "TrustServerCertificate";
 
             chkTrustCert.Size = new System.Drawing.Size(465, 27);
@@ -196,6 +201,7 @@ namespace WawiCallPro.App.Views.DbConnection
             txtSqlUser.Location = new System.Drawing.Point(136, 148);
             txtSqlUser.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
             txtSqlUser.Name = "txtSqlUser";
+            txtSqlUser.ToolTip = "Den Benutzernamen für die SQL-Server-Anmeldung eingeben.";
 
             txtSqlUser.Size = new System.Drawing.Size(335, 26);
             txtSqlUser.TabIndex = 9;
@@ -220,6 +226,7 @@ namespace WawiCallPro.App.Views.DbConnection
             txtSqlPwd.Location = new System.Drawing.Point(136, 184);
             txtSqlPwd.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
             txtSqlPwd.Name = "txtSqlPwd";
+            txtSqlPwd.ToolTip = "Das Kennwort für die SQL-Server-Anmeldung eingeben.";
             txtSqlPwd.Properties.PasswordChar = '●';
 
             txtSqlPwd.Size = new System.Drawing.Size(335, 26);
@@ -233,6 +240,7 @@ namespace WawiCallPro.App.Views.DbConnection
             chkWinAuth.Location = new System.Drawing.Point(6, 218);
             chkWinAuth.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
             chkWinAuth.Name = "chkWinAuth";
+            chkWinAuth.ToolTip = "Die aktuelle Windows-Anmeldung für die Datenbankverbindung verwenden.";
             chkWinAuth.Properties.Caption = "Windows-Authentifizierung";
 
             chkWinAuth.Size = new System.Drawing.Size(465, 27);

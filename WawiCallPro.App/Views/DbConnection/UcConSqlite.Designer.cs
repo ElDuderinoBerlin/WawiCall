@@ -68,6 +68,7 @@ namespace WawiCallPro.App.Views.DbConnection
             txtSqliteFile.Location = new System.Drawing.Point(138, 11);
             txtSqliteFile.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
             txtSqliteFile.Name = "txtSqliteFile";
+            txtSqliteFile.ToolTip = "Den Speicherort der SQLite-Datenbank für WawiCallPro angeben.";
 
             txtSqliteFile.Size = new System.Drawing.Size(632, 26);
             txtSqliteFile.TabIndex = 1;
@@ -79,6 +80,7 @@ namespace WawiCallPro.App.Views.DbConnection
             btnSqliteBrowse.AutoSize = true;
             btnSqliteBrowse.Padding = new System.Windows.Forms.Padding(12, 6, 12, 6);
             btnSqliteBrowse.Name = "btnSqliteBrowse";
+            btnSqliteBrowse.ToolTip = "Den Speicherort der SQLite-Datenbank auswählen.";
 
             btnSqliteBrowse.Size = new System.Drawing.Size(124, 31);
             btnSqliteBrowse.TabIndex = 2;

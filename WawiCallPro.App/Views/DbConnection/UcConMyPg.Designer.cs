@@ -96,6 +96,7 @@ namespace WawiCallPro.App.Views.DbConnection
             txtHost.Location = new System.Drawing.Point(136, 8);
             txtHost.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
             txtHost.Name = "txtHost";
+            txtHost.ToolTip = "Die Adresse des Datenbankservers eingeben.";
 
             txtHost.Size = new System.Drawing.Size(377, 26);
             txtHost.TabIndex = 1;
@@ -120,6 +121,7 @@ namespace WawiCallPro.App.Views.DbConnection
             txtPort.Location = new System.Drawing.Point(599, 8);
             txtPort.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
             txtPort.Name = "txtPort";
+            txtPort.ToolTip = "Den TCP-Port des Datenbankservers eingeben.";
 
             txtPort.Size = new System.Drawing.Size(186, 26);
             txtPort.TabIndex = 3;
@@ -145,6 +147,7 @@ namespace WawiCallPro.App.Views.DbConnection
             txtDbName.Location = new System.Drawing.Point(136, 44);
             txtDbName.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
             txtDbName.Name = "txtDbName";
+            txtDbName.ToolTip = "Den Namen der Datenbank für WawiCallPro eingeben.";
 
             txtDbName.Size = new System.Drawing.Size(457, 26);
             txtDbName.TabIndex = 5;
@@ -170,6 +173,7 @@ namespace WawiCallPro.App.Views.DbConnection
             txtUser.Location = new System.Drawing.Point(136, 80);
             txtUser.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
             txtUser.Name = "txtUser";
+            txtUser.ToolTip = "Den Benutzernamen für die Datenbankverbindung eingeben.";
 
             txtUser.Size = new System.Drawing.Size(457, 26);
             txtUser.TabIndex = 7;
@@ -195,6 +199,7 @@ namespace WawiCallPro.App.Views.DbConnection
             txtPwd.Location = new System.Drawing.Point(136, 116);
             txtPwd.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
             txtPwd.Name = "txtPwd";
+            txtPwd.ToolTip = "Das Kennwort für die Datenbankverbindung eingeben.";
             txtPwd.Properties.PasswordChar = '●';
 
             txtPwd.Size = new System.Drawing.Size(457, 26);
@@ -221,6 +226,7 @@ namespace WawiCallPro.App.Views.DbConnection
             cmbSslMode.Location = new System.Drawing.Point(136, 152);
             cmbSslMode.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
             cmbSslMode.Name = "cmbSslMode";
+            cmbSslMode.ToolTip = "Festlegen, wie die Verbindung verschlüsselt und geprüft wird.";
             cmbSslMode.Properties.Buttons.AddRange(new DevExpress.XtraEditors.Controls.EditorButton[] { new DevExpress.XtraEditors.Controls.EditorButton(DevExpress.XtraEditors.Controls.ButtonPredefines.DropDown) });
             cmbSslMode.Properties.TextEditStyle = DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor;
 

@@ -20,6 +20,7 @@ partial class PhoneNumberDiagnosticsPage
         companyLabel = new DevExpress.XtraEditors.LabelControl();
         statusLabel = new DevExpress.XtraEditors.LabelControl();
         companyEdit = new DevExpress.XtraEditors.LookUpEdit();
+        companyEdit.ToolTip = "Den Mandanten auswählen, dessen Rufnummern geprüft werden.";
         loadButton = new DevExpress.XtraEditors.SimpleButton();
         refreshButton = new DevExpress.XtraEditors.SimpleButton();
         previousButton = new DevExpress.XtraEditors.SimpleButton();
@@ -70,6 +71,7 @@ partial class PhoneNumberDiagnosticsPage
         companyEdit.Properties.Columns.Add(new DevExpress.XtraEditors.Controls.LookUpColumnInfo("DisplayName", "Mandant"));
         companyEdit.EditValueChanged += Company_Changed;
         loadButton.Text = "Mandanten laden";
+        loadButton.ToolTip = "Die Rufnummerndiagnose für den ausgewählten Mandanten laden.";
         loadButton.AutoSize = true;
         loadButton.Padding = new System.Windows.Forms.Padding(12, 6, 12, 6);
         loadButton.Click += LoadCompanies_Click;
@@ -135,16 +137,19 @@ partial class PhoneNumberDiagnosticsPage
         actions.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.AutoSize));
         actions.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
         previousButton.Text = "Vorherige Seite";
+        previousButton.ToolTip = "Zur vorherigen Ergebnisseite wechseln.";
         previousButton.AutoSize = true;
         previousButton.Padding = new System.Windows.Forms.Padding(12, 6, 12, 6);
         previousButton.Enabled = false;
         previousButton.Click += Previous_Click;
         nextButton.Text = "Nächste Seite";
+        nextButton.ToolTip = "Zur nächsten Ergebnisseite wechseln.";
         nextButton.AutoSize = true;
         nextButton.Padding = new System.Windows.Forms.Padding(12, 6, 12, 6);
         nextButton.Enabled = false;
         nextButton.Click += Next_Click;
         refreshButton.Text = "Aktualisieren";
+        refreshButton.ToolTip = "Die angezeigte Diagnoseseite neu laden.";
         refreshButton.AutoSize = true;
         refreshButton.Padding = new System.Windows.Forms.Padding(12, 6, 12, 6);
         refreshButton.Click += Refresh_Click;

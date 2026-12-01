@@ -66,12 +66,14 @@ partial class PartySearchPage
         roleLabel.Appearance.FontStyleDelta = System.Drawing.FontStyle.Bold;
         selectors.Controls.Add(roleLabel, 0, 1);
         companyEdit.Name = "companyEdit";
+        companyEdit.ToolTip = "Im ausgewählten Mandanten nach Kunden oder Lieferanten suchen.";
         companyEdit.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
         companyEdit.MaximumSize = new System.Drawing.Size(420, 0);
         companyEdit.Margin = new System.Windows.Forms.Padding(4, 6, 4, 6);
         companyEdit.EditValueChanged += Selection_Changed;
         selectors.Controls.Add(companyEdit, 1, 0);
         roleEdit.Name = "roleEdit";
+        roleEdit.ToolTip = "Die Suche auf Kunden oder Lieferanten eingrenzen.";
         roleEdit.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
         roleEdit.MaximumSize = new System.Drawing.Size(420, 0);
         roleEdit.Margin = new System.Windows.Forms.Padding(4, 6, 4, 6);
@@ -152,6 +154,7 @@ partial class PartySearchPage
         actions.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.AutoSize));
         actions.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
         reloadButton.Name = "reloadButton";
+        reloadButton.ToolTip = "Die Treffer für die aktuelle Auswahl neu laden.";
         reloadButton.Text = "Mandanten neu laden";
         reloadButton.AutoSize = true;
         reloadButton.Padding = new System.Windows.Forms.Padding(12, 6, 12, 6);
@@ -160,6 +163,7 @@ partial class PartySearchPage
         reloadButton.Click += Reload_Click;
         actions.Controls.Add(reloadButton, 0, 0);
         openButton.Name = "openButton";
+        openButton.ToolTip = "Die Daten zum ausgewählten Kunden oder Lieferanten öffnen.";
         openButton.Text = "Stammdaten öffnen";
         openButton.AutoSize = true;
         openButton.Padding = new System.Windows.Forms.Padding(12, 6, 12, 6);

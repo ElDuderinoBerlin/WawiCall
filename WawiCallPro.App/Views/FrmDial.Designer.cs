@@ -103,6 +103,7 @@ partial class FrmDial
         destinationEdit.Location = new System.Drawing.Point(135, 24);
         destinationEdit.Margin = new System.Windows.Forms.Padding(5, 4, 5, 4);
         destinationEdit.Name = "destinationEdit";
+        destinationEdit.ToolTip = "Eine Rufnummer eingeben oder über die Kontaktauswahl übernehmen.";
         destinationEdit.Properties.MaxLength = 256;
         destinationEdit.Properties.NullValuePrompt = "Rufnummer oder SIP-Adresse";
         destinationEdit.Size = new System.Drawing.Size(628, 26);
@@ -141,6 +142,7 @@ partial class FrmDial
         // plusButton
         // 
         plusButton.AccessibleName = "Plus für internationale Rufnummer";
+        plusButton.ToolTip = "Ein Plus für eine internationale Rufnummer einfügen.";
         plusButton.Location = new System.Drawing.Point(4, 4);
         plusButton.Margin = new System.Windows.Forms.Padding(4, 4, 4, 4);
         plusButton.Name = "plusButton";
@@ -154,6 +156,7 @@ partial class FrmDial
         eraseButton.Location = new System.Drawing.Point(156, 4);
         eraseButton.Margin = new System.Windows.Forms.Padding(4, 4, 4, 4);
         eraseButton.Name = "eraseButton";
+        eraseButton.ToolTip = "Die letzte Stelle der eingegebenen Rufnummer löschen.";
         eraseButton.Size = new System.Drawing.Size(144, 46);
         eraseButton.TabIndex = 1;
         eraseButton.Text = "Korrigieren";
@@ -197,6 +200,7 @@ partial class FrmDial
         dialButton.Location = new System.Drawing.Point(450, 5);
         dialButton.Margin = new System.Windows.Forms.Padding(5, 5, 5, 5);
         dialButton.Name = "dialButton";
+        dialButton.ToolTip = "Die eingegebene Rufnummer wählen.";
         dialButton.Padding = new System.Windows.Forms.Padding(15, 8, 15, 8);
         dialButton.Size = new System.Drawing.Size(144, 46);
         dialButton.TabIndex = 2;
@@ -210,6 +214,7 @@ partial class FrmDial
         cancelButton.Location = new System.Drawing.Point(604, 5);
         cancelButton.Margin = new System.Windows.Forms.Padding(5, 5, 5, 5);
         cancelButton.Name = "cancelButton";
+        cancelButton.ToolTip = "Den Wähldialog schließen.";
         cancelButton.Padding = new System.Windows.Forms.Padding(15, 8, 15, 8);
         cancelButton.Size = new System.Drawing.Size(144, 46);
         cancelButton.TabIndex = 3;
@@ -270,6 +275,7 @@ partial class FrmDial
         companyEdit.Location = new System.Drawing.Point(111, 13);
         companyEdit.Margin = new System.Windows.Forms.Padding(5, 4, 5, 4);
         companyEdit.Name = "companyEdit";
+        companyEdit.ToolTip = "Den Mandanten für die Kontaktsuche und den Anruf auswählen.";
         companyEdit.Properties.Buttons.AddRange(new DevExpress.XtraEditors.Controls.EditorButton[] { new DevExpress.XtraEditors.Controls.EditorButton(DevExpress.XtraEditors.Controls.ButtonPredefines.Combo) });
         companyEdit.Properties.Columns.AddRange(new DevExpress.XtraEditors.Controls.LookUpColumnInfo[] { new DevExpress.XtraEditors.Controls.LookUpColumnInfo("DisplayName", "Mandant", 26, DevExpress.Utils.FormatType.None, "", true, DevExpress.Utils.HorzAlignment.Default, DevExpress.Data.ColumnSortOrder.None, DevExpress.Utils.DefaultBoolean.Default) });
         companyEdit.Properties.DisplayMember = "DisplayName";
@@ -412,6 +418,7 @@ partial class FrmDial
         choosePhoneButton.Location = new System.Drawing.Point(212, 91);
         choosePhoneButton.Margin = new System.Windows.Forms.Padding(4, 4, 4, 4);
         choosePhoneButton.Name = "choosePhoneButton";
+        choosePhoneButton.ToolTip = "Eine Rufnummer aus den Kontaktdaten auswählen.";
         choosePhoneButton.Size = new System.Drawing.Size(144, 46);
         choosePhoneButton.TabIndex = 2;
         choosePhoneButton.Text = "Nummer übernehmen";

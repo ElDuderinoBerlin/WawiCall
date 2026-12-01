@@ -323,7 +323,9 @@ partial class MainForm
         originalPaletteItem.Name = "originalPaletteItem";
         windowsAccentItem.Name = "windowsAccentItem";
         customAccentItem.Name = "customAccentItem";
+        customAccentItem.Hint = "Eine eigene Hauptakzentfarbe für die Oberfläche auswählen.";
         customAccent2Item.Name = "customAccent2Item";
+        customAccent2Item.Hint = "Eine zweite Akzentfarbe für die Oberfläche auswählen.";
         ribbon.Items.Add(windowsAppModeItem);
         ribbon.Items.Add(originalPaletteItem);
         ribbon.Items.Add(windowsAccentItem);

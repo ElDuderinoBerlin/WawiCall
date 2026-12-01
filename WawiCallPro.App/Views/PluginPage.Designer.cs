@@ -81,6 +81,7 @@ partial class PluginPage
         detailsRoot.Controls.Add(backButton, 0, 0);
         detailsRoot.Controls.Add(detailsScroll, 0, 1);
         backButton.Text = "Zur Plugin-Übersicht";
+        backButton.ToolTip = "Zur Pluginübersicht zurückkehren.";
         backButton.AutoSize = true;
         backButton.Anchor = System.Windows.Forms.AnchorStyles.Left;
         backButton.Click += CatalogBack_Click;
@@ -117,6 +118,7 @@ partial class PluginPage
         capabilitiesLayout.Controls.Add(capabilitiesBackButton, 0, 0);
         capabilitiesLayout.Controls.Add(grid, 0, 1);
         capabilitiesBackButton.Text = "Zur Plugin-Übersicht";
+        capabilitiesBackButton.ToolTip = "Von den unterstützten Funktionen zur Pluginübersicht zurückkehren.";
         capabilitiesBackButton.AutoSize = true;
         capabilitiesBackButton.Anchor = System.Windows.Forms.AnchorStyles.Left;
         capabilitiesBackButton.Click += CatalogBack_Click;
@@ -138,10 +140,12 @@ partial class PluginPage
         view.OptionsView.ShowGroupPanel = false;
         view.OptionsFind.AlwaysVisible = false;
         refreshButton.Name = "refreshButton";
+        refreshButton.ToolTip = "Den Pluginstatus und die verfügbaren Plugins neu laden.";
         refreshButton.Text = "Liste aktualisieren";
         refreshButton.AutoSize = true;
         refreshButton.Click += Refresh_Click;
         capabilitiesButton.Name = "capabilitiesButton";
+        capabilitiesButton.ToolTip = "Anzeigen, welche Funktionen das ausgewählte Plugin anbietet.";
         capabilitiesButton.Text = "Fähigkeiten prüfen";
         capabilitiesButton.AutoSize = true;
         capabilitiesButton.Anchor = System.Windows.Forms.AnchorStyles.Left;

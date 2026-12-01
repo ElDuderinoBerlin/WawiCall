@@ -68,6 +68,7 @@ namespace WawiCallPro.App.Views
             btnCancel.Anchor = System.Windows.Forms.AnchorStyles.Right;
             btnCancel.Location = new System.Drawing.Point(2828, -50);
             btnCancel.Name = "btnCancel";
+            btnCancel.ToolTip = "Den Datenbankassistenten schließen.";
             btnCancel.Size = new System.Drawing.Size(112, 32);
             btnCancel.TabIndex = 3;
             btnCancel.Text = "Abbrechen";
@@ -78,6 +79,7 @@ namespace WawiCallPro.App.Views
             btnFinish.Anchor = System.Windows.Forms.AnchorStyles.Right;
             btnFinish.Location = new System.Drawing.Point(2702, -50);
             btnFinish.Name = "btnFinish";
+            btnFinish.ToolTip = "Die Datenbankeinrichtung abschließen.";
             btnFinish.Size = new System.Drawing.Size(120, 32);
             btnFinish.TabIndex = 2;
             btnFinish.Text = "Fertig stellen";
@@ -89,6 +91,7 @@ namespace WawiCallPro.App.Views
             btnNext.Anchor = System.Windows.Forms.AnchorStyles.Right;
             btnNext.Location = new System.Drawing.Point(2718, -50);
             btnNext.Name = "btnNext";
+            btnNext.ToolTip = "Mit dem nächsten Einrichtungsschritt fortfahren.";
             btnNext.Size = new System.Drawing.Size(104, 32);
             btnNext.TabIndex = 1;
             btnNext.Text = "Weiter >";
@@ -99,6 +102,7 @@ namespace WawiCallPro.App.Views
             btnTestConnection.Anchor = System.Windows.Forms.AnchorStyles.Right;
             btnTestConnection.Location = new System.Drawing.Point(2566, -50);
             btnTestConnection.Name = "btnTestConnection";
+            btnTestConnection.ToolTip = "Die Verbindung mit den eingegebenen Daten prüfen.";
             btnTestConnection.Size = new System.Drawing.Size(146, 32);
             btnTestConnection.TabIndex = 4;
             btnTestConnection.Text = "Testen";
@@ -110,6 +114,7 @@ namespace WawiCallPro.App.Views
             btnBack.Anchor = System.Windows.Forms.AnchorStyles.Right;
             btnBack.Location = new System.Drawing.Point(2608, -50);
             btnBack.Name = "btnBack";
+            btnBack.ToolTip = "Zum vorherigen Einrichtungsschritt zurückkehren.";
             btnBack.Size = new System.Drawing.Size(104, 32);
             btnBack.TabIndex = 0;
             btnBack.Text = "< Zurück";

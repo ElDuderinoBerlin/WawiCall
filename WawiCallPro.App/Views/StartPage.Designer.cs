@@ -61,6 +61,7 @@ partial class StartPage
         layout.Controls.Add(statusLabel, 0, 2);
         layout.SetColumnSpan(statusLabel, 2);
         settingsButton.Name = "settingsButton";
+        settingsButton.ToolTip = "Die zentralen Programmeinstellungen öffnen.";
         settingsButton.Text = "Einstellungen öffnen";
         settingsButton.AutoSize = true;
         settingsButton.Padding = new System.Windows.Forms.Padding(12, 6, 12, 6);
@@ -69,6 +70,7 @@ partial class StartPage
         settingsButton.Click += Settings_Click;
         layout.Controls.Add(settingsButton, 0, 3);
         historyButton.Name = "historyButton";
+        historyButton.ToolTip = "Zur Liste der bisherigen Gespräche wechseln.";
         historyButton.Text = "Gesprächshistorie öffnen";
         historyButton.AutoSize = true;
         historyButton.Padding = new System.Windows.Forms.Padding(12, 6, 12, 6);
