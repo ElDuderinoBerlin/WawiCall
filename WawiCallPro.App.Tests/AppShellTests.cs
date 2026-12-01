@@ -681,7 +681,8 @@ public sealed partial class AppShellTests
         form.ExecuteHotkey(AppHotkeyAction.ShowWindow, IntPtr.Zero);
         Assert.IsTrue(form.Visible);
         form.ExecuteHotkey(AppHotkeyAction.ShowWindow, form.Handle);
-        Assert.IsFalse(form.Visible);
+        Assert.IsTrue(form.Visible);
+        Assert.AreEqual(FormWindowState.Minimized, form.WindowState);
         form.ExecuteHotkey(AppHotkeyAction.OpenDial, IntPtr.Zero);
         var dial = form.OwnedForms.OfType<FrmDial>().Single();
         Assert.IsTrue(form.Visible);
@@ -935,14 +936,18 @@ public sealed partial class AppShellTests
         await page.ReloadAsync();
         var showWindow = Field<HotkeyCaptureEdit>(page, "showWindowHotkeyEdit");
         var dial = Field<HotkeyCaptureEdit>(page, "dialHotkeyEdit");
+        var tray = Field<CheckEdit>(page, "showWindowHotkeyTrayEdit");
+        Assert.IsFalse(tray.Checked);
         Assert.AreEqual(Keys.Control | Keys.Alt | Keys.F3, showWindow.Hotkey);
         Assert.AreEqual(Keys.Control | Keys.Alt | Keys.F4, dial.Hotkey);
 
         showWindow.Hotkey = Keys.None;
+        tray.Checked = true;
         dial.Hotkey = Keys.F2;
         await page.SaveAsync(CancellationToken.None);
         var saved = (await workspace.Settings.LoadAsync()).Options.User;
         Assert.IsNull(saved.ShowWindowHotkey);
+        Assert.IsTrue(saved.ShowWindowHotkeyMinimizesToTray);
         Assert.AreEqual("F2", saved.DialHotkey);
         await settings.StopAsync();
     });

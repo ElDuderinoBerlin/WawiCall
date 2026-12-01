@@ -61,7 +61,15 @@ public partial class MainForm
         if (action == AppHotkeyAction.ShowWindow)
         {
             if (Visible && WindowState != FormWindowState.Minimized && foreground == Handle && FindModalWindow() is null)
-                MoveToTray();
+            {
+                if ((_configuration?.UserSettings ?? _hotkeySettings)?.ShowWindowHotkeyMinimizesToTray == true)
+                    MoveToTray();
+                else
+                {
+                    _lastWindowState = WindowState;
+                    WindowState = FormWindowState.Minimized;
+                }
+            }
             else ShowMainWindowFromHotkey();
             return;
         }

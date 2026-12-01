@@ -8,6 +8,7 @@ Die Phasen 1 bis 4 wurden im Hintergrund geprüft. Die sichtbaren Tests folgen g
 ## Phase 1 – Globale Kürzel für Fenster
 
 - [x] ✅ Die vorhandenen Einstellungen für Hauptfenster und Wähldialog erhalten. Eine bestehende Belegung wie `F2` für den Wähldialog bleibt erhalten.
+- [x] ✅ Das aktive Hauptfenster per Kürzel standardmäßig in die Taskleiste minimieren. Der Infobereich lässt sich unter **Einstellungen → Tastenkürzel** wählen.
 - [x] ✅ **Anrufzuordnung anzeigen** (`Strg+Umschalt+F2`). Bei einem klingelnden oder laufenden Anruf den zugehörigen Dialog in den Vordergrund holen. Wenn mehrere Gespräche vorliegen, den aktiven Anruf verwenden. Ohne passenden Anruf bleibt das aktuelle Fenster aktiv.
 - [x] ✅ **Gesprächshistorie öffnen** (`Strg+Umschalt+F3`). Das Hauptfenster bei Bedarf aus dem Infobereich wiederherstellen und direkt zur Historie wechseln.
 - [x] ✅ Neue globale Aktionen unter **Einstellungen → Tastenkürzel** einzeln belegbar machen und zunächst deaktiviert lassen. Belegte Kürzel verständlich im Log melden. Offene modale Dialoge haben Vorrang.
@@ -47,7 +48,7 @@ Nach Abschluss aller vier Phasen gemeinsam im regulären Pro-Debug-Build prüfen
 
 ## Lokaler Selbsttest
 
-- [x] ✅ Selbsttest im regulären Pro-Debug-Build mit 46 bestandenen Einzelprüfungen ausgeführt.
+- [x] ✅ Selbsttest im regulären Pro-Debug-Build mit 49 bestandenen Einzelprüfungen ausgeführt.
 
 ```powershell
 $app = '.\WawiCallPro.App\bin\Debug\net11.0-windows10.0.19041.0\WawiCallPro.App.Pro.exe'

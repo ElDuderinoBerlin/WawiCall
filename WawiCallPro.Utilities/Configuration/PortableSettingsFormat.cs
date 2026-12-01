@@ -28,6 +28,7 @@ internal static class PortableSettingsFormat
             options.User.ShowWindowHotkey, options.User.DialHotkey)
             {
                 LoggingEnabled = options.User.LoggingEnabled,
+                ShowWindowHotkeyMinimizesToTray = options.User.ShowWindowHotkeyMinimizesToTray,
                 CallerLookupHotkey = options.User.CallerLookupHotkey,
                 HistoryHotkey = options.User.HistoryHotkey,
                 MuteMicrophoneHotkey = options.User.MuteMicrophoneHotkey,
@@ -57,6 +58,7 @@ internal static class PortableSettingsFormat
                     CallerWindowAttention = user.CallerWindowAttention ?? local.User.CallerWindowAttention,
                     MainWindowAttention = user.MainWindowAttention ?? local.User.MainWindowAttention,
                     ShowWindowHotkey = user.ShowWindowHotkey, DialHotkey = user.DialHotkey,
+                    ShowWindowHotkeyMinimizesToTray = user.ShowWindowHotkeyMinimizesToTray ?? local.User.ShowWindowHotkeyMinimizesToTray,
                     CallerLookupHotkey = user.CallerLookupHotkey, HistoryHotkey = user.HistoryHotkey,
                     MuteMicrophoneHotkey = user.MuteMicrophoneHotkey },
                 Devices = local.Devices with { PlaybackVolumePercent = audio.PlaybackVolumePercent, RingVolumePercent = audio.RingVolumePercent, MicrophoneMuted = audio.MicrophoneMuted }
@@ -72,6 +74,7 @@ internal static class PortableSettingsFormat
         bool StartMinimized, string? ShowWindowHotkey, string? DialHotkey)
     {
         public bool LoggingEnabled { get; init; } = true;
+        public bool? ShowWindowHotkeyMinimizesToTray { get; init; }
         public string? CallerLookupHotkey { get; init; }
         public string? HistoryHotkey { get; init; }
         public string? MuteMicrophoneHotkey { get; init; }

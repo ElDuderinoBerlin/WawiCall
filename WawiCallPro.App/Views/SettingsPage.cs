@@ -368,6 +368,7 @@ public partial class SettingsPage : XtraUserControl
         logLevelEdit.SelectedIndex = (int)options.User.LogLevel;
         logDirectoryEdit.Text = options.User.LogDirectory ?? _workspace?.Paths.LogsDirectory ?? "";
         showWindowHotkeyEdit.Hotkey = ParseHotkey(options.User.ShowWindowHotkey);
+        showWindowHotkeyTrayEdit.Checked = options.User.ShowWindowHotkeyMinimizesToTray;
         dialHotkeyEdit.Hotkey = ParseHotkey(options.User.DialHotkey);
         callerLookupHotkeyEdit.Hotkey = ParseHotkey(options.User.CallerLookupHotkey);
         historyHotkeyEdit.Hotkey = ParseHotkey(options.User.HistoryHotkey);
@@ -420,6 +421,7 @@ public partial class SettingsPage : XtraUserControl
                 LogLevel = (Microsoft.Extensions.Logging.LogLevel)logLevelEdit.SelectedIndex,
                 LogDirectory = string.IsNullOrWhiteSpace(logDirectoryEdit.Text) || logDirectoryEdit.Text.Trim() == _workspace?.Paths.LogsDirectory ? null : logDirectoryEdit.Text.Trim(),
                 ShowWindowHotkey = ReadHotkey(showWindowHotkeyEdit),
+                ShowWindowHotkeyMinimizesToTray = showWindowHotkeyTrayEdit.Checked,
                 DialHotkey = ReadHotkey(dialHotkeyEdit),
                 CallerLookupHotkey = ReadHotkey(callerLookupHotkeyEdit),
                 HistoryHotkey = ReadHotkey(historyHotkeyEdit),

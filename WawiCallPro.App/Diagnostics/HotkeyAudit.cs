@@ -89,8 +89,20 @@ internal sealed class HotkeyAudit(string directory, Func<MainForm> createForm, A
             var message = new IntPtr((key << 16) | modifiers);
             test.Check("Globale Nachricht zuordnen", true, session.TryDispatch(new(id), message));
             test.Check("Minimiertes Hauptfenster wiederherstellen", FormWindowState.Normal, form.WindowState);
+            form.WindowState = FormWindowState.Maximized;
             form.ExecuteHotkey(AppHotkeyAction.ShowWindow, form.Handle);
-            test.Check("Aktives Hauptfenster ausblenden", false, form.Visible);
+            test.Check("Aktives Hauptfenster in die Taskleiste minimieren", FormWindowState.Minimized, form.WindowState);
+            test.Check("Hauptfenster behält seinen Taskleisteneintrag", true, form.Visible);
+            session.TryDispatch(new(id), message);
+            test.Check("Maximiertes Hauptfenster wiederherstellen", FormWindowState.Maximized, form.WindowState);
+
+            var taskbarSettings = await workspace.Settings.LoadAsync(token);
+            await workspace.Settings.SaveAsync(taskbarSettings.Options with
+            {
+                User = preferences with { ShowWindowHotkeyMinimizesToTray = true }
+            }, taskbarSettings, token);
+            form.ExecuteHotkey(AppHotkeyAction.ShowWindow, form.Handle);
+            test.Check("Infobereich nach Wahl der Option", false, form.Visible);
             session.TryDispatch(new(id), message);
             test.Check("Ausgeblendetes Hauptfenster wiederherstellen", true, form.Visible);
 

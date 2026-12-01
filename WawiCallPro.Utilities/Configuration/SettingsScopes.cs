@@ -29,6 +29,7 @@ public sealed record UserSettings
     [System.Text.Json.Serialization.JsonPropertyName("useDirectXRendering")]
     internal bool LegacyDirectXRendering { init { } }
     public string? ShowWindowHotkey { get; init; }
+    public bool ShowWindowHotkeyMinimizesToTray { get; init; }
     public string? DialHotkey { get; init; }
     public string? CallerLookupHotkey { get; init; }
     public string? HistoryHotkey { get; init; }
