@@ -13,6 +13,13 @@ public sealed record AutomationView(string Id, string Caption)
 }
 public sealed record AutomationCall(Guid Id, string State);
 public sealed record AutomationCurrentCall(Guid Id, CallDirection Direction, CallState State);
+public sealed record AutomationSipReadiness(RegistrationState State, SipReadinessReason Reason);
+
+public enum SipReadinessReason
+{
+    Ready, HostNotReady, Stopping, AccountMissing, DatabaseNotReady, NotRegistered, Registering,
+    Reconnecting, RegistrationFailed, AccountInUse, CallStorageUnavailable, TlsHandshakeFailed, ConnectionFailed
+}
 public sealed record PresentationRequest(string ViewId, CompanyKey? Company = null, PartyKey? Party = null, string? Number = null, string ContextJson = "")
 {
     public bool ActivateOnly { get; init; }
@@ -54,6 +61,7 @@ public interface IAutomationTelephony
 {
     Task ConnectAsync(CancellationToken cancellationToken);
     Task DisconnectAsync(CancellationToken cancellationToken) => throw new AutomationFault(AutomationFailure.NotSupported);
+    AutomationSipReadiness GetSipReadiness() => throw new AutomationFault(AutomationFailure.NotSupported);
     Task<Guid> DialAsync(CompanyKey company, string destination, CancellationToken cancellationToken);
     Task HangUpAsync(Guid callId, CancellationToken cancellationToken);
     AutomationCall GetCall(Guid callId);

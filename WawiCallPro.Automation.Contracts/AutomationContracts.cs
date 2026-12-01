@@ -66,6 +66,7 @@ public interface IApplicationV2
     [DispId(20)] [return: MarshalAs(UnmanagedType.BStr)] string ResumeCall([MarshalAs(UnmanagedType.BStr)] string callId);
     [DispId(21)] [return: MarshalAs(UnmanagedType.BStr)] string TransferCall([MarshalAs(UnmanagedType.BStr)] string callId, [MarshalAs(UnmanagedType.BStr)] string destination);
     [DispId(22)] [return: MarshalAs(UnmanagedType.BStr)] string DisconnectTelephony();
+    [DispId(23)] [return: MarshalAs(UnmanagedType.BStr)] string GetSipReadinessJson();
 }
 
 /// <summary>Detached safe application status; properties perform no IO.</summary>

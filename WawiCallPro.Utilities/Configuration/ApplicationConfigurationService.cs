@@ -16,6 +16,7 @@ public sealed class ApplicationConfigurationService : IHostedService
         _store.ErpSaved += ApplyErp;
         _store.AudioDevicesSaved += ApplyConversationDevices;
         _store.ComTelephonyPermissionSaved += ApplyComTelephonyPermission;
+        _store.SipAccountConfigured += ApplySipAccountConfigured;
         _store.UserSettingsSaved += ApplyUserSettings;
     }
     public ApplicationConfigurationService(ConfigurationStore store, WawiCallPro.Utilities.Operations.RuntimeLoggingSettings logging)
@@ -24,6 +25,7 @@ public sealed class ApplicationConfigurationService : IHostedService
         WawiCallPro.Utilities.Operations.RecordingArchive archive) : this(store, logging) => _archive = archive;
     private ConfigurationSnapshot? _current;
     private bool _allowComTelephony;
+    private bool _hasSipAccount;
     private UserSettings _userSettings = new();
     private ConversationDeviceSelection _conversationDevices = new(null, null);
 
@@ -32,6 +34,7 @@ public sealed class ApplicationConfigurationService : IHostedService
     public ConfigurationSnapshot Current => Volatile.Read(ref _current) ?? throw new InvalidOperationException("Configuration has not been loaded.");
     public ConversationDeviceSelection ConversationDevices => Volatile.Read(ref _conversationDevices);
     public bool AllowComTelephony => Volatile.Read(ref _allowComTelephony);
+    public bool HasSipAccount => Volatile.Read(ref _hasSipAccount);
     public UserSettings UserSettings => Volatile.Read(ref _userSettings);
 
     public async Task StartAsync(CancellationToken cancellationToken)
@@ -43,11 +46,13 @@ public sealed class ApplicationConfigurationService : IHostedService
         if (loaded.ProductFile is { } product) _logging?.ApplyProduct(new ProductAppSettings(product).Read(), loaded.Options.User);
         ApplyConversationDevices(loaded.Options.Devices);
         ApplyComTelephonyPermission(loaded.Options.User.AllowComTelephony);
+        ApplySipAccountConfigured(loaded.Options.SipAccount is not null);
         ApplyUserSettings(loaded.Options.User);
         _current = loaded;
     }
 
     private void ApplyComTelephonyPermission(bool allowed) => Volatile.Write(ref _allowComTelephony, allowed);
+    private void ApplySipAccountConfigured(bool configured) => Volatile.Write(ref _hasSipAccount, configured);
     private void ApplyUserSettings(UserSettings settings) => Volatile.Write(ref _userSettings, settings);
 
     private void ApplyErp(ErpConnectionSettings settings, bool keyChanged)
@@ -76,6 +81,7 @@ public sealed class ApplicationConfigurationService : IHostedService
         _store.ErpSaved -= ApplyErp;
         _store.AudioDevicesSaved -= ApplyConversationDevices;
         _store.ComTelephonyPermissionSaved -= ApplyComTelephonyPermission;
+        _store.SipAccountConfigured -= ApplySipAccountConfigured;
         _store.UserSettingsSaved -= ApplyUserSettings;
         return Task.CompletedTask;
     }

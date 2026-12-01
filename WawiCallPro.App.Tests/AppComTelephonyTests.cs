@@ -17,6 +17,49 @@ namespace WawiCallPro.App.Tests;
 public sealed class AppComTelephonyTests
 {
     [TestMethod]
+    public async Task SipReadinessSeparatesMissingAccountDatabaseAndRegistrationWithoutLeakingProviderText()
+    {
+        await using var h = await Harness.CreateAsync();
+        var client = (IApplicationV2)h.App;
+        Verify("Stopped", "AccountMissing");
+        Assert.AreEqual(0, h.Fixture.Phone.Connects);
+
+        var saved = await h.Settings.LoadAsync();
+        var account = new SipAccountOptions
+        {
+            Server = "fixture.invalid", Username = "private-user",
+            Password = new WindowsUserSecretProtector().Protect("private-password", SipAccountOptions.PasswordPurpose)
+        };
+        await h.Settings.SaveAsync(saved.Options with { SipAccount = account }, saved);
+        Verify("Stopped", "NotRegistered");
+        Assert.AreEqual(0, h.Fixture.Phone.Connects);
+
+        foreach (var (providerCode, reason) in new[] { ("DatabaseNotReady", "DatabaseNotReady"), ("private-provider-value", "ConnectionFailed") })
+        {
+            h.Fixture.Phone.ConnectFailure = new TelephonyException(providerCode);
+            await Done(h.App, h.App.ConnectTelephony());
+            Verify("Failed", reason);
+        }
+        h.Fixture.Phone.ConnectFailure = null;
+        Assert.AreEqual("Succeeded", (await Done(h.App, h.App.ConnectTelephony())).State);
+        Verify("Registered", "Ready");
+        h.State.Stopping();
+        Verify("Registered", "Stopping");
+
+        void Verify(string state, string reason)
+        {
+            var raw = client.GetSipReadinessJson();
+            Assert.DoesNotContain("private", raw);
+            using var json = JsonDocument.Parse(raw);
+            CollectionAssert.AreEquivalent(new[] { "SchemaVersion", "SipState", "Reason" },
+                json.RootElement.EnumerateObject().Select(field => field.Name).ToArray());
+            Assert.AreEqual(1, json.RootElement.GetProperty("SchemaVersion").GetInt32());
+            Assert.AreEqual(state, json.RootElement.GetProperty("SipState").GetString());
+            Assert.AreEqual(reason, json.RootElement.GetProperty("Reason").GetString());
+        }
+    }
+
+    [TestMethod]
     public async Task CurrentCallsExposeOnlyActiveCallIdentityDirectionAndState()
     {
         await using var h = await Harness.CreateAsync();

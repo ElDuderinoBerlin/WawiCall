@@ -31,6 +31,7 @@ internal sealed class AppAutomationState(ApplicationDescriptor application, Time
     internal void PublishCatalog(ImmutableArray<Company> companies, ImmutableArray<AutomationView> views, string? plugin, bool businessReady)
     { lock (_gate) { _companies = companies; _views = views; _catalogPlugin = plugin; _businessReady = businessReady; } }
     internal WawiCallPro.Interfaces.Telephony.ITelephonyService? Telephony { get; set; }
+    internal bool HasSipAccount => _configuration?.HasSipAccount == true;
     public AutomationStatus GetStatus()
     {
         lock (_gate) return new(application.ProductLine == "Pro" ? LexwareProductLine.Pro : LexwareProductLine.FinOffice,

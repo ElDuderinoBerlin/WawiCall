@@ -23,13 +23,13 @@ If UBound(fixture) = 1 Then
     Dim fixtureId : Set fixtureId = New RegExp
     fixtureId.Pattern = "^WCP\.p[0-9a-f]{32}$"
     If Not fixtureId.Test(fixture(1)) Then Usage
-    If action <> "watch" And action <> "watch-calls" And action <> "connect" And action <> "disconnect" And action <> "answer" And action <> "reject" And action <> "dtmf" And action <> "microphone" And action <> "hold" And action <> "resume" And action <> "transfer" Then Usage
+    If action <> "watch" And action <> "watch-calls" And action <> "sip-readiness" And action <> "connect" And action <> "disconnect" And action <> "answer" And action <> "reject" And action <> "dtmf" And action <> "microphone" And action <> "hold" And action <> "resume" And action <> "transfer" Then Usage
     progId = fixture(1)
 End If
 count = args.Count
 Select Case action
     Case "smoke": If count > 2 Then Usage
-    Case "status", "views", "companies", "show", "connect", "disconnect": If count <> 2 Then Usage
+    Case "status", "sip-readiness", "views", "companies", "show", "connect", "disconnect": If count <> 2 Then Usage
     Case "view": If count < 3 Or count > 4 Then Usage
     Case "customer", "supplier": If count <> 4 Then Usage
     Case "dial": If count <> 5 Then Usage
@@ -69,7 +69,7 @@ If action <> "status" And action <> "watch" And action <> "watch-calls" Then
         CheckError "startup-status"
     Next
     If Not ready Then Fail "StartupTimeout", 1
-    If status.State <> "Ready" Then WScript.Echo "State=" & status.State : Fail "NotReady", 1
+    If status.State <> "Ready" And action <> "sip-readiness" Then WScript.Echo "State=" & status.State : Fail "NotReady", 1
 End If
 id = ""
 Select Case action
@@ -77,6 +77,7 @@ Select Case action
         WScript.Echo "ProductLine=" & status.ProductLine & "; State=" & status.State & "; SIP=" & status.SipState & "; Visible=" & status.IsVisible
         If action = "smoke" Then WScript.Echo app.GetViewsJson()
     Case "views": WScript.Echo app.GetViewsJson()
+    Case "sip-readiness": WScript.Echo app.GetSipReadinessJson()
     Case "companies": WScript.Echo app.GetCompaniesJson()
     Case "show": id = app.Show()
     Case "view"

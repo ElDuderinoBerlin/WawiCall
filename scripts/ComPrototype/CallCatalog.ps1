@@ -30,7 +30,7 @@ function Stop-CallCatalogClient($Client) {
     $Client.Process.Dispose()
 }
 
-function Set-CallCatalogProfile($Fixture, [int]$RegistrarPort, [int]$LocalPort, [switch]$ExerciseIncomingControl) {
+function Set-CallCatalogProfile($Fixture, [int]$RegistrarPort, [int]$LocalPort, [switch]$ExerciseIncomingControl, [switch]$SkipDatabase) {
     $entropy = [Text.Encoding]::UTF8.GetBytes('WawiCallPro/credentials/v1/sip-account-password')
     $secret = [Text.Encoding]::UTF8.GetBytes([guid]::NewGuid().ToString('N'))
     try {
@@ -60,10 +60,45 @@ function Set-CallCatalogProfile($Fixture, [int]$RegistrarPort, [int]$LocalPort, 
         $env:WAWICALLPRO_CONFIG_DIR = $Fixture.Profile
         & $console --workstation-init *> (Join-Path $Fixture.Profile 'workstation.log')
         if ($LASTEXITCODE -ne 0) { throw 'Isolated workstation setup failed.' }
-        & $console --db-init *> (Join-Path $Fixture.Profile 'database.log')
-        if ($LASTEXITCODE -ne 0) { throw 'Isolated database setup failed.' }
+        if (-not $SkipDatabase) {
+            & $console --db-init *> (Join-Path $Fixture.Profile 'database.log')
+            if ($LASTEXITCODE -ne 0) { throw 'Isolated database setup failed.' }
+        }
     }
     finally { $env:WAWICALLPRO_CONFIG_DIR = $priorProfile }
+}
+
+function Test-SipReadiness($Fixture, [string]$SipState, [string]$Reason, [string]$Bits) {
+    $script = Join-Path $repository 'scripts/ComExamples/automation.ps1'
+    $arguments = @('-ProductLine',$ProductLine,'-FixtureClassId',$Fixture.ClassId.ToString('D'),'-ClientBitness',$Bits,'-Action','sip-readiness')
+    $client = Start-CallCatalogClient $script $arguments
+    try {
+        $json = Complete-CallCatalogClient $client (Join-Path $Fixture.Profile "sip-readiness-$Reason.json")
+        $value = $json | ConvertFrom-Json
+        Check ($value.SchemaVersion -eq 1 -and $value.SipState -eq $SipState -and $value.Reason -eq $Reason) "Native x$Bits readiness reports $Reason with SIP state $SipState"
+        Check ($value.PSObject.Properties.Name.Count -eq 3) "Readiness for $Reason exposes only the three documented fields"
+    }
+    finally { Stop-CallCatalogClient $client }
+}
+
+function Test-SipReadinessWithoutDatabase($Fixture) {
+    $socket = [Net.Sockets.UdpClient]::new([Net.IPEndPoint]::new([Net.IPAddress]::Loopback, 0))
+    try {
+        $port = $socket.Client.LocalEndPoint.Port
+        $reservation = [Net.Sockets.UdpClient]::new([Net.IPEndPoint]::new([Net.IPAddress]::Loopback, 0))
+        try { $localPort = $reservation.Client.LocalEndPoint.Port } finally { $reservation.Dispose() }
+        Set-CallCatalogProfile $Fixture $port $localPort -SkipDatabase
+        $script = Join-Path $repository 'scripts/ComExamples/automation.ps1'
+        $arguments = @('-ProductLine',$ProductLine,'-FixtureClassId',$Fixture.ClassId.ToString('D'),'-Action','connect')
+        $client = Start-CallCatalogClient $script $arguments
+        try {
+            $result = Complete-CallCatalogClient $client (Join-Path $Fixture.Profile 'connect-no-database.log') -AllowFailure
+            Check ($result -match 'Result=Failed; ErrorCode=NotReady') 'The existing COM connect operation still reports NotReady for a missing database'
+        }
+        finally { Stop-CallCatalogClient $client }
+        Test-SipReadiness $Fixture 'Failed' 'DatabaseNotReady' '64'
+    }
+    finally { $socket.Dispose() }
 }
 
 function Read-CallCatalogSip($Socket) {
@@ -90,6 +125,7 @@ function Test-CallCatalog($Fixture, [switch]$ExerciseIncomingControl) {
         $reservation = [Net.Sockets.UdpClient]::new([Net.IPEndPoint]::new([Net.IPAddress]::Loopback, 0))
         try { $localPort = $reservation.Client.LocalEndPoint.Port } finally { $reservation.Dispose() }
         Set-CallCatalogProfile $Fixture $port $localPort -ExerciseIncomingControl:$ExerciseIncomingControl
+        if ($VerifySipReadiness) { Test-SipReadiness $Fixture 'Stopped' 'NotRegistered' '64' }
         $exampleDir = Join-Path $repository 'scripts/ComExamples'
         $watch = Join-Path $exampleDir 'Watch-WawiCallPro.ps1'
         $parameters = @('-ProductLine', $ProductLine, '-FixtureClassId', $Fixture.ClassId.ToString('D'))
@@ -108,6 +144,7 @@ function Test-CallCatalog($Fixture, [switch]$ExerciseIncomingControl) {
         } 'local SIP registration'
         $connectLog = Complete-CallCatalogClient $connection (Join-Path $Fixture.Profile 'connect.log')
         Check ($connectLog -match 'Result=Succeeded') 'Regular Pro host registers with the loopback SIP peer'
+        if ($VerifySipReadiness) { Test-SipReadiness $Fixture 'Registered' 'Ready' '32' }
         if ($ExerciseIncomingControl) {
             Test-IncomingCallControl $Fixture $socket $localPort $parameters
             return

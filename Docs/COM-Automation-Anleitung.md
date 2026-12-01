@@ -291,6 +291,29 @@ bereits abgemeldeten Zustand ist ebenfalls erfolgreich.
 & .\scripts\ComExamples\automation.ps1 -ProductLine Pro -Action disconnect
 ```
 
+### SIP-Bereitschaft abfragen
+
+`GetSipReadinessJson()` ist eine lesende V2-Methode. Sie liefert `SchemaVersion`, `SipState`
+und `Reason`. Die Abfrage startet keine SIP-Anmeldung und löst keine Datenbankprüfung aus.
+Ein Datenbankfehler erscheint nach dem Anmeldeversuch, der ihn festgestellt hat. Für bestehende
+Aufrufe von `ConnectTelephony` und `Dial` bleibt der Auftragsfehler `NotReady` erhalten.
+
+| Reason | Bedeutung |
+|---|---|
+| `Ready` | Das SIP-Konto ist angemeldet. |
+| `AccountMissing` | Im Profil ist kein aktives SIP-Konto eingerichtet. |
+| `NotRegistered` | Ein SIP-Konto ist eingerichtet und aktuell abgemeldet. |
+| `DatabaseNotReady` | Die letzte SIP-Anmeldung scheiterte an der Kommunikationsdatenbank oder Arbeitsplatzzuordnung. |
+| `Registering`, `Reconnecting` | Die Anmeldung oder ein erneuter Versuch läuft. |
+| `RegistrationFailed`, `TlsHandshakeFailed`, `ConnectionFailed` | Die Anmeldung, TLS-Aushandlung oder Verbindung ist fehlgeschlagen. |
+| `AccountInUse` | Ein anderer lokaler Prozess verwendet das Konto. |
+| `CallStorageUnavailable` | SIP ist angemeldet, die Gesprächsspeicherung ist aktuell gestört. |
+| `HostNotReady`, `Stopping` | Der Host ist noch nicht betriebsbereit oder wird beendet. |
+
+```powershell
+& .\scripts\ComExamples\automation.ps1 -ProductLine Pro -Action sip-readiness
+```
+
 `Dial(number, companyKey, requestId)` liefert eine **Auftrags-ID**. Erst der erfolgreiche Auftrag
 enthält die separate **CallId**. Succeeded bedeutet bei Dial angenommenen Rufaufbau, nicht bereits
 angenommenes Gespräch. Das Beispiel fragt den Auftrag begrenzt ab und gibt beide IDs getrennt aus.

@@ -18,6 +18,13 @@ public abstract class AutomationApplication(AutomationOperations operations, IAu
     public string ShowSupplier(string companyKey, string supplierNumber) => WithCompany("supplier", companyKey, supplierNumber, AutomationAccess.Business);
     public string ConnectTelephony() => Submit(new("connect"), AutomationAccess.TelephonyInitiation);
     public string DisconnectTelephony() => Submit(new("disconnect"), AutomationAccess.TelephonyInitiation);
+    public string GetSipReadinessJson() => Boundary(() =>
+    {
+        var readiness = telephony.GetSipReadiness();
+        if (!Enum.IsDefined(readiness.State) || !Enum.IsDefined(readiness.Reason))
+            throw new AutomationFault(AutomationFailure.ProviderUnavailable);
+        return JsonSerializer.Serialize(new { SchemaVersion = 1, SipState = readiness.State.ToString(), Reason = readiness.Reason.ToString() });
+    });
     public string Dial(string number, string companyKey, string requestId) => Boundary(() =>
     {
         environment.RequireAccess(AutomationAccess.TelephonyInitiation);

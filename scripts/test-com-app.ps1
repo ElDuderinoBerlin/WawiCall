@@ -13,6 +13,7 @@ param(
     [switch]$VerifyResume,
     [switch]$VerifyTransfer,
     [switch]$VerifyDisconnect,
+    [switch]$VerifySipReadiness,
     [switch]$CallerSecurity,
     [switch]$FromDesktop
 )
@@ -27,6 +28,7 @@ if ($VerifyHold -and -not $IncomingControl) { throw 'Hold checks require the inc
 if ($VerifyResume -and -not $IncomingControl) { throw 'Resume checks require the incoming control fixture.' }
 if ($VerifyTransfer -and -not $IncomingControl) { throw 'Transfer checks require the incoming control fixture.' }
 if ($VerifyDisconnect -and -not $IncomingControl) { throw 'Disconnect checks require the incoming control fixture.' }
+if ($VerifySipReadiness -and -not $CallCatalog) { throw 'Readiness checks require the call catalog fixture.' }
 $repository = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 if (-not $OutputDirectory) { $OutputDirectory = Join-Path $repository "artifacts/com-app/$ProductLine/$([DateTime]::Now.ToString('yyyyMMdd-HHmmss'))" }
 $output = [IO.Path]::GetFullPath($OutputDirectory)
@@ -57,6 +59,7 @@ if ($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator))
     if ($VerifyResume) { $arguments += ' -VerifyResume' }
     if ($VerifyTransfer) { $arguments += ' -VerifyTransfer' }
     if ($VerifyDisconnect) { $arguments += ' -VerifyDisconnect' }
+    if ($VerifySipReadiness) { $arguments += ' -VerifySipReadiness' }
     if ($CallerSecurity) { $arguments += ' -CallerSecurity' }
     $shell = New-Object -ComObject Shell.Application
     $desktopHandle = 0
@@ -253,6 +256,14 @@ try {
 try {
     if ($CallCatalog -or $IncomingControl) {
         . (Join-Path $PSScriptRoot 'ComPrototype/CallCatalog.ps1')
+        if ($VerifySipReadiness) {
+            $emptyProfile = New-Fixture 'sip-missing-account'
+            Test-SipReadiness $emptyProfile 'Stopped' 'AccountMissing' '32'
+            Stop-Fixture $emptyProfile
+            $missingDatabase = New-Fixture 'sip-missing-database'
+            Test-SipReadinessWithoutDatabase $missingDatabase
+            Stop-Fixture $missingDatabase
+        }
         if ($IncomingControl) { . (Join-Path $PSScriptRoot 'ComPrototype/IncomingControl.ps1') }
         $fixture = New-Fixture 'call-catalog'
         Test-CallCatalog $fixture -ExerciseIncomingControl:$IncomingControl

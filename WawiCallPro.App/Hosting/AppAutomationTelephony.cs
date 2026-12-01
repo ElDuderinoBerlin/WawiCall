@@ -59,6 +59,38 @@ internal sealed class AppAutomationTelephony(ITelephonyService phone, ITelephony
         await idle.DisconnectWhenIdleAsync(token).ConfigureAwait(false);
         return true;
     });
+    public AutomationSipReadiness GetSipReadiness()
+    {
+        var hostState = state.GetStatus().State;
+        var registration = phone.Registration;
+        var reason = hostState switch
+        {
+            "Stopping" => SipReadinessReason.Stopping,
+            "Ready" => GetRegistrationReadiness(registration),
+            _ => SipReadinessReason.HostNotReady
+        };
+        return new(registration.State, reason);
+    }
+
+    private SipReadinessReason GetRegistrationReadiness(RegistrationSnapshot registration) => registration.State switch
+    {
+        RegistrationState.Registered when connection.LastFailureCode == "CallStorageUnavailable" => SipReadinessReason.CallStorageUnavailable,
+        RegistrationState.Registered => SipReadinessReason.Ready,
+        RegistrationState.Registering => SipReadinessReason.Registering,
+        RegistrationState.Reconnecting when registration.ErrorCode == "TlsHandshakeFailed" => SipReadinessReason.TlsHandshakeFailed,
+        RegistrationState.Reconnecting => SipReadinessReason.Reconnecting,
+        _ when !state.HasSipAccount => SipReadinessReason.AccountMissing,
+        RegistrationState.Failed => registration.ErrorCode switch
+        {
+            "DatabaseNotReady" => SipReadinessReason.DatabaseNotReady,
+            "AccountInUse" => SipReadinessReason.AccountInUse,
+            "TlsHandshakeFailed" => SipReadinessReason.TlsHandshakeFailed,
+            "RegistrationFailed" => SipReadinessReason.RegistrationFailed,
+            "AccountMissing" => SipReadinessReason.NotRegistered,
+            _ => SipReadinessReason.ConnectionFailed
+        },
+        _ => SipReadinessReason.NotRegistered
+    };
     public async Task HangUpAsync(Guid callId, CancellationToken token)
     {
         await SafeAsync(async () =>

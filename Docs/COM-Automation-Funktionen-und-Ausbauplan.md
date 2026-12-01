@@ -107,7 +107,9 @@ Der erweiterte Late-Binding-Vertrag verwendet `IApplicationV2` auf denselben Pro
 
 ### Phase 5 – Bedarf aus CRM oder Warenwirtschaft aufnehmen
 
-- [ ] Für den aufrufenden Client eine konkrete, bereinigte Diagnose der SIP-Bereitschaft vorsehen. V1 bündelt fehlende Registrierung, fehlendes Konto und nicht bereite Datenbank unter `NotReady`. Bei Bedarf in einer Vertragserweiterung die Gründe als stabile Codes liefern. [Telefonieadapter](../WawiCallPro.App/Hosting/AppAutomationTelephony.cs)
+`GetSipReadinessJson()` erhält Dispatch-ID 23 in V2. Der lesende Abruf liefert `SchemaVersion`, `SipState` und `Reason` aus gespeicherten Angaben und dem laufenden SIP-Zustand. Datenbankfehler werden aus der letzten SIP-Anmeldung übernommen, sobald diese geprüft wurde.
+
+- [x] ✅ Bereinigte SIP-Bereitschaft per COM ergänzt. Native x86- und x64-PowerShell-Clients bestätigten `AccountMissing`, `NotRegistered`, `DatabaseNotReady` und `Ready`. Die bisherigen Anmeldeaufträge liefern weiterhin `NotReady`, und der neue Abruf liefert ausschließlich die dokumentierten drei Felder. Alle 24 Prüfungen des Debug/Pro-Hintergrundtests bestanden. Nachweis in `.artifacts/com-sip-readiness/20261201-203517/results.json`. [Telefonieadapter](../WawiCallPro.App/Hosting/AppAutomationTelephony.cs)
 - [ ] Bei konkretem Bedarf Gesprächshistorie nach Zeitraum und freigegebenem Mandanten abfragen. Mit begrenzten Ergebnisseiten und direktem Sprung per Call-ID beginnen.
 - [x] ✅ `settings`, `settings-database`, `database` und `plugin` führen zu den vorhandenen Einstellungen, dem Datenbankassistenten und der Pluginverwaltung. Vier Debug/Pro-Tests bestätigten die Tab-Navigation, modales Öffnen und Schließen sowie die Sperre bei konkurrierender Navigation und veraltetem Pluginzugriff. Zugangsdaten, Schemaänderungen, Mailversand und Aufnahmeexport werden interaktiv bedient. Eine spätere Automatisierung braucht pro Aktion eine eigene Freigabe und Fehlerprüfung sowie eine eindeutige Zielauswahl. [Fensterrouting](../WawiCallPro.App/MainForm.Automation.cs)
 
