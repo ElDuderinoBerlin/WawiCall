@@ -55,8 +55,28 @@ library WawiCallProAutomation
         [id(12)] BSTR GetCompaniesJson();
         [id(13)] BSTR GetViewsJson();
     };
+    [uuid(F7F7BCC0-22F0-40F2-8DB1-A24540DA7C9C)]
+    dispinterface IApplicationV2
+    {
+        properties:
+        methods:
+        [id(1)] IDispatch* GetStatus();
+        [id(2)] BSTR Show();
+        [id(3)] BSTR ShowView([in] BSTR viewId, [in] BSTR contextJson);
+        [id(4)] BSTR ShowDial([in] BSTR number, [in] BSTR companyKey);
+        [id(5)] BSTR ShowCustomer([in] BSTR companyKey, [in] BSTR customerNumber);
+        [id(6)] BSTR ShowSupplier([in] BSTR companyKey, [in] BSTR supplierNumber);
+        [id(7)] BSTR ConnectTelephony();
+        [id(8)] BSTR Dial([in] BSTR number, [in] BSTR companyKey, [in] BSTR requestId);
+        [id(9)] IDispatch* GetOperation([in] BSTR operationId);
+        [id(10)] IDispatch* GetCall([in] BSTR callId);
+        [id(11)] BSTR HangUp([in] BSTR callId);
+        [id(12)] BSTR GetCompaniesJson();
+        [id(13)] BSTR GetViewsJson();
+        [id(14)] BSTR GetCurrentCallsJson();
+    };
     [uuid(B24140A1-859F-4A8F-97F6-962668F0D20D)]
-    coclass ProApplication { [default] dispinterface IApplicationV1; };
+    coclass ProApplication { [default] dispinterface IApplicationV1; dispinterface IApplicationV2; };
     [uuid(F078BC10-F918-49FF-99C7-C5A2B44CFD5E)]
-    coclass FinOfficeApplication { [default] dispinterface IApplicationV1; };
+    coclass FinOfficeApplication { [default] dispinterface IApplicationV1; dispinterface IApplicationV2; };
 };

@@ -28,7 +28,7 @@ public sealed class TypeLibraryTests
                 Assert.AreEqual(architecture == "x64" ? SYSKIND.SYS_WIN64 : SYSKIND.SYS_WIN32, attribute.syskind);
             }
             finally { library.ReleaseTLibAttr(pointer); }
-            foreach (var contract in new[] { typeof(IApplicationV1), typeof(IStatusV1), typeof(IOperationV1), typeof(ICallV1) })
+            foreach (var contract in new[] { typeof(IApplicationV1), typeof(IApplicationV2), typeof(IStatusV1), typeof(IOperationV1), typeof(ICallV1) })
                 AssertInterface(library, contract);
             foreach (var type in new[] { typeof(ProApplication), typeof(FinOfficeApplication) })
             {

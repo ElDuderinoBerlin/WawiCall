@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using WawiCallPro.App.Hosting;
 using WawiCallPro.Automation;
@@ -15,6 +16,50 @@ namespace WawiCallPro.App.Tests;
 [TestClass]
 public sealed class AppComTelephonyTests
 {
+    [TestMethod]
+    public async Task CurrentCallsExposeOnlyActiveCallIdentityDirectionAndState()
+    {
+        await using var h = await Harness.CreateAsync();
+        await h.SetTelephonyPermissionAsync(false);
+        var catalog = (IApplicationV2)h.App;
+        using (var empty = JsonDocument.Parse(catalog.GetCurrentCallsJson()))
+            Assert.AreEqual(0, empty.RootElement.GetProperty("Items").GetArrayLength());
+
+        var id = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        var ringing = new WawiCallPro.Interfaces.Telephony.CallSnapshot
+        {
+            Id = id, Revision = 1, Direction = CallDirection.Incoming, State = CallState.Ringing, Company = h.Fixture.A,
+            StartedAtUtc = now, StateChangedAtUtc = now, LocalAddress = new(NumberPresentation.Unknown),
+            RemoteAddress = new(NumberPresentation.Available, "+49301234567")
+        };
+        await h.Fixture.Phone.PublishAsync(ringing);
+        Verify("Ringing");
+        var connected = ringing with { Revision = 2, State = CallState.Connected, AnsweredAtUtc = now };
+        await h.Fixture.Phone.PublishAsync(connected);
+        Verify("Connected");
+        await h.Fixture.Phone.PublishAsync(connected with { Revision = 3, State = CallState.Ended, EndedAtUtc = now });
+        using (var after = JsonDocument.Parse(catalog.GetCurrentCallsJson()))
+            Assert.AreEqual(0, after.RootElement.GetProperty("Items").GetArrayLength());
+        Assert.AreEqual("Ended", h.App.GetCall(id.ToString("D")).State);
+        Assert.AreEqual(0, h.Fixture.Phone.Connects);
+        Assert.AreEqual(0, h.Presentation.Shown);
+
+        h.State.Failed(new LicenseAccessException(LicenseStatus.Revoked));
+        Assert.AreEqual(unchecked((int)0x8004A104), Assert.Throws<COMException>(() => catalog.GetCurrentCallsJson()).HResult);
+
+        void Verify(string state)
+        {
+            using var json = JsonDocument.Parse(catalog.GetCurrentCallsJson());
+            Assert.AreEqual(1, json.RootElement.GetProperty("SchemaVersion").GetInt32());
+            var call = json.RootElement.GetProperty("Items").EnumerateArray().Single();
+            CollectionAssert.AreEquivalent(new[] { "Id", "Direction", "State" }, call.EnumerateObject().Select(field => field.Name).ToArray());
+            Assert.AreEqual(id, call.GetProperty("Id").GetGuid());
+            Assert.AreEqual("Incoming", call.GetProperty("Direction").GetString());
+            Assert.AreEqual(state, call.GetProperty("State").GetString());
+        }
+    }
+
     [TestMethod]
     public async Task TelephoneInitiationRequiresLocalOptInAndRevocationPreservesHangup()
     {

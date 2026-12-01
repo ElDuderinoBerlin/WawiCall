@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using WawiCallPro.Interfaces.Companies;
 using WawiCallPro.Interfaces.Parties;
+using WawiCallPro.Interfaces.Telephony;
 
 namespace WawiCallPro.Automation;
 
@@ -11,6 +12,7 @@ public sealed record AutomationView(string Id, string Caption)
     public string Context { get; init; } = "";
 }
 public sealed record AutomationCall(Guid Id, string State);
+public sealed record AutomationCurrentCall(Guid Id, CallDirection Direction, CallState State);
 public sealed record PresentationRequest(string ViewId, CompanyKey? Company = null, PartyKey? Party = null, string? Number = null, string ContextJson = "")
 {
     public bool ActivateOnly { get; init; }
@@ -54,6 +56,7 @@ public interface IAutomationTelephony
     Task<Guid> DialAsync(CompanyKey company, string destination, CancellationToken cancellationToken);
     Task HangUpAsync(Guid callId, CancellationToken cancellationToken);
     AutomationCall GetCall(Guid callId);
+    ImmutableArray<AutomationCurrentCall> GetCurrentCalls() => throw new AutomationFault(AutomationFailure.NotSupported);
 }
 
 /// <summary>Bounded in-memory requests. Completed entries and their deduplication keys remain until Retention expires.</summary>

@@ -5,6 +5,7 @@ using WawiCallPro.Automation.Contracts;
 using WawiCallPro.Interfaces.Companies;
 using WawiCallPro.Interfaces.Directory;
 using WawiCallPro.Interfaces.Parties;
+using WawiCallPro.Interfaces.Telephony;
 
 namespace WawiCallPro.Automation.Tests;
 
@@ -75,6 +76,50 @@ public sealed class AutomationDispatchTests
     }
 
     [TestMethod]
+    public async Task DefaultDispatchExposesTheVersionedCallCatalogAndKeepsV1Available()
+    {
+        var source = new Source(LexwareProductLine.Pro);
+        var services = new ServiceCollection();
+        services.AddSingleton<IAutomationEnvironment>(source);
+        services.AddSingleton<IAutomationTelephony>(source);
+        services.AddSingleton<IAutomationPresentation>(source);
+        services.AddSingleton<IPartySearch>(source);
+        services.AddWawiAutomation();
+        await using var provider = services.BuildServiceProvider();
+        var factory = new AutomationClassFactory(provider.GetRequiredService<IAutomationApplicationFactory>(), _ => { });
+        var dispatch = new Guid("00020400-0000-0000-C000-000000000046");
+        factory.CreateInstance(null!, ref dispatch, out var root);
+        try
+        {
+            foreach (var contract in new[] { typeof(IApplicationV1).GUID, typeof(IApplicationV2).GUID })
+            {
+                Assert.AreEqual(0, Marshal.QueryInterface(root, in contract, out var same));
+                Assert.AreEqual(root, same);
+                Marshal.Release(same);
+            }
+            Assert.AreEqual(14, ResolveMember(root, "GetCurrentCallsJson"));
+            using var json = System.Text.Json.JsonDocument.Parse(InvokeString(root, 14, flags: 1));
+            Assert.AreEqual(1, json.RootElement.GetProperty("SchemaVersion").GetInt32());
+            Assert.AreEqual("Ringing", json.RootElement.GetProperty("Items")[0].GetProperty("State").GetString());
+        }
+        finally { Marshal.Release(root); }
+    }
+
+    private static unsafe int ResolveMember(nint pointer, string name)
+    {
+        fixed (char* text = name)
+        {
+            var member = text;
+            var iid = Guid.Empty;
+            var id = 0;
+            var hr = ((delegate* unmanaged[Stdcall]<nint, Guid*, char**, uint, uint, int*, int>)(*(nint**)pointer)[5])
+                (pointer, &iid, &member, 1, 0, &id);
+            Marshal.ThrowExceptionForHR(hr);
+            return id;
+        }
+    }
+
+    [TestMethod]
     public void FactoryRejectsUnsupportedInterfacesAndRedactsConstructionFailures()
     {
         var factory = new AutomationClassFactory(new BrokenFactory(), _ => { });
@@ -96,10 +141,10 @@ public sealed class AutomationDispatchTests
         Assert.AreEqual((ushort)9, *(ushort*)result);
         return *(nint*)(result + 8);
     }
-    private static unsafe string InvokeString(nint pointer, int member)
+    private static unsafe string InvokeString(nint pointer, int member, ushort flags = 2)
     {
         var result = stackalloc byte[24]; new Span<byte>(result, 24).Clear();
-        Invoke(pointer, member, null, 2, (nint)result);
+        Invoke(pointer, member, null, flags, (nint)result);
         Assert.AreEqual((ushort)8, *(ushort*)result);
         var bstr = *(nint*)(result + 8);
         try { return Marshal.PtrToStringBSTR(bstr); }
@@ -134,6 +179,7 @@ public sealed class AutomationDispatchTests
         public Task<Guid> DialAsync(CompanyKey company, string destination, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task HangUpAsync(Guid callId, CancellationToken cancellationToken) => throw new NotSupportedException();
         public AutomationCall GetCall(Guid callId) => new(callId, "Dialing");
+        public ImmutableArray<AutomationCurrentCall> GetCurrentCalls() => [new(Guid.NewGuid(), CallDirection.Incoming, CallState.Ringing)];
         public Task ShowAsync(PresentationRequest request, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<PartySearchResult> SearchAsync(PartySearchQuery query, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }

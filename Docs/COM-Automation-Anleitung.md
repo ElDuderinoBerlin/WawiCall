@@ -189,6 +189,14 @@ zu erwarten. Eine unbekannte Call-ID liefert `0x8004A101` und einen Fehlerexitco
 
 ## Telefonie und Aufträge
 
+`GetCurrentCallsJson()` ist eine V2-Erweiterung der bestehenden ProgIDs. Der Abruf liefert
+`{"SchemaVersion":1,"Items":[{"Id":"<Call-ID>","Direction":"Incoming","State":"Ringing"}]}`.
+Er liefert aktive Gespräche und lässt Rufnummern und Mandantenbezug aus. Sobald ein Gespräch
+endet oder fehlschlägt, fällt es aus `Items`. Solange der Laufzeitsnapshot verfügbar ist,
+liefert `GetCall(callId)` den letzten Zustand. Der Katalog verwendet dieselbe Zugriffsschranke
+wie `GetCall` und benötigt eine betriebsbereite App. `GetStatus().ApiVersion` bleibt die
+Versionsangabe des V1-Statusobjekts. Skript-Clients rufen die Erweiterung über Late Binding auf.
+
 SIP-Konfiguration, Lizenz und Quellenzugriff müssen vorbereitet sein. Für `ConnectTelephony` und
 `Dial` unter **Einstellungen → Allgemein** die Option **SIP-Anmeldung und Wählen per COM erlauben**
 aktivieren und speichern. Die Freigabe ist standardmäßig aus und gilt lokal für dieses Profil.

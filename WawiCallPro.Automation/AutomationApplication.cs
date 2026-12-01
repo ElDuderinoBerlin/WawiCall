@@ -2,12 +2,13 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using WawiCallPro.Automation.Contracts;
 using WawiCallPro.Interfaces.Companies;
+using WawiCallPro.Interfaces.Telephony;
 
 namespace WawiCallPro.Automation;
 
 /// <summary>Versioned COM adapter; constructor injection is supplied by the host's class factory.</summary>
 [ComVisible(false)]
-public abstract class AutomationApplication(AutomationOperations operations, IAutomationEnvironment environment) : IApplicationV1, ISupportErrorInfo
+public abstract class AutomationApplication(AutomationOperations operations, IAutomationEnvironment environment, IAutomationTelephony telephony) : IApplicationV1, IApplicationV2, ISupportErrorInfo
 {
     public IStatusV1 GetStatus() => Boundary<IStatusV1>(() => new StatusSnapshot(environment.GetStatus()));
     public string Show() => Submit(new("show"), AutomationAccess.Presentation);
@@ -38,7 +39,19 @@ public abstract class AutomationApplication(AutomationOperations operations, IAu
             || views.Select(view => view.Id).Distinct(StringComparer.Ordinal).Count() != views.Length) throw new AutomationFault(AutomationFailure.ProviderUnavailable);
         return CatalogJson(views);
     });
-    public int InterfaceSupportsErrorInfo(ref Guid riid) => riid == typeof(IApplicationV1).GUID ? 0 : 1;
+    public string GetCurrentCallsJson() => Boundary(() =>
+    {
+        environment.RequireAccess(AutomationAccess.Telephony);
+        if (environment.GetStatus().State != "Ready") throw new AutomationFault(AutomationFailure.NotReady);
+        var calls = telephony.GetCurrentCalls();
+        if (calls.IsDefault || calls.Length > 256 || calls.Any(call => call.Id == Guid.Empty
+            || !Enum.IsDefined(call.Direction) || !Enum.IsDefined(call.State)
+            || call.State is CallState.Ended or CallState.Failed)
+            || calls.Select(call => call.Id).Distinct().Count() != calls.Length)
+            throw new AutomationFault(AutomationFailure.ProviderUnavailable);
+        return CatalogJson(calls.Select(call => new { call.Id, Direction = call.Direction.ToString(), State = call.State.ToString() }));
+    });
+    public int InterfaceSupportsErrorInfo(ref Guid riid) => riid == typeof(IApplicationV1).GUID || riid == typeof(IApplicationV2).GUID ? 0 : 1;
 
     private string WithCompany(string kind, string key, string number, AutomationAccess access) => Boundary(() =>
     {
@@ -67,22 +80,22 @@ public abstract class AutomationApplication(AutomationOperations operations, IAu
     private sealed class SafeComException(string message, int code) : COMException(message, code);
 }
 
-[ComVisible(true), Guid(AutomationIds.ProClass), ProgId(AutomationIds.ProProgId), ClassInterface(ClassInterfaceType.None), ComDefaultInterface(typeof(IApplicationV1))]
+[ComVisible(true), Guid(AutomationIds.ProClass), ProgId(AutomationIds.ProProgId), ClassInterface(ClassInterfaceType.None), ComDefaultInterface(typeof(IApplicationV2))]
 public sealed class ProApplication : AutomationApplication
 {
     private readonly IAutomationTelephony _telephony;
     private readonly IAutomationEnvironment _environment;
-    public ProApplication(AutomationOperations operations, IAutomationEnvironment environment, IAutomationTelephony telephony) : base(operations, environment)
+    public ProApplication(AutomationOperations operations, IAutomationEnvironment environment, IAutomationTelephony telephony) : base(operations, environment, telephony)
     { if (environment.GetStatus().ProductLine != LexwareProductLine.Pro) throw new ArgumentException("Wrong product line."); _telephony = telephony; _environment = environment; }
     public override ICallV1 GetCall(string callId) => Boundary<ICallV1>(() => { _environment.RequireAccess(AutomationAccess.Telephony); var id = AutomationInput.Id(callId); var call = _telephony.GetCall(id); if (call.Id != id) throw new AutomationFault(AutomationFailure.ProviderUnavailable); return new CallSnapshot(call); });
 }
 
-[ComVisible(true), Guid(AutomationIds.FinOfficeClass), ProgId(AutomationIds.FinOfficeProgId), ClassInterface(ClassInterfaceType.None), ComDefaultInterface(typeof(IApplicationV1))]
+[ComVisible(true), Guid(AutomationIds.FinOfficeClass), ProgId(AutomationIds.FinOfficeProgId), ClassInterface(ClassInterfaceType.None), ComDefaultInterface(typeof(IApplicationV2))]
 public sealed class FinOfficeApplication : AutomationApplication
 {
     private readonly IAutomationTelephony _telephony;
     private readonly IAutomationEnvironment _environment;
-    public FinOfficeApplication(AutomationOperations operations, IAutomationEnvironment environment, IAutomationTelephony telephony) : base(operations, environment)
+    public FinOfficeApplication(AutomationOperations operations, IAutomationEnvironment environment, IAutomationTelephony telephony) : base(operations, environment, telephony)
     { if (environment.GetStatus().ProductLine != LexwareProductLine.FinOffice) throw new ArgumentException("Wrong product line."); _telephony = telephony; _environment = environment; }
     public override ICallV1 GetCall(string callId) => Boundary<ICallV1>(() => { _environment.RequireAccess(AutomationAccess.Telephony); var id = AutomationInput.Id(callId); var call = _telephony.GetCall(id); if (call.Id != id) throw new AutomationFault(AutomationFailure.ProviderUnavailable); return new CallSnapshot(call); });
 }

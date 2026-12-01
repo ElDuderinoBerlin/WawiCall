@@ -11,6 +11,7 @@ public static class AutomationIds
 {
     public const string Library = "7155BD3A-6580-4A46-A034-1E4F55CFA047";
     public const string Application = "710E28F8-6286-4F6E-8898-C88A3F872FC1";
+    public const string ApplicationV2 = "F7F7BCC0-22F0-40F2-8DB1-A24540DA7C9C";
     public const string Status = "9A897EBA-795D-4FDD-9417-97B156287D22";
     public const string Operation = "643E9245-55FF-466E-A7E7-57B18E9D3FC6";
     public const string Call = "68DA705A-6F68-49F7-8C6A-B6CC3F29A4FE";
@@ -37,6 +38,26 @@ public interface IApplicationV1
     [DispId(11)] [return: MarshalAs(UnmanagedType.BStr)] string HangUp([MarshalAs(UnmanagedType.BStr)] string callId);
     [DispId(12)] [return: MarshalAs(UnmanagedType.BStr)] string GetCompaniesJson();
     [DispId(13)] [return: MarshalAs(UnmanagedType.BStr)] string GetViewsJson();
+}
+
+/// <summary>Version 2 extends the compatible late-bound application surface with the call catalog.</summary>
+[ComVisible(true), Guid(AutomationIds.ApplicationV2), InterfaceType(ComInterfaceType.InterfaceIsIDispatch)]
+public interface IApplicationV2
+{
+    [DispId(1)] [return: MarshalAs(UnmanagedType.IDispatch)] IStatusV1 GetStatus();
+    [DispId(2)] [return: MarshalAs(UnmanagedType.BStr)] string Show();
+    [DispId(3)] [return: MarshalAs(UnmanagedType.BStr)] string ShowView([MarshalAs(UnmanagedType.BStr)] string viewId, [MarshalAs(UnmanagedType.BStr)] string contextJson);
+    [DispId(4)] [return: MarshalAs(UnmanagedType.BStr)] string ShowDial([MarshalAs(UnmanagedType.BStr)] string number, [MarshalAs(UnmanagedType.BStr)] string companyKey);
+    [DispId(5)] [return: MarshalAs(UnmanagedType.BStr)] string ShowCustomer([MarshalAs(UnmanagedType.BStr)] string companyKey, [MarshalAs(UnmanagedType.BStr)] string customerNumber);
+    [DispId(6)] [return: MarshalAs(UnmanagedType.BStr)] string ShowSupplier([MarshalAs(UnmanagedType.BStr)] string companyKey, [MarshalAs(UnmanagedType.BStr)] string supplierNumber);
+    [DispId(7)] [return: MarshalAs(UnmanagedType.BStr)] string ConnectTelephony();
+    [DispId(8)] [return: MarshalAs(UnmanagedType.BStr)] string Dial([MarshalAs(UnmanagedType.BStr)] string number, [MarshalAs(UnmanagedType.BStr)] string companyKey, [MarshalAs(UnmanagedType.BStr)] string requestId);
+    [DispId(9)] [return: MarshalAs(UnmanagedType.IDispatch)] IOperationV1 GetOperation([MarshalAs(UnmanagedType.BStr)] string operationId);
+    [DispId(10)] [return: MarshalAs(UnmanagedType.IDispatch)] ICallV1 GetCall([MarshalAs(UnmanagedType.BStr)] string callId);
+    [DispId(11)] [return: MarshalAs(UnmanagedType.BStr)] string HangUp([MarshalAs(UnmanagedType.BStr)] string callId);
+    [DispId(12)] [return: MarshalAs(UnmanagedType.BStr)] string GetCompaniesJson();
+    [DispId(13)] [return: MarshalAs(UnmanagedType.BStr)] string GetViewsJson();
+    [DispId(14)] [return: MarshalAs(UnmanagedType.BStr)] string GetCurrentCallsJson();
 }
 
 /// <summary>Detached safe application status; properties perform no IO.</summary>

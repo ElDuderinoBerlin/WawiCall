@@ -36,6 +36,7 @@ COM stößt hier die Navigation an. Eingaben, Speichern, Assistentenschritte und
 | SIP anmelden | `ConnectTelephony()` startet einen Auftrag. Erfolg setzt die SIP-Registrierung voraus. |
 | Anrufen | `Dial(number, companyKey, requestId)` startet den Rufaufbau fensterlos. Der erfolgreiche Auftrag liefert die `CallId`. Ob die Gegenstelle angenommen hat, zeigt der Gesprächszustand. Bei unklarem Ergebnis den bestehenden Auftrag prüfen und für dieselbe Wählabsicht dieselbe Request-ID verwenden. |
 | Gesprächszustand lesen | `GetCall(callId)` liefert ID und Zustand eines bekannten Gesprächs. |
+| Aktuelle Gespräche finden | `GetCurrentCallsJson()` aus der V2-Erweiterung liefert Call-ID, Richtung und Zustand aktiver Gespräche. |
 | Auflegen | `HangUp(callId)` beendet ein aktives Gespräch per Auftrag. |
 | Aufträge prüfen | `GetOperation(operationId)` liefert Zustand, Fehlercode, Meldung und gegebenenfalls `CallId`. Auftrags-ID und Gesprächs-ID haben unterschiedliche Aufgaben. |
 
@@ -64,7 +65,9 @@ In Pro lautet die ProgID `WawiCallPro.Pro.Application.1`, in FinOffice `WawiCall
 
 ### Phase 2 – Eingehende Gespräche erkennen und bedienen
 
-- [ ] Einen lesenden Abruf für aktuell klingelnde und aktive Gespräche ergänzen. Mit minimalen Feldern starten, etwa Call-ID, Richtung und Zustand. Rufnummer und Mandantenbezug nur bei Bedarf und entsprechend der Freigabe liefern. Damit kann der Client das richtige Gespräch öffnen, auch wenn er dessen ID vorher nicht kennt.
+Der erweiterte Late-Binding-Vertrag verwendet `IApplicationV2` auf denselben ProgIDs. Die IIDs, Signaturen und Dispatch-IDs von V1 bleiben gültig. `GetCurrentCallsJson()` erhält Dispatch-ID 14. Es liefert JSON mit `SchemaVersion: 1` und `Items` mit `Id`, `Direction` und `State`. Beendete und fehlgeschlagene Gespräche fallen aus der Liste. Für ihre letzte Beobachtung steht `GetCall(callId)` während der Lebensdauer des SIP-Snapshots zur Verfügung. Die Abfrage hat dieselbe Zugriffsschranke wie `GetCall`; vor der Betriebsbereitschaft gilt `NotReady`. Der Abruf startet weder SIP noch eine Ansicht.
+
+- [x] ✅ `GetCurrentCallsJson()` liefert Call-ID, Richtung und Zustand aller aktiven Gespräche. Native x86- und x64-Clients konnten den Katalog im regulären Debug/Pro-Host fensterlos abrufen. 24 COM-Vertragstests und sieben App-Telefonietests bestanden. Sie prüfen unter anderem das minimale Datenformat, die Zustände und das Herausfallen beendeter Gespräche sowie die unveränderten V1-Signaturen.
 - [ ] Annehmen und Ablehnen per Call-ID ergänzen. Den vorhandenen Telefoniedienst verwenden. Für Fremdsteuerung von eingehenden Gesprächen eine explizite Profilfreigabe vorsehen und nach konkurrierenden UI-/COM-Aktionen einen eindeutigen Zustand zurückmelden.
 - [x] ✅ PowerShell-Client für das lesende Polling unter [`Watch-WawiCallPro.ps1`](../scripts/ComExamples/Watch-WawiCallPro.ps1) bereitgestellt. Mit nativem WSH x64 und x86 im regulären Debug/Pro-Build geprüft. Acht x64-Abfragen zeigten den Übergang von `Starting` zu `Ready`, vier x86-Abfragen meldeten `Ready`. Das Fenster blieb verborgen, SIP stand auf `Stopped`. Eine unbekannte Call-ID lieferte `0x8004A101`.
 - [ ] Mit dem PowerShell-Client das Polling eines aktiven eingehenden Gesprächs prüfen, sobald der lesende Gesprächskatalog verfügbar ist. COM-Ereignisse bei konkretem Integrationsbedarf beurteilen.

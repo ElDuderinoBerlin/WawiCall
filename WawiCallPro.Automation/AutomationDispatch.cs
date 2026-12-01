@@ -14,6 +14,8 @@ internal static unsafe class AutomationDispatch
     private static readonly Guid Unknown = new("00000000-0000-0000-C000-000000000046");
     private static readonly Guid Dispatch = new("00020400-0000-0000-C000-000000000046");
     private static readonly Guid ErrorInfo = new("DF0B3D60-548F-101B-8E65-08002B2BD119");
+    private static readonly Guid ApplicationV1 = typeof(IApplicationV1).GUID;
+    private static readonly Guid ApplicationV2 = typeof(IApplicationV2).GUID;
     private static readonly nint DispatchTable = BuildDispatchTable();
     private static readonly nint ErrorTable = BuildErrorTable();
     private const int NoInterface = unchecked((int)0x80004002);
@@ -54,6 +56,7 @@ internal static unsafe class AutomationDispatch
         internal readonly Guid Contract = contract;
         internal readonly Action<bool> ServerLock = serverLock;
         internal int References = 1;
+        internal bool Supports(Guid iid) => iid == Contract || Contract == ApplicationV2 && iid == ApplicationV1;
     }
     private static Entry Get(nint self) => (Entry)GCHandle.FromIntPtr(((nint*)self)[1]).Target!;
     private static nint* VTable(nint value) => *(nint**)value;
@@ -89,7 +92,7 @@ internal static unsafe class AutomationDispatch
         try
         {
             var entry = Get(self);
-            if (*iid == Unknown || *iid == Dispatch || *iid == entry.Contract) *result = entry.Memory;
+            if (*iid == Unknown || *iid == Dispatch || entry.Supports(*iid)) *result = entry.Memory;
             else if (*iid == ErrorInfo) *result = entry.Memory + 2 * sizeof(nint);
             else return NoInterface;
             Interlocked.Increment(ref entry.References);
@@ -126,7 +129,7 @@ internal static unsafe class AutomationDispatch
     private static int SupportsErrorInfo(nint self, Guid* iid)
     {
         if (iid == null) return PointerError;
-        try { return *iid == Get(self).Contract ? 0 : 1; }
+        try { return Get(self).Supports(*iid) ? 0 : 1; }
         catch { return ProviderError; }
     }
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]

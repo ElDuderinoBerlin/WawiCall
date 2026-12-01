@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Microsoft.Extensions.Hosting;
 using WawiCallPro.Automation;
 using WawiCallPro.Interfaces.Companies;
@@ -62,6 +63,12 @@ internal sealed class AppAutomationTelephony(ITelephonyService phone, ITelephony
         CheckCallControl();
         var call = phone.GetCalls().SingleOrDefault(call => call.Id == callId) ?? throw new AutomationFault(AutomationFailure.NotFound);
         return new(call.Id, call.State.ToString());
+    }
+    public ImmutableArray<AutomationCurrentCall> GetCurrentCalls()
+    {
+        CheckCallControl();
+        return phone.GetCalls().Where(AppTelephonyService.IsActive)
+            .Select(call => new AutomationCurrentCall(call.Id, call.Direction, call.State)).ToImmutableArray();
     }
     private void Check()
     {
