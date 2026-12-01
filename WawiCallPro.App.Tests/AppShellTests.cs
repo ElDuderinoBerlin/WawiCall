@@ -536,6 +536,31 @@ public sealed partial class AppShellTests
     });
 
     [TestMethod]
+    public Task GlobalHistoryAndCallerLookupUseTheExistingWindows() => WithWorkspace(async (workspace, services, _) =>
+    {
+        await SeedCallerCachesAsync(workspace, services);
+        using var form = new MainForm(workspace.Application, workspace.Configuration, workspace, services.GetRequiredService<AppUiState>());
+        form.PrepareForBackgroundRun();
+        form.Show();
+        form.MoveToTray();
+        form.ExecuteHotkey(AppHotkeyAction.OpenCallerLookup, IntPtr.Zero);
+        Assert.IsFalse(form.Visible, "Without a call the shortcut leaves the foreground alone.");
+        form.ExecuteHotkey(AppHotkeyAction.OpenHistory, IntPtr.Zero);
+        Assert.IsTrue(form.Visible);
+        Assert.IsInstanceOfType<HistoryPage>(form.GetActiveDocumentView());
+        var call = (await CreateWorkspaceCallAsync(services)) with { Revision = 1, State = CallState.Ringing };
+        await form.ObserveCallAsync(call);
+        var dialog = form.OwnedForms.OfType<FrmCallerLookup>().Single();
+        dialog.WindowState = FormWindowState.Minimized;
+        form.MoveToTray();
+        form.ExecuteHotkey(AppHotkeyAction.OpenCallerLookup, IntPtr.Zero);
+        Assert.AreSame(dialog, form.OwnedForms.OfType<FrmCallerLookup>().Single());
+        Assert.IsTrue(dialog.Visible);
+        Assert.AreEqual(FormWindowState.Normal, dialog.WindowState);
+        await form.PrepareToCloseAsync();
+    });
+
+    [TestMethod]
     public Task GlobalHotkeysToggleOnlyTheForegroundTarget() => WithWorkspace(async (workspace, services, plugin) =>
     {
         using var form = new MainForm(workspace.Application, workspace.Configuration, workspace, services.GetRequiredService<AppUiState>());

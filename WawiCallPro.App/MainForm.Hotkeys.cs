@@ -1,6 +1,7 @@
 using Quantarix.Windows.Win32;
 using WawiCallPro.App.Hosting;
 using WawiCallPro.App.Views;
+using WawiCallPro.Interfaces.Telephony;
 using WawiCallPro.Utilities.Configuration;
 
 namespace WawiCallPro.App;
@@ -46,7 +47,14 @@ public partial class MainForm
         if (_settingsDialog is { ContainsFocus: true } settings && Form.ActiveForm == settings)
         {
             // Windows posts WM_HOTKEY to this window instead of a key-down to the focused editor.
-            var value = action == AppHotkeyAction.ShowWindow ? _hotkeySettings?.ShowWindowHotkey : _hotkeySettings?.DialHotkey;
+            var value = action switch
+            {
+                AppHotkeyAction.ShowWindow => _hotkeySettings?.ShowWindowHotkey,
+                AppHotkeyAction.OpenDial => _hotkeySettings?.DialHotkey,
+                AppHotkeyAction.OpenCallerLookup => _hotkeySettings?.CallerLookupHotkey,
+                AppHotkeyAction.OpenHistory => _hotkeySettings?.HistoryHotkey,
+                _ => null
+            };
             if (settings.TryCaptureRegisteredHotkey(value)) return;
         }
         if (FindModalWindow() is not null)
@@ -62,6 +70,18 @@ public partial class MainForm
             return;
         }
 
+        if (action == AppHotkeyAction.OpenCallerLookup)
+        {
+            OpenActiveCallerLookup();
+            return;
+        }
+
+        if (action == AppHotkeyAction.OpenHistory)
+        {
+            if (ReferenceEquals(RestoreFromTray(), this)) Navigate("history");
+            return;
+        }
+
         var dial = OwnedForms.OfType<FrmDial>().FirstOrDefault(form => form.Visible && form.IsHandleCreated && form.Handle == foreground);
         if (dial is not null)
         {
@@ -70,5 +90,18 @@ public partial class MainForm
         }
 
         if (ReferenceEquals(RestoreFromTray(), this)) Dial_Click(this, null!);
+    }
+
+    private async void OpenActiveCallerLookup()
+    {
+        var active = _callPages.Values.Where(entry => !entry.Page.IsDisposed
+            && entry.Page.Call.State is CallState.Ringing or CallState.Connected or CallState.Held)
+            .OrderByDescending(entry => ReferenceEquals(entry.Document, tabbedView.ActiveDocument))
+            .ThenByDescending(entry => entry.Page.Call.State is CallState.Connected or CallState.Held)
+            .ThenByDescending(entry => entry.Page.Call.StartedAtUtc)
+            .FirstOrDefault().Page;
+        if (active is null || !ReferenceEquals(RestoreFromTray(), this)) return;
+        try { await OpenCallLookupAsync(active, false); }
+        catch (Exception error) { if (!_closing && !IsDisposed) connectionLabel.Text = PageOperation.Describe(error); }
     }
 }

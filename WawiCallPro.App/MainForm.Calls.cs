@@ -70,7 +70,13 @@ public partial class MainForm
         if (page.IsDisposed || _closing) return;
         if (OwnedForms.OfType<FrmCallerLookup>().FirstOrDefault(form => form.CallId == page.Call.Id && !form.IsDisposed) is { } existing)
         {
-            if (!incoming) { _callNotificationsHandled.Add(page.Call.Id); existing.Show(); if (!_backgroundRun) existing.Activate(); }
+            if (!incoming)
+            {
+                _callNotificationsHandled.Add(page.Call.Id);
+                if (existing.WindowState == FormWindowState.Minimized) existing.WindowState = FormWindowState.Normal;
+                existing.Show();
+                if (!_backgroundRun) existing.Activate();
+            }
             return;
         }
         using var waiting = incoming ? null : new UiWaitCursor(this);

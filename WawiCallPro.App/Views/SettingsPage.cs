@@ -367,6 +367,8 @@ public partial class SettingsPage : XtraUserControl
         logDirectoryEdit.Text = options.User.LogDirectory ?? _workspace?.Paths.LogsDirectory ?? "";
         showWindowHotkeyEdit.Hotkey = ParseHotkey(options.User.ShowWindowHotkey);
         dialHotkeyEdit.Hotkey = ParseHotkey(options.User.DialHotkey);
+        callerLookupHotkeyEdit.Hotkey = ParseHotkey(options.User.CallerLookupHotkey);
+        historyHotkeyEdit.Hotkey = ParseHotkey(options.User.HistoryHotkey);
         ApplySipProfiles(options);
         _loadedSipDraft = SerializeSipDraft(ReadSipProfiles(options));
         autoAnswerRings.Value = options.IncomingCalls.RingsBeforeAnswer;
@@ -413,7 +415,9 @@ public partial class SettingsPage : XtraUserControl
                 LogLevel = (Microsoft.Extensions.Logging.LogLevel)logLevelEdit.SelectedIndex,
                 LogDirectory = string.IsNullOrWhiteSpace(logDirectoryEdit.Text) || logDirectoryEdit.Text.Trim() == _workspace?.Paths.LogsDirectory ? null : logDirectoryEdit.Text.Trim(),
                 ShowWindowHotkey = ReadHotkey(showWindowHotkeyEdit),
-                DialHotkey = ReadHotkey(dialHotkeyEdit) },
+                DialHotkey = ReadHotkey(dialHotkeyEdit),
+                CallerLookupHotkey = ReadHotkey(callerLookupHotkeyEdit),
+                HistoryHotkey = ReadHotkey(historyHotkeyEdit) },
             Devices = old.Devices with { MicrophoneVolumePercent = micVolumeSlider.Value,
                 PlaybackVolumePercent = playVolumeSlider.Value, RingVolumePercent = ringVolumeSlider.Value, MicrophoneMuted = mutedEdit.Checked,
                 CaptureBufferMilliseconds = decimal.ToInt32(captureBufferEdit.Value),
@@ -510,8 +514,8 @@ public partial class SettingsPage : XtraUserControl
 
     internal bool TryCaptureRegisteredHotkey(string? value)
     {
-        var editor = showWindowHotkeyEdit.ContainsFocus ? showWindowHotkeyEdit
-            : dialHotkeyEdit.ContainsFocus ? dialHotkeyEdit : null;
+        HotkeyCaptureEdit[] editors = [showWindowHotkeyEdit, dialHotkeyEdit, callerLookupHotkeyEdit, historyHotkeyEdit];
+        var editor = editors.FirstOrDefault(candidate => candidate.ContainsFocus);
         if (editor is null || !HotkeyCaptureEdit.TryParseHotkey(value, out var hotkey)) return false;
         editor.Hotkey = hotkey;
         return true;
@@ -700,7 +704,8 @@ public partial class SettingsPage : XtraUserControl
             RestartRequested?.Invoke(this, EventArgs.Empty);
     }
     private static bool RestartSettingsDiffer(UserSettings first, UserSettings second) =>
-        first.ShowWindowHotkey != second.ShowWindowHotkey || first.DialHotkey != second.DialHotkey;
+        first.ShowWindowHotkey != second.ShowWindowHotkey || first.DialHotkey != second.DialHotkey
+        || first.CallerLookupHotkey != second.CallerLookupHotkey || first.HistoryHotkey != second.HistoryHotkey;
 
     private async void RefreshCache_Click(object? sender, EventArgs e)
     {

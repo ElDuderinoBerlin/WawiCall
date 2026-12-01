@@ -24,6 +24,8 @@ internal static class PortableSettingsFormat
             options.User.ShowWindowHotkey, options.User.DialHotkey)
             {
                 LoggingEnabled = options.User.LoggingEnabled,
+                CallerLookupHotkey = options.User.CallerLookupHotkey,
+                HistoryHotkey = options.User.HistoryHotkey,
                 ReuseCallDialog = options.User.ReuseCallDialog,
                 ShowIncomingCallToasts = options.User.ShowIncomingCallToasts
             },
@@ -45,7 +47,8 @@ internal static class PortableSettingsFormat
                     ShowCallNotifications = user.ShowCallNotifications, StartMinimized = user.StartMinimized,
                     ReuseCallDialog = user.ReuseCallDialog ?? local.User.ReuseCallDialog,
                     ShowIncomingCallToasts = user.ShowIncomingCallToasts ?? local.User.ShowIncomingCallToasts,
-                    ShowWindowHotkey = user.ShowWindowHotkey, DialHotkey = user.DialHotkey },
+                    ShowWindowHotkey = user.ShowWindowHotkey, DialHotkey = user.DialHotkey,
+                    CallerLookupHotkey = user.CallerLookupHotkey, HistoryHotkey = user.HistoryHotkey },
                 Devices = local.Devices with { PlaybackVolumePercent = audio.PlaybackVolumePercent, RingVolumePercent = audio.RingVolumePercent, MicrophoneMuted = audio.MicrophoneMuted }
             };
         }
@@ -59,6 +62,8 @@ internal static class PortableSettingsFormat
         bool StartMinimized, string? ShowWindowHotkey, string? DialHotkey)
     {
         public bool LoggingEnabled { get; init; } = true;
+        public string? CallerLookupHotkey { get; init; }
+        public string? HistoryHotkey { get; init; }
         public bool? ReuseCallDialog { get; init; }
         public bool? ShowIncomingCallToasts { get; init; }
         [JsonInclude]

@@ -23,10 +23,11 @@ public sealed class ApplicationOptionsValidator(ISecretProtector secrets)
             if (!Enum.IsDefined(user.LogLevel)) issues.Add(new("user.logLevel", "Ein gültiges Log-Level auswählen."));
             if (user.LogDirectory is { } directory && !IsValidLogDirectory(directory))
                 issues.Add(new("user.logDirectory", "Für das Log-Verzeichnis einen absoluten lokalen Ordnerpfad angeben."));
-            if (!GlobalHotkeySettings.IsSupported(user.ShowWindowHotkey) || !GlobalHotkeySettings.IsSupported(user.DialHotkey))
+            string?[] hotkeys = [user.ShowWindowHotkey, user.DialHotkey, user.CallerLookupHotkey, user.HistoryHotkey];
+            if (hotkeys.Any(value => !GlobalHotkeySettings.IsSupported(value)))
                 issues.Add(new("user.hotkeys", "Erlaubt sind F1 bis F11 mit optionalem Strg, Alt oder Umschalt. Zum Deaktivieren das Feld leeren."));
-            if (user.ShowWindowHotkey is not null && user.ShowWindowHotkey == user.DialHotkey)
-                issues.Add(new("user.hotkeys", "Für die beiden Aktionen unterschiedliche Tastenkürzel auswählen."));
+            if (hotkeys.OfType<string>().GroupBy(value => value, StringComparer.Ordinal).Any(group => group.Count() > 1))
+                issues.Add(new("user.hotkeys", "Für jede Aktion ein unterschiedliches Tastenkürzel auswählen."));
         }
         if (options.User?.ActivePluginId is { } pluginId && (pluginId.Length is 0 or > 160
             || pluginId.Any(character => !char.IsAsciiLetterOrDigit(character) && character is not ('.' or '-' or '_'))

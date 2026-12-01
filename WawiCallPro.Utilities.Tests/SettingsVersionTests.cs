@@ -195,10 +195,18 @@ public sealed class SettingsVersionTests
             await Assert.ThrowsExactlyAsync<ConfigurationException>(() => directory.Store.SaveAsync(saved.Options with { User = saved.Options.User with { DialHotkey = invalid } }, saved));
         await Assert.ThrowsExactlyAsync<ConfigurationException>(() => directory.Store.SaveAsync(saved.Options with { User = saved.Options.User with { DialHotkey = "Ctrl+Alt+F1" } }, saved));
         CollectionAssert.AreEqual(bytes, await File.ReadAllBytesAsync(directory.Location.FilePath));
-        await directory.Store.SaveAsync(saved.Options with { User = saved.Options.User with { ShowWindowHotkey = "Ctrl+Shift+F11", DialHotkey = "F2" } }, saved);
+        await directory.Store.SaveAsync(saved.Options with { User = saved.Options.User with
+        {
+            ShowWindowHotkey = "Ctrl+Shift+F11", DialHotkey = "F2",
+            CallerLookupHotkey = "Ctrl+Shift+F2", HistoryHotkey = "Ctrl+Shift+F3"
+        } }, saved);
         var updated = await directory.Store.LoadAsync();
         Assert.AreEqual("Ctrl+Shift+F11", updated.Options.User.ShowWindowHotkey);
         Assert.AreEqual("F2", updated.Options.User.DialHotkey);
+        Assert.AreEqual("Ctrl+Shift+F2", updated.Options.User.CallerLookupHotkey);
+        Assert.AreEqual("Ctrl+Shift+F3", updated.Options.User.HistoryHotkey);
+        await Assert.ThrowsExactlyAsync<ConfigurationException>(() => directory.Store.SaveAsync(
+            updated.Options with { User = updated.Options.User with { HistoryHotkey = "F2" } }, updated));
         await directory.Store.SaveAsync(updated.Options with { User = updated.Options.User with { ShowWindowHotkey = null, DialHotkey = null } }, updated);
         Assert.IsNull((await directory.Store.LoadAsync()).Options.User.DialHotkey);
     }

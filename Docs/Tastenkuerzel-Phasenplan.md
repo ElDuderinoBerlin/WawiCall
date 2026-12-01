@@ -6,11 +6,13 @@ Erledigte und geprüfte Punkte mit `- [x] ✅` markieren. Die Tastenbelegungen i
 
 ## Phase 1 – Globale Kürzel für Fenster
 
-- [ ] Die vorhandenen Einstellungen für Hauptfenster und Wähldialog erhalten. Eine bestehende Belegung wie `F2` für den Wähldialog bleibt erhalten.
-- [ ] **Anrufzuordnung anzeigen** (`Strg+Umschalt+F2`). Bei einem klingelnden oder laufenden Anruf den zugehörigen Dialog in den Vordergrund holen. Wenn mehrere Gespräche vorliegen, den aktiven Anruf verwenden. Ohne passenden Anruf bleibt das aktuelle Fenster aktiv.
-- [ ] **Gesprächshistorie öffnen** (`Strg+Umschalt+F3`). Das Hauptfenster bei Bedarf aus dem Infobereich wiederherstellen und direkt zur Historie wechseln.
-- [ ] Neue globale Aktionen unter **Einstellungen → Tastenkürzel** einzeln belegbar machen und zunächst deaktiviert lassen. Belegte Kürzel verständlich im Log melden. Offene modale Dialoge haben Vorrang.
+- [x] ✅ Die vorhandenen Einstellungen für Hauptfenster und Wähldialog erhalten. Eine bestehende Belegung wie `F2` für den Wähldialog bleibt erhalten.
+- [x] ✅ **Anrufzuordnung anzeigen** (`Strg+Umschalt+F2`). Bei einem klingelnden oder laufenden Anruf den zugehörigen Dialog in den Vordergrund holen. Wenn mehrere Gespräche vorliegen, den aktiven Anruf verwenden. Ohne passenden Anruf bleibt das aktuelle Fenster aktiv.
+- [x] ✅ **Gesprächshistorie öffnen** (`Strg+Umschalt+F3`). Das Hauptfenster bei Bedarf aus dem Infobereich wiederherstellen und direkt zur Historie wechseln.
+- [x] ✅ Neue globale Aktionen unter **Einstellungen → Tastenkürzel** einzeln belegbar machen und zunächst deaktiviert lassen. Belegte Kürzel verständlich im Log melden. Offene modale Dialoge haben Vorrang.
 - [ ] In der normalen App prüfen, ob die Kürzel aus einem anderen Programm und bei minimiertem Hauptfenster funktionieren. Gespeicherte Belegungen nach dem Neustart, Doppelbelegungen und deaktivierte Kürzel prüfen.
+
+Hintergrundprüfung bestanden. Die sichtbare Prüfung mit Wechsel aus einem anderen Programm bleibt offen.
 
 ## Phase 2 – Telefonie und Notizen
 

@@ -26,6 +26,8 @@ public sealed record UserSettings
     internal bool LegacyDirectXRendering { init { } }
     public string? ShowWindowHotkey { get; init; }
     public string? DialHotkey { get; init; }
+    public string? CallerLookupHotkey { get; init; }
+    public string? HistoryHotkey { get; init; }
     public override string ToString() => nameof(UserSettings);
 }
 
