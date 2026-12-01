@@ -93,6 +93,10 @@ internal static class AppCompositionRoot
                 if (!mode.SuppressNetwork) AddCloudAnnouncementSpeech(services);
                 if (!mode.SuppressNetwork) services.AddSingleton<IIncomingRingtone>(provider => provider.GetRequiredService<WindowsIncomingRingtone>());
 #if WAWI_APP_TEST_HOOKS
+                if (identity?.FixtureDirectory is { } partyFixture && File.Exists(Path.Combine(partyFixture, "party-views.fixture")))
+                    services.Replace(ServiceDescriptor.Singleton<Interfaces.Plugins.IProductPluginRuntime>(provider =>
+                        new Diagnostics.ComPartyViewsFixture(provider.GetRequiredService<ApplicationDescriptor>().ProductLine == "Pro"
+                            ? Interfaces.Companies.LexwareProductLine.Pro : Interfaces.Companies.LexwareProductLine.FinOffice)));
                 if (identity?.FixtureDirectory is { } fixture && File.Exists(Path.Combine(fixture, "loopback-media.fixture")))
                 {
                     services.AddSingleton<Diagnostics.ComLoopbackTelephony>();

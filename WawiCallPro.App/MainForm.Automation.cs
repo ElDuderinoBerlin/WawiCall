@@ -17,7 +17,18 @@ public partial class MainForm
         PartyViews = _automationParties.Count(item => _pluginPages.ContainsKey(item.Value)),
         GlobalCompanySelected = _workspace?.Companies.Current.Company is not null,
         FocusedHistoryCall = tabbedView.ActiveDocument?.Control?.Controls.OfType<HistoryPage>().FirstOrDefault()?.FocusedCallId,
+        ActivePartyView = _automationParties.Where(item => item.Value == tabbedView.ActiveDocument)
+            .Select(item => new
+            {
+                Id = item.Key.View == "master-data" ? "plugin:master-data" : item.Key.View,
+                Company = item.Key.Party.Company.ExternalId,
+                Role = item.Key.Party.Kind.ToString(),
+                Type = GetActiveDocumentView()?.GetType().Name,
+                DisplayedRole = (GetActiveDocumentView() as PartySearchPage)?.DisplayedParty?.Kind.ToString(),
+                DisplayedCompany = (GetActiveDocumentView() as PartySearchPage)?.DisplayedParty?.Company.ExternalId
+            }).FirstOrDefault(),
         OwnedViews = OwnedForms.Where(form => !form.IsDisposed).Select(form => form.GetType().Name).ToArray(),
+        VisibleOwnedViews = OwnedForms.Where(form => !form.IsDisposed && form.Visible).Select(form => form.GetType().Name).ToArray(),
         ModalViews = OwnedForms.Where(form => form is { Modal: true, Visible: true }).Select(form => form.GetType().Name).ToArray()
     };
 

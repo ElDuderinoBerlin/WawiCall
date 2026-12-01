@@ -137,7 +137,22 @@ COM-Kontext für einen Kunden ist `{"companyKey":"<Schlüssel>","customerNumber"
 - [x] ✅ `plugin:master-data` an den vorhandenen lesenden Stammdateneinstieg angebunden. Debug/Pro-Tests bestätigten Kunden- und Lieferantenaufrufe mit führenden Nullen in ihrem jeweiligen Mandanten und die Wiederverwendung des passenden Tabs.
 - [ ] Einkäufe und Projekte anbinden. Fehlende Fähigkeiten und fehlende Zuordnungen fachlich verständlich anzeigen.
 - [ ] Offene Posten, Zahlungsverhalten und Umsatzentwicklung anbinden. Je Rolle Definitionen für Beträge, Zahlungsstatus und Zeitaggregation festlegen und mit isolierten Testdaten prüfen.
-- [ ] Die Platzhalter aus den vorgesehenen nativen COM-Clients mit einer isolierten Fachquelle und im sichtbaren Desktop abnehmen.
+- [ ] Die Fachansichten am sichtbaren Desktop abnehmen.
+
+#### Native COM-Hintergrundtests
+
+Der Debug/Pro-Test verwendet jeweils einen Kunden und einen Lieferanten mit der Nummer `0007` aus zwei isolierten Testmandanten. Pro Ansicht werden beide Rollen mit x86- und x64-Clients geöffnet. Der Test kontrolliert den aktiven Tab, den Mandanten, die Rolle und die Wiederverwendung des bestehenden Tabs. Das Hauptfenster bleibt vollständig transparent und erscheint nicht in der Taskleiste.
+
+Einzelne Ansichten lassen sich mit `pwsh -File scripts/test-com-app.ps1 -PartyView orders` prüfen. Der Parameter `-PartyView` verwendet die View-ID ohne das Präfix `plugin:`.
+
+- [x] ✅ `plugin:orders` · Aufträge zu Artikeln. Nachweis in `artifacts/com-app/Pro/phase6-orders-final/results.json`.
+- [ ] `plugin:purchases` · Einkäufe
+- [ ] `plugin:master-data` · Stammdaten
+- [ ] `plugin:top-items` · Top-Artikel zu Aufträgen
+- [ ] `plugin:projects` · Projekte
+- [ ] `plugin:open-items` · Offene Posten
+- [ ] `plugin:payment-behavior` · Zahlungsverhalten
+- [ ] `plugin:revenue-trend` · Umsatzentwicklung
 
 #### Datenquellen für die Fachansichten
 

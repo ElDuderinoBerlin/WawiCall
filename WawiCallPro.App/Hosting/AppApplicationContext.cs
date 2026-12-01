@@ -328,14 +328,14 @@ internal sealed class AppApplicationContext : ApplicationContext
             _form = CreateMainForm();
             _form.FormClosing += MainFormClosing;
 #if WAWI_APP_TEST_HOOKS
-            if (HistoryFixtureDirectory is not null) _form.PrepareForBackgroundRun();
+            if (IsBackgroundComFixture) _form.PrepareForBackgroundRun();
 #endif
             _form.ShowAfterStartup(false);
         }
         else
         {
 #if WAWI_APP_TEST_HOOKS
-            if (HistoryFixtureDirectory is null)
+            if (!IsBackgroundComFixture)
 #endif
                 _form.RestoreFromTray();
         }
@@ -345,6 +345,8 @@ internal sealed class AppApplicationContext : ApplicationContext
 #if WAWI_APP_TEST_HOOKS
     private string? HistoryFixtureDirectory => _fixtureDirectory is { } directory
         && System.IO.File.Exists(System.IO.Path.Combine(directory, "history.fixture")) ? directory : null;
+    private bool IsBackgroundComFixture => HistoryFixtureDirectory is not null || _fixtureDirectory is { } directory
+        && System.IO.File.Exists(System.IO.Path.Combine(directory, "party-views.fixture"));
 #endif
 
     private async Task ActivateRequestedAsync()

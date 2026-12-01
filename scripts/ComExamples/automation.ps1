@@ -100,7 +100,7 @@ $hostPath = Join-Path $env:WINDIR "$folder\cscript.exe"
 if (-not (Test-Path -LiteralPath $hostPath -PathType Leaf)) { throw 'The selected Windows Script Host is unavailable.' }
 $clientProduct = $ProductLine
 if ($PSBoundParameters.ContainsKey('FixtureClassId')) {
-    if ($FixtureClassId -eq [guid]::Empty -or $Action -notin 'sip-readiness','connect','disconnect','watch','watch-calls','answer','reject','dtmf','microphone','hold','resume','transfer','companies','history','history-call') { throw 'Unsupported fixture request.' }
+    if ($FixtureClassId -eq [guid]::Empty -or $Action -notin 'sip-readiness','connect','disconnect','watch','watch-calls','answer','reject','dtmf','microphone','hold','resume','transfer','companies','views','view','history','history-call') { throw 'Unsupported fixture request.' }
     $clientProduct += '@WCP.p' + $FixtureClassId.ToString('N')
 }
 $arguments = @($clientProduct, $Action)

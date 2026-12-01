@@ -23,7 +23,7 @@ If UBound(fixture) = 1 Then
     Dim fixtureId : Set fixtureId = New RegExp
     fixtureId.Pattern = "^WCP\.p[0-9a-f]{32}$"
     If Not fixtureId.Test(fixture(1)) Then Usage
-    If action <> "watch" And action <> "watch-calls" And action <> "sip-readiness" And action <> "connect" And action <> "disconnect" And action <> "answer" And action <> "reject" And action <> "dtmf" And action <> "microphone" And action <> "hold" And action <> "resume" And action <> "transfer" And action <> "companies" And action <> "history" And action <> "history-call" Then Usage
+    If action <> "watch" And action <> "watch-calls" And action <> "sip-readiness" And action <> "connect" And action <> "disconnect" And action <> "answer" And action <> "reject" And action <> "dtmf" And action <> "microphone" And action <> "hold" And action <> "resume" And action <> "transfer" And action <> "companies" And action <> "views" And action <> "view" And action <> "history" And action <> "history-call" Then Usage
     progId = fixture(1)
 End If
 count = args.Count
