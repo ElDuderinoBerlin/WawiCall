@@ -83,10 +83,12 @@ Der erweiterte Late-Binding-Vertrag verwendet `IApplicationV2` auf denselben Pro
 
 `HoldCall(callId)` erhält Dispatch-ID 19. Der Auftrag setzt `Connected` voraus und ist erfolgreich, wenn der SIP-Peer das Halten bestätigt hat und das Gespräch auf `Held` gewechselt ist.
 
+`ResumeCall(callId)` erhält Dispatch-ID 20. Der Auftrag setzt `Held` voraus und liefert nach der SIP-Bestätigung ein Gespräch im Zustand `Connected`.
+
 - [x] ✅ DTMF per `SendDtmf` über den vorhandenen Telefoniedienst angebunden. Der native Debug/Pro-Hintergrundtest bestätigte `Signal=#` im richtigen SIP-Dialog und einen erfolgreichen Auftrag nach `200 OK` auf das SIP INFO. Klingelnde und beendete Gespräche wurden abgewiesen. Nachweis in `.artifacts/com-dtmf/20261201-200133/results.json`.
 - [x] ✅ Mikrofonzustand per `SetMicrophoneMuted` an derselben Call-ID geändert. PowerShell schaltete mit x64 stumm und gab mit x86 wieder frei. Der gemeinsame Audiostatus der isolierten Gesprächssitzung meldete `true` und danach `false`. Klingelnde und beendete Gespräche wurden abgewiesen. Der kombinierte Debug/Pro-Hintergrundtest mit DTMF bestand alle 28 Prüfungen. Nachweis in `.artifacts/com-microphone/20261201-200514/results.json`.
 - [x] ✅ `HoldCall` für verbundene Gespräche angebunden. PowerShell beobachtete nach dem bestätigten Re-INVITE `Held` an derselben Call-ID. Ein zweites Halten lieferte `CallStateConflict`. Alle 22 Prüfungen des Debug/Pro-Hintergrundtests bestanden. Nachweis in `.artifacts/com-hold/20261201-200953/results.json`.
-- [ ] Ein gehaltenes Gespräch per COM fortsetzen.
+- [x] ✅ `ResumeCall` für gehaltene Gespräche angebunden. Ein nativer x86-Client löste ein bestätigtes Re-INVITE mit `sendrecv` aus. PowerShell beobachtete `Held → Connected` an derselben Call-ID. Eine Wiederholung lieferte `CallStateConflict`. Alle 26 Prüfungen bestanden. Nachweis in `.artifacts/com-resume/20261201-201242/results.json`.
 - [ ] Ein Gespräch per COM weiterleiten. Ziel, Zustand und Berechtigung prüfen. Ergebnis des SIP-Auftrags und weiteren Gesprächszustand dokumentieren.
 - [ ] SIP-Abmeldung nur für einen konkreten Anwendungsfall ergänzen. Das Verhalten bei laufenden Gesprächen und paralleler UI-Nutzung vorher festlegen.
 

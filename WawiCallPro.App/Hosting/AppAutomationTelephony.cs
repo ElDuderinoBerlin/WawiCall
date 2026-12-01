@@ -78,6 +78,8 @@ internal sealed class AppAutomationTelephony(ITelephonyService phone, ITelephony
     public Task RejectAsync(Guid callId, CancellationToken token) => ControlIncomingAsync(callId, phone.RejectAsync, token);
     public Task HoldAsync(Guid callId, CancellationToken token) =>
         ChangeHoldAsync(callId, CallState.Connected, CallState.Held, phone.HoldAsync, token);
+    public Task ResumeAsync(Guid callId, CancellationToken token) =>
+        ChangeHoldAsync(callId, CallState.Held, CallState.Connected, phone.ResumeAsync, token);
 
     private Task ChangeHoldAsync(Guid callId, CallState expected, CallState requested,
         Func<Guid, CancellationToken, Task> action, CancellationToken token) => ControlMediaAsync(callId, async () =>

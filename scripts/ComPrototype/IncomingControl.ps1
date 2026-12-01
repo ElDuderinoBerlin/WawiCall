@@ -70,25 +70,30 @@ function Send-InDialogResponse($Socket, $Request, [string]$Status, [string[]]$Bo
     $null = $Socket.Send($bytes, $bytes.Length, $Request.Peer)
 }
 
-function Test-ConnectedHold($Fixture, $Socket, $Dialog, [int]$MediaPort, [string]$Automation, [string]$Watch, [string[]]$Parameters, [string]$CallId) {
-    $arguments = $Parameters + @('-Action','hold','-CallId',$CallId,'-ClientBitness','64')
+function Test-HoldTransition($Fixture, $Socket, $Dialog, [int]$MediaPort, [string]$Automation, [string]$Watch, [string[]]$Parameters, [string]$CallId, [bool]$Holding) {
+    $action = if ($Holding) { 'hold' } else { 'resume' }
+    $bits = if ($Holding) { '64' } else { '32' }
+    $state = if ($Holding) { 'Held' } else { 'Connected' }
+    $arguments = $Parameters + @('-Action',$action,'-CallId',$CallId,'-ClientBitness',$bits)
     $worker = Start-CallCatalogClient $Automation $arguments
     try {
         $invite = Read-InDialogRequest $Socket $Dialog 'INVITE' $worker
-        Check ($invite.Text -match '(?m)^a=(sendonly|inactive)\r?$') 'Holding offers sendonly or inactive media in the same SIP dialog'
-        $direction = if ($Matches[1] -eq 'inactive') { 'inactive' } else { 'recvonly' }
+        $offerDirection = if ($Holding) { 'sendonly|inactive' } else { 'sendrecv' }
+        Check ($invite.Text -match "(?m)^a=($offerDirection)\r?$") "The $action re-INVITE carries the expected media direction in the same SIP dialog"
+        $direction = switch ($Matches[1]) { 'sendonly' { 'recvonly' }; default { $Matches[1] } }
+        $version = if ($Holding) { 11 } else { 12 }
         Send-InDialogResponse $Socket $invite '200 OK' @(
-            'v=0', 'o=- 10 11 IN IP4 127.0.0.1', 's=COM test', 'c=IN IP4 127.0.0.1', 't=0 0',
+            'v=0', "o=- 10 $version IN IP4 127.0.0.1", 's=COM test', 'c=IN IP4 127.0.0.1', 't=0 0',
             "m=audio $MediaPort RTP/AVP 0", 'a=rtpmap:0 PCMU/8000', "a=$direction"
         )
-        $result = Complete-CallCatalogClient $worker (Join-Path $Fixture.Profile 'hold-connected.log')
-        Check ($result -match "Result=Succeeded[\s\S]*Call=$CallId") 'Hold succeeds after SIP confirmation for the selected CallId'
+        $result = Complete-CallCatalogClient $worker (Join-Path $Fixture.Profile "$action-operation.log")
+        Check ($result -match "Result=Succeeded[\s\S]*Call=$CallId") "$action succeeds after SIP confirmation for the selected CallId"
     }
     finally { Stop-CallCatalogClient $worker }
-    $held = Invoke-IncomingClient $Watch ($Parameters + @('-CallId',$CallId,'-Samples','1')) (Join-Path $Fixture.Profile 'hold-held.log')
-    Check ($held -match "Call=$CallId; CallState=Held") 'PowerShell observes Held for the selected CallId'
-    $repeat = Invoke-IncomingClient $Automation $arguments (Join-Path $Fixture.Profile 'hold-repeated.log') -AllowFailure
-    Check ($repeat -match 'Result=Failed; ErrorCode=CallStateConflict') 'A second hold reports CallStateConflict'
+    $observation = Invoke-IncomingClient $Watch ($Parameters + @('-CallId',$CallId,'-Samples','1')) (Join-Path $Fixture.Profile "$action-state.log")
+    Check ($observation -match "Call=$CallId; CallState=$state") "PowerShell observes $state after $action for the selected CallId"
+    $repeat = Invoke-IncomingClient $Automation $arguments (Join-Path $Fixture.Profile "$action-repeated.log") -AllowFailure
+    Check ($repeat -match 'Result=Failed; ErrorCode=CallStateConflict') "A second $action reports CallStateConflict"
 }
 
 function Test-ConnectedDtmf($Fixture, $Socket, $Dialog, [string]$Automation, [string[]]$Arguments, [string]$CallId) {
@@ -204,7 +209,8 @@ function Test-IncomingCallControl($Fixture, $Socket, [int]$LocalPort, [string[]]
                 Check ($connected -match "Call=$callId; CallState=Connected") 'PowerShell observes Connected after answer'
                 if ($VerifyDtmf) { Test-ConnectedDtmf $Fixture $Socket $dialog $automation $dtmfArguments $callId }
                 if ($VerifyMicrophone) { Test-ConnectedMicrophone $Fixture $automation $microphoneArguments $callId }
-                if ($VerifyHold) { Test-ConnectedHold $Fixture $Socket $dialog $mediaPort $automation $watch $Parameters $callId }
+                if ($VerifyHold -or $VerifyResume) { Test-HoldTransition $Fixture $Socket $dialog $mediaPort $automation $watch $Parameters $callId $true }
+                if ($VerifyResume) { Test-HoldTransition $Fixture $Socket $dialog $mediaPort $automation $watch $Parameters $callId $false }
                 Send-IncomingSipRequest $Socket $dialog 'BYE' 2
                 $null = Read-IncomingSipResponse $Socket $dialog.PacketId 'BYE' 200
             }

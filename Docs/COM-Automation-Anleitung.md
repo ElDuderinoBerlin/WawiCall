@@ -250,10 +250,12 @@ die angegebene Gesprächssitzung. Der Auftrag liefert bei Erfolg die Call-ID.
 Zustandswechsel im Hintergrund über den Audiostatus der isolierten SIP-Sitzung.
 
 `HoldCall(callId)` hält ein verbundenes Gespräch. Nach bestätigter SIP-Umschaltung liefert
-der Auftrag die Call-ID und `GetCall(callId)` den Zustand `Held`.
+der Auftrag die Call-ID und `GetCall(callId)` den Zustand `Held`. `ResumeCall(callId)` setzt
+es fort und wechselt nach der SIP-Bestätigung wieder zu `Connected`.
 
 ```powershell
 & .\scripts\ComExamples\automation.ps1 -ProductLine Pro -Action hold -CallId '<Call-ID>'
+& .\scripts\ComExamples\automation.ps1 -ProductLine Pro -Action resume -CallId '<Call-ID>'
 ```
 
 SIP-Konfiguration, Lizenz und Quellenzugriff müssen vorbereitet sein. Für `ConnectTelephony` und

@@ -36,7 +36,7 @@ internal sealed class AutomationRouter(
         var access = command.Kind switch
         {
             "connect" or "dial" => AutomationAccess.TelephonyInitiation,
-            "hangup" or "dtmf" or "microphone" or "hold" => AutomationAccess.Telephony,
+            "hangup" or "dtmf" or "microphone" or "hold" or "resume" => AutomationAccess.Telephony,
             "answer" or "reject" => AutomationAccess.IncomingCallControl,
             _ => command.Company is null ? AutomationAccess.Presentation : AutomationAccess.Business
         };
@@ -46,10 +46,11 @@ internal sealed class AutomationRouter(
         if (command.Kind == "connect") { await telephony.ConnectAsync(token).ConfigureAwait(false); return null; }
         if (command.Kind == "dial") return await telephony.DialAsync(command.Company!, command.Value, token).ConfigureAwait(false);
         if (command.Kind == "hangup") { await telephony.HangUpAsync(AutomationInput.Id(command.Value), token).ConfigureAwait(false); return null; }
-        if (command.Kind == "hold")
+        if (command.Kind is "hold" or "resume")
         {
             var callId = AutomationInput.Id(command.Value);
-            await telephony.HoldAsync(callId, token).ConfigureAwait(false);
+            if (command.Kind == "hold") await telephony.HoldAsync(callId, token).ConfigureAwait(false);
+            else await telephony.ResumeAsync(callId, token).ConfigureAwait(false);
             return callId;
         }
         if (command.Kind == "dtmf")
