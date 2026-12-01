@@ -512,11 +512,11 @@ public sealed partial class AppShellTests
         var factory = new AppHotkeyFactory(backend, new(false), Microsoft.Extensions.Logging.Abstractions.NullLogger<AppHotkeyFactory>.Instance);
         using var form = new MainForm(workspace.Application, workspace.Configuration, workspace, services.GetRequiredService<AppUiState>());
         form.PrepareForBackgroundRun();
-        form.ConfigureHotkeys(factory, new() { ShowWindowHotkey = "Ctrl+Alt+F3", DialHotkey = "Ctrl+Alt+F4" });
+        form.ConfigureHotkeys(factory, new() { ShowWindowHotkey = "F6", DialHotkey = "Ctrl+Alt+F4" });
         Assert.AreEqual(0, backend.Registered.Count);
         form.Show(); Application.DoEvents(); Assert.AreEqual(2, backend.Registered.Count);
         form.WindowState = FormWindowState.Maximized; form.MoveToTray();
-        DispatchHotkey(form, backend.Registered[0].Id, backend.Registered[0].Key);
+        DispatchHotkey(form, backend.Registered[0].Id, (int)Keys.F6, modifiers: 0);
         Assert.IsTrue(form.Visible); Assert.AreEqual(FormWindowState.Maximized, form.WindowState);
         DispatchHotkey(form, backend.Registered[1].Id, backend.Registered[1].Key);
         DispatchHotkey(form, backend.Registered[1].Id, backend.Registered[1].Key);
@@ -526,9 +526,9 @@ public sealed partial class AppShellTests
         await WaitForDialStateAsync(() => !form.OwnedForms.OfType<FrmDial>().Any());
         typeof(Control).GetMethod("RecreateHandle", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(form, null);
         Assert.AreEqual(2, backend.Unregistered.Count); Assert.AreEqual(4, backend.Registered.Count);
-        form.MoveToTray(); DispatchHotkey(form, backend.Registered[0].Id, backend.Registered[0].Key);
+        form.MoveToTray(); DispatchHotkey(form, backend.Registered[0].Id, (int)Keys.F6, modifiers: 0);
         Assert.IsFalse(form.Visible, "A queued message from the previous handle registration must be ignored.");
-        DispatchHotkey(form, backend.Registered[2].Id, backend.Registered[2].Key); Assert.IsTrue(form.Visible);
+        DispatchHotkey(form, backend.Registered[2].Id, (int)Keys.F6, modifiers: 0); Assert.IsTrue(form.Visible);
         await form.PrepareToCloseAsync();
         DispatchHotkey(form, backend.Registered[3].Id, backend.Registered[3].Key);
         Assert.AreEqual(0, form.OwnedForms.OfType<FrmDial>().Count());
@@ -725,9 +725,11 @@ public sealed partial class AppShellTests
         await unavailable.PrepareToCloseAsync(); await form.PrepareToCloseAsync();
     });
 
-    private static void DispatchHotkey(MainForm form, int id, int key) =>
+    private static void DispatchHotkey(MainForm form, int id, int key) => DispatchHotkey(form, id, key, modifiers: 3);
+
+    private static void DispatchHotkey(MainForm form, int id, int key, int modifiers) =>
         typeof(MainForm).GetMethod("WndProc", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(form,
-            [Message.Create(form.Handle, AppHotkeySession.MessageId, new(id), AppHotkeyTests.MessageData(key))]);
+            [Message.Create(form.Handle, AppHotkeySession.MessageId, new(id), AppHotkeyTests.MessageData(key, modifiers))]);
 
     [TestMethod]
     public Task GlobalHotkeySettingsSaveReloadRejectDuplicatesAndOfferRestartAfterSave() => WithWorkspace(async (workspace, services, plugin) =>

@@ -58,16 +58,17 @@ public partial class MainForm
             };
             if (settings.TryCaptureRegisteredHotkey(value)) return;
         }
-        if (FindModalWindow() is not null)
+        if (action == AppHotkeyAction.ShowWindow)
         {
-            if (action != AppHotkeyAction.ToggleMicrophoneMute) RestoreFromTray();
+            if (Visible && WindowState != FormWindowState.Minimized && foreground == Handle && FindModalWindow() is null)
+                MoveToTray();
+            else ShowMainWindowFromHotkey();
             return;
         }
 
-        if (action == AppHotkeyAction.ShowWindow)
+        if (FindModalWindow() is not null)
         {
-            if (Visible && WindowState != FormWindowState.Minimized && foreground == Handle) MoveToTray();
-            else RestoreFromTray();
+            if (action != AppHotkeyAction.ToggleMicrophoneMute) RestoreFromTray();
             return;
         }
 
@@ -97,6 +98,27 @@ public partial class MainForm
         }
 
         if (ReferenceEquals(RestoreFromTray(), this)) Dial_Click(this, null!);
+    }
+
+    private void ShowMainWindowFromHotkey()
+    {
+        if (RestoreFromTray(activate: false) is not { IsHandleCreated: true } target || _backgroundRun) return;
+        var shortcut = _hotkeySettings?.ShowWindowHotkey;
+        if (User32.SetForegroundWindow(target.Handle))
+        {
+            _workspace?.LogWindow?.LogNormal($"Tastenkürzel {shortcut}: WawiCallPro wurde aktiviert.");
+            return;
+        }
+
+        if (User32.SetWindowPos(target.Handle, IntPtr.Zero, 0, 0, 0, 0, SetWindowPosFlags.SWP_NOSIZE |
+            SetWindowPosFlags.SWP_NOMOVE | SetWindowPosFlags.SWP_NOACTIVATE | SetWindowPosFlags.SWP_NOOWNERZORDER))
+        {
+            _workspace?.LogWindow?.LogWarning($"Tastenkürzel {shortcut}: Fenster angezeigt. Windows hat den Fokuswechsel abgelehnt.");
+        }
+        else
+        {
+            _workspace?.LogWindow?.LogWarning($"Tastenkürzel {shortcut}: Windows hat sowohl den Fokuswechsel als auch das Anheben des Fensters abgelehnt.");
+        }
     }
 
     private async void OpenActiveCallerLookup()

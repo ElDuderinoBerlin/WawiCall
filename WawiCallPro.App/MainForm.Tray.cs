@@ -30,16 +30,22 @@ public partial class MainForm
     }
 
     /// <summary>One explicit restore path for the tray and a second launch; modal dialogs remain the usable target.</summary>
-    internal Form? RestoreFromTray()
+    internal Form? RestoreFromTray() => RestoreFromTray(activate: true);
+
+    private Form? RestoreFromTray(bool activate)
     {
         if (_closing || IsDisposed) return null;
         if (WindowState == FormWindowState.Minimized) WindowState = _lastWindowState;
-        if (!Visible) Show();
+        if (!Visible)
+        {
+            if (activate) Show();
+            else ShowAfterStartup(preserveForeground: true);
+        }
         _inTray = false;
         tray.Visible = false;
         var target = FindModalWindow() ?? this;
         if (target.WindowState == FormWindowState.Minimized) target.WindowState = FormWindowState.Normal;
-        if (!_backgroundRun) target.Activate();
+        if (activate && !_backgroundRun) target.Activate();
         return target;
     }
 

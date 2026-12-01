@@ -65,7 +65,7 @@ internal sealed class HotkeyAudit(string directory, Func<MainForm> createForm, A
 
     private async Task CheckGlobalAsync(AuditCase test, CancellationToken token)
     {
-        const string binding = "Ctrl+Alt+F3";
+        const string binding = "F6";
         var snapshot = await workspace.Settings.LoadAsync(token);
         var preferences = snapshot.Options.User with { ShowWindowHotkey = binding };
         await workspace.Settings.SaveAsync(snapshot.Options with { User = preferences }, snapshot, token);
