@@ -20,11 +20,12 @@ Die Phasen 1 bis 4 wurden im Hintergrund geprüft. Die sichtbaren Tests folgen g
 - [x] ✅ **Gesprächsnotizen öffnen** (`Alt+N`, Anrufzuordnung). Den Notiz-Tab wählen und den Cursor ins Notizfeld setzen.
 - [x] ✅ **Halten oder fortsetzen** (`Alt+H`, Anrufzuordnung). Bei einem verbundenen oder gehaltenen Gespräch die jeweils mögliche Aktion ausführen.
 
-## Phase 3 – Gesprächshistorie und Logfenster
+## Phase 3 – Gesprächshistorie, Logfenster und Hilfe
 
 - [x] ✅ **Historie durchsuchen** (`Strg+F`, Gesprächshistorie). Die vorhandene Suche öffnen und den Fokus ins Suchfeld setzen.
 - [x] ✅ **Gesprächsdetails öffnen** (`Enter`, Gesprächshistorie). Den ausgewählten Eintrag öffnen, wenn die Liste den Fokus hat.
 - [x] ✅ **Logfenster anzeigen** (`Strg+Umschalt+L`, Hauptfenster).
+- [x] ✅ **Hilfe-Panel ein- und ausblenden** (`F1`, Hauptfenster). Das Kürzel steht unter **Einstellungen → Tastenkürzel**. Eine globale Belegung mit `F1` hat Vorrang.
 
 ## Phase 4 – Weitere Gesprächsaktionen
 
@@ -41,12 +42,12 @@ Nach Abschluss aller vier Phasen gemeinsam im regulären Pro-Debug-Build prüfen
 
 - [ ] **Globale Kürzel.** Aus einem anderen Programm und bei minimiertem Hauptfenster testen. Gespeicherte Belegungen nach dem Neustart, Doppelbelegungen und deaktivierte Kürzel prüfen.
 - [ ] **Telefonie und Notizen.** Gesprächszustände, sichtbare Stummschaltung, Notizfokus und Bedienung bei geöffnetem modalen Dialog prüfen.
-- [ ] **Historie und Logfenster.** Fokusübergabe und Verhalten bei leerer Historie, ausgewähltem Eintrag und aktiver Suche prüfen.
+- [ ] **Historie, Logfenster und Hilfe.** Fokusübergabe und Verhalten bei leerer Historie, ausgewähltem Eintrag und aktiver Suche prüfen. Das Hilfe-Panel mit `F1` ein- und ausblenden.
 - [ ] **Weitere Gesprächsaktionen.** Rufzustände, wiederholte Tastendrücke und Bedienung bei aktivem Eingabefeld prüfen.
 
 ## Lokaler Selbsttest
 
-- [x] ✅ Selbsttest im regulären Pro-Debug-Build mit 43 bestandenen Einzelprüfungen ausgeführt.
+- [x] ✅ Selbsttest im regulären Pro-Debug-Build mit 46 bestandenen Einzelprüfungen ausgeführt.
 
 ```powershell
 $app = '.\WawiCallPro.App\bin\Debug\net11.0-windows10.0.19041.0\WawiCallPro.App.Pro.exe'

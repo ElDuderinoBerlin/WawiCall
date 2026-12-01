@@ -414,7 +414,8 @@ public partial class MainForm : RibbonForm
             return true;
         }
         if (keyData != Keys.F1) return base.ProcessCmdKey(ref msg, keyData);
-        ToggleHelp();
+        if (!_closing && FindModalWindow() is null && (msg.LParam.ToInt64() & 0x40000000) == 0)
+            ToggleHelp();
         return true;
     }
     private void HomeNavigation_Click(object? sender, EventArgs e) => Navigate("home");

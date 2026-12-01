@@ -223,6 +223,15 @@ internal sealed class HotkeyAudit(string directory, Func<MainForm> createForm, A
             log.Hide();
             SendShortcut(form, Keys.Control | Keys.Shift | Keys.L);
             test.Check("Logfenster anzeigen", DockVisibility.Visible, log.Visibility);
+
+            var help = Field<DockPanel>(form, "helpDock");
+            help.Hide();
+            SendShortcut(form, Keys.F1);
+            test.Check("F1 zeigt das Hilfe-Panel", DockVisibility.Visible, help.Visibility);
+            SendShortcut(form, Keys.F1, repeat: true);
+            test.Check("Gehaltenes F1 lässt das Hilfe-Panel geöffnet", DockVisibility.Visible, help.Visibility);
+            SendShortcut(form, Keys.F1);
+            test.Check("Erneutes F1 blendet das Hilfe-Panel aus", DockVisibility.Hidden, help.Visibility);
         }
         finally { await form.PrepareToCloseAsync(); }
     }

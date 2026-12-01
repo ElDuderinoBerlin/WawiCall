@@ -425,7 +425,7 @@ partial class SettingsPage
         muteMicrophoneHotkeyEdit.Margin = new System.Windows.Forms.Padding(4, 6, 4, 6);
         hotkeysLayout.Controls.Add(muteMicrophoneHotkeyEdit, 1, 4);
         hotkeysHint.Name = "hotkeysHint";
-        hotkeysHint.Text = "Ins Feld klicken und F1 bis F11 drücken, bei Bedarf mit Strg, Alt oder Umschalt. Entf oder die Löschen-Schaltfläche deaktiviert das Kürzel. Globale Kürzel werden beim Neustart registriert. Ist das Hauptfenster aktiv, wandert es in den Infobereich. Ein aktiver Wähldialog schließt sich. Offene modale Dialoge haben Vorrang. Warnungen zu belegten Kürzeln stehen im Log-Fenster.";
+        hotkeysHint.Text = "F1 blendet im Hauptfenster das Hilfe-Panel ein und aus. Eine globale Belegung mit F1 hat Vorrang.\r\n\r\nIns Feld klicken und F1 bis F11 drücken, bei Bedarf mit Strg, Alt oder Umschalt. Entf oder die Löschen-Schaltfläche deaktiviert das Kürzel. Globale Kürzel werden beim Neustart registriert. Ist das Hauptfenster aktiv, wandert es in den Infobereich. Ein aktiver Wähldialog schließt sich. Offene modale Dialoge haben Vorrang. Warnungen zu belegten Kürzeln stehen im Log-Fenster.";
         hotkeysHint.AutoSizeMode = DevExpress.XtraEditors.LabelAutoSizeMode.Vertical;
         hotkeysHint.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
         hotkeysHint.Margin = new System.Windows.Forms.Padding(4, 12, 4, 6);

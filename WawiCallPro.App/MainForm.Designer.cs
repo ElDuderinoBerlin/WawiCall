@@ -306,7 +306,7 @@ partial class MainForm
         ribbon.Items.Add(fontItem);
         appearanceGroup.ItemLinks.Add(fontItem);
         helpItem.Caption = "Hilfe";
-        helpItem.Hint = "Hilfe ein-/ausblenden (F1).";
+        helpItem.Hint = "Hilfe-Panel ein- und ausblenden (F1).";
         helpItem.RibbonStyle = DevExpress.XtraBars.Ribbon.RibbonItemStyles.Large;
         helpItem.ItemClick += Help_Click;
         ribbon.Items.Add(helpItem);
