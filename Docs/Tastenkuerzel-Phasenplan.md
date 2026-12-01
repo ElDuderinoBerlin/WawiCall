@@ -9,8 +9,8 @@ Die Phasen 1 bis 4 wurden im Hintergrund geprüft. Die sichtbaren Tests folgen g
 
 - [x] ✅ Die vorhandenen Einstellungen für Hauptfenster und Wähldialog erhalten. Eine bestehende Belegung wie `F2` für den Wähldialog bleibt erhalten.
 - [x] ✅ Hauptfenster per Minimieren-Schaltfläche oder Kürzel standardmäßig in die Taskleiste minimieren. Der Infobereich lässt sich unter **Einstellungen → Allgemein** wählen.
-- [x] ✅ **Anrufzuordnung anzeigen** (`Strg+Umschalt+F2`). Bei einem klingelnden oder laufenden Anruf den zugehörigen Dialog in den Vordergrund holen. Wenn mehrere Gespräche vorliegen, den aktiven Anruf verwenden. Ohne passenden Anruf bleibt das aktuelle Fenster aktiv.
-- [x] ✅ **Gesprächshistorie öffnen** (`Strg+Umschalt+F3`). Das Hauptfenster bei Bedarf aus dem Infobereich wiederherstellen und direkt zur Historie wechseln.
+- [x] ✅ **Anrufzuordnung anzeigen** (`Strg+Umschalt+F2`). Bei einem klingelnden oder laufenden Anruf den zugehörigen Dialog in den Vordergrund holen. Ein weiterer Druck blendet den aktiven Dialog aus. Ohne passenden Anruf bleibt das aktuelle Fenster aktiv.
+- [x] ✅ **Gesprächshistorie öffnen** (`Strg+Umschalt+F3`). Das Hauptfenster bei Bedarf wiederherstellen und zur Historie wechseln. Ist sie bereits im Vordergrund, zur vorherigen Ansicht oder zur Startseite zurückkehren.
 - [x] ✅ Neue globale Aktionen unter **Einstellungen → Tastenkürzel** einzeln belegbar machen und zunächst deaktiviert lassen. Belegte Kürzel verständlich im Log melden. Offene modale Dialoge haben Vorrang.
 
 ## Phase 2 – Telefonie und Notizen
@@ -25,7 +25,7 @@ Die Phasen 1 bis 4 wurden im Hintergrund geprüft. Die sichtbaren Tests folgen g
 
 - [x] ✅ **Historie durchsuchen** (`Strg+F`, Gesprächshistorie). Die vorhandene Suche öffnen und den Fokus ins Suchfeld setzen.
 - [x] ✅ **Gesprächsdetails öffnen** (`Enter`, Gesprächshistorie). Den ausgewählten Eintrag öffnen, wenn die Liste den Fokus hat.
-- [x] ✅ **Logfenster anzeigen** (`Strg+Umschalt+L`, Hauptfenster).
+- [x] ✅ **Logfenster ein- und ausblenden** (`Strg+Umschalt+L`, Hauptfenster).
 - [x] ✅ **Hilfe-Panel ein- und ausblenden** (`F1`, Hauptfenster). Das Kürzel steht unter **Einstellungen → Tastenkürzel**. Eine globale Belegung mit `F1` hat Vorrang.
 
 ## Phase 4 – Weitere Gesprächsaktionen

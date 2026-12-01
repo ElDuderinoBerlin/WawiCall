@@ -410,7 +410,11 @@ public partial class MainForm : RibbonForm
     {
         if (keyData == (Keys.Control | Keys.Shift | Keys.L) && !_closing)
         {
-            if (FindModalWindow() is null) outputDock.Show();
+            if (FindModalWindow() is null && (msg.LParam.ToInt64() & 0x40000000) == 0)
+            {
+                if (outputDock.Visibility == DockVisibility.Visible) outputDock.Hide();
+                else outputDock.Show();
+            }
             return true;
         }
         if (keyData != Keys.F1) return base.ProcessCmdKey(ref msg, keyData);

@@ -83,13 +83,28 @@ public partial class MainForm
 
         if (action == AppHotkeyAction.OpenCallerLookup)
         {
+            var caller = OwnedForms.OfType<FrmCallerLookup>().FirstOrDefault(form =>
+                form.Visible && form.WindowState != FormWindowState.Minimized && form.IsHandleCreated && form.Handle == foreground);
+            if (caller?.CallId is { } callId && _callPages.TryGetValue(callId, out var call) &&
+                call.Page.Call.State is CallState.Ringing or CallState.Connected or CallState.Held)
+            {
+                caller.Hide();
+                return;
+            }
             OpenActiveCallerLookup();
             return;
         }
 
         if (action == AppHotkeyAction.OpenHistory)
         {
-            if (ReferenceEquals(RestoreFromTray(), this)) Navigate("history");
+            if (foreground == Handle && Visible && WindowState != FormWindowState.Minimized &&
+                GetActiveDocumentView() is HistoryPage)
+            {
+                if (_viewHistory.GoBack() is { } previous) ActivateDocument(previous);
+                else Navigate("home");
+                UpdateViewNavigation();
+            }
+            else if (ReferenceEquals(RestoreFromTray(), this)) Navigate("history");
             return;
         }
 
@@ -99,14 +114,20 @@ public partial class MainForm
             return;
         }
 
-        var dial = OwnedForms.OfType<FrmDial>().FirstOrDefault(form => form.Visible && form.IsHandleCreated && form.Handle == foreground);
+        var dial = OwnedForms.OfType<FrmDial>().FirstOrDefault(form =>
+            form.Visible && form.WindowState != FormWindowState.Minimized && form.IsHandleCreated && form.Handle == foreground);
         if (dial is not null)
         {
             dial.Close();
             return;
         }
 
-        if (ReferenceEquals(RestoreFromTray(), this)) Dial_Click(this, null!);
+        if (ReferenceEquals(RestoreFromTray(), this))
+        {
+            if (OwnedForms.OfType<FrmDial>().FirstOrDefault(form => !form.IsDisposed) is { WindowState: FormWindowState.Minimized } minimized)
+                minimized.WindowState = FormWindowState.Normal;
+            Dial_Click(this, null!);
+        }
     }
 
     private void ShowMainWindowFromHotkey()

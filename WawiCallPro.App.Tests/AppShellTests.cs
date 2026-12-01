@@ -548,6 +548,11 @@ public sealed partial class AppShellTests
         form.ExecuteHotkey(AppHotkeyAction.OpenHistory, IntPtr.Zero);
         Assert.IsTrue(form.Visible);
         Assert.IsInstanceOfType<HistoryPage>(form.GetActiveDocumentView());
+        var history = form.GetActiveDocumentView();
+        form.ExecuteHotkey(AppHotkeyAction.OpenHistory, form.Handle);
+        Assert.IsInstanceOfType<HomeDashboard>(form.GetActiveDocumentView());
+        form.ExecuteHotkey(AppHotkeyAction.OpenHistory, form.Handle);
+        Assert.AreSame(history, form.GetActiveDocumentView());
         var call = (await CreateWorkspaceCallAsync(services)) with { Revision = 1, State = CallState.Ringing };
         await form.ObserveCallAsync(call);
         var dialog = form.OwnedForms.OfType<FrmCallerLookup>().Single();
@@ -557,6 +562,11 @@ public sealed partial class AppShellTests
         Assert.AreSame(dialog, form.OwnedForms.OfType<FrmCallerLookup>().Single());
         Assert.IsTrue(dialog.Visible);
         Assert.AreEqual(FormWindowState.Normal, dialog.WindowState);
+        form.ExecuteHotkey(AppHotkeyAction.OpenCallerLookup, dialog.Handle);
+        Assert.IsFalse(dialog.Visible);
+        form.ExecuteHotkey(AppHotkeyAction.OpenCallerLookup, IntPtr.Zero);
+        Assert.IsTrue(dialog.Visible);
+        Assert.AreEqual(call.Id, dialog.CallId);
         await form.PrepareToCloseAsync();
     });
 
@@ -640,6 +650,10 @@ public sealed partial class AppShellTests
         log.Hide();
         Assert.IsTrue(SendShortcut(form, Keys.Control | Keys.Shift | Keys.L));
         Assert.AreEqual(DevExpress.XtraBars.Docking.DockVisibility.Visible, log.Visibility);
+        Assert.IsTrue(SendShortcut(form, Keys.Control | Keys.Shift | Keys.L, repeat: true));
+        Assert.AreEqual(DevExpress.XtraBars.Docking.DockVisibility.Visible, log.Visibility);
+        Assert.IsTrue(SendShortcut(form, Keys.Control | Keys.Shift | Keys.L));
+        Assert.AreEqual(DevExpress.XtraBars.Docking.DockVisibility.Hidden, log.Visibility);
         await form.PrepareToCloseAsync();
     });
 
