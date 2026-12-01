@@ -7,9 +7,19 @@ using WawiCallPro.Interfaces.Parties;
 namespace WawiCallPro.Plugins.Lexware.FinOffice;
 
 public sealed class FinOfficeBusinessDirectory(IFinOfficeInstallationSource source, FinOfficePartyDirectory parties, IFinOfficeCompanySession sessions)
-    : IBusinessDirectory, IPartyOrderSource
+    : IBusinessDirectory, IPartyOrderSource, IPartyPurchaseSource
 {
     private readonly FinOfficePartyOrders _orders = new(sessions);
+    private readonly FinOfficePartyPurchases _purchases = new(sessions);
+
+    public async Task<PartyBusinessList<PartyPurchase>> ReadPurchasesAsync(PartyKey party, DateOnly from, DateOnly before, CancellationToken token)
+    {
+        try { return await _purchases.ReadPurchasesAsync(party, from, before, token).ConfigureAwait(false); }
+        catch (FinOfficeAdapterException error) when (error.Failure == FinOfficeFailure.ReadFailed)
+        {
+            return new([], "FinOffice konnte die Einkaufsbelege nicht lesen. Datenquelle und Mandantenzugriff prüfen.");
+        }
+    }
 
     public Task<ImmutableArray<PartyOrder>> ReadOrdersAsync(PartyKey party, DateOnly from, DateOnly before, CancellationToken cancellationToken) =>
         _orders.ReadOrdersAsync(party, from, before, cancellationToken);

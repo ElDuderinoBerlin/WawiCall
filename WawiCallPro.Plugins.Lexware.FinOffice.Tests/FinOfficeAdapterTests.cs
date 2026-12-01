@@ -786,6 +786,38 @@ public sealed class FinOfficeAdapterTests
         public ICallHistoryService History => throw new NotSupportedException();
     }
 
+    [TestMethod]
+    public async Task PurchaseReadUsesOnlyScopedSupplierAndSeparatesPurchaseKinds()
+    {
+        await SeedOrdersAsync();
+        using (var connection = await Open(_manager.CompanyPath(1), false))
+        {
+            await connection.ExecuteAsync("""
+                ALTER TABLE fk_auf_view ADD COLUMN lProjektNr INTEGER;
+                UPDATE fk_auf_view SET lProjektNr=9 WHERE lNr=201;
+                INSERT INTO fk_auf_view VALUES
+                    (210, 12, 16, 811, @day, @day, 0, NULL), (211, 12, 18, 812, @day, @day, 0, 9),
+                    (212, 12, 18, 813, @day, @day, 1, 9), (213, 11, 5, 814, @day, @day, 0, 9);
+                """, new { day = PcfkDateTimeConverter.ToLxDate(new DateOnly(2026, 11, 6)) });
+        }
+        await using var provider = Build();
+        var source = (IPartyPurchaseSource)provider.GetRequiredService<IBusinessDirectory>();
+        var company = new CompanyKey(LexwareProductLine.FinOffice, "isolated-fin", "1");
+        var from = new DateOnly(2026, 11, 6);
+        var before = new DateOnly(2026, 12, 1);
+        var customer = await source.ReadPurchasesAsync(new(company, PartyKind.Customer, "11"), from, before, default);
+        StringAssert.Contains(customer.Message!, "keine eindeutige Zuordnung");
+        Assert.IsEmpty(_manager.Connections);
+        var supplier = await source.ReadPurchasesAsync(new(company, PartyKind.Supplier, "12"), from, before, default);
+        CollectionAssert.AreEqual(new[] { PartyPurchaseKind.Order, PartyPurchaseKind.GoodsReceipt, PartyPurchaseKind.Invoice },
+            supplier.Items.Select(item => item.Kind).ToArray());
+        Assert.AreEqual("9", supplier.Items[0].ProjectReference);
+        var wrongRole = await source.ReadPurchasesAsync(new(company, PartyKind.Supplier, "11"), from, before, default);
+        Assert.IsEmpty(wrongRole.Items);
+        Assert.IsTrue(_manager.ReadOnlyRequests.All(readOnly => readOnly));
+        AssertConnectionsDisposed();
+    }
+
     private async Task SeedOrdersAsync()
     {
         await SeedPartiesAsync();

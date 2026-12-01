@@ -986,6 +986,37 @@ public sealed class ProAdapterTests
         Assert.AreEqual(ProFailure.InvalidResponse, error.Failure);
     }
 
+    [TestMethod]
+    public async Task PurchaseReadKeepsSupplierScopeAndSeparatesPurchaseKinds()
+    {
+        var handler = new ScriptedHandler((request, _) => Task.FromResult(IsLogin(request)
+            ? Json("""{"data":{"token":"opaque-token"}}""")
+            : request.Query.Contains("party:", StringComparison.Ordinal) ? Json("{\"data\":{\"party\":" + PartySupplier + "}}")
+            : Json("""
+                {"data":{"ordersWithOffsetPaging":{"items":[
+                    {"id":1,"orderNumber":"B-1","orderType":"BESTELLUNG","supplierNumber":"00042","entryDate":"2026-11-06","projectNumber":"P-1"},
+                    {"id":2,"orderNumber":"W-1","orderType":"WARENEINGANG","supplierNumber":"00042","entryDate":"2026-11-06"},
+                    {"id":3,"orderNumber":"R-1","orderType":"EINGANGSRECHNUNG","supplierNumber":"00042","entryDate":"2026-11-06"},
+                    {"id":4,"orderNumber":"S-1","orderType":"BESTELLUNG","supplierNumber":"00042","entryDate":"2026-11-06","stateCanceled":1}
+                ],"pageInfo":{"hasNextPage":false}}}}
+                """)));
+        await using var provider = Build(handler);
+        var source = (IPartyPurchaseSource)provider.GetRequiredService<IBusinessDirectory>();
+        var company = new CompanyKey(LexwareProductLine.Pro, "isolated-installation", "7");
+        var customer = await source.ReadPurchasesAsync(new(company, PartyKind.Customer, "1"), new(2026, 11, 6), new(2026, 12, 1), default);
+        Assert.IsEmpty(customer.Items);
+        StringAssert.Contains(customer.Message!, "keine eindeutige Zuordnung");
+        Assert.IsEmpty(handler.Requests);
+        var supplier = await source.ReadPurchasesAsync(new(company, PartyKind.Supplier, "1"), new(2026, 11, 6), new(2026, 12, 1), default);
+        CollectionAssert.AreEqual(new[] { PartyPurchaseKind.Order, PartyPurchaseKind.GoodsReceipt, PartyPurchaseKind.Invoice },
+            supplier.Items.Select(item => item.Kind).ToArray());
+        Assert.AreEqual("P-1", supplier.Items[0].ProjectReference);
+        var request = handler.Requests.Last();
+        Assert.AreEqual("7", request.Headers["CompanyId"]);
+        StringAssert.Contains(request.Query, "supplierNumber: { eq: \"00042\" }");
+        StringAssert.Contains(request.Query, "[BESTELLUNG, WARENEINGANG, EINGANGSRECHNUNG]");
+    }
+
     private static ScriptedHandler AddressHandler(string record) => new((request, _) => Task.FromResult(IsLogin(request)
         ? Json("""{"data":{"token":"opaque-token"}}""")
         : Json(request.Query.Contains("party:", StringComparison.Ordinal) ? "{\"data\":{\"party\":" + record + "}}" : "{\"data\":{\"parties\":[" + record + "]}}")));

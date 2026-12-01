@@ -53,6 +53,18 @@ public static class PartyBusinessViews
         catch { page.Dispose(); throw; }
     }
 
+    /// <summary>Shows supplier purchases or the reason the source cannot associate them.</summary>
+    public static async Task<IPluginViewLease> CreatePurchasesAsync(IPartyPurchaseSource? source, PartyKey party, DateOnly today, CancellationToken token)
+    {
+        var from = today.AddMonths(-12);
+        var result = source is null ? new PartyBusinessList<PartyPurchase>([], "Diese Warenwirtschaft stellt keine Einkaufsbelege bereit.")
+            : await source.ReadPurchasesAsync(party, from, today.AddDays(1), token);
+        token.ThrowIfCancellationRequested();
+        var page = new PartyBusinessListPage();
+        try { page.BindPurchases(result, from, today); return new Lease(page); }
+        catch { page.Dispose(); throw; }
+    }
+
     private sealed class Lease(Control page) : IPluginViewLease
     {
         public Control View => page;

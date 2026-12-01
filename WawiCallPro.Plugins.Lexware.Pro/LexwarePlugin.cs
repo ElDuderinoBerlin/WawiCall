@@ -54,6 +54,13 @@ public sealed class LexwarePlugin(
     public Task<IPluginViewLease> CreateViewAsync(string id, PartyKey party, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        if (id == "purchases")
+        {
+            if (!_configured || party.Company.ProductLine != ProductLine)
+                throw new InvalidOperationException("Plugin context is not available.");
+            return PartyBusinessViews.CreatePurchasesAsync(directory as IPartyPurchaseSource, party,
+                DateOnly.FromDateTime(DateTime.Today), cancellationToken);
+        }
         if (id is not ("orders" or "top-items")) return Task.FromResult(CreateView(id, party));
         if (!_configured || party.Company.ProductLine != ProductLine || directory is not IPartyOrderSource source)
             throw new InvalidOperationException("Plugin context is not available.");

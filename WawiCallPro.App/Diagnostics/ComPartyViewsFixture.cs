@@ -14,7 +14,7 @@ namespace WawiCallPro.App.Diagnostics;
 
 internal sealed class ComPartyViewsFixture :
     IProductPluginRuntime, IProductPluginSelection, IWawiCallPlugin, IWawiCallPluginWorkspaces,
-    IWawiCallPluginViews, IAsyncWawiCallPluginViews, IBusinessDirectory, IPartyOrderSource
+    IWawiCallPluginViews, IAsyncWawiCallPluginViews, IBusinessDirectory, IPartyOrderSource, IPartyPurchaseSource
 {
     public LexwareProductLine ProductLine { get; }
     private readonly ImmutableArray<Company> _companies;
@@ -58,6 +58,7 @@ internal sealed class ComPartyViewsFixture :
         {
             "orders" => PartyBusinessViews.CreateOrdersAsync(this, party, new(2026, 12, 1), cancellationToken),
             "top-items" => PartyBusinessViews.CreateTopArticlesAsync(this, party, new(2026, 12, 1), cancellationToken),
+            "purchases" => PartyBusinessViews.CreatePurchasesAsync(this, party, new(2026, 12, 1), cancellationToken),
             _ => Task.FromResult(CreateView(id, party))
         };
 
@@ -78,6 +79,15 @@ internal sealed class ComPartyViewsFixture :
     }
 
     public Task<ImmutableArray<Company>> GetCompaniesAsync(CancellationToken cancellationToken = default) => Task.FromResult(_companies);
+    public Task<PartyBusinessList<PartyPurchase>> ReadPurchasesAsync(PartyKey party, DateOnly from, DateOnly before, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var result = party.Kind == PartyKind.Customer ? new PartyBusinessList<PartyPurchase>([], "Für Kunden fehlt die Zuordnung zu Einkaufsbelegen.")
+            : new([new("EK-01", from.AddDays(1), PartyPurchaseKind.Order, null),
+                new("WE-01", from.AddDays(1), PartyPurchaseKind.GoodsReceipt, null),
+                new("RE-01", from.AddDays(1), PartyPurchaseKind.Invoice, null)]);
+        return Task.FromResult(result);
+    }
     public Task<CapabilitySet> GetCapabilitiesAsync(CompanyKey company, CancellationToken cancellationToken = default) =>
         Task.FromResult(new CapabilitySet(ImmutableDictionary<BusinessFeature, CapabilitySupport>.Empty
             .Add(BusinessFeature.Customers, new(FeatureAvailability.Supported))
