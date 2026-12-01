@@ -43,3 +43,17 @@ Nach Abschluss aller vier Phasen gemeinsam im regulären Pro-Debug-Build prüfen
 - [ ] **Telefonie und Notizen.** Gesprächszustände, sichtbare Stummschaltung, Notizfokus und Bedienung bei geöffnetem modalen Dialog prüfen.
 - [ ] **Historie und Logfenster.** Fokusübergabe und Verhalten bei leerer Historie, ausgewähltem Eintrag und aktiver Suche prüfen.
 - [ ] **Weitere Gesprächsaktionen.** Rufzustände, wiederholte Tastendrücke und Bedienung bei aktivem Eingabefeld prüfen.
+
+## Lokaler Selbsttest
+
+- [x] ✅ Selbsttest im regulären Pro-Debug-Build mit 43 bestandenen Einzelprüfungen ausgeführt.
+
+```powershell
+$app = '.\WawiCallPro.App\bin\Debug\net11.0-windows10.0.19041.0\WawiCallPro.App.Pro.exe'
+$audit = Start-Process -FilePath $app -ArgumentList '--ui-audit ".\artifacts\hotkey-audit" Hotkeys' -Wait -PassThru
+$audit.ExitCode
+```
+
+`hotkey-audit.json` enthält den gestarteten Build und je Prüfschritt Sollwert, Istwert und Ergebnis. Exitcode 0 steht für einen bestandenen Lauf, Exitcode 1 für einen fehlgeschlagenen Lauf. Der Selbsttest verwendet ein temporäres Profil, eine lokale Testdatenbank und simulierte Telefonie. Er arbeitet ohne COM-Automation.
+
+Die sichtbare Abschlussabnahme umfasst weiterhin die native Windows-Zustellung der Tastenkürzel und den Vordergrundwechsel zwischen Programmen. Der Selbsttest übergibt die Tastennachrichten innerhalb der App und prüft das Verhalten ihrer Fenster und Steuerelemente.

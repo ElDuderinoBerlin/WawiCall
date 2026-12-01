@@ -74,6 +74,10 @@ internal sealed class AppApplicationContext : ApplicationContext
     internal Exception? Failure { get; private set; }
     internal bool RestartRequested { get; private set; }
     internal AppDocumentationView? DocumentationView { get; init; }
+#if WAWI_APP_TEST_HOOKS
+    internal bool AuditHotkeys { get; init; }
+    internal bool AuditFailed { get; private set; }
+#endif
 
     private async void StartOnIdle(object? sender, EventArgs e)
     {
@@ -96,6 +100,14 @@ internal sealed class AppApplicationContext : ApplicationContext
 #if WAWI_APP_TEST_HOOKS
                 if (_auditDirectory is not null)
                 {
+                    if (AuditHotkeys)
+                    {
+                        AuditFailed = !await new HotkeyAudit(_auditDirectory, CreateMainForm,
+                            _host.Services.GetRequiredService<AppWorkspace>(),
+                            _host.Services.GetRequiredService<WawiCallPro.Interfaces.History.ICallJournal>())
+                            .RunAsync(stoppingToken);
+                        return;
+                    }
                     if (DocumentationView is null && NativeTrayAudit.IsRequested)
                     {
                         if (!_instance.TryAcquire()) throw new InvalidOperationException("Native audit requires an isolated instance profile.");

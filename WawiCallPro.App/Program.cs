@@ -47,7 +47,13 @@ internal static class Program
             return ActivateExisting(start.ToInteractiveArguments());
         if (start.Kind is AppStartKind.ImportLicense or AppStartKind.ResetLicense)
             return AppLicenseMaintenance.Run(start);
-        try { WawiCallPro.Automation.AutomationClassRegistration.PrepareProcess(); }
+        try
+        {
+#if WAWI_APP_TEST_HOOKS
+            if (!start.AuditHotkeys)
+#endif
+                WawiCallPro.Automation.AutomationClassRegistration.PrepareProcess();
+        }
         catch (Exception)
         {
             Console.Error.WriteLine("WawiCallPro: COM-Zugriffsschutz konnte nicht initialisiert werden.");
@@ -91,13 +97,20 @@ internal static class Program
         var start = AppStartArguments.Parse(args);
         var diagnostics = start.Kind == AppStartKind.Diagnostics;
         var documentation = start.Kind == AppStartKind.Documentation;
+#if WAWI_APP_TEST_HOOKS
+        var hotkeys = start.AuditHotkeys;
+#else
+        const bool hotkeys = false;
+#endif
         ServiceProvider? bootstrap = null;
         AppExceptionBoundary? exceptions = null;
+        string? isolatedProfile = null;
         try
         {
-            var documentationProfile = documentation ? Directory.CreateTempSubdirectory("WawiCallPro-docs-").FullName : null;
-            if (documentationProfile is not null)
-                Environment.SetEnvironmentVariable("WAWICALLPRO_CONFIG_DIR", documentationProfile);
+            isolatedProfile = documentation || hotkeys
+                ? Directory.CreateTempSubdirectory(hotkeys ? "WawiCallPro-hotkeys-" : "WawiCallPro-docs-").FullName : null;
+            if (isolatedProfile is not null)
+                Environment.SetEnvironmentVariable("WAWICALLPRO_CONFIG_DIR", isolatedProfile);
             var descriptor = Utilities.Hosting.ApplicationDescriptor.FromAssembly(typeof(Program).Assembly);
             var identity = AppComIdentity.Resolve(start, descriptor);
             bootstrap = AppBootstrap.Create();
@@ -113,8 +126,8 @@ internal static class Program
             var mode = new StartupExecutionMode(diagnostics || documentation || auditDirectory is not null)
             {
                 ComActivated = start.Kind == AppStartKind.Com,
-                IsolatedProfile = documentation || start.FixtureDirectory is not null,
-                DocumentationProfileDirectory = documentationProfile
+                IsolatedProfile = documentation || hotkeys || start.FixtureDirectory is not null,
+                DocumentationProfileDirectory = isolatedProfile
             };
             var instance = bootstrap.GetRequiredService<IAppInstanceGuard>();
             if (!mode.SuppressNetwork && !instance.TryAcquire())
@@ -128,10 +141,19 @@ internal static class Program
                 else { instance.RequestExistingInstanceActivation(); return 0; }
             }
             var host = AppCompositionRoot.Build(uiContext, exceptions, mode, instance, identity, bootstrap.GetRequiredService<CrashReportQueue>());
-            using var application = new AppApplicationContext(host, diagnostics, auditDirectory) { DocumentationView = start.DocumentationView };
+            using var application = new AppApplicationContext(host, diagnostics, auditDirectory)
+            {
+                DocumentationView = start.DocumentationView,
+#if WAWI_APP_TEST_HOOKS
+                AuditHotkeys = hotkeys
+#endif
+            };
             Application.Run(application);
             if (application.Failure is not null) ExceptionDispatchInfo.Capture(application.Failure).Throw();
             if (exceptions.Failure is not null) ExceptionDispatchInfo.Capture(exceptions.Failure).Throw();
+#if WAWI_APP_TEST_HOOKS
+            if (application.AuditFailed) return 1;
+#endif
             return application.RestartRequested ? AppRestartLauncher.RestartRequestedExitCode : 0;
         }
         catch (Exception exception)
@@ -144,6 +166,17 @@ internal static class Program
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }
-        finally { bootstrap?.Dispose(); }
+        finally
+        {
+            bootstrap?.Dispose();
+            if (hotkeys && isolatedProfile is not null)
+            {
+                try { Directory.Delete(isolatedProfile, recursive: true); }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    Console.Error.WriteLine("Das temporäre Profil der Tastenkürzelprüfung konnte nicht gelöscht werden: " + isolatedProfile);
+                }
+            }
+        }
     }
 }

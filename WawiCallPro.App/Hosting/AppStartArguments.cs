@@ -9,9 +9,16 @@ internal sealed record AppStartArguments(AppStartKind Kind, string? Path = null)
 {
     internal string? FixtureDirectory { get; init; }
     internal AppDocumentationView? DocumentationView { get; init; }
+#if WAWI_APP_TEST_HOOKS
+    internal bool AuditHotkeys { get; init; }
+#endif
     internal static AppStartArguments Parse(string[] arguments)
     {
 #if WAWI_APP_TEST_HOOKS
+        if (arguments is [var auditOption, var auditPath, var surface]
+            && EqualsOption(auditOption, "--ui-audit") && !string.IsNullOrWhiteSpace(auditPath)
+            && EqualsOption(surface, "Hotkeys"))
+            return new(AppStartKind.UiAudit, auditPath) { AuditHotkeys = true };
         if (arguments.Length > 0 && (EqualsOption(arguments[0], "--automation-docs") || EqualsOption(arguments[0], "/automation-docs")))
             return ParseDocumentation(arguments);
         if (arguments.Length is 2 or 3 && EqualsOption(arguments[0], "--com-fixture")
@@ -68,6 +75,7 @@ internal sealed record AppStartArguments(AppStartKind Kind, string? Path = null)
         AppStartKind.Interactive => [],
         AppStartKind.Diagnostics => ["--diagnostics"],
 #if WAWI_APP_TEST_HOOKS
+        AppStartKind.UiAudit when AuditHotkeys => ["--ui-audit", Path!, "Hotkeys"],
         AppStartKind.UiAudit => ["--ui-audit", Path!],
 #endif
         AppStartKind.ActivateExisting => ["--activate-existing", Path!],

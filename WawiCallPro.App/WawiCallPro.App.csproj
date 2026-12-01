@@ -18,7 +18,7 @@
     <DefineConstants Condition="'$(AppTestHooksIncluded)' == 'true'">$(DefineConstants);WAWI_APP_TEST_HOOKS</DefineConstants>
   </PropertyGroup>
   <ItemGroup Condition="'$(AppTestHooksIncluded)' != 'true'">
-    <Compile Remove="Diagnostics/NativeTrayAudit.cs;Diagnostics/UiAudit.cs" />
+    <Compile Remove="Diagnostics/HotkeyAudit.cs;Diagnostics/NativeTrayAudit.cs;Diagnostics/UiAudit.cs" />
   </ItemGroup>
   <ItemGroup>
     <Compile Update="MainForm.cs">
