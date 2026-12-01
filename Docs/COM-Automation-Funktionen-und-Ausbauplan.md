@@ -87,7 +87,7 @@ In Pro lautet die ProgID `WawiCallPro.Pro.Application.1`, in FinOffice `WawiCall
 
 - [ ] Für den aufrufenden Client eine konkrete, bereinigte Diagnose der SIP-Bereitschaft vorsehen. V1 bündelt fehlende Registrierung, fehlendes Konto und nicht bereite Datenbank unter `NotReady`. Bei Bedarf in einer Vertragserweiterung die Gründe als stabile Codes liefern. [Telefonieadapter](../WawiCallPro.App/Hosting/AppAutomationTelephony.cs)
 - [ ] Bei konkretem Bedarf Gesprächshistorie nach Zeitraum und freigegebenem Mandanten abfragen. Mit begrenzten Ergebnisseiten und direktem Sprung per Call-ID beginnen.
-- [ ] Einstellungen, Datenbankmigration und Pluginverwaltung als bedienbare Ansichten anbieten. Änderungen an Zugangsdaten, Datenbankschema, Mailversand oder Aufnahmeexport jeweils als eigenständige Fachfunktion mit eigener Berechtigungs- und Fehlerprüfung bewerten.
+- [x] ✅ `settings`, `settings-database`, `database` und `plugin` führen zu den vorhandenen Einstellungen, dem Datenbankassistenten und der Pluginverwaltung. Vier Debug/Pro-Tests bestätigten die Tab-Navigation, modales Öffnen und Schließen sowie die Sperre bei konkurrierender Navigation und veraltetem Pluginzugriff. Zugangsdaten, Schemaänderungen, Mailversand und Aufnahmeexport werden interaktiv bedient. Eine spätere Automatisierung braucht pro Aktion eine eigene Freigabe und Fehlerprüfung sowie eine eindeutige Zielauswahl. [Fensterrouting](../WawiCallPro.App/MainForm.Automation.cs)
 
 ### Phase 6 – Kunden- und Lieferantenansichten per COM öffnen
 
