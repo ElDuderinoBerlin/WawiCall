@@ -544,9 +544,26 @@ den regulären Migrationsdienst. Das gilt für SQLite, SQL Server, PostgreSQL, M
 Die SIP-Anmeldung wartet auf den Abschluss der Prüfung und eines laufenden Updates. Start,
 Abschluss und Fehler stehen im Log. Neue Datenbanken werden über den Einrichtungsdialog angelegt.
 
-Für SQLite legt die App vor dem automatischen Update eine geprüfte Sicherung im Profilordner
-`backups` ab. Schlägt die Sicherung fehl, bleibt das Schema unverändert. Sicherungen von
-Serverdatenbanken erfolgen nach dem jeweiligen Administrationsverfahren.
+Vor jedem automatischen Schema-Update sichert WawiCallPro die bestehende Datenbank.
+Der Profilordner `backups` enthält die Sicherungsdatei oder bei SQL Server einen Beleg mit
+dem serverseitigen Dateipfad. Schlägt das Erstellen, Prüfen oder Ablegen der Sicherung fehl,
+startet das automatische Update nicht. Der nächste Start versucht die Sicherung erneut,
+solange eine Migration aussteht.
+
+| Datenbanksystem | Automatische Sicherung vor der Migration |
+|---|---|
+| SQLite | Geprüfte Kopie als `.db` im Profilordner. |
+| SQL Server | `.bak` im Standard-Sicherungsordner der Instanz, ersatzweise im Standard-Datenordner. Ein Copy-only-Backup mit Prüfsummen wird per `RESTORE VERIFYONLY` geprüft. Der Beleg im Profilordner enthält den serverseitigen Pfad. Das Konto benötigt die Rechte für beide SQL-Befehle und der SQL-Server-Dienst Schreibzugriff auf seinen Sicherungsordner. |
+| PostgreSQL | `.dump` im Profilordner. Die App erstellt das Archiv mit `pg_dump.exe` und liest es mit dem zugehörigen `pg_restore.exe` vollständig ein. |
+| MySQL | Konsistenter InnoDB-Dump als `.sql` mit `mysqldump.exe`. Die App prüft den Abschlussvermerk im Dump. |
+| MariaDB | Konsistenter InnoDB-Dump als `.sql` mit `mariadb-dump.exe`. Die App prüft den Abschlussvermerk im Dump. |
+
+Für PostgreSQL, MySQL und MariaDB müssen die zum Server passenden Sicherungswerkzeuge
+auf dem Rechner mit WawiCallPro verfügbar sein. Die App sucht im `PATH` und in üblichen
+Installationsverzeichnissen unter `Programme`. Das Datenbankkonto braucht Leserechte
+für die zu sichernden Daten und Objekte. MySQL und MariaDB werden bei nichttransaktionalen
+Tabellen vom automatischen Update ausgenommen, da das Dump-Verfahren eine konsistente
+InnoDB-Sicherung voraussetzt.
 
 Restore erfolgt zunächst in einen neuen isolierten Bestand; dort Eigentumskennung, Versionspräfix,
 Inhalte und Fremdschlüssel prüfen. Erst nach dieser Prüfung und gestoppten Clients die lokale
@@ -561,9 +578,8 @@ der Sicherung; sie ersetzt keine DBA-Abstimmung mit externen Werkzeugen.
 | MySQL | InnoDB-Dump mit `--single-transaction --quick --routines --events --triggers --no-tablespaces --set-gtid-purged=OFF --skip-add-drop-table`; eine DB ohne `--databases` exportieren, anschließend in ausdrücklich neu angelegtes leeres Schema importieren. Währenddessen keine externe DDL. Nichttransaktionale Tabellen wären gesondert zu sperren; das Produktschema nutzt InnoDB. |
 | PostgreSQL | Passendes `pg_dump --format=custom --no-owner --no-privileges`; Wiederherstellung in ausdrücklich neu angelegte DB mit `pg_restore --single-transaction --exit-on-error --no-owner --no-privileges`. Rollen/Rechte und serverweite Einstellungen werden vom DBA separat bereitgestellt. |
 
-SQL Server/MySQL/PostgreSQL werden in Phase 3 als getestete administrative Verfahren bereitgestellt;
-es gibt noch keinen automatischen produktiven Server-Restore aus der App. Native Tools müssen zum
-Server passen. Produktive TLS-/Zertifikat-/Passwort-/Berechtigungsoptionen legt der Administrator fest.
+Die Wiederherstellung von Serversicherungen erfolgt administrativ. Produktive
+TLS-/Zertifikat-/Passwort-/Berechtigungsoptionen legt der Administrator fest.
 Das reproduzierbare `scripts/test-database-backup.ps1` verwendet ausschließlich eigene temporäre
 LocalDB-/MySQL-/PostgreSQL-Instanzen auf Loopback und deren neu angelegte Datenbanken; vorhandene
 Lexware-Dienste werden nicht verwendet. Benötigt SqlLocalDB/sqlcmd, mysqld/mysqldump/mysql/mysqladmin

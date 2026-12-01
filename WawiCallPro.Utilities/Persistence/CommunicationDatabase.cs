@@ -9,6 +9,8 @@ public interface ICommunicationDatabase
     Task<DatabaseMigrationStatus> CreateAndMigrateAsync(IProgress<DatabaseMigrationProgress>? progress = null, CancellationToken cancellationToken = default);
     Task<DatabaseMigrationStatus> MigrateAsync(bool approveEmpty = false, IProgress<DatabaseMigrationProgress>? progress = null, CancellationToken cancellationToken = default);
     Task BackupSqliteAsync(string destinationFile, CancellationToken cancellationToken = default);
+    Task<DatabaseMigrationStatus> MigrateServerWithBackupAsync(string destinationBase, CancellationToken cancellationToken = default)
+        => throw new DatabaseOperationException(DatabaseErrorCode.BackupFailed);
     Task RestoreSqliteNewAsync(string backupFile, CancellationToken cancellationToken = default);
 }
 
@@ -17,6 +19,28 @@ public sealed class CommunicationDatabase(IDatabaseTargetSource targets, Databas
     IDatabaseMigrationLock gate, IDatabaseMigrationPermissions permissions, IWorkstationIdentity workstation,
     ISqliteDatabaseBackup backup, ILogger<DatabaseMigrator> logger) : ICommunicationDatabase
 {
+    private readonly IServerDatabaseBackup? _serverBackup;
+
+    public CommunicationDatabase(IDatabaseTargetSource targets, DatabaseFactory factory, IDatabaseMigrationEngineFactory engines,
+        IDatabaseMigrationLock gate, IDatabaseMigrationPermissions permissions, IWorkstationIdentity workstation,
+        ISqliteDatabaseBackup backup, ILogger<DatabaseMigrator> logger, IServerDatabaseBackup serverBackup)
+        : this(targets, factory, engines, gate, permissions, workstation, backup, logger)
+    {
+        _serverBackup = serverBackup;
+    }
+
+    public Task<DatabaseMigrationStatus> MigrateServerWithBackupAsync(string destinationBase, CancellationToken cancellationToken = default)
+    {
+        var target = targets.GetTarget();
+        if (target.Type == DatabaseType.Sqlite || _serverBackup is not { } serverBackup)
+            throw new DatabaseOperationException(DatabaseErrorCode.BackupFailed);
+        var migrator = new DatabaseMigrator(factory, engines.GetEngine(target.Type), gate, permissions, TimeSpan.FromSeconds(30), logger)
+        {
+            BeforeMigrations = (source, token) => serverBackup.CreateAsync(source, destinationBase, token)
+        };
+        return migrator.MigrateAsync(target, cancellationToken: cancellationToken);
+    }
+
     public Task<DatabaseMigrationStatus> GetStatusAsync(CancellationToken cancellationToken = default)
     {
         var target = targets.GetTarget();

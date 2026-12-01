@@ -119,6 +119,7 @@ public static class WawiCallHost
                 services.AddSingleton<DapperPhoneMatchingRepository>();
                 services.AddSingleton<IPhoneMatchingRepository, PhoneIndexRuleRepository>();
                 services.AddSingleton<ISqliteDatabaseBackup, SqliteDatabaseBackup>();
+                services.AddSingleton<IServerDatabaseBackup, ServerDatabaseBackup>();
                 services.AddSingleton<IWorkstationIdentity, WorkstationIdentity>();
                 services.AddSingleton<ICallOriginProvider, WindowsCallOriginProvider>();
                 services.AddSingleton<ICallJournal, DatabaseCallJournal>();

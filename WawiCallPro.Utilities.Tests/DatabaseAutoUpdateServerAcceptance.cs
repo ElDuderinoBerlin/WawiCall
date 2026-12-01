@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text.Json;
 using Dapper;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.DependencyInjection;
@@ -54,36 +55,75 @@ public static class DatabaseAutoUpdateServerAcceptance
         CollectionAssert.AreEqual(new[] { latest }, before.PendingVersions.ToArray());
 
         var profile = Path.Combine(artifactDirectory, "startup-" + Guid.NewGuid().ToString("N"));
-        var host = WawiCallHost.CreateBuilder(Assembly.GetExecutingAssembly()).ConfigureServices(services =>
+        var backups = Path.Combine(profile, "backups");
+        foreach (var blocked in new[] { true, false })
         {
-            services.AddSingleton(new ConfigurationLocation(profile));
-            services.AddSingleton<IUiDispatcher, InlineUiDispatcher>();
-            services.AddSingleton<DatabaseAutoUpdateStartup>();
-            services.AddHostedService(provider => provider.GetRequiredService<DatabaseAutoUpdateStartup>());
-        }).Build();
-        var settings = host.Services.GetRequiredService<ConfigurationStore>();
-        var secrets = host.Services.GetRequiredService<ISecretProtector>();
-        var snapshot = await settings.LoadAsync();
-        await settings.SaveAsync(snapshot.Options with
-        {
-            Database = new CommunicationDatabaseSettings
+            var host = WawiCallHost.CreateBuilder(Assembly.GetExecutingAssembly()).ConfigureServices(services =>
             {
-                Provider = (CommunicationDatabaseProvider)type,
-                ConnectionString = secrets.Protect(candidate, CommunicationDatabaseSettings.ConnectionStringPurpose)
+                services.AddSingleton(new ConfigurationLocation(profile));
+                services.AddSingleton<IUiDispatcher, InlineUiDispatcher>();
+                services.AddSingleton<DatabaseAutoUpdateStartup>();
+                services.AddHostedService(provider => provider.GetRequiredService<DatabaseAutoUpdateStartup>());
+            }).Build();
+            if (blocked)
+            {
+                var settings = host.Services.GetRequiredService<ConfigurationStore>();
+                var secrets = host.Services.GetRequiredService<ISecretProtector>();
+                var snapshot = await settings.LoadAsync();
+                await settings.SaveAsync(snapshot.Options with
+                {
+                    Database = new CommunicationDatabaseSettings
+                    {
+                        Provider = (CommunicationDatabaseProvider)type,
+                        ConnectionString = secrets.Protect(candidate, CommunicationDatabaseSettings.ConnectionStringPurpose)
+                    }
+                }, snapshot);
+                await File.WriteAllTextAsync(backups, "Block the backup directory");
             }
-        }, snapshot);
 
-        await HostExecution.RunAsync(host, async token =>
-        {
-            await host.Services.GetRequiredService<DatabaseAutoUpdateStartup>().WaitForCompletionAsync(token);
-            var status = await host.Services.GetRequiredService<ICommunicationDatabase>().GetStatusAsync(token);
-            Assert.AreEqual(DatabaseSchemaState.Current, status.State);
-            Assert.AreEqual(latest, status.AppliedVersions[^1]);
-            var persisted = await host.Services.GetRequiredService<ICompanyRepository>().GetAsync(company, token);
-            Assert.IsNotNull(persisted);
-            Assert.AreEqual("Startup test company", persisted.Company.DisplayName);
-            Assert.IsFalse(Directory.Exists(Path.Combine(profile, "backups")));
-        });
+            await HostExecution.RunAsync(host, async token =>
+            {
+                await host.Services.GetRequiredService<DatabaseAutoUpdateStartup>().WaitForCompletionAsync(token);
+                var status = await host.Services.GetRequiredService<ICommunicationDatabase>().GetStatusAsync(token);
+                if (blocked)
+                {
+                    Assert.AreEqual(DatabaseSchemaState.MigrationRequired, status.State);
+                    CollectionAssert.AreEqual(before.AppliedVersions.ToArray(), status.AppliedVersions.ToArray());
+                    Assert.IsTrue(File.Exists(backups));
+                    return;
+                }
+
+                Assert.AreEqual(DatabaseSchemaState.Current, status.State);
+                Assert.AreEqual(latest, status.AppliedVersions[^1]);
+                var persisted = await host.Services.GetRequiredService<ICompanyRepository>().GetAsync(company, token);
+                Assert.IsNotNull(persisted);
+                Assert.AreEqual("Startup test company", persisted.Company.DisplayName);
+
+                var backup = Directory.GetFiles(backups).Single();
+                Assert.IsTrue(new FileInfo(backup).Length > 0);
+                Assert.AreEqual(type switch
+                {
+                    DatabaseType.SqlServer => ".json",
+                    DatabaseType.PostgreSql => ".dump",
+                    _ => ".sql"
+                }, Path.GetExtension(backup));
+                if (type == DatabaseType.SqlServer)
+                {
+                    using var receipt = JsonDocument.Parse(await File.ReadAllTextAsync(backup, token));
+                    var serverBackup = receipt.RootElement.GetProperty("BackupFile").GetString();
+                    Assert.IsNotNull(serverBackup);
+                    Assert.IsTrue(new FileInfo(serverBackup).Length > 0);
+                    Assert.AreEqual(Path.GetFileNameWithoutExtension(backup) + ".bak", Path.GetFileName(serverBackup));
+                    File.Delete(serverBackup);
+                }
+                else if (type == DatabaseType.MySql)
+                {
+                    var dump = await File.ReadAllTextAsync(backup, token);
+                    StringAssert.Contains(dump, "Startup test company");
+                }
+            });
+            if (blocked) File.Delete(backups);
+        }
     }
 
     private static string CreateCandidate(DatabaseType type, string connectionString)

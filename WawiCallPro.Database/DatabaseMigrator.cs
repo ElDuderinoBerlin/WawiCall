@@ -16,6 +16,9 @@ public sealed class DatabaseMigrator
     private readonly TimeSpan _lockTimeout;
     private int _running;
 
+    /// <summary>Runs under the migration lease before changing an existing schema.</summary>
+    public Func<DatabaseTarget, CancellationToken, Task>? BeforeMigrations { get; init; }
+
     public DatabaseMigrator(DatabaseFactory factory, IDatabaseMigrationEngine engine, ILogger<DatabaseMigrator>? logger = null)
         : this(factory, engine, new DatabaseMigrationLock(), new DatabaseMigrationPermissions(factory), TimeSpan.FromSeconds(30), logger) { }
 
@@ -63,6 +66,11 @@ public sealed class DatabaseMigrator
             {
                 Report(progress, DatabaseMigrationPhase.CheckingPermissions, null, 0, total);
                 await _permissions.EnsureAsync(target, cancellationToken).ConfigureAwait(false);
+                if (status.State == DatabaseSchemaState.MigrationRequired && BeforeMigrations is { } backup)
+                {
+                    await lease.EnsureHeldAsync(cancellationToken).ConfigureAwait(false);
+                    await backup(target, cancellationToken).ConfigureAwait(false);
+                }
             }
             foreach (var version in status.PendingVersions)
             {
