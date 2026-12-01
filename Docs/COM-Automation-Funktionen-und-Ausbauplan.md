@@ -105,12 +105,12 @@ Der erweiterte Late-Binding-Vertrag verwendet `IApplicationV2` auf denselben Pro
 - [x] ✅ Acht Debug/Pro-Hintergrundtests bestätigten `Busy` bei blockierendem Dialog und wiederholtem Aufruf sowie `NotSupported` bei fehlendem Dienst. Dabei blieb jeweils nur der bereits geöffnete Dialog erhalten.
 - [ ] Die vier Audio-Direkteinstiege nach Absprache am sichtbaren Desktop abnehmen. [Dialogfabriken](../WawiCallPro.App/MainForm.AudioFiles.cs) · [Audioeinstellungen](../WawiCallPro.App/Views/SettingsPage.Audio.cs)
 
-### Phase 5 – Bedarf aus CRM oder Warenwirtschaft aufnehmen
+### Phase 5 – Bedarf aus CRM oder Warenwirtschaft aufnehmen ✅
 
 `GetSipReadinessJson()` erhält Dispatch-ID 23 in V2. Der lesende Abruf liefert `SchemaVersion`, `SipState` und `Reason` aus gespeicherten Angaben und dem laufenden SIP-Zustand. Datenbankfehler werden aus der letzten SIP-Anmeldung übernommen, sobald diese geprüft wurde.
 
 - [x] ✅ Bereinigte SIP-Bereitschaft per COM ergänzt. Native x86- und x64-PowerShell-Clients bestätigten `AccountMissing`, `NotRegistered`, `DatabaseNotReady` und `Ready`. Die bisherigen Anmeldeaufträge liefern weiterhin `NotReady`, und der neue Abruf liefert ausschließlich die dokumentierten drei Felder. Alle 24 Prüfungen des Debug/Pro-Hintergrundtests bestanden. Nachweis in `.artifacts/com-sip-readiness/20261201-203517/results.json`. [Telefonieadapter](../WawiCallPro.App/Hosting/AppAutomationTelephony.cs)
-- [ ] Bei konkretem Bedarf Gesprächshistorie nach Zeitraum und freigegebenem Mandanten abfragen. Mit begrenzten Ergebnisseiten und direktem Sprung per Call-ID beginnen.
+- [x] ✅ Gesprächshistorie nach UTC-Zeitraum und freigegebenem Mandanten über `QueryCallHistory` und `GetCallHistoryPageJson` abfragen. `ShowHistoryCall` öffnet das gespeicherte Gespräch anhand seiner Call-ID. Der native Debug/Pro-Hintergrundtest mit PowerShell bestätigte auf x64 und x86 die Seitengrenzen, den Ausschluss fremder und nicht zugeordneter Gespräche sowie die Auswahl der richtigen Zeile im ausgeblendeten Historienfenster. Nachweis in `artifacts/com-app/Pro/phase5-history-2/results.json`. [COM-Anleitung](COM-Automation-Anleitung.md#gesprächshistorie-abfragen-und-gespräch-öffnen)
 - [x] ✅ `settings`, `settings-database`, `database` und `plugin` führen zu den vorhandenen Einstellungen, dem Datenbankassistenten und der Pluginverwaltung. Vier Debug/Pro-Tests bestätigten die Tab-Navigation, modales Öffnen und Schließen sowie die Sperre bei konkurrierender Navigation und veraltetem Pluginzugriff. Zugangsdaten, Schemaänderungen, Mailversand und Aufnahmeexport werden interaktiv bedient. Eine spätere Automatisierung braucht pro Aktion eine eigene Freigabe und Fehlerprüfung sowie eine eindeutige Zielauswahl. [Fensterrouting](../WawiCallPro.App/MainForm.Automation.cs)
 
 ### Phase 6 – Kunden- und Lieferantenansichten per COM öffnen

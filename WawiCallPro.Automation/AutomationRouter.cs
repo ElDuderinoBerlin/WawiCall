@@ -1,5 +1,6 @@
 using System.Text.Json;
 using WawiCallPro.Interfaces.Hosting;
+using WawiCallPro.Interfaces.History;
 using WawiCallPro.Interfaces.Parties;
 
 namespace WawiCallPro.Automation;
@@ -29,8 +30,39 @@ internal sealed class AutomationRouter(
     IAutomationPresentation presentation,
     IAutomationTelephony telephony,
     NumberedPartyResolver parties,
-    IAutomationBusinessAccess businessAccess)
+    IAutomationBusinessAccess businessAccess,
+    ICallHistoryService? history = null)
 {
+    internal async Task<string> ReadHistoryAsync(CallHistoryQuery query, CancellationToken token)
+    {
+        var company = query.Company ?? throw new AutomationFault(AutomationFailure.InvalidArgument);
+        environment.RequireAccess(AutomationAccess.Business, company);
+        await businessAccess.RequireAsync(company, token).ConfigureAwait(false);
+        if (history is null) throw new AutomationFault(AutomationFailure.NotSupported);
+        var page = await history.GetCallsAsync(query, token).ConfigureAwait(false);
+        if (page.Items.IsDefault || page.Items.Length > query.Page.Limit || (page.HasMore && page.Items.IsEmpty)
+            || page.Items.Any(call => call.Company != company || call.StartedAtUtc < query.StartedFromUtc
+                || call.StartedAtUtc >= query.StartedToUtc || call.Id == Guid.Empty))
+            throw new AutomationFault(AutomationFailure.ProviderUnavailable);
+        await businessAccess.RequireAsync(company, token).ConfigureAwait(false);
+        token.ThrowIfCancellationRequested();
+        return JsonSerializer.Serialize(new
+        {
+            SchemaVersion = 1,
+            page.HasMore,
+            NextOffset = page.HasMore ? query.Page.Offset + page.Items.Length : (int?)null,
+            Items = page.Items.Select(call => new
+            {
+                CallId = call.Id,
+                StartedAtUtc = call.StartedAtUtc.ToUniversalTime(),
+                Direction = call.Direction.ToString(),
+                State = call.State.ToString(),
+                AnsweredAtUtc = call.AnsweredAtUtc?.ToUniversalTime(),
+                EndedAtUtc = call.EndedAtUtc?.ToUniversalTime()
+            })
+        });
+    }
+
     internal async Task<Guid?> ExecuteAsync(AutomationCommand command, CancellationToken token)
     {
         var access = command.Kind switch
@@ -43,6 +75,18 @@ internal sealed class AutomationRouter(
         environment.RequireAccess(access, command.Company);
         if (access == AutomationAccess.Business && command.Company is { } authorizedCompany)
             await businessAccess.RequireAsync(authorizedCompany, token).ConfigureAwait(false);
+        if (command.Kind == "history-call")
+        {
+            if (history is null) throw new AutomationFault(AutomationFailure.NotSupported);
+            var callId = AutomationInput.Id(command.Value);
+            var saved = await history.GetCallAsync(callId, token).ConfigureAwait(false);
+            if (saved?.Call.Id != callId || saved.Call.Company != command.Company)
+                throw new AutomationFault(AutomationFailure.NotFound);
+            await businessAccess.RequireAsync(command.Company!, token).ConfigureAwait(false);
+            await presentation.ShowAsync(new("history-call", command.Company,
+                ContextJson: JsonSerializer.Serialize(new { callId })), token).ConfigureAwait(false);
+            return callId;
+        }
         if (command.Kind == "connect") { await telephony.ConnectAsync(token).ConfigureAwait(false); return null; }
         if (command.Kind == "disconnect") { await telephony.DisconnectAsync(token).ConfigureAwait(false); return null; }
         if (command.Kind == "dial") return await telephony.DialAsync(command.Company!, command.Value, token).ConfigureAwait(false);

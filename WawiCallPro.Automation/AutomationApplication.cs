@@ -2,6 +2,8 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using WawiCallPro.Automation.Contracts;
 using WawiCallPro.Interfaces.Companies;
+using WawiCallPro.Interfaces.Common;
+using WawiCallPro.Interfaces.History;
 using WawiCallPro.Interfaces.Telephony;
 
 namespace WawiCallPro.Automation;
@@ -24,6 +26,30 @@ public abstract class AutomationApplication(AutomationOperations operations, IAu
         if (!Enum.IsDefined(readiness.State) || !Enum.IsDefined(readiness.Reason))
             throw new AutomationFault(AutomationFailure.ProviderUnavailable);
         return JsonSerializer.Serialize(new { SchemaVersion = 1, SipState = readiness.State.ToString(), Reason = readiness.Reason.ToString() });
+    });
+    public string QueryCallHistory(string companyKey, string fromUtc, string toUtc, int offset, int pageSize) => Boundary(() =>
+    {
+        environment.RequireAccess(AutomationAccess.Business);
+        var company = AutomationInput.Company(companyKey, environment);
+        var from = AutomationInput.Timestamp(fromUtc);
+        var to = AutomationInput.Timestamp(toUtc);
+        if (from >= to || offset < 0 || offset > int.MaxValue - 101 || pageSize is < 1 or > 100)
+            throw new AutomationFault(AutomationFailure.InvalidArgument);
+        var query = new CallHistoryQuery(new PageRequest(offset, pageSize), company, StartedFromUtc: from, StartedToUtc: to);
+        return Submit(new("history", company) { HistoryQuery = query }, AutomationAccess.Business);
+    });
+    public string GetCallHistoryPageJson(string operationId) => Boundary(() =>
+    {
+        environment.RequireAccess(AutomationAccess.Business);
+        var (company, json) = operations.GetHistoryPage(operationId);
+        environment.RequireAccess(AutomationAccess.Business, company);
+        return json;
+    });
+    public string ShowHistoryCall(string companyKey, string callId) => Boundary(() =>
+    {
+        environment.RequireAccess(AutomationAccess.Business);
+        return Submit(new("history-call", AutomationInput.Company(companyKey, environment), AutomationInput.Id(callId).ToString("D")),
+            AutomationAccess.Business);
     });
     public string Dial(string number, string companyKey, string requestId) => Boundary(() =>
     {

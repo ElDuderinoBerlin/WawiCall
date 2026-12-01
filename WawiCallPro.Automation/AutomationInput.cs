@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using System.Collections.Immutable;
+using System.Globalization;
 using WawiCallPro.Interfaces.Companies;
 
 namespace WawiCallPro.Automation;
@@ -14,6 +15,15 @@ internal static class AutomationInput
     }
     internal static Guid Id(string value)
     { if (!Guid.TryParseExact(value, "D", out var id) || id == Guid.Empty) throw new AutomationFault(AutomationFailure.InvalidArgument); return id; }
+    internal static DateTimeOffset Timestamp(string value)
+    {
+        string[] formats = ["yyyy-MM-dd'T'HH:mm:ss.FFFFFFF'Z'", "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFzzz"];
+        if (value is not { Length: >= 20 and <= 33 } ||
+            !DateTimeOffset.TryParseExact(value, formats, CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var timestamp))
+            throw new AutomationFault(AutomationFailure.InvalidArgument);
+        return timestamp;
+    }
     internal static string Encode(CompanyKey key) => Convert.ToBase64String(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(key)));
     internal static CompanyKey Company(string token, IAutomationEnvironment environment)
     {

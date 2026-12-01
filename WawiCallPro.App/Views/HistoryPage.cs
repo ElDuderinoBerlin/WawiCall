@@ -31,6 +31,7 @@ public partial class HistoryPage : XtraUserControl
     private bool _arranging;
     private Guid? _selected;
     private bool _binding;
+    private CompanyKey? _automationCompany;
     private readonly Dictionary<Guid, CallNotesSession> _notes = [];
     private CallNotesSession? _activeNotes;
     private bool _syncingNotes;
@@ -83,7 +84,8 @@ public partial class HistoryPage : XtraUserControl
         if (_stopping || _history is null) throw new InvalidOperationException("History unavailable.");
         using var loading = LoadingIndicator.Show(grid, preferGridPanel: false);
         var history = await _history.GetCallAsync(id, token);
-        if (history?.Call.Id != id) throw new AutomationCallNotFoundException();
+        if (history?.Call.Id != id || (_automationCompany is not null && history.Call.Company != _automationCompany))
+            throw new AutomationCallNotFoundException();
         var call = history.Call;
         var companyName = history.Parties.FirstOrDefault(party => party.IsSelected)?.CompanyDisplayName
             ?? await ReadCompanyNameAsync(call.Company, token);
@@ -99,6 +101,16 @@ public partial class HistoryPage : XtraUserControl
         finally { _binding = false; }
         await LoadFocusedDetailsAsync(token);
     }
+
+    internal Task ShowScopedCallAsync(Guid id, CompanyKey company, CancellationToken token)
+    {
+        _automationCompany = company;
+        return ShowCallAsync(id, token);
+    }
+
+#if WAWI_APP_TEST_HOOKS
+    internal Guid? FocusedCallId => (view.GetFocusedRow() as HistoryRow)?.Id;
+#endif
     public HistoryPage()
     {
         InitializeComponent();
@@ -258,7 +270,7 @@ public partial class HistoryPage : XtraUserControl
         var start = new DateTimeOffset(DateTime.SpecifyKind(fromEdit.DateTime.Date, DateTimeKind.Local)).ToUniversalTime();
         var end = new DateTimeOffset(DateTime.SpecifyKind(toEdit.DateTime.Date.AddDays(1), DateTimeKind.Local)).ToUniversalTime();
         var calls = new List<CallHistoryEntry>();
-        var query = new CallHistoryQuery(new PageRequest(0, 500), StartedFromUtc: start, StartedToUtc: end);
+        var query = new CallHistoryQuery(new PageRequest(0, 500), Company: _automationCompany, StartedFromUtc: start, StartedToUtc: end);
         while (true)
         {
             token.ThrowIfCancellationRequested();

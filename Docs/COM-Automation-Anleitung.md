@@ -322,6 +322,52 @@ beibehalten. Bei Timeout/unklarem Ausgang zuerst vorhandenen Auftrag und Gesprä
 Die Deduplizierung ist prozesslokal und zeitlich begrenzt; sie garantiert keine Exactly-once-Ausführung
 über Neustarts. Standard: 128 Aufträge, zehn Minuten Aufbewahrung, 30 Sekunden Bearbeitungsfrist.
 
+### Gesprächshistorie abfragen und Gespräch öffnen
+
+Den Schlüssel des freigegebenen Mandanten liefert `GetCompaniesJson()`. Die folgenden Methoden
+gehören zu `IApplicationV2`.
+
+| Methode | Ergebnis |
+|---|---|
+| `QueryCallHistory(companyKey, fromUtc, toUtc, offset, pageSize)` | Auftrags-ID einer lesenden Abfrage. Der Beginn ist inklusive, das Ende exklusiv. Zeitangaben verwenden ISO 8601 mit `Z` oder explizitem UTC-Offset. |
+| `GetCallHistoryPageJson(operationId)` | Nach `GetOperation(operationId).State == "Succeeded"` liefert die Methode `SchemaVersion`, `Items`, `HasMore` und `NextOffset`. Das Ergebnis bleibt innerhalb der Aufbewahrungsfrist des Auftrags abrufbar, solange der Mandant freigegeben ist. |
+| `ShowHistoryCall(companyKey, callId)` | Auftrags-ID für den Sprung zum gespeicherten Gespräch in WawiCallPro. Der erfolgreiche Auftrag enthält dessen `CallId`. Fremde, nicht zugeordnete und unbekannte Call-IDs ergeben `NotFound`. |
+
+Die erste Seite beginnt bei Offset 0. Die Seitengröße liegt zwischen 1 und 100. Für die Folgeseite
+denselben Mandanten und Zeitraum mit dem zurückgegebenen `NextOffset` verwenden. Bei
+`HasMore == false` ist `NextOffset` null. Die Sortierung verwendet den neuesten Beginn zuerst
+und die Call-ID bei gleichem Beginn. Verschiedene Seiten leben nicht in derselben Datenbanksicht.
+Zwischenzeitlich neu gespeicherte oder umgebuchte Gespräche können deshalb Folgeoffsets verschieben.
+
+Jeder Eintrag enthält `CallId`, `StartedAtUtc`, `Direction`, `State`, `AnsweredAtUtc` und
+`EndedAtUtc`. Die letzten beiden Felder sind bei fehlenden Zeitpunkten null. Die Abfrage gibt
+Gesprächsmetadaten aus und öffnet kein Fenster. Der Sprung öffnet das Gespräch als Detailansicht.
+
+```powershell
+$client = '.\scripts\ComExamples\automation.ps1'
+$catalog = & $client -ProductLine Pro -Action companies | ConvertFrom-Json
+$companyKey = ($catalog.Items | Where-Object Name -eq 'Musterfirma').Key
+$range = @{
+    CompanyKey = $companyKey
+    FromUtc = '2026-12-01T00:00:00Z'
+    ToUtc = '2026-12-02T00:00:00Z'
+    PageSize = 25
+}
+$pageLine = & $client -ProductLine Pro -Action history @range |
+    Where-Object { $_ -like 'History=*' }
+$page = $pageLine.Substring('History='.Length) | ConvertFrom-Json
+if ($page.Items.Count -gt 0) {
+    & $client -ProductLine Pro -Action history-call -CompanyKey $companyKey -CallId $page.Items[0].CallId
+}
+if ($page.HasMore) {
+    & $client -ProductLine Pro -Action history @range -Offset $page.NextOffset
+}
+```
+
+Der wiederholbare Hintergrundtest mit isolierter SQLite-Datenbank startet über
+`pwsh -File scripts/test-com-app.ps1 -History`. Er nutzt die regulären Debug/Pro-Ausgaben von App
+und Konsole.
+
 Skriptende gibt dessen COM-Referenzen frei. Ein sichtbarer/Tray-Benutzerbetrieb oder aktives Gespräch
 wird dadurch nicht beendet. Gültige Unterobjekte halten den Host ebenfalls. Ohne Haltegrund beendet
 sich der fensterlose Host nach 30 Sekunden geordnet. `CollectGarbage()` betrifft hier den JScript-Client;

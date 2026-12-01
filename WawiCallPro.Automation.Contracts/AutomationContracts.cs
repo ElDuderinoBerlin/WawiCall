@@ -67,6 +67,9 @@ public interface IApplicationV2
     [DispId(21)] [return: MarshalAs(UnmanagedType.BStr)] string TransferCall([MarshalAs(UnmanagedType.BStr)] string callId, [MarshalAs(UnmanagedType.BStr)] string destination);
     [DispId(22)] [return: MarshalAs(UnmanagedType.BStr)] string DisconnectTelephony();
     [DispId(23)] [return: MarshalAs(UnmanagedType.BStr)] string GetSipReadinessJson();
+    [DispId(24)] [return: MarshalAs(UnmanagedType.BStr)] string QueryCallHistory([MarshalAs(UnmanagedType.BStr)] string companyKey, [MarshalAs(UnmanagedType.BStr)] string fromUtc, [MarshalAs(UnmanagedType.BStr)] string toUtc, int offset, int pageSize);
+    [DispId(25)] [return: MarshalAs(UnmanagedType.BStr)] string GetCallHistoryPageJson([MarshalAs(UnmanagedType.BStr)] string operationId);
+    [DispId(26)] [return: MarshalAs(UnmanagedType.BStr)] string ShowHistoryCall([MarshalAs(UnmanagedType.BStr)] string companyKey, [MarshalAs(UnmanagedType.BStr)] string callId);
 }
 
 /// <summary>Detached safe application status; properties perform no IO.</summary>

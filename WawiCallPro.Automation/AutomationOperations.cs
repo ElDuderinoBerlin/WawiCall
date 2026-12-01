@@ -1,9 +1,13 @@
 using System.Threading.Channels;
 using WawiCallPro.Interfaces.Companies;
+using WawiCallPro.Interfaces.History;
 
 namespace WawiCallPro.Automation;
 
-internal sealed record AutomationCommand(string Kind, CompanyKey? Company = null, string Value = "", string Context = "", Guid? RequestId = null);
+internal sealed record AutomationCommand(string Kind, CompanyKey? Company = null, string Value = "", string Context = "", Guid? RequestId = null)
+{
+    internal CallHistoryQuery? HistoryQuery { get; init; }
+}
 
 /// <summary>One bounded worker per host. In-memory deduplication does not imply exactly-once execution after a crash.</summary>
 public sealed class AutomationOperations : IAsyncDisposable
@@ -59,6 +63,20 @@ public sealed class AutomationOperations : IAsyncDisposable
         lock (_gate) { Prune(); return _entries.TryGetValue(key, out var entry) ? entry.Snapshot : throw new AutomationFault(AutomationFailure.NotFound); }
     }
 
+    internal (CompanyKey Company, string Json) GetHistoryPage(string id)
+    {
+        var key = AutomationInput.Id(id);
+        lock (_gate)
+        {
+            Prune();
+            if (!_entries.TryGetValue(key, out var entry) || entry.Command.HistoryQuery is null || entry.Command.Company is not { } company)
+                throw new AutomationFault(AutomationFailure.NotFound);
+            if (entry.CompletedAt is null) throw new AutomationFault(AutomationFailure.NotReady);
+            if (entry.HistoryJson is not { } json) throw new AutomationFault(AutomationFailure.NotFound);
+            return (company, json);
+        }
+    }
+
     private void Prune()
     {
         foreach (var (id, entry) in _entries.Where(item => item.Value.CompletedAt is { } end && _clock.GetUtcNow() - end >= _options.Retention).ToArray())
@@ -77,11 +95,20 @@ public sealed class AutomationOperations : IAsyncDisposable
             using var request = CancellationTokenSource.CreateLinkedTokenSource(_stopping.Token);
             request.CancelAfter(_options.CommandTimeout);
             OperationSnapshot result;
+            string? historyJson = null;
             try
             {
                 request.Token.ThrowIfCancellationRequested();
-                var call = await _router.ExecuteAsync(entry.Command, request.Token).ConfigureAwait(false);
-                result = new(id, "Succeeded", callId: call);
+                if (entry.Command.HistoryQuery is { } history)
+                {
+                    historyJson = await _router.ReadHistoryAsync(history, request.Token).ConfigureAwait(false);
+                    result = new(id, "Succeeded");
+                }
+                else
+                {
+                    var call = await _router.ExecuteAsync(entry.Command, request.Token).ConfigureAwait(false);
+                    result = new(id, "Succeeded", callId: call);
+                }
             }
             catch (OperationCanceledException) when (request.IsCancellationRequested)
             {
@@ -90,7 +117,7 @@ public sealed class AutomationOperations : IAsyncDisposable
             }
             catch (AutomationFault error) { result = new(id, "Failed", error.Failure.ToString(), error.Message); }
             catch (Exception) { result = new(id, "Failed", AutomationFailure.ProviderUnavailable.ToString(), AutomationFault.MessageFor(AutomationFailure.ProviderUnavailable)); }
-            lock (_gate) { entry.Snapshot = result; entry.CompletedAt = _clock.GetUtcNow(); }
+            lock (_gate) { entry.Snapshot = result; entry.HistoryJson = historyJson; entry.CompletedAt = _clock.GetUtcNow(); }
         }
     }
 
@@ -119,5 +146,6 @@ public sealed class AutomationOperations : IAsyncDisposable
         internal AutomationCommand Command { get; } = command;
         internal OperationSnapshot Snapshot { get; set; } = snapshot;
         internal DateTimeOffset? CompletedAt { get; set; }
+        internal string? HistoryJson { get; set; }
     }
 }

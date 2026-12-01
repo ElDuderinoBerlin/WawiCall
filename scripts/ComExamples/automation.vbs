@@ -23,7 +23,7 @@ If UBound(fixture) = 1 Then
     Dim fixtureId : Set fixtureId = New RegExp
     fixtureId.Pattern = "^WCP\.p[0-9a-f]{32}$"
     If Not fixtureId.Test(fixture(1)) Then Usage
-    If action <> "watch" And action <> "watch-calls" And action <> "sip-readiness" And action <> "connect" And action <> "disconnect" And action <> "answer" And action <> "reject" And action <> "dtmf" And action <> "microphone" And action <> "hold" And action <> "resume" And action <> "transfer" Then Usage
+    If action <> "watch" And action <> "watch-calls" And action <> "sip-readiness" And action <> "connect" And action <> "disconnect" And action <> "answer" And action <> "reject" And action <> "dtmf" And action <> "microphone" And action <> "hold" And action <> "resume" And action <> "transfer" And action <> "companies" And action <> "history" And action <> "history-call" Then Usage
     progId = fixture(1)
 End If
 count = args.Count
@@ -32,6 +32,8 @@ Select Case action
     Case "status", "sip-readiness", "views", "companies", "show", "connect", "disconnect": If count <> 2 Then Usage
     Case "view": If count < 3 Or count > 4 Then Usage
     Case "customer", "supplier": If count <> 4 Then Usage
+    Case "history": If count <> 7 Then Usage
+    Case "history-call": If count <> 4 Then Usage
     Case "dial": If count <> 5 Then Usage
     Case "hangup", "call", "answer", "reject", "hold", "resume": If count <> 3 Then Usage
     Case "dtmf", "microphone", "transfer": If count <> 4 Then Usage
@@ -96,6 +98,12 @@ Select Case action
         id = app.ShowView(CStr(args(2)), context)
     Case "customer": id = app.ShowCustomer(CStr(args(2)), CStr(args(3)))
     Case "supplier": id = app.ShowSupplier(CStr(args(2)), CStr(args(3)))
+    Case "history"
+        Dim historyOffset, historySize
+        historyOffset = CLng(args(5)) : historySize = CLng(args(6))
+        CheckError "history-arguments"
+        id = app.QueryCallHistory(CStr(args(2)), CStr(args(3)), CStr(args(4)), historyOffset, historySize)
+    Case "history-call": id = app.ShowHistoryCall(CStr(args(2)), CStr(args(3)))
     Case "connect": id = app.ConnectTelephony()
     Case "disconnect": id = app.DisconnectTelephony()
     Case "dial": id = app.Dial(CStr(args(3)), CStr(args(2)), CStr(args(4)))
@@ -149,6 +157,7 @@ If Len(id) > 0 Then
     If Not ready Then Fail "OperationTimeout (do not repeat dial; inspect the existing Operation ID)", 1
     WScript.Echo "Result=" & operation.State & "; ErrorCode=" & operation.ErrorCode
     If Len(operation.CallId) > 0 Then WScript.Echo "Call=" & operation.CallId
+    If action = "history" And operation.State = "Succeeded" Then WScript.Echo "History=" & app.GetCallHistoryPageJson(id)
     If operation.State <> "Succeeded" Then exitCode = 1
 End If
 CheckError "result"

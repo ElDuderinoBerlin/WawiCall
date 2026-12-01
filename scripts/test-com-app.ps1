@@ -7,6 +7,7 @@ param(
     [switch]$Lifetime,
     [switch]$CallCatalog,
     [switch]$IncomingControl,
+    [switch]$History,
     [switch]$VerifyDtmf,
     [switch]$VerifyMicrophone,
     [switch]$VerifyHold,
@@ -19,8 +20,8 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
-if (-not $Lifetime -and -not $CallCatalog -and -not $IncomingControl -and -not $AllowVisibleWindows) { throw 'The native application test opens windows. Use -AllowVisibleWindows only after agreement.' }
-if (@($Lifetime, $Views, $CallCatalog, $IncomingControl).Where({ $_ }).Count -gt 1) { throw 'Choose a single test mode.' }
+if (-not $Lifetime -and -not $CallCatalog -and -not $IncomingControl -and -not $History -and -not $AllowVisibleWindows) { throw 'The native application test opens windows. Use -AllowVisibleWindows only after agreement.' }
+if (@($Lifetime, $Views, $CallCatalog, $IncomingControl, $History).Where({ $_ }).Count -gt 1) { throw 'Choose a single test mode.' }
 if ($CallerSecurity -and -not $Lifetime) { throw 'Caller security checks require the windowless fixture.' }
 if ($VerifyDtmf -and -not $IncomingControl) { throw 'DTMF checks require the incoming control fixture.' }
 if ($VerifyMicrophone -and -not $IncomingControl) { throw 'Microphone checks require the incoming control fixture.' }
@@ -53,6 +54,7 @@ if ($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator))
     if ($Lifetime) { $arguments += ' -Lifetime' }
     if ($CallCatalog) { $arguments += ' -CallCatalog' }
     if ($IncomingControl) { $arguments += ' -IncomingControl' }
+    if ($History) { $arguments += ' -History' }
     if ($VerifyDtmf) { $arguments += ' -VerifyDtmf' }
     if ($VerifyMicrophone) { $arguments += ' -VerifyMicrophone' }
     if ($VerifyHold) { $arguments += ' -VerifyHold' }
@@ -254,7 +256,13 @@ try {
     }
 }
 try {
-    if ($CallCatalog -or $IncomingControl) {
+    if ($History) {
+        . (Join-Path $PSScriptRoot 'ComPrototype/CallCatalog.ps1')
+        . (Join-Path $PSScriptRoot 'ComPrototype/CallHistory.ps1')
+        $fixture = New-Fixture 'call-history'
+        Test-CallHistory $fixture
+        Stop-Fixture $fixture
+    } elseif ($CallCatalog -or $IncomingControl) {
         . (Join-Path $PSScriptRoot 'ComPrototype/CallCatalog.ps1')
         if ($VerifySipReadiness) {
             $emptyProfile = New-Fixture 'sip-missing-account'

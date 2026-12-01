@@ -1,6 +1,6 @@
 param(
     [ValidateSet('Pro','FinOffice')][string]$ProductLine = 'Pro',
-    [ValidateSet('smoke','status','sip-readiness','views','show','view','companies','customer','supplier','connect','disconnect','dial','hangup','call','watch','watch-calls','answer','reject','dtmf','microphone','hold','resume','transfer')][string]$Action = 'smoke',
+    [ValidateSet('smoke','status','sip-readiness','views','show','view','companies','customer','supplier','connect','disconnect','dial','hangup','call','watch','watch-calls','answer','reject','dtmf','microphone','hold','resume','transfer','history','history-call')][string]$Action = 'smoke',
     [ValidateSet('Auto','32','64')][string]$ClientBitness = 'Auto',
     [string]$ViewId,
     [string]$ContextJson,
@@ -9,6 +9,10 @@ param(
     [string]$Destination,
     [string]$RequestId,
     [string]$CallId,
+    [string]$FromUtc,
+    [string]$ToUtc,
+    [int]$Offset = 0,
+    [int]$PageSize = 100,
     [ValidatePattern('^[0-9*#A-Da-d]$')][string]$Digit,
     [ValidateSet('true','false')][string]$Muted,
     [ValidateRange(1,60)][int]$Samples = 10,
@@ -96,13 +100,21 @@ $hostPath = Join-Path $env:WINDIR "$folder\cscript.exe"
 if (-not (Test-Path -LiteralPath $hostPath -PathType Leaf)) { throw 'The selected Windows Script Host is unavailable.' }
 $clientProduct = $ProductLine
 if ($PSBoundParameters.ContainsKey('FixtureClassId')) {
-    if ($FixtureClassId -eq [guid]::Empty -or $Action -notin 'sip-readiness','connect','disconnect','watch','watch-calls','answer','reject','dtmf','microphone','hold','resume','transfer') { throw 'Unsupported fixture request.' }
+    if ($FixtureClassId -eq [guid]::Empty -or $Action -notin 'sip-readiness','connect','disconnect','watch','watch-calls','answer','reject','dtmf','microphone','hold','resume','transfer','companies','history','history-call') { throw 'Unsupported fixture request.' }
     $clientProduct += '@WCP.p' + $FixtureClassId.ToString('N')
 }
 $arguments = @($clientProduct, $Action)
 $contextFile = $null
 $contextPayload = $null
 switch ($Action) {
+    'history' {
+        if (-not $CompanyKey -or -not $FromUtc -or -not $ToUtc) { throw 'CompanyKey, FromUtc and ToUtc are required.' }
+        $arguments += $CompanyKey, $FromUtc, $ToUtc, [string]$Offset, [string]$PageSize
+    }
+    'history-call' {
+        if (-not $CompanyKey -or -not $CallId) { throw 'CompanyKey and CallId are required.' }
+        $arguments += $CompanyKey, $CallId
+    }
     'view' {
         if ([string]::IsNullOrWhiteSpace($ViewId)) { throw 'ViewId is required.' }
         if ($ContextJson -and $CompanyKey) { throw 'Choose ContextJson or CompanyKey.' }

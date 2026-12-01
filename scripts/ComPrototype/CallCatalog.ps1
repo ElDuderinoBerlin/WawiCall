@@ -30,22 +30,24 @@ function Stop-CallCatalogClient($Client) {
     $Client.Process.Dispose()
 }
 
-function Set-CallCatalogProfile($Fixture, [int]$RegistrarPort, [int]$LocalPort, [switch]$ExerciseIncomingControl, [switch]$SkipDatabase) {
-    $entropy = [Text.Encoding]::UTF8.GetBytes('WawiCallPro/credentials/v1/sip-account-password')
-    $secret = [Text.Encoding]::UTF8.GetBytes([guid]::NewGuid().ToString('N'))
-    try {
-        $protected = [Security.Cryptography.ProtectedData]::Protect($secret, $entropy, 'CurrentUser')
-    } finally { [Array]::Clear($secret) }
+function Set-CallCatalogProfile($Fixture, [int]$RegistrarPort, [int]$LocalPort, [switch]$ExerciseIncomingControl, [switch]$SkipDatabase, [switch]$WithoutSip) {
     $settings = @{
         formatVersion = 28
         settings = @{
-            user = @{ activePluginId = 'WawiCallPro.Plugins.JtlWawi'; allowComTelephony = $true }
+            user = @{ activePluginId = 'WawiCallPro.Plugins.JtlWawi'; allowComTelephony = -not $WithoutSip }
             devices = @{ ringVolumePercent = 0 }
-            sipAccount = @{
-                server = '127.0.0.1'; port = $RegistrarPort; username = 'workstation'
-                password = 'dpapi-user-v1:' + [Convert]::ToBase64String($protected)
-                connection = @{ bindAddress = '127.0.0.1'; localPort = $LocalPort; ringTimeoutSeconds = 6 }
-            }
+        }
+    }
+    if (-not $WithoutSip) {
+        $entropy = [Text.Encoding]::UTF8.GetBytes('WawiCallPro/credentials/v1/sip-account-password')
+        $secret = [Text.Encoding]::UTF8.GetBytes([guid]::NewGuid().ToString('N'))
+        try {
+            $protected = [Security.Cryptography.ProtectedData]::Protect($secret, $entropy, 'CurrentUser')
+        } finally { [Array]::Clear($secret) }
+        $settings.settings.sipAccount = @{
+            server = '127.0.0.1'; port = $RegistrarPort; username = 'workstation'
+            password = 'dpapi-user-v1:' + [Convert]::ToBase64String($protected)
+            connection = @{ bindAddress = '127.0.0.1'; localPort = $LocalPort; ringTimeoutSeconds = 6 }
         }
     }
     if ($ExerciseIncomingControl) {

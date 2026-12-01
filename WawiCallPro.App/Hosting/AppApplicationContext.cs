@@ -89,6 +89,10 @@ internal sealed class AppApplicationContext : ApplicationContext
             {
                 if (_mode.ComActivated)
                 {
+#if WAWI_APP_TEST_HOOKS
+                    if (HistoryFixtureDirectory is { } historyFixture)
+                        await ComHistoryFixture.SeedAsync(_host.Services, historyFixture, _automation.GetStatus().ProductLine, stoppingToken);
+#endif
                     _windowReady = true;
                     _exceptions.AllowUiRecovery();
                     OnActivationRequested(this, EventArgs.Empty);
@@ -275,6 +279,8 @@ internal sealed class AppApplicationContext : ApplicationContext
             {
                 Pid = Environment.ProcessId, Forms = Application.OpenForms.Count, FormCreated = _form is not null,
                 WindowHandle = _form is { IsHandleCreated: true } ? _form.Handle.ToInt64() : 0,
+                WindowOpacity = _form?.Opacity,
+                WindowInTaskbar = _form?.ShowInTaskbar,
                 Views = _form?.AutomationDiagnostics(),
                 CallAudio = callAudio,
                 Visible = _form?.Visible == true, State = _automation.GetStatus().State, SipState = _automation.GetStatus().SipState,
@@ -321,11 +327,25 @@ internal sealed class AppApplicationContext : ApplicationContext
         {
             _form = CreateMainForm();
             _form.FormClosing += MainFormClosing;
+#if WAWI_APP_TEST_HOOKS
+            if (HistoryFixtureDirectory is not null) _form.PrepareForBackgroundRun();
+#endif
             _form.ShowAfterStartup(false);
         }
-        else _form.RestoreFromTray();
+        else
+        {
+#if WAWI_APP_TEST_HOOKS
+            if (HistoryFixtureDirectory is null)
+#endif
+                _form.RestoreFromTray();
+        }
         _automation.Visible();
     }
+
+#if WAWI_APP_TEST_HOOKS
+    private string? HistoryFixtureDirectory => _fixtureDirectory is { } directory
+        && System.IO.File.Exists(System.IO.Path.Combine(directory, "history.fixture")) ? directory : null;
+#endif
 
     private async Task ActivateRequestedAsync()
     {

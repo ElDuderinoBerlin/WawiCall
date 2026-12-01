@@ -16,6 +16,7 @@ public partial class MainForm
         Documents = _documents.Count + _pluginPages.Count,
         PartyViews = _automationParties.Count(item => _pluginPages.ContainsKey(item.Value)),
         GlobalCompanySelected = _workspace?.Companies.Current.Company is not null,
+        FocusedHistoryCall = tabbedView.ActiveDocument?.Control?.Controls.OfType<HistoryPage>().FirstOrDefault()?.FocusedCallId,
         OwnedViews = OwnedForms.Where(form => !form.IsDisposed).Select(form => form.GetType().Name).ToArray(),
         ModalViews = OwnedForms.Where(form => form is { Modal: true, Visible: true }).Select(form => form.GetType().Name).ToArray()
     };
@@ -120,15 +121,21 @@ public partial class MainForm
             dial.FormClosed += (_, _) => _automationDials.Remove(dial);
             dial.Show(this); return;
         }
-        if (id == "call")
+        if (id is "call" or "history-call")
         {
             using var json = JsonDocument.Parse(request.ContextJson.Length == 0 ? "{}" : request.ContextJson);
             if (!json.RootElement.TryGetProperty("callId", out var value) || !Guid.TryParseExact(value.GetString(), "D", out var callId) || callId == Guid.Empty) throw new AutomationFault(AutomationFailure.InvalidArgument);
-            if (_callPages.TryGetValue(callId, out var active)) { ActivateDocument(active.Document); return; }
-            var key = "call:" + callId.ToString("D");
+            var historyCompany = id == "history-call" ? request.Company ?? throw new AutomationFault(AutomationFailure.AccessDenied) : null;
+            if (historyCompany is null && _callPages.TryGetValue(callId, out var active)) { ActivateDocument(active.Document); return; }
+            var key = historyCompany is null ? "call:" + callId.ToString("D")
+                : "history-call:" + JsonSerializer.Serialize(historyCompany) + ":" + callId.ToString("D");
             if (_documents.TryGetValue(key, out var existing)) { ActivateDocument(existing); return; }
             var page = new HistoryPage(); page.Bind(_workspace, _state);
-            try { await page.ShowCallAsync(callId, token); }
+            try
+            {
+                if (historyCompany is null) await page.ShowCallAsync(callId, token);
+                else await page.ShowScopedCallAsync(callId, historyCompany, token);
+            }
             catch (AutomationCallNotFoundException) { page.Dispose(); throw new AutomationFault(AutomationFailure.NotFound); }
             catch { await page.StopAsync(); page.Dispose(); throw; }
             var host = new Panel { Dock = DockStyle.Fill }; page.Dock = DockStyle.Fill; host.Controls.Add(page);
