@@ -29,7 +29,11 @@ public partial class AppShellTests
                 var page = Field<SettingsPage>(settings, "settingsPage"); await page.ReloadAsync();
                 settings.SelectAutomationTab("settings-audio");
                 var editor = Field<ComboBoxEdit>(page, "recordingSourceEdit");
+                editor.SelectedIndex = 0;
+                Assert.Contains("empfangene Stimme", editor.ToolTip);
                 editor.SelectedIndex = 1;
+                Assert.Contains("anderer Programme", editor.ToolTip);
+                Assert.Contains("Gilt für neue Gespräche", editor.ToolTip);
                 Assert.AreEqual(RecordingReceiveSource.PlaybackLoopback, page.ReadOptions().Devices.RecordingReceiveSource);
                 await page.SaveAsync(CancellationToken.None);
                 await page.ReloadAsync();

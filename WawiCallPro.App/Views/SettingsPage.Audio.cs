@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.IO;
+using DevExpress.Utils;
 using DevExpress.XtraEditors;
 using WawiCallPro.App.Hosting;
 using WawiCallPro.Audio;
@@ -10,6 +11,39 @@ namespace WawiCallPro.App.Views;
 
 public partial class SettingsPage
 {
+    private static string RecordingSourceDescription(int index)
+    {
+        const string common = "\r\nDie eigene Stimme wird im selben Kanal gespeichert.\r\nGilt für neue Gespräche.";
+        return index switch
+        {
+            (int)RecordingReceiveSource.Rtp => "Erfasst die empfangene Stimme im Medienpfad." + common,
+            (int)RecordingReceiveSource.PlaybackLoopback => "Erfasst alle Töne der Gesprächsausgabe, auch die anderer Programme." + common,
+            _ => ""
+        };
+    }
+
+    private void RecordingSource_Changed(object? sender, EventArgs e) =>
+        recordingSourceEdit.ToolTip = RecordingSourceDescription(recordingSourceEdit.SelectedIndex);
+
+    private void RecordingSource_Popup(object? sender, EventArgs e)
+    {
+        if (recordingSourceEdit.GetPopupEditForm()?.ListBox is { } list)
+        {
+            list.ShowToolTips = true;
+            list.ToolTipController = recordingSourceToolTips;
+        }
+    }
+
+    private void RecordingSource_GetActiveObjectInfo(object? sender, ToolTipControllerGetActiveObjectInfoEventArgs e)
+    {
+        var list = recordingSourceEdit.GetPopupEditForm()?.ListBox;
+        if (list is null || e.SelectedControl != list) return;
+        var index = list.IndexFromPoint(e.ControlMousePosition);
+        var description = RecordingSourceDescription(index);
+        if (description.Length != 0)
+            e.Info = new ToolTipControlInfo(index, description);
+    }
+
     private const string CustomRingtone = "{custom-wav}";
     private const string MicrophoneMonitorCaption = "Mithören";
     private IAudioDeviceCatalog? _audioDevices;
