@@ -4213,6 +4213,15 @@ Audio-Aufgaben ergänzen laufende Medienverarbeitung und Dateibearbeitung; die e
   lieferte 2029 gültige WASAPI-Pakete und einen abgeschlossenen Mitschnitt, endete aber bei der
   Auswertung des zusammenhängenden Renderabschnitts mit einem Zahlenüberlauf. Die korrigierte
   Berechnung wurde mit einem 24-Sekunden-Renderabschnitt bei 48 kHz geprüft.
+- [x] ✅ Digitale RTP-Ausgabelatenz in Pro mit FRITZ!Box, Jabra Link 380 und PCMA gemessen (02.12.2026).
+  Der korrigierte TestWorker erfasste neun eindeutig zugeordnete Sprachfenster vom lokalen
+  RTP-Empfang bis zur digitalen WASAPI-Ausgabe. Median 124,2 ms, Bereich 124,0–124,4 ms.
+  RTP-Empfang bis Decoder im Median 71,3 ms bei 1183 Paketen. WASAPI lieferte 2034 verwertbare
+  Pakete in einem zusammenhängenden Abschnitt von 20,340 s. Der reguläre PCM16-Mitschnitt wurde
+  abgeschlossen und mit 20,151 s, 16 kHz und einem Kanal geprüft. Beide Diagnosespuren enthielten
+  Signal. Der Wert beschreibt den digitalen Ausgabeweg für dieses Profil. Die akustische
+  Laufzeit bis zum Ohr und die Abnahme weiterer Geräte und Codecs sind davon unabhängig.
+  Nachweis `.artifacts/g1-audio-20261202-184341-95a3d0ddb0a34d85bf1d4663112c06d5/measurement.txt`.
 - [x] ✅ Empfangs-PCM mit explizitem Aufnahmeanker an die Aufnahmesitzung anschließen (15.11.2026):
   `IReceivedPcmRecordingBindingFactory` in beiden Hosts registriert. `AttachAsync` bindet die optionale
   PCM-Quellfähigkeit `IConversationPcmFailureSource` an eine bereits aufnehmende Sitzung mit
