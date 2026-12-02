@@ -316,9 +316,16 @@ public sealed partial class ReceivedRtpPcmTests
     private sealed class CountingEncoder : IAudioEncoder
     {
         private readonly AudioEncoder _inner = new(); internal int Decodes; internal Exception? Error;
+        internal Action? BeforeDecode;
         public List<AudioFormat> SupportedFormats => _inner.SupportedFormats;
         public byte[] EncodeAudio(short[] pcm, AudioFormat format) => _inner.EncodeAudio(pcm, format);
-        public short[] DecodeAudio(byte[] encoded, AudioFormat format) { Interlocked.Increment(ref Decodes); if (Error is { } error) throw error; return _inner.DecodeAudio(encoded, format); }
+        public short[] DecodeAudio(byte[] encoded, AudioFormat format)
+        {
+            Interlocked.Increment(ref Decodes);
+            BeforeDecode?.Invoke();
+            if (Error is { } error) throw error;
+            return _inner.DecodeAudio(encoded, format);
+        }
     }
     private sealed class MediaOwner(VoIPMediaSession media) : ISipMediaSession
     {

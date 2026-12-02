@@ -1,7 +1,9 @@
+using WawiCallPro.Interfaces.Audio;
+
 namespace WawiCallPro.Core.Audio;
 
 /// <summary>Maps one RTP clock to monotonic release times without altering the media timestamps.</summary>
-internal sealed class RtpAudioPlayoutClock(TimeProvider clock, int rtpClockRate)
+internal sealed class RtpAudioPlayoutClock(TimeProvider clock, int rtpClockRate, TimeSpan? initialDelay)
 {
     private static readonly TimeSpan DefaultDelay = TimeSpan.FromMilliseconds(60);
     private static readonly TimeSpan MaximumFrameSpacing = TimeSpan.FromMilliseconds(200);
@@ -41,7 +43,24 @@ internal sealed class RtpAudioPlayoutClock(TimeProvider clock, int rtpClockRate)
     internal TimeSpan GetRemaining(uint timestamp, long arrival, TimeSpan targetDelay, long now)
     {
         var elapsed = clock.GetElapsedTime(_origin!.Value, now);
-        var due = GetDueTime(timestamp, arrival, targetDelay);
+        var arrivalElapsed = clock.GetElapsedTime(_origin.Value, arrival);
+        var schedule = Plan(timestamp, arrivalElapsed, targetDelay);
+        var delay = schedule.Effective - elapsed;
+        return delay > TimeSpan.Zero ? delay : TimeSpan.Zero;
+    }
+
+    internal RtpAudioPlayoutSchedule Deliver(uint timestamp, long arrival, TimeSpan targetDelay, long now)
+    {
+        var arrivalElapsed = clock.GetElapsedTime(_origin!.Value, arrival);
+        var schedule = Plan(timestamp, arrivalElapsed, targetDelay);
+        _lastDelivery = new(timestamp, schedule.Nominal, clock.GetElapsedTime(_origin.Value, now));
+        return new(schedule.Nominal - arrivalElapsed, schedule.Effective - arrivalElapsed, schedule.Phase);
+    }
+
+    private (TimeSpan Nominal, TimeSpan Effective, RtpAudioPlayoutPhase Phase) Plan(uint timestamp, TimeSpan arrival, TimeSpan targetDelay)
+    {
+        var (nominal, phase) = GetDueTime(timestamp, arrival, targetDelay);
+        var due = nominal;
         if (_lastDelivery is { } last)
         {
             // A stalled callback can catch up gradually without dumping the queue into the sink.
@@ -50,30 +69,22 @@ internal sealed class RtpAudioPlayoutClock(TimeProvider clock, int rtpClockRate)
             var earliest = last.Actual + (catchUpSpacing > MinimumCatchUpSpacing ? catchUpSpacing : MinimumCatchUpSpacing);
             if (due < earliest) due = earliest;
         }
-        var delay = due - elapsed;
-        return delay > TimeSpan.Zero ? delay : TimeSpan.Zero;
+        return (nominal, due, phase);
     }
 
-    internal void Deliver(uint timestamp, long arrival, TimeSpan targetDelay, long now)
+    private (TimeSpan Due, RtpAudioPlayoutPhase Phase) GetDueTime(uint timestamp, TimeSpan arrival, TimeSpan targetDelay)
     {
-        var elapsed = clock.GetElapsedTime(_origin!.Value, now);
-        _lastDelivery = new(timestamp, GetDueTime(timestamp, arrival, targetDelay), elapsed);
-    }
-
-    private TimeSpan GetDueTime(uint timestamp, long arrivalTimestamp, TimeSpan targetDelay)
-    {
-        var arrival = clock.GetElapsedTime(_origin!.Value, arrivalTimestamp);
-        if (_lastDelivery is not { } last) return arrival + DefaultDelay;
+        if (_lastDelivery is not { } last) return (arrival + (initialDelay ?? DefaultDelay), RtpAudioPlayoutPhase.Start);
 
         var spacing = MediaSpacing(last.Timestamp, timestamp);
         var due = last.Due + spacing;
         if (!IsContinuous(spacing) || arrival - due > RebufferThreshold)
         {
             // Hold the offset steady within a run. Rebuffer after a discontinuity or underrun.
-            due = arrival + targetDelay;
+            return (arrival + targetDelay, RtpAudioPlayoutPhase.Rebuffer);
         }
 
-        return due;
+        return (due, RtpAudioPlayoutPhase.Steady);
     }
 
     private static bool IsContinuous(TimeSpan spacing) => spacing > TimeSpan.Zero && spacing <= MaximumFrameSpacing;

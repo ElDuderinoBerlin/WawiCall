@@ -4,6 +4,7 @@ using CSCore.Codecs.WAV;
 using CSCore.CoreAudioAPI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using WawiCallPro.Audio;
 using WawiCallPro.Core.Threading;
 using WawiCallPro.Database;
@@ -42,14 +43,15 @@ internal static class Program
                 Console.WriteLine($"SIP-Profil vorhanden. Aufnahme: {devices.CaptureDeviceName}. Ausgabe: {devices.PlaybackDeviceName}.");
                 return 0;
             }
-            if (args is ["--check-storage"]) return await RunAsync(null, null, null, cancel.Token);
+            var playoutDelay = ParsePlayoutDelay(ref args);
+            if (args is ["--check-storage"]) return await RunAsync(null, null, null, playoutDelay, cancel.Token);
             if (args is ["--dial", var number] && ValidNumber(number))
-                return await RunAsync(number, null, null, cancel.Token);
+                return await RunAsync(number, null, null, playoutDelay, cancel.Token);
             if (args is ["--dial", var singleCodecNumber, "--codec", "PCMA" or "PCMU" or "G722"] && ValidNumber(singleCodecNumber))
-                return await RunAsync(singleCodecNumber, args[3], null, cancel.Token);
+                return await RunAsync(singleCodecNumber, args[3], null, playoutDelay, cancel.Token);
             if (args is ["--dial", var headsetNumber, "--codec", "PCMA" or "PCMU" or "G722", "--headset", var headset]
                 && ValidNumber(headsetNumber) && !string.IsNullOrWhiteSpace(headset))
-                return await RunAsync(headsetNumber, args[3], headset, cancel.Token);
+                return await RunAsync(headsetNumber, args[3], headset, playoutDelay, cancel.Token);
             if (args is ["--listen", var directory])
             {
                 await ListenAsync(Path.GetFullPath(directory), null, cancel.Token);
@@ -60,7 +62,7 @@ internal static class Program
                 await ListenAsync(Path.GetFullPath(headsetDirectory), listenHeadset, cancel.Token);
                 return 0;
             }
-            Console.WriteLine("G1Audio.TestWorker --check | --check-storage | --dial <Testnummer> [--codec PCMA|PCMU|G722 [--headset <Gerätename>]] | --listen <Laufordner> [--headset <Gerätename>] | --self-test");
+            Console.WriteLine("G1Audio.TestWorker --check | --check-storage | --dial <Testnummer> [--codec PCMA|PCMU|G722 [--headset <Gerätename>]] [--rtp-start-ms 60|40] | --listen <Laufordner> [--headset <Gerätename>] | --self-test");
             return args.Length == 0 ? 0 : 2;
         }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested)
@@ -72,6 +74,19 @@ internal static class Program
         catch (TelephonyException error) { Console.Error.WriteLine(error.Message); }
         catch (Exception error) { Console.Error.WriteLine($"G1 abgebrochen ({error.GetType().Name})."); }
         return 1;
+    }
+
+    private static int ParsePlayoutDelay(ref string[] args)
+    {
+        if (args.Length < 4 || args[0] != "--dial" || args[^2] != "--rtp-start-ms") return 60;
+        var milliseconds = args[^1] switch
+        {
+            "60" => 60,
+            "40" => 40,
+            _ => throw new TestRunException("Für den G1-Vergleich sind 40 oder 60 ms RTP-Startpuffer vorgesehen.")
+        };
+        args = args[..^2];
+        return milliseconds;
     }
 
     private static bool ValidNumber(string number) => number.Length <= 24 && number.Any(char.IsAsciiDigit)
@@ -155,7 +170,7 @@ internal static class Program
         throw new TestRunException("Ein in Pro gewählter Audio-Endpunkt ist nicht aktiv.");
     }
 
-    private static async Task<int> RunAsync(string? destination, string? codec, string? headsetName, CancellationToken token)
+    private static async Task<int> RunAsync(string? destination, string? codec, string? headsetName, int playoutDelay, CancellationToken token)
     {
         var options = destination is null ? new ApplicationOptions() : await ReadProSettingsAsync(token);
         var devices = destination is null ? options.Devices : ResolveDevices(options.Devices, headsetName);
@@ -163,10 +178,11 @@ internal static class Program
             $"g1-audio-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}");
         var location = new ConfigurationLocation(Path.Combine(root, "profile"));
         var probe = new AudioEvidence();
+        var timing = destination is null ? null : new RtpPlayoutEvidence(TimeProvider.System, playoutDelay);
         Directory.CreateDirectory(root);
         Console.WriteLine($"Laufordner {root}");
         if (destination is not null)
-            Console.WriteLine($"Aufnahme: {devices.CaptureDeviceName}. Ausgabe: {devices.PlaybackDeviceName}.");
+            Console.WriteLine($"Aufnahme: {devices.CaptureDeviceName}. Ausgabe: {devices.PlaybackDeviceName}. RTP-Startpuffer: {playoutDelay} ms.");
         if (codec is not null) Console.WriteLine($"Codec-Angebot für diesen Prüflauf: {codec}.");
         try
         {
@@ -180,6 +196,14 @@ internal static class Program
                 services.AddSingleton<WindowsSipMediaSessionFactory>();
                 services.AddSingleton<LivePersistedSipMediaSessionFactory>();
                 services.AddSingleton<ISipMediaSessionFactory, MeasuredMediaFactory>();
+                if (timing is not null)
+                    services.AddSingleton<ISipRtpPcmBridgeFactory>(provider => new SipRtpPcmBridgeFactory(
+                        provider.GetRequiredService<IRtpAudioPacketBufferFactory>(), provider.GetRequiredService<TimeProvider>(),
+                        provider.GetRequiredService<ILogger<SipRtpPcmBridgeFactory>>())
+                    {
+                        InitialPlayoutDelay = TimeSpan.FromMilliseconds(playoutDelay),
+                        ReceiveDiagnostics = timing
+                    });
                 services.AddAudioConversion();
                 services.AddPersistedRecordings();
                 services.AddSipTelephony(false);
@@ -202,7 +226,8 @@ internal static class Program
         finally
         {
             // Only the profile created for this invocation contains the temporary copy of the SIP settings.
-            File.Delete(location.FilePath);
+            try { timing?.Save(root); }
+            finally { File.Delete(location.FilePath); }
         }
     }
 

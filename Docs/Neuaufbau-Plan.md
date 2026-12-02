@@ -4241,6 +4241,15 @@ Audio-Aufgaben ergänzen laufende Medienverarbeitung und Dateibearbeitung; die e
   Der reguläre PCM16-Mitschnitt wurde abgeschlossen und vollständig dekodiert. Alle 322892
   PCM-Frames waren lesbar (20,181 s, 16 kHz, Mono). Beide Diagnosespuren enthielten Signal.
   Nachweis `.artifacts/g1-audio-20261202-185210-2fcf5187b71844b0bf2bcea295e9b7fe/measurement.txt`.
+- [x] ✅ RTP-Puffer und Decodereingang für den Startpuffervergleich instrumentieren.
+  Der G1-Prüfhost erfasst Paketankunft, nominalen und effektiven Termin sowie den Zeitstempel
+  direkt vor dem Decoderaufruf. Pufferstand, Paketentscheidungen, Sequenzlücken und verworfene
+  Pufferpakete stehen in eigenen lokalen Protokollen. Der Prüfhost bietet 60 und 40 ms Startpuffer
+  an. Die Produktvorgabe beträgt 60 ms. Synthetische Empfangstests ergeben die erwarteten
+  Starttermine, trennen verspätete Decoderübergaben vom Termin und zeigen, dass ein bei 60 ms
+  noch verwendbares vertauschtes Paket bei 40 ms zu spät sein kann. Pro Debug/Any CPU baut
+  ohne Warnungen und Fehler. 312 Core-, 93 Konsolen- und 25 App-Prüfungen bestanden.
+  [G1-Bedienung](SIP-Einstellungen.md#g1-audiotest-für-pro).
 - [x] ✅ Empfangs-PCM mit explizitem Aufnahmeanker an die Aufnahmesitzung anschließen (15.11.2026):
   `IReceivedPcmRecordingBindingFactory` in beiden Hosts registriert. `AttachAsync` bindet die optionale
   PCM-Quellfähigkeit `IConversationPcmFailureSource` an eine bereits aufnehmende Sitzung mit

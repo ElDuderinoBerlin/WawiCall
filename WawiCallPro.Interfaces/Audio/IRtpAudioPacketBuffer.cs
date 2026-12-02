@@ -8,6 +8,9 @@ public sealed record RtpAudioPacketBufferOptions(uint SynchronizationSource, ush
 {
     /// <summary>Release packets on a bounded, jitter-adaptive local playout timeline.</summary>
     public bool PacePlayback { get; init; }
+
+    /// <summary>Overrides the initial playout delay. Null uses 60 ms.</summary>
+    public TimeSpan? InitialPlayoutDelay { get; init; }
 }
 
 /// <summary>An owned copy of one encoded payload and its original RTP metadata. No decoded PCM is buffered.</summary>
@@ -22,6 +25,12 @@ public sealed class BufferedRtpAudioPacket(RtpPcmPacketPosition position, int pa
 
 public enum RtpAudioEnqueueResult { Accepted, Duplicate, Late, Closed, Failed }
 public enum RtpAudioBufferFailure { InvalidPacket = 1, SourceChanged, ClockChanged, SequenceConflict, Overflow }
+
+public enum RtpAudioPlayoutPhase { Start, Steady, Rebuffer }
+
+/// <summary>Playout deadlines relative to the original monotonic arrival. The effective deadline includes catch-up spacing.</summary>
+public readonly record struct RtpAudioPlayoutSchedule(TimeSpan NominalFromArrival, TimeSpan EffectiveFromArrival,
+    RtpAudioPlayoutPhase Phase);
 
 public interface IRtpAudioPacketBufferFactory
 {
@@ -49,6 +58,12 @@ public interface IRtpAudioPacketBuffer : IDisposable
         TryEnqueue(position, payloadType, payload);
     /// <summary>Transfers ownership of the next ordered packet; false also means a gap is still within its deadline.</summary>
     bool TryDequeue([NotNullWhen(true)] out BufferedRtpAudioPacket? packet);
+    /// <summary>Also returns the schedule used for a paced delivery. Shutdown drains have no schedule.</summary>
+    bool TryDequeue([NotNullWhen(true)] out BufferedRtpAudioPacket? packet, out RtpAudioPlayoutSchedule? schedule)
+    {
+        schedule = null;
+        return TryDequeue(out packet);
+    }
     /// <summary>Stops input and makes remaining packets drainable in sequence order without a further gap wait.</summary>
     void CompleteInput();
 }

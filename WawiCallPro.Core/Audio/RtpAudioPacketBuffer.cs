@@ -7,7 +7,8 @@ internal sealed class RtpAudioPacketBuffer(TimeProvider clock, RtpAudioPacketBuf
 {
     private readonly object _gate = new();
     private readonly Dictionary<ushort, Entry> _packets = new();
-    private readonly RtpAudioPlayoutClock? _playout = options.PacePlayback ? new(clock, options.RtpClockRate) : null;
+    private readonly RtpAudioPlayoutClock? _playout = options.PacePlayback
+        ? new(clock, options.RtpClockRate, options.InitialPlayoutDelay) : null;
     private ushort _nextSequence = options.FirstSequenceNumber;
     private bool _inputComplete, _disposed;
     private RtpAudioBufferFailure? _failure;
@@ -70,11 +71,14 @@ internal sealed class RtpAudioPacketBuffer(TimeProvider clock, RtpAudioPacketBuf
         }
     }
 
-    public bool TryDequeue([NotNullWhen(true)] out BufferedRtpAudioPacket? packet)
+    public bool TryDequeue([NotNullWhen(true)] out BufferedRtpAudioPacket? packet) => TryDequeue(out packet, out _);
+
+    public bool TryDequeue([NotNullWhen(true)] out BufferedRtpAudioPacket? packet, out RtpAudioPlayoutSchedule? schedule)
     {
         lock (_gate)
         {
             packet = null;
+            schedule = null;
             if (_packets.Count == 0) return false;
             var next = NextEntry();
             var now = clock.GetTimestamp();
@@ -82,7 +86,7 @@ internal sealed class RtpAudioPacketBuffer(TimeProvider clock, RtpAudioPacketBuf
             packet = next.Packet;
             var sequence = packet.Position.SequenceNumber;
             if (!_inputComplete)
-                _playout?.Deliver(packet.Position.Timestamp, next.ArrivalTimestamp, next.TargetDelay, now);
+                schedule = _playout?.Deliver(packet.Position.Timestamp, next.ArrivalTimestamp, next.TargetDelay, now);
             _missing += unchecked((ushort)(sequence - _nextSequence));
             _packets.Remove(sequence);
             _nextSequence = unchecked((ushort)(sequence + 1));

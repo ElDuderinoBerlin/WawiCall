@@ -13,6 +13,9 @@ public sealed class SipRtpPcmBridgeFactory(IRtpAudioPacketBufferFactory buffers,
     private static readonly object Gate = new();
     private static readonly ConditionalWeakTable<VoIPMediaSession, object> Bindings = new();
 
+    public TimeSpan? InitialPlayoutDelay { get; init; }
+    public IRtpAudioReceiveDiagnostics? ReceiveDiagnostics { get; init; }
+
     public IAsyncDisposable Create(VoIPMediaSession media, IAudioSink sink, PcmObservingAudioEncoder encoder) =>
         Create(media, sink, encoder, pacePlayback: false);
 
@@ -30,7 +33,12 @@ public sealed class SipRtpPcmBridgeFactory(IRtpAudioPacketBufferFactory buffers,
             Bindings.Add(media, new object());
             try
             {
-                var receiver = new SipRtpAudioReceiver(buffers, clock, sink, encoder, logger) { PacePlayback = pacePlayback };
+                var receiver = new SipRtpAudioReceiver(buffers, clock, sink, encoder, logger)
+                {
+                    PacePlayback = pacePlayback,
+                    InitialPlayoutDelay = InitialPlayoutDelay,
+                    Diagnostics = pacePlayback ? ReceiveDiagnostics : null
+                };
                 var bridge = new SipRtpPcmBridge(media, sink, encoder, receiver, () => { lock (Gate) Bindings.Remove(media); });
                 if (pacePlayback) encoder.WaitForReceivedPlayback = receiver.WaitForPlaybackThroughAsync;
                 return bridge;

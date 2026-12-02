@@ -65,6 +65,8 @@ public sealed class PcmObservingAudioEncoder(IAudioEncoder inner) : IAudioEncode
     {
         var context = _receiveContext.Value;
         RtpPcmPacketPosition? position = context is not null && context.TryConsume(encoded, format) ? context.Packet : null;
+        var trace = position.HasValue ? context?.HandoffTrace : null;
+        var decoderTimestamp = trace?.Clock.GetTimestamp();
         try
         {
             var pcm = inner.DecodeAudio(encoded, format);
@@ -77,15 +79,24 @@ public sealed class PcmObservingAudioEncoder(IAudioEncoder inner) : IAudioEncode
             RejectReceivedMetadata();
             throw;
         }
+        finally
+        {
+            if (trace is { } handoff && decoderTimestamp is { } timestamp) handoff.Report(timestamp);
+        }
     }
 
     internal void DeliverReceivedFrame(RtpPcmPacketPosition packet, EncodedAudioFrame frame, IAudioSink sink) =>
         DeliverReceivedFrame(packet, frame, sink, null);
 
-    internal void DeliverReceivedFrame(RtpPcmPacketPosition packet, EncodedAudioFrame frame, IAudioSink sink, long? arrivalTimestamp)
+    internal void DeliverReceivedFrame(RtpPcmPacketPosition packet, EncodedAudioFrame frame, IAudioSink sink, long? arrivalTimestamp) =>
+        DeliverReceivedFrame(packet, frame, sink, arrivalTimestamp, null);
+
+    internal void DeliverReceivedFrame(RtpPcmPacketPosition packet, EncodedAudioFrame frame, IAudioSink sink,
+        long? arrivalTimestamp, RtpAudioHandoffTrace? trace)
     {
         var previous = _receiveContext.Value;
-        var context = new ReceiveContext(packet, frame.EncodedAudio, frame.AudioFormat) { ArrivalTimestamp = arrivalTimestamp };
+        var context = new ReceiveContext(packet, frame.EncodedAudio, frame.AudioFormat)
+            { ArrivalTimestamp = arrivalTimestamp, HandoffTrace = trace };
         _receiveContext.Value = context;
         try
         {
@@ -189,6 +200,7 @@ public sealed class PcmObservingAudioEncoder(IAudioEncoder inner) : IAudioEncode
         private byte[]? _payload = payload;
         internal RtpPcmPacketPosition Packet { get; } = packet;
         internal long? ArrivalTimestamp { get; init; }
+        internal RtpAudioHandoffTrace? HandoffTrace { get; init; }
         internal bool WasConsumed => Volatile.Read(ref _remaining) == 0;
         internal bool TryConsume(byte[] encoded, AudioFormat actual) => Volatile.Read(ref _active) == 1
             && ReferenceEquals(encoded, Volatile.Read(ref _payload)) && actual.FormatID == format.FormatID && actual.Codec == format.Codec

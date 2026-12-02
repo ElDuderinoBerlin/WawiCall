@@ -21,8 +21,12 @@ internal sealed class SipRtpAudioReceiver : IAsyncDisposable
     private int _closing, _deliveryThread;
     private Task? _dispose;
     private DrainRequest? _drainRequest;
+    private long _fallbackFrames;
+    private long _discardedQueuedPackets;
 
     internal bool PacePlayback { get; init; }
+    internal TimeSpan? InitialPlayoutDelay { get; init; }
+    internal IRtpAudioReceiveDiagnostics? Diagnostics { get; init; }
 
     internal SipRtpAudioReceiver(IRtpAudioPacketBufferFactory buffers, TimeProvider clock,
         IAudioSink sink, PcmObservingAudioEncoder encoder, ILogger logger)
@@ -37,15 +41,23 @@ internal sealed class SipRtpAudioReceiver : IAsyncDisposable
         if (!Enter()) return;
         try
         {
-            if (_failed) { _sink.GotEncodedMediaFrame(frame); return; }
+            if (_failed)
+            {
+                ReportArrival(position, frame.AudioFormat.FormatID, arrival, null);
+                _fallbackFrames++;
+                _sink.GotEncodedMediaFrame(frame);
+                return;
+            }
             _buffer ??= _buffers.Create(new(position.SynchronizationSource, position.SequenceNumber, position.RtpClockRate)
-                { PacePlayback = PacePlayback });
+                { PacePlayback = PacePlayback, InitialPlayoutDelay = InitialPlayoutDelay });
             var result = arrival is { } timestamp
                 ? _buffer.TryEnqueue(position, frame.AudioFormat.FormatID, frame.EncodedAudio, timestamp)
                 : _buffer.TryEnqueue(position, frame.AudioFormat.FormatID, frame.EncodedAudio);
+            ReportArrival(position, frame.AudioFormat.FormatID, arrival, result);
             if (result is RtpAudioEnqueueResult.Failed or RtpAudioEnqueueResult.Closed)
             {
                 Fail();
+                _fallbackFrames++;
                 _sink.GotEncodedMediaFrame(frame);
                 return;
             }
@@ -61,8 +73,15 @@ internal sealed class SipRtpAudioReceiver : IAsyncDisposable
     internal void ReceiveWithoutMetadata(EncodedAudioFrame frame)
     {
         if (!Enter()) return;
-        try { Fail(); _sink.GotEncodedMediaFrame(frame); }
+        try { Fail(); _fallbackFrames++; _sink.GotEncodedMediaFrame(frame); }
         finally { Exit(); }
+    }
+
+    private void ReportArrival(RtpPcmPacketPosition position, int payloadType, long? arrival, RtpAudioEnqueueResult? result)
+    {
+        if (Diagnostics is not { } diagnostics || arrival is not { } timestamp) return;
+        try { diagnostics.OnArrival(new(position, payloadType, timestamp, result, _buffer?.Count ?? 0)); }
+        catch (Exception) { /* Diagnostic observers cannot interrupt audio delivery. */ }
     }
 
     private bool Enter()
@@ -107,13 +126,17 @@ internal sealed class SipRtpAudioReceiver : IAsyncDisposable
 
     private void Drain()
     {
-        while (_buffer is not null && _buffer.TryDequeue(out var packet))
+        while (_buffer is not null && _buffer.TryDequeue(out var packet, out var schedule))
         {
             var format = _formats[packet.Position.SequenceNumber];
             _formats.Remove(packet.Position.SequenceNumber);
             // The buffer owns its copy. The sink borrows it synchronously; retain the packet's own format.
             var frame = new EncodedAudioFrame(format.StreamIndex, format.Format, format.Duration, packet.Payload.ToArray());
-            _encoder.DeliverReceivedFrame(packet.Position, frame, _sink, PacePlayback ? packet.ArrivalTimestamp : null);
+            var arrival = PacePlayback ? packet.ArrivalTimestamp : null;
+            RtpAudioHandoffTrace? diagnostic = Diagnostics is { } observer && arrival is { } timestamp
+                ? new(observer, _clock, packet.Position, timestamp, schedule, _buffer.Count)
+                : null;
+            _encoder.DeliverReceivedFrame(packet.Position, frame, _sink, arrival, diagnostic);
         }
     }
 
@@ -159,6 +182,7 @@ internal sealed class SipRtpAudioReceiver : IAsyncDisposable
     {
         _failed = true;
         _buffer?.Dispose();
+        _discardedQueuedPackets += _formats.Count;
         _formats.Clear();
         _timer.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         _encoder.RejectReceivedMetadata();
@@ -183,12 +207,34 @@ internal sealed class SipRtpAudioReceiver : IAsyncDisposable
             if (!_failed) { _buffer?.CompleteInput(); Drain(); }
         }
         catch { _encoder.RejectReceivedMetadata(); throw; }
-        finally { _buffer?.Dispose(); _formats.Clear(); Exit(); }
+        finally
+        {
+            if (Diagnostics is { } diagnostics)
+            {
+                try
+                {
+                    diagnostics.OnCompleted(new(_buffer?.MissingPackets ?? 0, _buffer?.LatePackets ?? 0,
+                        _buffer?.DuplicatePackets ?? 0, _fallbackFrames, _discardedQueuedPackets, _buffer?.Failure));
+                }
+                catch (Exception) { /* Diagnostic observers cannot interrupt media cleanup. */ }
+            }
+            _buffer?.Dispose(); _formats.Clear(); Exit();
+        }
     }
 
     private sealed record FrameFormat(int StreamIndex, AudioFormat Format, uint Duration, long? ArrivalTimestamp);
     private sealed record DrainRequest(long Timestamp)
     {
         internal TaskCompletionSource Completion { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
+}
+
+internal readonly record struct RtpAudioHandoffTrace(IRtpAudioReceiveDiagnostics Observer, TimeProvider Clock,
+    RtpPcmPacketPosition Packet, long Arrival, RtpAudioPlayoutSchedule? Schedule, int QueuedPackets)
+{
+    internal void Report(long timestamp)
+    {
+        try { Observer.OnDecoderHandoff(new(Packet, Arrival, Schedule, timestamp, QueuedPackets)); }
+        catch (Exception) { /* Diagnostic observers cannot interrupt the codec. */ }
     }
 }

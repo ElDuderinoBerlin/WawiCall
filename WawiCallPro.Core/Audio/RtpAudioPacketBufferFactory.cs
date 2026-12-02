@@ -9,8 +9,10 @@ public sealed class RtpAudioPacketBufferFactory(TimeProvider clock) : IRtpAudioP
     {
         ArgumentNullException.ThrowIfNull(options);
         var delay = options.ReorderDelay ?? TimeSpan.FromMilliseconds(60);
+        var initial = options.InitialPlayoutDelay ?? TimeSpan.FromMilliseconds(60);
         if (options.RtpClockRate is < 1 or > 192000 || options.Capacity is < 1 or > 256 ||
-            delay < TimeSpan.Zero || delay > TimeSpan.FromSeconds(1))
+            delay < TimeSpan.Zero || delay > TimeSpan.FromSeconds(1) ||
+            initial < TimeSpan.Zero || initial > TimeSpan.FromSeconds(1))
             throw new ArgumentException("Ungültige Grenzen für den RTP-Audiopuffer.", nameof(options));
         return new RtpAudioPacketBuffer(clock, options, delay);
     }

@@ -378,3 +378,17 @@ getrennte Hörprobe. Sie verwenden 16 kHz auch bei einem Wechsel der Decoder-Abt
 Auslassen verlorener Blöcke kann die Diagnosespuren verkürzen.
 Bei Exitcode 3 fehlt mindestens der reguläre Mitschnitt, die digitale Latenzmessung oder
 ein ausreichend starkes Signal auf einer der beiden Seiten.
+
+Für den A/B-Vergleich am selben Anschluss und mit demselben Codec `--rtp-start-ms 60` und
+`--rtp-start-ms 40` jeweils am Ende des `--dial`-Aufrufs angeben. Ohne Angabe startet der
+Puffer mit 60 ms. Paketlückenfrist, Nachpuffern und WASAPI-Parameter gelten in beiden Läufen
+nach denselben Regeln. Während der Vergleichsanrufe keine DTMF-Ziffern senden.
+
+`rtp-arrivals.csv` protokolliert Ankunft, Pufferentscheidung und Warteschlangentiefe.
+`rtp-decoder.csv` ordnet der Ankunft den nominalen Termin, den effektiven Termin nach
+Berücksichtigung des Mindestabstands und den direkt vor dem Decoder erfassten Ist-Zeitpunkt zu.
+Alle Zeiten beziehen sich auf dieselbe monotone Uhr. Beim geordneten Leeren am Gesprächsende
+steht `Drain` ohne Solltermin. `rtp-playout.txt` fasst Sequenzlücken, verspätete Pakete,
+Duplikate, Fallback-Frames und beim Pufferfehler verworfene Pakete zusammen. Eine Sequenzlücke
+ist eine Beobachtung des lokalen Audiopfads. Ein nach Fristablauf eingetroffenes Paket kann
+sowohl als Lücke als auch als verspätet gezählt werden.
