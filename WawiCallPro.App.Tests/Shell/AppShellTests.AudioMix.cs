@@ -47,7 +47,8 @@ public sealed partial class AppShellTests
                 length += read;
             }
             var frames = length / channels;
-            Assert.IsTrue(frames / (double)rate is > 1.65 and < 2.1, extension);
+            var duration = frames / (double)rate;
+            Assert.IsTrue(duration is > 1.65 and < 2.1, $"{extension}: {duration:F3} s ({frames} frames at {rate} Hz)");
             foreach (var frequency in new[] { 400, 600, 900 })
                 Assert.IsGreaterThan(0.04, Amplitude(frequency, 0.25, 0.75), $"{extension}: {frequency} Hz");
             Assert.IsGreaterThan(0.04, Amplitude(900, 1.25, 1.55), $"{extension}: tail of longest source");
@@ -86,6 +87,31 @@ public sealed partial class AppShellTests
             await encoder.ConvertAsync(new(source, target, profile));
             return target;
         }
+    }, configure: services => services.AddAudioConversion());
+
+    [TestMethod]
+    public Task ConcurrentWmaEncodesRetainAudioPackets() => WithWorkspace(async (workspace, services, _) =>
+    {
+        var folder = workspace.Paths.RootDirectory;
+        Directory.CreateDirectory(folder);
+        var wave = Path.Combine(folder, "input.wav");
+        WriteMixTone(wave, 44100, 2, 900, 1.8);
+        var encoder = services.GetRequiredService<IRecordingFormatConverters>().GetConverter(RecordingArtifactFormat.Wma);
+        var profile = (await encoder.GetSupportedFormatsAsync()).First(item => item.SampleRate == 44100 && item.Channels == 2);
+
+        await Parallel.ForEachAsync(Enumerable.Range(0, 48), new ParallelOptions { MaxDegreeOfParallelism = 8 }, async (index, token) =>
+        {
+            var path = Path.Combine(folder, $"encoded-{index}.wma");
+            await encoder.ConvertAsync(new(wave, path, profile), token);
+            using var input = File.OpenRead(path);
+            using var decoded = AudioFileConversion.Open(input, path, token);
+            var buffer = new byte[16 * 1024];
+            long bytes = 0;
+            int read;
+            while ((read = decoded.Read(buffer, 0, buffer.Length)) != 0) bytes += read;
+            var duration = bytes / (double)decoded.WaveFormat.BytesPerSecond;
+            Assert.IsTrue(duration is > 1.65 and < 2.1, $"WMA {index}: {duration:F3} s ({bytes} decoded bytes)");
+        });
     }, configure: services => services.AddAudioConversion());
 
     [TestMethod]

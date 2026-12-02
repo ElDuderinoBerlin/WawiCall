@@ -51,10 +51,15 @@ public sealed class MediaFoundationMp3Backend : IMp3EncodingBackend
             using var reader = new VerifiedPcmSource(wave, header);
             using var source = reader.ChangeSampleRate(targetType.SampleRate);
             using var inputType = MFMediaType.FromWaveFormat(source.WaveFormat);
+            if (_wma)
+            {
+                MediaFoundationWmaWriter.Encode(source, mp3, inputType, targetType, cancellationToken);
+                return header.Duration;
+            }
+
             using var target = new BorrowedStream(mp3);
             // Do not use CreateMP3Encoder: it silently chooses the nearest bitrate and hides media-type ownership.
-            using (var encoder = new FinalizingEncoder(target, inputType, targetType, _wma
-                ? TranscodeContainerTypes.MFTranscodeContainerType_ASF : TranscodeContainerTypes.MFTranscodeContainerType_MP3))
+            using (var encoder = new FinalizingEncoder(target, inputType, targetType, TranscodeContainerTypes.MFTranscodeContainerType_MP3))
             {
                 var bufferSize = source.WaveFormat.BytesPerSecond / 10;
                 var buffer = new byte[bufferSize - bufferSize % source.WaveFormat.BlockAlign];
