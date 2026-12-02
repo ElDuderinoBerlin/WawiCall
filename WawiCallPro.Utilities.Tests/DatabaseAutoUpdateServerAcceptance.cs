@@ -32,6 +32,10 @@ public static class DatabaseAutoUpdateServerAcceptance
 
     public static async Task RunAsync(DatabaseType type, string connectionString, string artifactDirectory,
         Func<DatabaseTarget, Task>? beforeUpdate, Func<string, Task>? verifyBackup, bool separateProcesses)
+        => await RunAsync(type, connectionString, artifactDirectory, beforeUpdate, verifyBackup, separateProcesses, interruptBackup: false);
+
+    public static async Task RunAsync(DatabaseType type, string connectionString, string artifactDirectory,
+        Func<DatabaseTarget, Task>? beforeUpdate, Func<string, Task>? verifyBackup, bool separateProcesses, bool interruptBackup)
     {
         var candidate = CreateCandidate(type, connectionString);
         var target = DatabaseTarget.Server(type, candidate);
@@ -73,7 +77,12 @@ public static class DatabaseAutoUpdateServerAcceptance
         {
             var processUpdate = separateProcesses && phase == StartupPhase.Update;
             if (processUpdate)
-                await VerifySeparateProcessesAsync(type, latest, before.AppliedVersions[^1], profile);
+            {
+                if (interruptBackup)
+                    await VerifyInterruptedBackupAsync(target, latest, before, profile, factory, engine.Catalog);
+                else
+                    await VerifySeparateProcessesAsync(type, latest, before.AppliedVersions[^1], profile);
+            }
             var concurrent = !separateProcesses && phase == StartupPhase.Update
                 ? new ConcurrentStartup(engine, new ServerDatabaseBackup(factory), latest) : null;
             var hosts = Enumerable.Range(0, concurrent is null ? 1 : 2).Select(_ =>
@@ -258,12 +267,137 @@ public static class DatabaseAutoUpdateServerAcceptance
         }
     }
 
+    private static async Task VerifyInterruptedBackupAsync(DatabaseTarget target, long version, DatabaseMigrationStatus before,
+        string profile, DatabaseFactory factory, DatabaseMigrationCatalog catalog)
+    {
+        var rendezvous = Path.Combine(profile, "startup-processes");
+        Directory.CreateDirectory(rendezvous);
+        File.WriteAllText(Path.Combine(rendezvous, "interrupt-backup"), "");
+        var backups = Path.Combine(profile, "backups");
+        var status = new DatabaseStatusService(factory, catalog);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(90));
+        var token = timeout.Token;
+        using var first = StartWorker(1);
+        using var second = StartWorker(2);
+        var firstError = first.StandardError.ReadToEndAsync();
+        var secondError = second.StandardError.ReadToEndAsync();
+        try
+        {
+            await WaitForMarkerAsync(rendezvous, "backup-staged-1", token);
+            await WaitForMarkerAsync(rendezvous, "update-requested-2", token);
+            Assert.IsFalse(first.HasExited);
+            Assert.IsFalse(second.HasExited);
+            var interrupted = await GetStagedBackupAsync(1);
+            CollectionAssert.AreEqual(new[] { interrupted }, Directory.GetFiles(backups));
+            await AssertOldSchemaAsync();
+
+            first.Kill(entireProcessTree: true);
+            await first.WaitForExitAsync(token);
+            Assert.AreNotEqual(0, first.ExitCode);
+            Assert.IsFalse(File.Exists(Path.Combine(rendezvous, "result-1.json")));
+
+            await WaitForMarkerAsync(rendezvous, "backup-staged-2", token);
+            var replacement = await GetStagedBackupAsync(2);
+            CollectionAssert.AreEquivalent(new[] { interrupted, replacement }, Directory.GetFiles(backups));
+            await AssertOldSchemaAsync();
+
+            File.WriteAllText(Path.Combine(rendezvous, "publish-backup-2"), "");
+            await second.WaitForExitAsync(token);
+            Assert.AreEqual(0, second.ExitCode, await secondError);
+            var result = JsonSerializer.Deserialize<ProcessResult>(await File.ReadAllTextAsync(
+                Path.Combine(rendezvous, "result-2.json"), token));
+            Assert.IsNotNull(result);
+            Assert.AreEqual(second.Id, result.ProcessId);
+            Assert.AreEqual(before.AppliedVersions[^1], result.ObservedVersion);
+            Assert.AreEqual(1, result.MaintenanceCalls);
+            Assert.AreEqual(1, result.CompletedUpdates);
+            Assert.AreEqual(1, result.Backups);
+            Assert.AreEqual(1, result.Migrations);
+            Assert.IsFalse(File.Exists(Path.Combine(rendezvous, "migration-started-1")));
+            Assert.IsTrue(File.Exists(Path.Combine(rendezvous, "migration-started-2")));
+            var published = replacement[..^".partial".Length];
+            CollectionAssert.AreEquivalent(new[] { interrupted, published }, Directory.GetFiles(backups));
+            var current = await status.GetStatusAsync(target, token);
+            CollectionAssert.AreEqual(catalog.Versions.ToArray(), current.AppliedVersions.ToArray());
+            Assert.AreEqual(DatabaseSchemaState.Current, current.State);
+
+            // Dispose the orphan left by the forced crash in this disposable fixture.
+            if (target.Type == DatabaseType.SqlServer)
+            {
+                using var receipt = JsonDocument.Parse(await File.ReadAllTextAsync(interrupted, token));
+                var serverBackup = receipt.RootElement.GetProperty("BackupFile").GetString();
+                Assert.IsNotNull(serverBackup);
+                Assert.AreEqual(Path.GetFileName(interrupted).Replace(".json.partial", ".bak", StringComparison.Ordinal), Path.GetFileName(serverBackup));
+                File.Delete(serverBackup);
+            }
+            File.Delete(interrupted);
+            Console.WriteLine($"Process {first.Id} killed before publishing the backup. Process {second.Id}: "
+                + $"v{before.AppliedVersions[^1]} until backup publication, one valid backup, one migration to v{version}.");
+        }
+        finally
+        {
+            foreach (var child in new[] { first, second })
+            {
+                if (!child.HasExited) child.Kill(entireProcessTree: true);
+                await child.WaitForExitAsync();
+            }
+            _ = await firstError;
+            _ = await secondError;
+        }
+
+        Process StartWorker(int slot)
+        {
+            var start = new ProcessStartInfo("dotnet") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true };
+            foreach (var argument in new[] { Assembly.GetEntryAssembly()!.Location, "--database-startup-worker",
+                         target.Type.ToString(), version.ToString(System.Globalization.CultureInfo.InvariantCulture), profile,
+                         slot.ToString(System.Globalization.CultureInfo.InvariantCulture) })
+                start.ArgumentList.Add(argument);
+            return Process.Start(start)!;
+        }
+
+        async Task<string> GetStagedBackupAsync(int slot)
+        {
+            var staged = await File.ReadAllTextAsync(Path.Combine(rendezvous, $"backup-staged-{slot}"), token);
+            Assert.AreEqual(staged, Path.GetFileName(staged));
+            Assert.IsTrue(staged.EndsWith(".partial", StringComparison.Ordinal));
+            var file = Path.Combine(backups, staged);
+            Assert.IsTrue(new FileInfo(file).Length > 0);
+            return file;
+        }
+
+        async Task AssertOldSchemaAsync()
+        {
+            Assert.IsFalse(Directory.EnumerateFiles(rendezvous, "migration-started-*").Any());
+            var old = await status.GetStatusAsync(target, token);
+            Assert.AreEqual(DatabaseSchemaState.MigrationRequired, old.State);
+            CollectionAssert.AreEqual(before.AppliedVersions.ToArray(), old.AppliedVersions.ToArray());
+            CollectionAssert.AreEqual(new[] { version }, old.PendingVersions.ToArray());
+        }
+    }
+
+    private static async Task WaitForMarkerAsync(string directory, string name, CancellationToken token)
+    {
+        var file = Path.Combine(directory, name);
+        while (!File.Exists(file)) await Task.Delay(TimeSpan.FromMilliseconds(20), token);
+    }
+
     /// <summary>Runs one isolated audit worker against the shared test profile.</summary>
     public static Task RunStartupWorkerAsync(DatabaseType type, long pendingVersion, string profile, int slot)
     {
         var rendezvous = Path.Combine(profile, "startup-processes");
+        var interrupted = File.Exists(Path.Combine(rendezvous, "interrupt-backup"));
+        var backup = new ServerDatabaseBackup(new DatabaseFactory())
+        {
+            BeforePublishAsync = interrupted ? async (partial, token) =>
+            {
+                var marker = Path.Combine(rendezvous, $"backup-staged-{slot}");
+                await File.WriteAllTextAsync(marker + ".tmp", Path.GetFileName(partial), token);
+                File.Move(marker + ".tmp", marker);
+                await WaitForMarkerAsync(rendezvous, $"publish-backup-{slot}", token);
+            } : null
+        };
         var concurrent = new ConcurrentStartup(new FluentMigratorEngine(type),
-            new ServerDatabaseBackup(new DatabaseFactory()), pendingVersion, rendezvous, slot);
+            backup, pendingVersion, rendezvous, slot, interrupted);
         var host = WawiCallHost.CreateBuilder(Assembly.GetExecutingAssembly()).ConfigureServices(services =>
         {
             services.AddSingleton(new ConfigurationLocation(profile));
@@ -292,7 +426,7 @@ public static class DatabaseAutoUpdateServerAcceptance
     private enum StartupPhase { BackupBlocked, Update, AlreadyCurrent }
 
     private sealed class ConcurrentStartup(IDatabaseMigrationEngine engine, IServerDatabaseBackup backup, long pendingVersion,
-        string? rendezvous = null, int slot = 0)
+        string? rendezvous = null, int slot = 0, bool interrupted = false)
         : IDatabaseMigrationEngineFactory, IDatabaseMigrationEngine, IServerDatabaseBackup
     {
         private readonly TaskCompletionSource _bothInspected = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -323,6 +457,14 @@ public static class DatabaseAutoUpdateServerAcceptance
             await File.WriteAllTextAsync(Path.Combine(rendezvous, $"ready-{slot}"), "", deadline.Token);
             while (!File.Exists(Path.Combine(rendezvous, $"ready-{3 - slot}")))
                 await Task.Delay(TimeSpan.FromMilliseconds(20), deadline.Token);
+            if (interrupted && slot == 2)
+                await WaitForMarkerAsync(rendezvous, "backup-staged-1", deadline.Token);
+        }
+
+        public void MarkUpdateRequested()
+        {
+            if (interrupted)
+                File.WriteAllText(Path.Combine(rendezvous!, $"update-requested-{slot}"), "");
         }
 
         public async Task CreateAsync(DatabaseTarget target, string destinationBase, CancellationToken cancellationToken)
@@ -334,6 +476,13 @@ public static class DatabaseAutoUpdateServerAcceptance
         public void MigrateUp(DatabaseTarget target, long version)
         {
             Assert.AreEqual(pendingVersion, version);
+            if (interrupted)
+            {
+                File.WriteAllText(Path.Combine(rendezvous!, $"migration-started-{slot}"), "");
+                var staged = File.ReadAllText(Path.Combine(rendezvous!, $"backup-staged-{slot}"));
+                var published = Path.Combine(Path.GetDirectoryName(rendezvous!)!, "backups", staged[..^".partial".Length]);
+                Assert.IsTrue(File.Exists(published), "Migration started before the backup was published.");
+            }
             Interlocked.Increment(ref _migrationCalls);
             engine.MigrateUp(target, version);
         }
@@ -371,6 +520,7 @@ public static class DatabaseAutoUpdateServerAcceptance
         public async Task<DatabaseMigrationStatus> MigrateServerWithBackupAsync(string destinationBase, CancellationToken cancellationToken)
         {
             Interlocked.Increment(ref _maintenanceCalls);
+            concurrent?.MarkUpdateRequested();
             var status = await database.MigrateServerWithBackupAsync(destinationBase, cancellationToken);
             if (status.State == DatabaseSchemaState.Current) Interlocked.Increment(ref _completedServerUpdates);
             return status;

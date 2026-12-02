@@ -17,8 +17,12 @@ namespace WawiCallPro.Utilities.Tests;
 /// <summary>Restores the artifact from the actual startup service on a disposable native server.</summary>
 public static class AutomaticDatabaseRestoreAcceptance
 {
+    public static Task RunAsync(DatabaseType type, string connectionString, string directory,
+        string mysqlBin, string postgresBin, string provider) =>
+        RunAsync(type, connectionString, directory, mysqlBin, postgresBin, provider, interruptBackup: false);
+
     public static async Task RunAsync(DatabaseType type, string connectionString, string directory,
-        string mysqlBin, string postgresBin, string provider)
+        string mysqlBin, string postgresBin, string provider, bool interruptBackup)
     {
         var factory = new DatabaseFactory();
         var engine = new FluentMigratorEngine(type);
@@ -122,7 +126,7 @@ public static class AutomaticDatabaseRestoreAcceptance
                     await maintenance.ExecuteAsync(drop, new { restoreName }, commandTimeout: 60);
                 }
             }
-        }, separateProcesses: true);
+        }, separateProcesses: true, interruptBackup);
     }
 
     private static async Task SeedAsync(DatabaseTarget target, DatabaseFactory factory, DatabaseMigrationCatalog catalog)

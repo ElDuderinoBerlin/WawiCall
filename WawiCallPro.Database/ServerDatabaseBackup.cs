@@ -13,6 +13,8 @@ public interface IServerDatabaseBackup
 /// <summary>Publishes a native backup or a receipt for a verified SQL Server backup.</summary>
 public sealed class ServerDatabaseBackup(DatabaseFactory factory) : IServerDatabaseBackup
 {
+    internal Func<string, CancellationToken, Task>? BeforePublishAsync { get; init; }
+
     public async Task CreateAsync(DatabaseTarget target, string destinationBase, CancellationToken cancellationToken)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -47,8 +49,10 @@ public sealed class ServerDatabaseBackup(DatabaseFactory factory) : IServerDatab
                         break;
                 }
 
-                token.ThrowIfCancellationRequested();
                 if (new FileInfo(partial).Length == 0) throw BackupFailed();
+                if (BeforePublishAsync is { } beforePublish)
+                    await beforePublish(partial, token).ConfigureAwait(false);
+                token.ThrowIfCancellationRequested();
                 File.Move(partial, destination);
             }
             finally

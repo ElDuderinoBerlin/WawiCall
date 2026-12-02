@@ -586,6 +586,10 @@ jeweils neue Testdatenbank zurück. Zwei gleichzeitig gestartete Windows-Prozess
 denselben alten Schemastand und konkurrieren um die Sperre des Datenbankservers. Der Test
 prüft die unterschiedlichen Prozess-IDs und zählt über beide Prozesse zusammen genau einen
 Sicherungsaufruf und genau einen ausgeführten Migrationsschritt.
+Mit `-AutomaticRestore -InterruptBackup` beendet der Test den ersten Prozess nach der
+nativen Sicherung und vor deren Veröffentlichung. Der zweite Prozess übernimmt nach
+Freigabe der Serversperre. Der Test prüft Version 15 vor der Veröffentlichung der
+Ersatzsicherung und spielt die veröffentlichte Sicherung anschließend zurück.
 Nach dem Zurückspielen vergleicht er den Migrationsstand, die Tabellendefinitionen
 einschließlich Indizes und Constraints sowie die vollständigen Zeileninhalte mit dem Stand vor
 der Migration. Anschließend migriert er die zurückgespielte Datenbank erneut, vergleicht ihr

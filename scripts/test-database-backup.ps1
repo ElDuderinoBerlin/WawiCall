@@ -2,6 +2,7 @@ param(
     [switch]$FullAcceptance,
     [switch]$ProviderCompatibility,
     [switch]$AutomaticRestore,
+    [switch]$InterruptBackup,
     [switch]$Mp3ProcessCrashes,
     [string]$MariaDbBin,
     [ValidateSet('SQL Server','MySQL','PostgreSQL','MariaDB')][string[]]$Engine,
@@ -9,6 +10,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+if ($InterruptBackup -and !$AutomaticRestore) { throw '-InterruptBackup requires -AutomaticRestore.' }
 $repositoryRoot = Split-Path $PSScriptRoot
 $audit = Join-Path $repositoryRoot ('.artifacts/backup-audit-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $audit | Out-Null
@@ -47,7 +49,8 @@ foreach(var item in configurations)
     if(args[4] == "automatic-restore")
     {
         await AutomaticDatabaseRestoreAcceptance.RunAsync(Enum.Parse<DatabaseType>(item.Type),
-            item.ConnectionString, args[1], item.Engine == "MariaDB" ? args[5] : args[2], args[3], item.Engine);
+            item.ConnectionString, args[1], item.Engine == "MariaDB" ? args[5] : args[2], args[3], item.Engine,
+            bool.Parse(args[6]));
         continue;
     }
     var target = DatabaseTarget.Server(Enum.Parse<DatabaseType>(item.Type), item.ConnectionString, 5, 30);
@@ -227,7 +230,7 @@ try {
     ConvertTo-Json -InputObject @($targets) | Set-Content -LiteralPath $config -Encoding utf8
     $mode = if ($AutomaticRestore) { 'automatic-restore' } elseif ($Mp3ProcessCrashes) { 'crashes' } elseif ($ProviderCompatibility) { 'providers' } elseif ($FullAcceptance) { 'full' } else { 'backup' }
     $mariaTools = if ($MariaDbBin) { $MariaDbBin } else { $mysqlBin }
-    & dotnet run --project (Join-Path $runner 'Runner.csproj') -c Debug '-p:Platform=Any CPU' "-p:LexwareProductLine=$LexwareProductLine" -- $config $audit $mysqlBin $pgBin $mode $mariaTools
+    & dotnet run --project (Join-Path $runner 'Runner.csproj') -c Debug '-p:Platform=Any CPU' "-p:LexwareProductLine=$LexwareProductLine" -- $config $audit $mysqlBin $pgBin $mode $mariaTools $InterruptBackup.IsPresent.ToString()
     if ($LASTEXITCODE -ne 0) { throw 'Server schema audit failed' }
 } finally {
     if ($mariaProcess -and -not $mariaProcess.HasExited) {

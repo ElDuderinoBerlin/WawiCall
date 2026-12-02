@@ -26,5 +26,6 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="WawiCallPro.Database.Tests" />
+    <InternalsVisibleTo Include="WawiCallPro.Utilities.Tests" />
   </ItemGroup>
 </Project>
