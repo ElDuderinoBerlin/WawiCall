@@ -4232,6 +4232,15 @@ Audio-Aufgaben ergänzen laufende Medienverarbeitung und Dateibearbeitung; die e
   WASAPI lieferte 2030 verwertbare Pakete. Der reguläre PCM16-Mitschnitt wurde abgeschlossen.
   Alle 322567 PCM-Frames waren lesbar (20,160 s, 16 kHz, Mono). Beide Diagnosespuren enthielten
   Signal. Nachweis `.artifacts/g1-audio-20261202-184820-35703e4401e148348ac9fa2966c7c089/measurement.txt`.
+- [x] ✅ PCMU mit PCMA und G.722 am selben FRITZ!Box-Anschluss und Jabra Link 380 verglichen (02.12.2026).
+  Pro mit ausschließlich angebotenem PCMU und empfangenem RTP-Payloadtyp 0. Sechs zugeordnete
+  Sprachfenster vom lokalen RTP-Empfang bis zur digitalen WASAPI-Ausgabe ergaben im Median
+  124,0 ms bei 123,6–189,1 ms. Der Median lag 0,2 ms unter PCMA (124,2 ms) und 75,3 ms
+  unter G.722 (199,3 ms). Die PCMU-Messfenster streuten stärker als die PCMA-Messfenster.
+  RTP-Empfang bis Decoder im Median 72,0 ms. WASAPI lieferte 2029 verwertbare Pakete.
+  Der reguläre PCM16-Mitschnitt wurde abgeschlossen und vollständig dekodiert. Alle 322892
+  PCM-Frames waren lesbar (20,181 s, 16 kHz, Mono). Beide Diagnosespuren enthielten Signal.
+  Nachweis `.artifacts/g1-audio-20261202-185210-2fcf5187b71844b0bf2bcea295e9b7fe/measurement.txt`.
 - [x] ✅ Empfangs-PCM mit explizitem Aufnahmeanker an die Aufnahmesitzung anschließen (15.11.2026):
   `IReceivedPcmRecordingBindingFactory` in beiden Hosts registriert. `AttachAsync` bindet die optionale
   PCM-Quellfähigkeit `IConversationPcmFailureSource` an eine bereits aufnehmende Sitzung mit
