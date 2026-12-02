@@ -58,7 +58,7 @@ Der Debug-Build für Audio, beide Anwendungshosts und die getesteten Projekte li
 
 | Status | Projekt | Empfehlung |
 | --- | --- | --- |
-| ☐ | `WawiCallPro.App` | `Views/` nach `Calls/`, `History/`, `Settings/`, `Audio/`, `Mail/` und `Database/` gliedern. Die vorhandenen `DbConnection/`-Controls mit dem Datenbankassistenten abstimmen. In `Hosting/` zunächst die gut abgrenzbaren Gruppen `Startup/`, `Automation/` und `Logging/` bilden. `Program.cs` und die `MainForm`-Familie im Stamm lassen. |
+| ✅ | `WawiCallPro.App` | `Views/` nach `Calls/`, `History/`, `Settings/`, `Audio/`, `Mail/` und `Database/` gliedern. Die vorhandenen `DbConnection/`-Controls mit dem Datenbankassistenten abstimmen. In `Hosting/` zunächst die gut abgrenzbaren Gruppen `Startup/`, `Automation/` und `Logging/` bilden. `Program.cs` und die `MainForm`-Familie im Stamm lassen. Die Verbindungscontrols liegen unter Views/Database/DbConnection. Debug Pro/Any CPU und Plugin-Ausgabe beider Hosts geprüft. 273 fensterlose App-Tests bestanden, fünf optionale Audiogerätetests übersprungen. 28 Designer-Dateitripel und die Namen und Inhalte der statischen Assembly-Ressourcen geprüft. |
 | ☐ | `WawiCallPro.App.Tests` | Die umfangreiche Partial-Klasse `AppShellTests` zunächst vollständig unter `Shell/` bündeln. Dort lassen sich die Partial-Dateien bei Bedarf nach Feature weiter ordnen. Separate Tests unter `Automation/`, `Startup/`, `Audio/` und `Plugins/` ablegen. Gemeinsam genutzte Fixtures beim jeweiligen Testbereich halten. |
 
 ## Projekte mit passender bestehender Struktur
