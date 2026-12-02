@@ -6,11 +6,11 @@ Unterordner sollen zusammengehörige Dateien leichter auffindbar machen. Ein kom
 
 ## ✅ Phase 0 – Bestand erfassen und Bedarf bewerten
 
-17 Projekte für eine Gruppierung vormerken. Bei 14 Projekten die bestehende Struktur beibehalten. Die Phasen 1 bis 5 beschreiben die Umsetzung und sind offen. Jede Tabellenzeile mit einer Änderung bildet einen eigenen Arbeitsschritt mit Prüfung und Commit.
+17 Projekte für eine Gruppierung vormerken. Bei 14 Projekten die bestehende Struktur beibehalten. Die Phasen 2 bis 5 sind offen. Jede Tabellenzeile mit einer Änderung bildet einen eigenen Arbeitsschritt mit Prüfung und Commit.
 
-## Phase 1 – Audio als Pilot
+## ✅ Phase 1 – Audio als Pilot
 
-- [ ] `WawiCallPro.Audio` nach Aufgaben gruppieren. Der Projektstamm enthält 70 C#-Dateien zu mehreren eigenständigen Bereichen. Die folgende Zuordnung zeigt, wo man typische Dateien nach der Verschiebung findet.
+- ✅ Alle 70 C#-Dateien aus dem Projektstamm von `WawiCallPro.Audio` nach Aufgaben verschoben. Git weist jede Verschiebung mit 100 Prozent Dateiübereinstimmung aus. Die Namespaces sind unverändert.
 
 | Zielordner | Inhalt und Beispiele |
 | --- | --- |
@@ -21,7 +21,9 @@ Unterordner sollen zusammengehörige Dateien leichter auffindbar machen. Ein kom
 | `Processing/` | Konvertierung, Encoder, Mischer und Tonerzeugung, etwa `AudioFileConversion.cs`, beide `WavMixer`-Dateien, `MediaFoundationMp3Backend.cs` und `DtmfToneGenerator.cs`. |
 | `SipMedia/` | RTP-Transport und allgemeine Mediensitzungen, etwa `SipRtpPcmBridge.cs` samt Factory und Interface, `SipRtpAudioReceiver.cs`, `SipRtpPcmSender.cs` und `WindowsSipMediaSessionFactory.cs`. |
 
-Aufnahmespezifische SIP-Typen anhand ihres Zwecks bei `Recording/` einordnen. Kleine Interfaces und Factories beim zugehörigen Dienst ablegen. Vor dem Verschieben die übrigen Audio-Dateien anhand ihrer Aufgabe den Zielordnern zuordnen. Für die Abnahme sind vor allem die Audio-, RTP- und Aufnahmetests in `WawiCallPro.Console.Tests` sowie die betroffenen Tests in `WawiCallPro.Telephony.Tests` und `WawiCallPro.App.Tests` relevant.
+Aufnahmespezifische SIP-Typen liegen unter `Recording/`. Die sechs Dateien für Aufnahmejournal und Wiederherstellung liegen unter `Recording/Recovery/`. Kleine Interfaces und Factories liegen beim zugehörigen Dienst.
+
+Der Debug-Build für Audio, beide Anwendungshosts und die getesteten Projekte lief in Pro/Any CPU mit 0 Warnungen und 0 Fehlern. Bestanden haben 414 Konsolentests, 104 Telefonietests und 85 ausgewählte fensterlose App-Tests. Fünf App-Tests für native Audiogeräte wurden gemäß ihren Opt-in-Bedingungen übersprungen.
 
 ## Phase 2 – Telefonie und zugehörige Tests
 
