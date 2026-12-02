@@ -351,7 +351,8 @@ kurze Sätze. Der Prüfhost beendet den Anruf nach dem Messfenster von 20 Sekund
 dotnet run --project Tools/G1Audio.TestWorker -c Debug -p:LexwareProductLine=Pro -- --check
 dotnet run --project Tools/G1Audio.TestWorker -c Debug -p:LexwareProductLine=Pro -- --check-storage
 dotnet run --project Tools/G1Audio.TestWorker -c Debug -p:LexwareProductLine=Pro -- --dial '<freigegebene Testnummer>'
-dotnet run --project Tools/G1Audio.TestWorker -c Debug -p:LexwareProductLine=Pro -- --listen '<Laufordner>'
+dotnet run --project Tools/G1Audio.TestWorker -c Debug -p:LexwareProductLine=Pro -- --dial '<freigegebene Testnummer>' --codec PCMA --headset 'Jabra Link 380'
+dotnet run --project Tools/G1Audio.TestWorker -c Debug -p:LexwareProductLine=Pro -- --listen '<Laufordner>' --headset 'Jabra Link 380'
 ```
 
 Jeder Lauf mit `--check-storage` oder `--dial` legt eine eigene SQLite-Datenbank im ausgegebenen
@@ -359,13 +360,21 @@ Ordner unter `.artifacts` an. Das Programm migriert sie über den vorhandenen Da
 legt vor dem Wählen den Testmandanten an. Der Prüfhost löscht seine vorübergehende Kopie der
 SIP-Einstellungen nach regulärer Beendigung oder Strg+C. Er liest die Pro-Einstellungen und
 verwendet für alle Datenbankzugriffe den Laufordner.
+Das optionale Codec-Angebot gilt nur für den gewählten Lauf. Ein explizit angegebenes Headset
+braucht jeweils genau einen aktiven Aufnahme- und Ausgabe-Endpunkt mit passendem Namen.
+WASAPI-Loopback benutzt dieselbe Geräte-ID wie die Gesprächsausgabe. Der Windows-Standard
+wird aufgelöst, wenn Pro die Systemvorgabe verwendet und kein Headset angegeben ist.
 
 `measurement.txt` enthält den Fingerabdruck der verwendeten Audio-DLL, den Weg vom lokalen
 RTP-Ereignis bis zum Decoder und die digitale Ausgabelatenz aus zeitgestempelten WASAPI-Daten.
-Mindestens drei eindeutige Signalübereinstimmungen sind für die Ausgabe eines Latenzwerts
-erforderlich. Die akustische Laufzeit bis zum Ohr liegt außerhalb dieser Messung.
+WASAPI-Pakete mit unbrauchbaren Zeitstempeln werden gezählt und übersprungen. Die Auswertung
+ordnet das Signal in zusammenhängenden Abschnitten anhand der Geräteframe-Positionen und
+der nativen QPC-Zeitstempel zu. Mindestens drei eindeutige Signalübereinstimmungen sind für
+die Ausgabe eines Latenzwerts erforderlich. Die akustische Laufzeit bis zum Ohr liegt
+außerhalb dieser Messung.
 Der Live-Lauf speichert den regulären Mitschnitt im Unterordner `profile/recordings`. Die zwei
 zusätzlichen WAV-Diagnosespuren enthalten das beobachtete Mikrofon- und Empfangssignal für die
-getrennte Hörprobe. Auslassen verlorener Blöcke kann die Diagnosespuren verkürzen.
+getrennte Hörprobe. Sie verwenden 16 kHz auch bei einem Wechsel der Decoder-Abtastrate.
+Auslassen verlorener Blöcke kann die Diagnosespuren verkürzen.
 Bei Exitcode 3 fehlt mindestens der reguläre Mitschnitt, die digitale Latenzmessung oder
 ein ausreichend starkes Signal auf einer der beiden Seiten.

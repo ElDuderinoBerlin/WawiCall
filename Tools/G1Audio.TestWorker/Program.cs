@@ -42,16 +42,25 @@ internal static class Program
                 Console.WriteLine($"SIP-Profil vorhanden. Aufnahme: {devices.CaptureDeviceName}. Ausgabe: {devices.PlaybackDeviceName}.");
                 return 0;
             }
-            if (args is ["--check-storage"]) return await RunAsync(null, cancel.Token);
-            if (args is ["--dial", var number] && number.Length <= 24 &&
-                number.Any(char.IsAsciiDigit) && number.All(c => char.IsAsciiDigit(c) || c is '+' or '*' or '#' or ' '))
-                return await RunAsync(number, cancel.Token);
+            if (args is ["--check-storage"]) return await RunAsync(null, null, null, cancel.Token);
+            if (args is ["--dial", var number] && ValidNumber(number))
+                return await RunAsync(number, null, null, cancel.Token);
+            if (args is ["--dial", var singleCodecNumber, "--codec", "PCMA" or "PCMU" or "G722"] && ValidNumber(singleCodecNumber))
+                return await RunAsync(singleCodecNumber, args[3], null, cancel.Token);
+            if (args is ["--dial", var headsetNumber, "--codec", "PCMA" or "PCMU" or "G722", "--headset", var headset]
+                && ValidNumber(headsetNumber) && !string.IsNullOrWhiteSpace(headset))
+                return await RunAsync(headsetNumber, args[3], headset, cancel.Token);
             if (args is ["--listen", var directory])
             {
-                await ListenAsync(Path.GetFullPath(directory), cancel.Token);
+                await ListenAsync(Path.GetFullPath(directory), null, cancel.Token);
                 return 0;
             }
-            Console.WriteLine("G1Audio.TestWorker --check | --check-storage | --dial <Testnummer> | --listen <Laufordner> | --self-test");
+            if (args is ["--listen", var headsetDirectory, "--headset", var listenHeadset] && !string.IsNullOrWhiteSpace(listenHeadset))
+            {
+                await ListenAsync(Path.GetFullPath(headsetDirectory), listenHeadset, cancel.Token);
+                return 0;
+            }
+            Console.WriteLine("G1Audio.TestWorker --check | --check-storage | --dial <Testnummer> [--codec PCMA|PCMU|G722 [--headset <Gerätename>]] | --listen <Laufordner> [--headset <Gerätename>] | --self-test");
             return args.Length == 0 ? 0 : 2;
         }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested)
@@ -63,6 +72,20 @@ internal static class Program
         catch (TelephonyException error) { Console.Error.WriteLine(error.Message); }
         catch (Exception error) { Console.Error.WriteLine($"G1 abgebrochen ({error.GetType().Name})."); }
         return 1;
+    }
+
+    private static bool ValidNumber(string number) => number.Length <= 24 && number.Any(char.IsAsciiDigit)
+        && number.All(c => char.IsAsciiDigit(c) || c is '+' or '*' or '#' or ' ');
+
+    private static SipAccountOptions? SelectCodec(SipAccountOptions? account, string? codec)
+    {
+        if (account is null || codec is null) return account;
+        return new()
+        {
+            Server = account.Server, Port = account.Port, Transport = account.Transport,
+            Username = account.Username, AuthenticationUsername = account.AuthenticationUsername, Password = account.Password,
+            Connection = account.Connection with { CodecOrder = codec }
+        };
     }
 
     private static async Task<ApplicationOptions> ReadProSettingsAsync(CancellationToken token)
@@ -84,10 +107,15 @@ internal static class Program
         new(location, new ApplicationOptionsValidator(new WindowsUserSecretProtector()));
 
     private static AudioDeviceSettings ResolveDevices(AudioDeviceSettings saved)
+        => ResolveDevices(saved, null);
+
+    private static AudioDeviceSettings ResolveDevices(AudioDeviceSettings saved, string? headsetName)
     {
         using var devices = new MMDeviceEnumerator();
-        using var microphone = Resolve(devices, DataFlow.Capture, saved.CaptureDeviceId);
-        using var headset = Resolve(devices, DataFlow.Render, saved.PlaybackDeviceId);
+        using var microphone = headsetName is null ? Resolve(devices, DataFlow.Capture, saved.CaptureDeviceId)
+            : ResolveByName(devices, DataFlow.Capture, headsetName);
+        using var headset = headsetName is null ? Resolve(devices, DataFlow.Render, saved.PlaybackDeviceId)
+            : ResolveByName(devices, DataFlow.Render, headsetName);
         using var microphoneVolume = AudioEndpointVolume.FromDevice(microphone);
         if (saved.MicrophoneMuted || microphoneVolume.IsMuted)
             throw new TestRunException("Das in Pro gewählte Mikrofon ist stumm. Bitte vor der Prüfung lokal prüfen.");
@@ -106,6 +134,19 @@ internal static class Program
         };
     }
 
+    private static MMDevice ResolveByName(MMDeviceEnumerator devices, DataFlow flow, string name)
+    {
+        using var endpoints = devices.EnumAudioEndpoints(flow, DeviceState.Active);
+        var matches = new List<string>();
+        foreach (var endpoint in endpoints)
+        {
+            using (endpoint)
+                if (endpoint.FriendlyName.Contains(name, StringComparison.OrdinalIgnoreCase)) matches.Add(endpoint.DeviceID);
+        }
+        if (matches.Count == 1) return devices.GetDevice(matches[0]);
+        throw new TestRunException("Das gewählte Headset muss genau einen aktiven Aufnahme- und Ausgabe-Endpunkt haben.");
+    }
+
     private static MMDevice Resolve(MMDeviceEnumerator devices, DataFlow flow, string? id)
     {
         var endpoint = id is null ? devices.GetDefaultAudioEndpoint(flow, Role.Multimedia) : devices.GetDevice(id);
@@ -114,10 +155,10 @@ internal static class Program
         throw new TestRunException("Ein in Pro gewählter Audio-Endpunkt ist nicht aktiv.");
     }
 
-    private static async Task<int> RunAsync(string? destination, CancellationToken token)
+    private static async Task<int> RunAsync(string? destination, string? codec, string? headsetName, CancellationToken token)
     {
         var options = destination is null ? new ApplicationOptions() : await ReadProSettingsAsync(token);
-        var devices = destination is null ? options.Devices : ResolveDevices(options.Devices);
+        var devices = destination is null ? options.Devices : ResolveDevices(options.Devices, headsetName);
         var root = Path.Combine(Environment.CurrentDirectory, ".artifacts",
             $"g1-audio-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}");
         var location = new ConfigurationLocation(Path.Combine(root, "profile"));
@@ -126,9 +167,10 @@ internal static class Program
         Console.WriteLine($"Laufordner {root}");
         if (destination is not null)
             Console.WriteLine($"Aufnahme: {devices.CaptureDeviceName}. Ausgabe: {devices.PlaybackDeviceName}.");
+        if (codec is not null) Console.WriteLine($"Codec-Angebot für diesen Prüflauf: {codec}.");
         try
         {
-            await CreateStore(location).SaveAsync(new ApplicationOptions { SipAccount = options.SipAccount, Devices = devices },
+            await CreateStore(location).SaveAsync(new ApplicationOptions { SipAccount = SelectCodec(options.SipAccount, codec), Devices = devices },
                 cancellationToken: token);
             using var host = WawiCallHost.CreateBuilder(Entry).ConfigureServices(services =>
             {
@@ -206,8 +248,7 @@ internal static class Program
                 await WaitAsync(() => Snapshot()?.State == CallState.Connected || Ended(), 30, token);
                 if (Ended()) throw new TestRunException($"Testanruf endete vor der Verbindung ({Snapshot()?.EndReason}).");
                 using var mediaWindow = CancellationTokenSource.CreateLinkedTokenSource(token);
-                var loopback = probe.CaptureAsync(services.GetRequiredService<IPlaybackPcmCaptureFactory>(),
-                    devices.PlaybackDeviceId, mediaWindow.Token);
+                var loopback = new WasapiEvidenceCapture(probe).RunAsync(devices.PlaybackDeviceId!, mediaWindow.Token);
                 try
                 {
                     Console.WriteLine("Verbunden. Bitte abwechselnd in Telefon und Headset sprechen, bis das Gespräch endet.");
@@ -251,11 +292,12 @@ internal static class Program
         }
     }
 
-    private static async Task ListenAsync(string directory, CancellationToken token)
+    private static async Task ListenAsync(string directory, string? headsetName, CancellationToken token)
     {
         var saved = (await LoadProSettingsAsync(token)).Devices;
         using var endpoints = new MMDeviceEnumerator();
-        using var output = Resolve(endpoints, DataFlow.Render, saved.PlaybackDeviceId);
+        using var output = headsetName is null ? Resolve(endpoints, DataFlow.Render, saved.PlaybackDeviceId)
+            : ResolveByName(endpoints, DataFlow.Render, headsetName);
         var devices = saved with { PlaybackDeviceId = output.DeviceID };
         using var services = new ServiceCollection().AddAudioConversion().BuildServiceProvider();
         var playback = services.GetRequiredService<IHistoryRecordingOutput>();

@@ -4198,6 +4198,21 @@ Audio-Aufgaben ergänzen laufende Medienverarbeitung und Dateibearbeitung; die e
   und die lesende Endpunktprüfung waren erfolgreich. Der TestWorker meldet Latenz, zwei
   Diagnosespuren und den Zustand des regulären Mitschnitts. Der neue Live-Lauf und die Hörprobe
   folgen, sobald der Arbeitsplatz frei ist. [Bedienung](SIP-Einstellungen.md#g1-audiotest-für-pro).
+- [x] ✅ Pro-G1-Mitschnitt mit Jabra Link 380 und PCMA gespeichert (02.12.2026).
+  Der vorherige Sony-Lauf über die FRITZ!Box verwendete RTP-Payloadtypen 9 und 8. Er brach die
+  Aufnahme mit `TimelineConflict` ab. Die beiden erhaltenen Teilspuren enthielten Signal.
+  Mit expliziter Jabra-Ausgabe und einem PCMA-Angebot schloss die Anwendung den 20,159 s
+  langen Mono-Mitschnitt mit 16 kHz ab. Beide zusätzlichen Diagnosespuren enthielten Signal
+  und wurden nacheinander über das Jabra abgespielt. Der Benutzer bestätigte beide Stimmen
+  als verständlich. RTP-Empfang bis Decoder im Median
+  71,7 ms aus 1194 Paketen. WASAPI lieferte 2034 Pakete ohne gemeldeten Zeitstempelfehler.
+  Die erste Auswertung fand keine eindeutige Zuordnung zum Ausgabesignal. Der TestWorker
+  wertet zusammenhängende Geräteframe-Positionen mit ihrer QPC-Referenz aus und exportiert
+  bei Abtastratenwechseln die Diagnosespuren einheitlich mit 16 kHz. Der synthetische
+  Korrelations-, Formatwechsel- und Abschnittstest ist bestanden. Ein weiterer PCMA-Anruf
+  lieferte 2029 gültige WASAPI-Pakete und einen abgeschlossenen Mitschnitt, endete aber bei der
+  Auswertung des zusammenhängenden Renderabschnitts mit einem Zahlenüberlauf. Die korrigierte
+  Berechnung wurde mit einem 24-Sekunden-Renderabschnitt bei 48 kHz geprüft.
 - [x] ✅ Empfangs-PCM mit explizitem Aufnahmeanker an die Aufnahmesitzung anschließen (15.11.2026):
   `IReceivedPcmRecordingBindingFactory` in beiden Hosts registriert. `AttachAsync` bindet die optionale
   PCM-Quellfähigkeit `IConversationPcmFailureSource` an eine bereits aufnehmende Sitzung mit
