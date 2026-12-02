@@ -4250,6 +4250,21 @@ Audio-Aufgaben ergänzen laufende Medienverarbeitung und Dateibearbeitung; die e
   noch verwendbares vertauschtes Paket bei 40 ms zu spät sein kann. Pro Debug/Any CPU baut
   ohne Warnungen und Fehler. 312 Core-, 93 Konsolen- und 25 App-Prüfungen bestanden.
   [G1-Bedienung](SIP-Einstellungen.md#g1-audiotest-für-pro).
+- [x] ✅ 60 und 40 ms RTP-Startpuffer mit Pro, Jabra Link 380 und PCMA verglichen (02.12.2026).
+  Je ein Anruf am selben Anschluss. Bei 60 ms lag RTP bis WASAPI im Median bei 128,5 ms
+  (128,3–128,6 ms, 14 Sprachfenster). Bei 40 ms waren es 110,2 ms
+  (102,6–396,7 ms, 7 Sprachfenster). Beide Läufe zählten null Sequenzlücken, verspätete
+  Pakete, Duplikate oder verworfene Pufferpakete.
+  Bei 60 ms lagen höchstens vier Pakete in der Warteschlange. Der reguläre PCM16-Mitschnitt
+  mit 322902 Frames (20,181 s, 16 kHz, Mono) war vollständig lesbar. Bei 40 ms wuchs die
+  Warteschlange auf 58 Pakete. Die Übergabe wich bis zu 95,579 ms vom effektiven Termin ab.
+  Der effektive Termin lag für einzelne Pakete mehr als eine Sekunde nach Ankunft.
+  Beim Schließen wurden 49 Pakete ohne Solltermin geleert. Der reguläre Mitschnitt scheiterte
+  mit einem Eingabefehler. Die Diagnosespuren und unfertigen Aufnahmesegmente enthielten
+  Signal. Der Rückstau fiel mit dem Aufnahmefehler zusammen. Aus einem Lauf je Einstellung
+  lässt sich weder der Auslöser des Rückstaus noch dessen Abhängigkeit vom Startpuffer
+  abschließend belegen. 40 ms sind damit im Live-Vergleich noch nicht für die Aufnahme abgenommen.
+  Nachweise `.artifacts/g1-startpuffer-ab-20261202-194412/{60,40}.log`.
 - [x] ✅ Empfangs-PCM mit explizitem Aufnahmeanker an die Aufnahmesitzung anschließen (15.11.2026):
   `IReceivedPcmRecordingBindingFactory` in beiden Hosts registriert. `AttachAsync` bindet die optionale
   PCM-Quellfähigkeit `IConversationPcmFailureSource` an eine bereits aufnehmende Sitzung mit
