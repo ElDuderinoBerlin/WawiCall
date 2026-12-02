@@ -4187,6 +4187,17 @@ Audio-Aufgaben ergänzen laufende Medienverarbeitung und Dateibearbeitung; die e
   104 Telefonieprüfungen bestanden, einschließlich WAV-Inhalt und Zeitüberschreitung beim Aufnahmestopp.
   Die native Hörprobe, tatsächliche Ausgabelatenz und Abtastuhr-Synchronisierung bleiben offen.
   Einzelheiten in der [Architektur](Architektur.md#getaktete-rtp-wiedergabe-und-jitterregelung-02122026).
+- [x] ✅ Wiederholbarer G1-Audiotest für Pro (02.12.2026).
+  Der erste Messanruf über die FRITZ!Box und das Sony WF-1000XM5 war nach Korrektur des
+  SIP-Profils verbunden. Der WASAPI-Loopback verlor seine Zeitreferenz. Die isolierte
+  SQLite-Datenbank war auf Version 16, der beim Wählen verwendete Testmandant fehlte aber.
+  Deshalb konnte das Gespräch nicht gespeichert und das Aufnahmejournal nicht angelegt werden.
+  Der neue TestWorker migriert seine SQLite-Datenbank automatisch und legt den Testmandanten
+  vor dem Wählen an. Der Offline-Lauf hat alle drei Datensätze geprüft. Der Signalkorrelationstest
+  fand den vorgegebenen Versatz und verwarf ein Fenster mit fehlenden Daten. Der Pro-Debug-Build
+  und die lesende Endpunktprüfung waren erfolgreich. Der TestWorker meldet Latenz, zwei
+  Diagnosespuren und den Zustand des regulären Mitschnitts. Der neue Live-Lauf und die Hörprobe
+  folgen, sobald der Arbeitsplatz frei ist. [Bedienung](SIP-Einstellungen.md#g1-audiotest-für-pro).
 - [x] ✅ Empfangs-PCM mit explizitem Aufnahmeanker an die Aufnahmesitzung anschließen (15.11.2026):
   `IReceivedPcmRecordingBindingFactory` in beiden Hosts registriert. `AttachAsync` bindet die optionale
   PCM-Quellfähigkeit `IConversationPcmFailureSource` an eine bereits aufnehmende Sitzung mit

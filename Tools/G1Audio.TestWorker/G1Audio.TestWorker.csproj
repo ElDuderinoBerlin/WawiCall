@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPublishable>false</IsPublishable>
+    <TargetFramework>net11.0-windows10.0.19041.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../WawiCallPro.Audio/WawiCallPro.Audio.csproj" />
+    <ProjectReference Include="../../WawiCallPro.Telephony.Sip/WawiCallPro.Telephony.Sip.csproj" />
+    <ProjectReference Include="../../WawiCallPro.Utilities/WawiCallPro.Utilities.csproj" />
+    <ProjectReference Include="../../WawiCallPro.Core/WawiCallPro.Core.csproj" />
+  </ItemGroup>
+</Project>

@@ -339,3 +339,33 @@ Nachweise: `.live-recording-*.log`, `.artifacts/app-shell/settings-ui/live-recor
 und längerer Lauf. Headset und zweiter Anschluss sind vom Benutzer als bereit bestätigt.
 Nächster gemeinsamer Schritt ist die Prüfung von Pro-Profil, Mikrofon/Wiedergabe, Quellenwahl
 **RTP / Medienpfad** und SIP-Status; erst danach den angekündigten Anruf ausführen.
+## G1-Audiotest für Pro
+
+`Tools/G1Audio.TestWorker` verwendet denselben SIP-, RTP- und CSCore-Pfad wie Pro. Es liest das
+aktive lokale SIP-Konto und die Audio-Endpunkte der Pro-Einstellungen. Vor einem Live-Lauf die
+Pro-App vom SIP-Konto abmelden, das Headset aufsetzen und die Gegenstelle über den Test informieren.
+Nur `--dial` meldet das Konto an und wählt. Die Teilnehmer sprechen nacheinander unterschiedliche
+kurze Sätze. Der Prüfhost beendet den Anruf nach dem Messfenster von 20 Sekunden. Strg+C bricht ab.
+
+```powershell
+dotnet run --project Tools/G1Audio.TestWorker -c Debug -p:LexwareProductLine=Pro -- --check
+dotnet run --project Tools/G1Audio.TestWorker -c Debug -p:LexwareProductLine=Pro -- --check-storage
+dotnet run --project Tools/G1Audio.TestWorker -c Debug -p:LexwareProductLine=Pro -- --dial '<freigegebene Testnummer>'
+dotnet run --project Tools/G1Audio.TestWorker -c Debug -p:LexwareProductLine=Pro -- --listen '<Laufordner>'
+```
+
+Jeder Lauf mit `--check-storage` oder `--dial` legt eine eigene SQLite-Datenbank im ausgegebenen
+Ordner unter `.artifacts` an. Das Programm migriert sie über den vorhandenen Datenbankdienst und
+legt vor dem Wählen den Testmandanten an. Der Prüfhost löscht seine vorübergehende Kopie der
+SIP-Einstellungen nach regulärer Beendigung oder Strg+C. Er liest die Pro-Einstellungen und
+verwendet für alle Datenbankzugriffe den Laufordner.
+
+`measurement.txt` enthält den Fingerabdruck der verwendeten Audio-DLL, den Weg vom lokalen
+RTP-Ereignis bis zum Decoder und die digitale Ausgabelatenz aus zeitgestempelten WASAPI-Daten.
+Mindestens drei eindeutige Signalübereinstimmungen sind für die Ausgabe eines Latenzwerts
+erforderlich. Die akustische Laufzeit bis zum Ohr liegt außerhalb dieser Messung.
+Der Live-Lauf speichert den regulären Mitschnitt im Unterordner `profile/recordings`. Die zwei
+zusätzlichen WAV-Diagnosespuren enthalten das beobachtete Mikrofon- und Empfangssignal für die
+getrennte Hörprobe. Auslassen verlorener Blöcke kann die Diagnosespuren verkürzen.
+Bei Exitcode 3 fehlt mindestens der reguläre Mitschnitt, die digitale Latenzmessung oder
+ein ausreichend starkes Signal auf einer der beiden Seiten.
