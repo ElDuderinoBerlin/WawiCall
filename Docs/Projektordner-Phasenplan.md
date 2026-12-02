@@ -1,0 +1,86 @@
+# Phasenplan für die Codeordner der WawiCallPro-Projekte
+
+**Bestandsaufnahme vom 02.12.2026** · 31 Projekte, davon elf `*.Tests` und ein Test-Worker. Grundlage sind die eingecheckten Projekt- und Quelldateien sowie die Hauptsolution. Projekte außerhalb der Solution zählen mit. Die drei eingebetteten Fixture-Projekte unter `WawiCallPro.Utilities.Tests/Fixtures` sind beim zugehörigen Testprojekt berücksichtigt.
+
+Unterordner sollen zusammengehörige Dateien leichter auffindbar machen. Ein kompakter Projektstamm ist sinnvoll, wenn das Projekt nur wenige Dateien für eine gemeinsame Aufgabe enthält. Bereits brauchbare Strukturen wie in `WawiCallPro.Core` und `WawiCallPro.Interfaces` dienen als Orientierung. Die folgenden Ordnernamen sind Vorschläge für spätere Dateiverschiebungen innerhalb der Projekte. Namespace-, Typ- und Verhaltensänderungen sind für die Ordnerphasen nicht erforderlich.
+
+## ✅ Phase 0 – Bestand erfassen und Bedarf bewerten
+
+17 Projekte für eine Gruppierung vormerken. Bei 14 Projekten die bestehende Struktur beibehalten. Die Phasen 1 bis 5 beschreiben die Umsetzung und sind offen. Jede Tabellenzeile mit einer Änderung bildet einen eigenen Arbeitsschritt mit Prüfung und Commit.
+
+## Phase 1 – Audio als Pilot
+
+- [ ] `WawiCallPro.Audio` nach Aufgaben gruppieren. Der Projektstamm enthält 70 C#-Dateien zu mehreren eigenständigen Bereichen. Die folgende Zuordnung zeigt, wo man typische Dateien nach der Verschiebung findet.
+
+| Zielordner | Inhalt und Beispiele |
+| --- | --- |
+| `Announcements/` | Ansagen und Sprachsynthese, etwa `CloudAnnouncementSpeech.cs`, `AzureAnnouncementSpeech.cs`, `GoogleAnnouncementSpeech.cs`, `WindowsAnnouncementAudio.cs` und `WindowsAnnouncementSpeech.cs`. |
+| `Devices/` | Geräteauswahl, Pegel, Spektrum und Selbsttest, etwa `WindowsAudioDeviceCatalog.cs`, `WindowsAudioEndpointMeter.cs` und `CscoreSpectrumAnalyzer.cs`. |
+| `Playback/` | Wiedergabe aus der Historie, Klingeltöne und Quellenwiedergabe, etwa `HistoryRecordingPlayback.cs`, `RingtoneEndpointPlayback.cs` und `WaveSourcePlayer.cs`. |
+| `Recording/` | PCM-Aufnahme und Aufnahmesitzungen, etwa `PcmRecordingSession.cs`, `RecordingSipMediaSession.cs` sowie Journal- und Wiederherstellungscode. Bei Bedarf `Recording/Recovery/` für die zusammengehörigen Journal- und Wiederherstellungsdateien nutzen. |
+| `Processing/` | Konvertierung, Encoder, Mischer und Tonerzeugung, etwa `AudioFileConversion.cs`, beide `WavMixer`-Dateien, `MediaFoundationMp3Backend.cs` und `DtmfToneGenerator.cs`. |
+| `SipMedia/` | RTP-Transport und allgemeine Mediensitzungen, etwa `SipRtpPcmBridge.cs` samt Factory und Interface, `SipRtpAudioReceiver.cs`, `SipRtpPcmSender.cs` und `WindowsSipMediaSessionFactory.cs`. |
+
+Aufnahmespezifische SIP-Typen anhand ihres Zwecks bei `Recording/` einordnen. Kleine Interfaces und Factories beim zugehörigen Dienst ablegen. Vor dem Verschieben die übrigen Audio-Dateien anhand ihrer Aufgabe den Zielordnern zuordnen. Für die Abnahme sind vor allem die Audio-, RTP- und Aufnahmetests in `WawiCallPro.Console.Tests` sowie die betroffenen Tests in `WawiCallPro.Telephony.Tests` und `WawiCallPro.App.Tests` relevant.
+
+## Phase 2 – Telefonie und zugehörige Tests
+
+| Status | Projekt | Empfehlung |
+| --- | --- | --- |
+| ☐ | `WawiCallPro.Telephony.Sip` | `Runtime/` für alle Teile von `SipTelephonyService`, `Media/` für Medien- und Klingeltonverträge, `Persistence/` für Outbox und Gesprächspersistenz. Registrierung und Abhängigkeiten bleiben am Projekteinstieg sichtbar. |
+| ☐ | `WawiCallPro.Telephony.Tests` | `Sip/Runtime/` für sämtliche `SipRuntimeTests*`, `Sip/Persistence/` für Outbox und Persistenz. Den einzelnen Test des Zustandsautomaten im Projektstamm lassen. |
+| ☐ | `WawiCallPro.Console.Tests` | `Commands/` für Kommando- und Diagnosetests und `Audio/` mit `Rtp/` für die Audio-, Aufnahme- und RTP-Tests. Jede Partial-Testklasse einschließlich ihrer Hilfsdateien als Gruppe verschieben. `TablePagerTests.cs` ist einzeln im Stamm auffindbar. |
+| ☐ | `WawiCallPro.Core.Tests` | `Audio/`, `Companies/` und `PhoneNumbers/` an den Fachbereichen in Core ausrichten. `DispatcherTests.cs` und `QueuedSynchronizationContext.cs` gemeinsam unter `Threading/` ablegen. Einzelne Tests wie `PartySearchTests.cs` können im Stamm bleiben. |
+
+## Phase 3 – Datenbank, Mail und Utilities
+
+| Status | Projekt | Empfehlung |
+| --- | --- | --- |
+| ☐ | `WawiCallPro.Database` | Die vorhandenen `Contracts/`, `Migrations/`, `Repositories/`, `Schema/` und `Cache/` verwenden. Die 19 C#-Dateien im Stamm nach `Connections/` (Factory, Ziel, Typ und Verbindungsoptionen), `MigrationRuntime/` (Runner, Sperre, Versionsverwaltung) und `Maintenance/` (Provisionierung und Sicherungen) sichten. SQL-Dialekthilfen bei `Schema/` einordnen. |
+| ☐ | `WawiCallPro.Database.Tests` | `Migrations/` mit den zugehörigen Fixtures, `Providers/` für Engine-Kompatibilität, `Recordings/` für Journale, Abfragen und Artefakte sowie `Backup/` für SQLite- und Server-Sicherungen. Allgemeine Repository- und Vertragstests bei Bedarf unter `Repositories/` bündeln. |
+| ☐ | `WawiCallPro.Office` | `Connectors/` für Gmail, Graph und Outlook; `Accounts/` für Konten und Anmeldung; `Import/` für Import, MIME und Anhangsdateien; `Cache/` für Cache und dessen geschützte Daten. Die Zuordnung der verlinkten Outlook-Quellen in der Projektdatei berücksichtigen. |
+| ☐ | `WawiCallPro.Office.Tests` | `Cache/` für die beiden Teile von `MailCacheTests`, `Import/` für Import und temporäre Outlook-Anhänge. Konfigurations- und Connectortests sind im Stamm gut auffindbar. |
+| ☐ | `WawiCallPro.Utilities` | Die vorhandene Gliederung vertiefen. Unter `Persistence/` gruppieren sich 43 Dateien um `Recordings/`, `PhoneMatching/` und `Database/`. In `Operations/` gehören Logger und Log-Diagnose zusammen. Weitere Unterordner dort erst ableiten, wenn ihre Zuständigkeit eindeutig ist. |
+| ☐ | `WawiCallPro.Utilities.Tests` | Die 45 C#-Dateien im Stamm nach `Configuration/`, `Recordings/`, `PhoneMatching/`, `Database/`, `Plugins/` sowie bei Bedarf `Hosting/` und `Operations/` gruppieren. Die eigenständigen Projekte `RuntimePlugin`, `SignedRuntimePlugin` und `PrivateDependency` behalten ihren Platz unter `Fixtures/` samt bestehendem Kompilierausschluss. |
+
+## Phase 4 – COM-Automation und Plugin-Oberflächen
+
+| Status | Projekt | Empfehlung |
+| --- | --- | --- |
+| ☐ | `WawiCallPro.Automation` | `Registration/` für Klassenregistrierung und COM-Optionen, `Dispatch/` für Dispatch und Eingabeverarbeitung, `Operations/` für Router und fachliche Aufrufe. Anwendungseinstieg und Dienstregistrierung bleiben im Stamm. |
+| ☐ | `WawiCallPro.Plugin.Windows` | `Parties/` für Suche, Aufträge und fachliche Listen, `Settings/` für Mandantenauswahl und Einstellungsregistrierung. Allgemeine UI-Verträge und gemeinsam genutzte Hilfen im Stamm lassen, solange sie dort übersichtlich bleiben. |
+| ☐ | `WawiCallPro.Plugins.Lexware.Pro` | `Directory/` für Verzeichnis, Adressen, Aufträge, Projekte und Einkäufe, `Connection/` für API-Verbindung und Sitzung, `Settings/` für die beiden Designer-Seiten und Einstellungslogik. Der Plugin-Einstieg bleibt im Stamm. |
+| ☐ | `WawiCallPro.Plugins.Lexware.FinOffice` | `Directory/` und `Connection/` analog nach Zuständigkeit einführen. Plugin-Einstieg, Dienstregistrierung und Fähigkeiten im Stamm belassen. Diesen Schritt durchführen, sobald die benötigte FinOffice-Build- und Testfreigabe vorliegt. |
+
+## Phase 5 – Desktop-Anwendung und Tests
+
+| Status | Projekt | Empfehlung |
+| --- | --- | --- |
+| ☐ | `WawiCallPro.App` | `Views/` nach `Calls/`, `History/`, `Settings/`, `Audio/`, `Mail/` und `Database/` gliedern. Die vorhandenen `DbConnection/`-Controls mit dem Datenbankassistenten abstimmen. In `Hosting/` zunächst die gut abgrenzbaren Gruppen `Startup/`, `Automation/` und `Logging/` bilden. `Program.cs` und die `MainForm`-Familie im Stamm lassen. |
+| ☐ | `WawiCallPro.App.Tests` | Die umfangreiche Partial-Klasse `AppShellTests` zunächst vollständig unter `Shell/` bündeln. Dort lassen sich die Partial-Dateien bei Bedarf nach Feature weiter ordnen. Separate Tests unter `Automation/`, `Startup/`, `Audio/` und `Plugins/` ablegen. Gemeinsam genutzte Fixtures beim jeweiligen Testbereich halten. |
+
+## Projekte mit passender bestehender Struktur
+
+| Projekt | Begründung |
+| --- | --- |
+| `WawiCallPro.Automation.Contracts` | `Contract/` bündelt die IDL. Der einzelne C#-Vertrag ist im Stamm direkt auffindbar. |
+| `WawiCallPro.Automation.Tests` | Drei Dateien decken Automation, Dispatch und Typbibliothek ab. |
+| `WawiCallPro.Console` | `Diagnostics/` und `Presentation/` trennen Befehle und Ausgabe bereits nachvollziehbar. |
+| `WawiCallPro.Core` | Die vorhandenen Fachordner für Audio, Mandanten, Verzeichnis, Kontakte, Rufnummern und Threading sind gut navigierbar. |
+| `WawiCallPro.Database.TestWorker` | Der Einstieg `Program.cs` bildet den gesamten Worker. |
+| `WawiCallPro.Functions.DummyClock` | Eine Datei enthält die Funktion. |
+| `WawiCallPro.Functions.DummyStatus` | Eine Datei enthält die Funktion. |
+| `WawiCallPro.Interfaces` | Die Fachverträge liegen bereits in den passenden Themenordnern. |
+| `WawiCallPro.Interfaces.Tests` | `ContractTests.cs` ist die einzige C#-Datei. |
+| `WawiCallPro.PhoneMenu` | Außerhalb der Hauptsolution. Derzeit enthält das Projekt nur die Projektdatei. |
+| `WawiCallPro.Plugins.JtlWawi` | Der einzelne Plugin-Einstieg ist direkt auffindbar. |
+| `WawiCallPro.Plugins.Lexware.FinOffice.Tests` | Alle Adaptertests stehen in einer Datei. |
+| `WawiCallPro.Plugins.Lexware.Pro.Tests` | Adapter- und Nachladetests sind in zwei Dateien klar erkennbar. |
+| `WawiCallPro.Telephony` | Zustandsautomat und Factory-Vertrag bilden eine kompakte Einheit. |
+
+## Prüfung bei der Umsetzung
+
+- Dateipfade in Projektdateien, MSBuild-Targets, Skripten und Test-Fixtures vor dem Verschieben ermitteln. Die Pfade zum eingebundenen `Diagnostics/UiAudit.cs`, zu den Outlook-Quellen, zur IDL und zu den Fixture-Projekten sind konkrete Prüfpunkte, sobald die jeweiligen Bereiche betroffen sind.
+- WinForms-Dateien in zusammengehörigen Gruppen verschieben, einschließlich `.Designer.cs`, `.resx` und Partial-Dateien. MSBuild-Metadaten, Ressourcennamen und Designerfähigkeit gezielt prüfen. Sichtbare Prüfungen betroffener Ansichten vorher absprechen.
+- Betroffene Projekte und Hosts in Debug mit der gewählten Plattform bauen und die passenden vorhandenen Tests ausführen. Für editionsbezogene Prüfungen standardmäßig Pro verwenden. Bei betroffenen Migrations- oder SQL-Pfaden die erforderlichen Providerprüfungen gemäß Repository-Regeln berücksichtigen. Bei Testverschiebungen die Testentdeckung und die Fixture-Pfade mitprüfen.
+- Jede Tabellenzeile nach erfolgreicher Prüfung mit ✅ markieren und die Ordneränderung mit dem Planstand gemeinsam auf `main` committen.
