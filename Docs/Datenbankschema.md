@@ -584,7 +584,9 @@ Der Hintergrundtest `scripts/test-database-backup.ps1 -AutomaticRestore` spielt 
 SQL Server, PostgreSQL, MySQL und MariaDB die vom Startdienst erzeugte Sicherung in eine
 jeweils neue Testdatenbank zurück. Er vergleicht den Migrationsstand, die Tabellendefinitionen
 einschließlich Indizes und Constraints sowie die vollständigen Zeileninhalte mit dem Stand vor
-der Migration. Der Test verwendet nur temporäre lokale Serverinstanzen.
+der Migration. Anschließend migriert er die zurückgespielte Datenbank erneut, vergleicht ihr
+Schema mit der aktualisierten Quelle und prüft, dass alle Daten und bisherigen
+Migrationseinträge erhalten bleiben. Der Test verwendet nur temporäre lokale Serverinstanzen.
 
 Das reproduzierbare `scripts/test-database-backup.ps1` verwendet ausschließlich eigene temporäre
 LocalDB-/MySQL-/PostgreSQL-Instanzen auf Loopback und deren neu angelegte Datenbanken; vorhandene

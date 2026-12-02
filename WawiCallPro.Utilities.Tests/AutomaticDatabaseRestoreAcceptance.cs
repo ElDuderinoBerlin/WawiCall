@@ -86,6 +86,31 @@ public static class AutomaticDatabaseRestoreAcceptance
                     CollectionAssert.AreEqual(rows, after.Rows[table], "Restored data differ in " + table);
                 Console.WriteLine($"{provider}: restored v{restoredStatus.AppliedVersions[^1]} into a separate database. "
                     + $"{after.Rows.Count} tables, {after.Schema.Length} schema entries and {after.Rows.Values.Sum(rows => rows.Length)} rows match.");
+
+                var migratedStatus = await new DatabaseMigrator(factory, engine).MigrateAsync(restored);
+                Assert.AreEqual(DatabaseSchemaState.Current, migratedStatus.State);
+                CollectionAssert.AreEqual(engine.Catalog.Versions.ToArray(), migratedStatus.AppliedVersions.ToArray());
+                Assert.IsTrue(migratedStatus.PendingVersions.IsEmpty);
+
+                var migrated = await Snapshot.ReadAsync(restored, factory);
+                var upgradedSource = await Snapshot.ReadAsync(source, factory);
+                CollectionAssert.AreEqual(upgradedSource.Schema, migrated.Schema, "Remigrated schema differs from the upgraded source.");
+                CollectionAssert.AreEquivalent(after.Rows.Keys.ToArray(), migrated.Rows.Keys.ToArray(), "Table sets differ after remigration.");
+                var versionTable = after.Rows.Keys.Single(table => table.Equals("VersionInfo", StringComparison.OrdinalIgnoreCase));
+                var preservedRows = 0;
+                foreach (var (table, rows) in after.Rows)
+                {
+                    if (table == versionTable)
+                    {
+                        Assert.AreEqual(rows.Length + 1, migrated.Rows[table].Length);
+                        CollectionAssert.IsSubsetOf(rows, migrated.Rows[table], "Existing migration history changed.");
+                        continue;
+                    }
+                    CollectionAssert.AreEqual(rows, migrated.Rows[table], "Data differ after remigration in " + table);
+                    preservedRows += rows.Length;
+                }
+                Console.WriteLine($"{provider}: remigrated v{restoredStatus.AppliedVersions[^1]} to v{migratedStatus.AppliedVersions[^1]}. "
+                    + $"Schema matches the upgraded source, {preservedRows} data rows and all prior migration records are unchanged.");
             }
             finally
             {
