@@ -36,6 +36,10 @@ public static class DatabaseAutoUpdateServerAcceptance
 
     public static async Task RunAsync(DatabaseType type, string connectionString, string artifactDirectory,
         Func<DatabaseTarget, Task>? beforeUpdate, Func<string, Task>? verifyBackup, bool separateProcesses, bool interruptBackup)
+        => await RunAsync(type, connectionString, artifactDirectory, beforeUpdate, verifyBackup, separateProcesses, interruptBackup, interruptWrite: false);
+
+    public static async Task RunAsync(DatabaseType type, string connectionString, string artifactDirectory,
+        Func<DatabaseTarget, Task>? beforeUpdate, Func<string, Task>? verifyBackup, bool separateProcesses, bool interruptBackup, bool interruptWrite)
     {
         var candidate = CreateCandidate(type, connectionString);
         var target = DatabaseTarget.Server(type, candidate);
@@ -78,7 +82,9 @@ public static class DatabaseAutoUpdateServerAcceptance
             var processUpdate = separateProcesses && phase == StartupPhase.Update;
             if (processUpdate)
             {
-                if (interruptBackup)
+                if (interruptWrite)
+                    await VerifyInterruptedBackupAsync(target, latest, before, profile, factory, engine.Catalog, interruptWrite: true);
+                else if (interruptBackup)
                     await VerifyInterruptedBackupAsync(target, latest, before, profile, factory, engine.Catalog);
                 else
                     await VerifySeparateProcessesAsync(type, latest, before.AppliedVersions[^1], profile);
@@ -159,7 +165,9 @@ public static class DatabaseAutoUpdateServerAcceptance
                 Assert.AreEqual("Startup test company", persisted.Company.DisplayName);
 
                 var backup = Directory.EnumerateFileSystemEntries(backups).Single();
-                var digest = SHA256.HashData(await File.ReadAllBytesAsync(backup, token));
+                byte[] digest;
+                await using (var stream = File.OpenRead(backup))
+                    digest = await SHA256.HashDataAsync(stream, token);
                 if (phase == StartupPhase.AlreadyCurrent)
                 {
                     Assert.AreEqual(existingBackup, backup);
@@ -194,8 +202,15 @@ public static class DatabaseAutoUpdateServerAcceptance
                 }
                 else if (type == DatabaseType.MySql)
                 {
-                    var dump = await File.ReadAllTextAsync(backup, token);
-                    StringAssert.Contains(dump, "Startup test company");
+                    using var dump = File.OpenText(backup);
+                    var companyFound = false;
+                    while (await dump.ReadLineAsync(token) is { } line)
+                    {
+                        if (!line.Contains("Startup test company", StringComparison.Ordinal)) continue;
+                        companyFound = true;
+                        break;
+                    }
+                    Assert.IsTrue(companyFound);
                 }
                 if (type != DatabaseType.SqlServer && verifyBackup is not null) await verifyBackup(backup);
             });
@@ -268,33 +283,59 @@ public static class DatabaseAutoUpdateServerAcceptance
     }
 
     private static async Task VerifyInterruptedBackupAsync(DatabaseTarget target, long version, DatabaseMigrationStatus before,
-        string profile, DatabaseFactory factory, DatabaseMigrationCatalog catalog)
+        string profile, DatabaseFactory factory, DatabaseMigrationCatalog catalog) =>
+        await VerifyInterruptedBackupAsync(target, version, before, profile, factory, catalog, interruptWrite: false);
+
+    private static async Task VerifyInterruptedBackupAsync(DatabaseTarget target, long version, DatabaseMigrationStatus before,
+        string profile, DatabaseFactory factory, DatabaseMigrationCatalog catalog, bool interruptWrite)
     {
         var rendezvous = Path.Combine(profile, "startup-processes");
         Directory.CreateDirectory(rendezvous);
         File.WriteAllText(Path.Combine(rendezvous, "interrupt-backup"), "");
+        if (interruptWrite) File.WriteAllText(Path.Combine(rendezvous, "interrupt-write"), "");
         var backups = Path.Combine(profile, "backups");
         var status = new DatabaseStatusService(factory, catalog);
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(90));
         var token = timeout.Token;
+        var sqlFolder = interruptWrite && target.Type == DatabaseType.SqlServer
+            ? await GetSqlBackupFolderAsync(target, factory, token) : null;
+        await using var sqlMonitor = sqlFolder is null ? null : factory.CreateConnection(target);
+        if (sqlMonitor is not null) await sqlMonitor.OpenAsync(token);
         using var first = StartWorker(1);
         using var second = StartWorker(2);
         var firstError = first.StandardError.ReadToEndAsync();
         var secondError = second.StandardError.ReadToEndAsync();
         try
         {
-            await WaitForMarkerAsync(rendezvous, "backup-staged-1", token);
-            await WaitForMarkerAsync(rendezvous, "update-requested-2", token);
+            string interrupted;
+            string? interruptedNative = null;
+            long writtenBytes = 0;
+            double? sqlProgress = null;
+            if (interruptWrite)
+            {
+                (interrupted, interruptedNative, writtenBytes, sqlProgress) =
+                    await WaitForBackupWritingAsync(backups, sqlFolder, sqlMonitor, rendezvous, first, token);
+                Assert.IsFalse(File.Exists(Path.Combine(rendezvous, "backup-staged-1")));
+            }
+            else
+            {
+                await WaitForMarkerAsync(rendezvous, "backup-staged-1", token);
+                await WaitForMarkerAsync(rendezvous, "update-requested-2", token);
+                interrupted = await GetStagedBackupAsync(1);
+                CollectionAssert.AreEqual(new[] { interrupted }, Directory.GetFiles(backups));
+                await AssertOldSchemaAsync();
+            }
             Assert.IsFalse(first.HasExited);
             Assert.IsFalse(second.HasExited);
-            var interrupted = await GetStagedBackupAsync(1);
-            CollectionAssert.AreEqual(new[] { interrupted }, Directory.GetFiles(backups));
-            await AssertOldSchemaAsync();
-
-            first.Kill(entireProcessTree: true);
+            first.Kill(entireProcessTree: sqlMonitor is null);
             await first.WaitForExitAsync(token);
             Assert.AreNotEqual(0, first.ExitCode);
             Assert.IsFalse(File.Exists(Path.Combine(rendezvous, "result-1.json")));
+            if (interruptWrite)
+            {
+                Assert.IsFalse(File.Exists(Path.Combine(rendezvous, "backup-staged-1")),
+                    "The first process finished native writing and verification before termination.");
+            }
 
             await WaitForMarkerAsync(rendezvous, "backup-staged-2", token);
             var replacement = await GetStagedBackupAsync(2);
@@ -322,7 +363,44 @@ public static class DatabaseAutoUpdateServerAcceptance
             Assert.AreEqual(DatabaseSchemaState.Current, current.State);
 
             // Dispose the orphan left by the forced crash in this disposable fixture.
-            if (target.Type == DatabaseType.SqlServer)
+            if (interruptWrite)
+            {
+                var publishedNative = published;
+                if (target.Type == DatabaseType.SqlServer)
+                {
+                    using var receipt = JsonDocument.Parse(await File.ReadAllTextAsync(published, token));
+                    publishedNative = receipt.RootElement.GetProperty("BackupFile").GetString()!;
+                }
+                var completedBytes = new FileInfo(publishedNative).Length;
+                if (sqlProgress is { } progress)
+                {
+                    if (File.Exists(interruptedNative))
+                    {
+                        await using var db = factory.CreateConnection(target);
+                        await db.OpenAsync(token);
+                        try
+                        {
+                            await db.ExecuteAsync(new CommandDefinition("RESTORE VERIFYONLY FROM DISK=@file WITH CHECKSUM",
+                                new { file = interruptedNative }, cancellationToken: token));
+                            Console.WriteLine("SQL Server finished the abandoned native file without a published backup receipt.");
+                        }
+                        catch (SqlException)
+                        {
+                            Console.WriteLine("The abandoned SQL Server file did not pass RESTORE VERIFYONLY.");
+                        }
+                        File.Delete(interruptedNative!);
+                    }
+                    Console.WriteLine($"SQL Server native backup interrupted at {progress:F1}% as reported by the server.");
+                }
+                else
+                {
+                    Assert.IsTrue(writtenBytes > 0 && writtenBytes < completedBytes / 2);
+                    Assert.IsTrue(new FileInfo(interruptedNative!).Length < completedBytes / 2,
+                        "The interrupted native backup was not measurably incomplete.");
+                    Console.WriteLine($"Native backup interrupted after {writtenBytes:N0} bytes. Replacement: {completedBytes:N0} bytes.");
+                }
+            }
+            else if (target.Type == DatabaseType.SqlServer)
             {
                 using var receipt = JsonDocument.Parse(await File.ReadAllTextAsync(interrupted, token));
                 var serverBackup = receipt.RootElement.GetProperty("BackupFile").GetString();
@@ -379,6 +457,48 @@ public static class DatabaseAutoUpdateServerAcceptance
     {
         var file = Path.Combine(directory, name);
         while (!File.Exists(file)) await Task.Delay(TimeSpan.FromMilliseconds(20), token);
+    }
+
+    private static async Task<string> GetSqlBackupFolderAsync(DatabaseTarget target, DatabaseFactory factory, CancellationToken token)
+    {
+        await using var db = factory.CreateConnection(target);
+        await db.OpenAsync(token);
+        var folder = await db.QuerySingleAsync<string?>(new CommandDefinition("""
+            SELECT COALESCE(NULLIF(CONVERT(nvarchar(4000),SERVERPROPERTY('InstanceDefaultBackupPath')),N''),
+                            NULLIF(CONVERT(nvarchar(4000),SERVERPROPERTY('InstanceDefaultDataPath')),N''))
+            """, cancellationToken: token));
+        Assert.IsNotNull(folder);
+        return folder;
+    }
+
+    private static async Task<(string Staged, string NativeFile, long Bytes, double? SqlProgress)> WaitForBackupWritingAsync(
+        string backups, string? sqlFolder, System.Data.Common.DbConnection? sqlMonitor, string rendezvous, Process writer, CancellationToken token)
+    {
+        while (true)
+        {
+            token.ThrowIfCancellationRequested();
+            Assert.IsFalse(writer.HasExited, "The backup writer exited before it could be interrupted.");
+            Assert.IsFalse(File.Exists(Path.Combine(rendezvous, "backup-staged-1")), "The backup finished before it could be interrupted.");
+            if (File.Exists(Path.Combine(rendezvous, "update-requested-2"))
+                && Directory.Exists(backups) && Directory.EnumerateFiles(backups, "*.partial").SingleOrDefault() is { } staged)
+            {
+                var native = sqlFolder is null ? staged
+                    : Path.Combine(sqlFolder, Path.GetFileName(staged).Replace(".json.partial", ".bak", StringComparison.Ordinal));
+                var file = new FileInfo(native);
+                if (file.Exists && file.Length >= 256 * 1024)
+                {
+                    if (sqlMonitor is null) return (staged, native, file.Length, null);
+                    // SQL Server may preallocate the complete file, so its reported progress is the write witness.
+                    var progress = await sqlMonitor.ExecuteScalarAsync<double?>(new CommandDefinition("""
+                        SELECT MAX(CONVERT(float,percent_complete))
+                        FROM sys.dm_exec_requests
+                        WHERE command='BACKUP DATABASE' AND database_id=DB_ID() AND percent_complete > 0 AND percent_complete < 50
+                        """, cancellationToken: token));
+                    if (progress is not null) return (staged, native, file.Length, progress);
+                }
+            }
+            await Task.Delay(TimeSpan.FromMilliseconds(1), token);
+        }
     }
 
     /// <summary>Runs one isolated audit worker against the shared test profile.</summary>
@@ -458,7 +578,18 @@ public static class DatabaseAutoUpdateServerAcceptance
             while (!File.Exists(Path.Combine(rendezvous, $"ready-{3 - slot}")))
                 await Task.Delay(TimeSpan.FromMilliseconds(20), deadline.Token);
             if (interrupted && slot == 2)
-                await WaitForMarkerAsync(rendezvous, "backup-staged-1", deadline.Token);
+            {
+                if (File.Exists(Path.Combine(rendezvous, "interrupt-write")))
+                {
+                    var backups = Path.Combine(Path.GetDirectoryName(rendezvous)!, "backups");
+                    while (!Directory.Exists(backups) || !Directory.EnumerateFiles(backups, "*.partial").Any())
+                        await Task.Delay(TimeSpan.FromMilliseconds(20), deadline.Token);
+                }
+                else
+                {
+                    await WaitForMarkerAsync(rendezvous, "backup-staged-1", deadline.Token);
+                }
+            }
         }
 
         public void MarkUpdateRequested()

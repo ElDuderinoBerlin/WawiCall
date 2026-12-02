@@ -1,5 +1,6 @@
 using System.Data.Common;
 using System.Diagnostics;
+using System.Security.Cryptography;
 using System.Text.Json;
 using Dapper;
 using Microsoft.Data.SqlClient;
@@ -23,6 +24,10 @@ public static class AutomaticDatabaseRestoreAcceptance
 
     public static async Task RunAsync(DatabaseType type, string connectionString, string directory,
         string mysqlBin, string postgresBin, string provider, bool interruptBackup)
+        => await RunAsync(type, connectionString, directory, mysqlBin, postgresBin, provider, interruptBackup, interruptWrite: false);
+
+    public static async Task RunAsync(DatabaseType type, string connectionString, string directory,
+        string mysqlBin, string postgresBin, string provider, bool interruptBackup, bool interruptWrite)
     {
         var factory = new DatabaseFactory();
         var engine = new FluentMigratorEngine(type);
@@ -36,6 +41,7 @@ public static class AutomaticDatabaseRestoreAcceptance
         {
             source = target;
             await SeedAsync(target, factory, new DatabaseMigrationCatalog(engine.Catalog.Versions.SkipLast(1)));
+            if (interruptWrite) await SeedBackupPayloadAsync(target, factory);
             before = await Snapshot.ReadAsync(target, factory);
         }, async backup =>
         {
@@ -126,7 +132,29 @@ public static class AutomaticDatabaseRestoreAcceptance
                     await maintenance.ExecuteAsync(drop, new { restoreName }, commandTimeout: 60);
                 }
             }
-        }, separateProcesses: true, interruptBackup);
+        }, separateProcesses: true, interruptBackup, interruptWrite);
+    }
+
+    private const string PayloadTable = "wcp_backup_payload";
+
+    private static async Task SeedBackupPayloadAsync(DatabaseTarget target, DatabaseFactory factory)
+    {
+        await using var db = factory.CreateConnection(target);
+        await db.OpenAsync();
+        var type = target.Type switch
+        {
+            DatabaseType.SqlServer => "varbinary(max)",
+            DatabaseType.PostgreSql => "bytea",
+            _ => "longblob"
+        };
+        var schema = target.Type == DatabaseType.SqlServer ? "dbo." : target.Type == DatabaseType.PostgreSql ? "public." : "";
+        var table = schema + PayloadTable;
+        await db.ExecuteAsync($"CREATE TABLE {table} (id int NOT NULL PRIMARY KEY, payload {type} NOT NULL)");
+        await db.ExecuteAsync($"INSERT INTO {table} (id,payload) VALUES (0,@payload)",
+            new { payload = RandomNumberGenerator.GetBytes(256 * 1024) });
+        for (var offset = 1; offset < 512; offset *= 2)
+            await db.ExecuteAsync($"INSERT INTO {table} (id,payload) SELECT id+@offset,payload FROM {table}",
+                new { offset }, commandTimeout: 60);
     }
 
     private static async Task SeedAsync(DatabaseTarget target, DatabaseFactory factory, DatabaseMigrationCatalog catalog)
@@ -275,7 +303,9 @@ public static class AutomaticDatabaseRestoreAcceptance
             foreach (var table in tables)
             {
                 var qualified = Quote(target.Type, schemaName) + "." + Quote(target.Type, table);
-                rows.Add(table, await ReadRowsAsync(db, "SELECT * FROM " + qualified));
+                rows.Add(table, table == PayloadTable
+                    ? await ReadPayloadDigestsAsync(db, qualified)
+                    : await ReadRowsAsync(db, "SELECT * FROM " + qualified));
                 if (target.Type == DatabaseType.MySql)
                     schema.AddRange(await ReadRowsAsync(db, "SHOW CREATE TABLE " + qualified));
             }
@@ -289,6 +319,21 @@ public static class AutomaticDatabaseRestoreAcceptance
                 schema.AddRange(await ReadRowsAsync(db, target.Type == DatabaseType.PostgreSql ? PostgresSchema : SqlServerSchema, filter));
             }
             return new Snapshot(schema.Order(StringComparer.Ordinal).ToArray(), rows);
+        }
+
+        private static async Task<string[]> ReadPayloadDigestsAsync(DbConnection connection, string table)
+        {
+            var digests = new List<string>();
+            var ids = await connection.QueryAsync<int>("SELECT id FROM " + table + " ORDER BY id");
+            foreach (var group in ids.Chunk(16))
+            {
+                var blobs = await connection.QueryAsync<byte[]>(
+                    $"SELECT payload FROM {table} WHERE id >= @first AND id <= @last ORDER BY id",
+                    new { first = group[0], last = group[^1] });
+                digests.AddRange(blobs.Zip(group, (blob, id) => $"{id}:{Convert.ToHexString(SHA256.HashData(blob))}"));
+            }
+            Assert.AreEqual(512, digests.Count);
+            return digests.ToArray();
         }
 
         private static async Task<string[]> ReadRowsAsync(DbConnection connection, string sql, object? parameters = null) =>

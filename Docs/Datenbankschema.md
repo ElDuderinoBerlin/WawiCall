@@ -590,6 +590,13 @@ Mit `-AutomaticRestore -InterruptBackup` beendet der Test den ersten Prozess nac
 nativen Sicherung und vor deren Veröffentlichung. Der zweite Prozess übernimmt nach
 Freigabe der Serversperre. Der Test prüft Version 15 vor der Veröffentlichung der
 Ersatzsicherung und spielt die veröffentlichte Sicherung anschließend zurück.
+Mit `-AutomaticRestore -InterruptBackupWrite` beendet der Test den ersten Prozess
+bereits während des nativen Schreibens. Er prüft den Backup-Fortschritt bei SQL Server
+und die Größe des unvollständigen Dumps bei den anderen Engines. In der wiederhergestellten
+Datenbank prüft er zusätzlich 512 binäre Testdatensätze per SHA-256.
+SQL Server kann eine native Sicherungsdatei nach dem Abbruch des Clients noch fertigstellen.
+Der zweite Prozess verwendet seine eigene Sicherung, deren geprüfter Beleg vor der Migration
+veröffentlicht sein muss.
 Nach dem Zurückspielen vergleicht er den Migrationsstand, die Tabellendefinitionen
 einschließlich Indizes und Constraints sowie die vollständigen Zeileninhalte mit dem Stand vor
 der Migration. Anschließend migriert er die zurückgespielte Datenbank erneut, vergleicht ihr
