@@ -4166,6 +4166,15 @@ Audio-Aufgaben ergänzen laufende Medienverarbeitung und Dateibearbeitung; die e
   Reguläre Startausgabe FinOffice; Logs `.rtp-live-{build,tests,host,runtime}-{pro,fin}.log`.
   Ausschließlich synthetisches Audio und lokale UDP-Loopbacks; keine echten Geräte, Anrufe oder sichtbare GUI.
   Gemeinsame Medienzeitbasis, Aufnahmeanbindung/-bedienung und getaktete Wiedergabe-/Jitterregelung bleiben offen.
+- [x] ✅ RTP-Paketfrist auch bei verzögertem Timer durchsetzen (02.12.2026).
+  Am ersten offenen Sequenzsprung zählt die monotone Ankunftszeit. Ein Paket, das die Lücke
+  bei oder nach Ablauf der 60-ms-Frist füllen würde, gilt auch vor dem Timeraufruf als verspätet.
+  Vor der Frist bleibt die geordnete Dekodierung möglich. Der nächste gepufferte Frame
+  behält seinen Originalzeitstempel für die Aufnahme. Der Empfangstest hält den Timer bewusst an
+  und prüft Ankünfte nach 59, 60 und 85 ms. Vor der Korrektur wurde der verspätete Frame
+  in den beiden Fällen ab 60 ms dekodiert. Pro Debug/Any CPU baut ohne Warnungen und Fehler.
+  Alle 25 Core-Pufferprüfungen und 82 Prüfungen für RTP-Empfang und Aufnahmeintegration bestanden,
+  einschließlich lokaler UDP-Loopbacks. Getaktete Wiedergabe und die Hörprobe bleiben offen.
 - [x] ✅ Empfangs-PCM mit explizitem Aufnahmeanker an die Aufnahmesitzung anschließen (15.11.2026):
   `IReceivedPcmRecordingBindingFactory` in beiden Hosts registriert. `AttachAsync` bindet die optionale
   PCM-Quellfähigkeit `IConversationPcmFailureSource` an eine bereits aufnehmende Sitzung mit

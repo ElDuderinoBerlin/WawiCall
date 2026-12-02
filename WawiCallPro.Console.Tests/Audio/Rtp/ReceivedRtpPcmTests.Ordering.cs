@@ -58,6 +58,31 @@ public sealed partial class ReceivedRtpPcmTests
     }
 
     [TestMethod]
+    [DataRow(59, 3)]
+    [DataRow(60, 2)]
+    [DataRow(85, 2)]
+    public async Task MissingPacketDeadlineAppliesEvenWhenTheTimerHasNotRun(int elapsedMilliseconds, int expectedDecodes)
+    {
+        var clock = new DeadlineClock();
+        await using var fixture = new Fixture(bridges: CreateFactory(clock));
+        var observer = new Observer();
+        await using var subscription = fixture.Tap.Subscribe(observer);
+        var payload = new AudioEncoder().EncodeAudio(Samples(160, 0), fixture.Format);
+        fixture.Dispatch(new(17, 10, 1000, 8000), payload);
+        fixture.Dispatch(new(17, 12, 1320, 8000), payload);
+
+        clock.AdvanceWithoutTimer(TimeSpan.FromMilliseconds(elapsedMilliseconds));
+        Assert.AreEqual(1, fixture.Decoder.Decodes);
+        fixture.Dispatch(new(17, 11, 1160, 8000), payload);
+
+        Assert.AreEqual(expectedDecodes, fixture.Decoder.Decodes);
+        ushort[] expectedSequences = expectedDecodes == 3 ? [10, 11, 12] : [10, 12];
+        CollectionAssert.AreEqual(expectedSequences, observer.Frames.Select(frame => frame.Position.SequenceNumber).ToArray());
+        Assert.AreEqual(1320u, observer.Frames.Last().Position.Timestamp);
+        Assert.IsFalse(subscription.Completion.IsCompleted);
+    }
+
+    [TestMethod]
     public async Task QueuedPayloadIsOwnedAndRetainsItsNegotiatedCodec()
     {
         var clock = new DeadlineClock(); await using var fixture = new Fixture(bridges: CreateFactory(clock));
@@ -267,9 +292,10 @@ public sealed partial class ReceivedRtpPcmTests
         {
             Assert.IsNull(_timer); _timer = new(this, callback, state); _timer.Change(dueTime, period); return _timer;
         }
+        internal void AdvanceWithoutTimer(TimeSpan elapsed) => _ticks += elapsed.Ticks;
         internal void Advance(TimeSpan elapsed)
         {
-            _ticks += elapsed.Ticks;
+            AdvanceWithoutTimer(elapsed);
             if (_timer is { Disposed: false } timer && timer.Due <= _ticks) { timer.Due = long.MaxValue; timer.Fire(); }
         }
         private sealed class ManualTimer(DeadlineClock clock, TimerCallback callback, object? state) : ITimer

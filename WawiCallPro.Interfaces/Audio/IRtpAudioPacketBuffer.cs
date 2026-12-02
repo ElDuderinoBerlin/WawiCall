@@ -35,7 +35,8 @@ public interface IRtpAudioPacketBuffer : IDisposable
     long MissingPackets { get; }
     /// <summary>Null when empty/failed/disposed, zero when ready, otherwise remaining missing-packet wait.</summary>
     TimeSpan? NextPacketDelay { get; }
-    /// <summary>Copies at most 4096 payload bytes. Capacity never waits; overflow fails and clears queued payloads.</summary>
+    /// <summary>Copies at most 4096 payload bytes. Packets filling an expired gap are late even before dequeue.
+    /// Capacity never waits; overflow fails and clears queued payloads.</summary>
     RtpAudioEnqueueResult TryEnqueue(RtpPcmPacketPosition position, int payloadType, ReadOnlySpan<byte> payload);
     /// <summary>Transfers ownership of the next ordered packet; false also means a gap is still within its deadline.</summary>
     bool TryDequeue([NotNullWhen(true)] out BufferedRtpAudioPacket? packet);

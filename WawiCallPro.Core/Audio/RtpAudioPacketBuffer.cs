@@ -48,8 +48,17 @@ internal sealed class RtpAudioPacketBuffer(TimeProvider clock, RtpAudioPacketBuf
                     return Fail(RtpAudioBufferFailure.SequenceConflict);
                 _duplicates++; return RtpAudioEnqueueResult.Duplicate;
             }
+            var arrivalTimestamp = clock.GetTimestamp();
+            // The arrival time decides whether a gap can still be filled, even if dequeue has not run.
+            if (_packets.Count > 0 && !_packets.ContainsKey(_nextSequence) &&
+                RemainingDelay(arrivalTimestamp) == TimeSpan.Zero &&
+                distance < unchecked((ushort)(NearestQueuedSequence() - _nextSequence)))
+            {
+                _late++;
+                return RtpAudioEnqueueResult.Late;
+            }
             if (_packets.Count >= options.Capacity) return Fail(RtpAudioBufferFailure.Overflow);
-            _packets.Add(position.SequenceNumber, new(new(position, payloadType, payload.ToArray()), clock.GetTimestamp()));
+            _packets.Add(position.SequenceNumber, new(new(position, payloadType, payload.ToArray()), arrivalTimestamp));
             return RtpAudioEnqueueResult.Accepted;
         }
     }
@@ -64,13 +73,8 @@ internal sealed class RtpAudioPacketBuffer(TimeProvider clock, RtpAudioPacketBuf
             if (!_packets.ContainsKey(sequence))
             {
                 if (!_inputComplete && RemainingDelay() > TimeSpan.Zero) return false;
-                var nearestDistance = int.MaxValue;
-                foreach (var candidate in _packets.Keys)
-                {
-                    var distance = unchecked((ushort)(candidate - _nextSequence));
-                    if (distance < nearestDistance) { nearestDistance = distance; sequence = candidate; }
-                }
-                _missing += nearestDistance;
+                sequence = NearestQueuedSequence();
+                _missing += unchecked((ushort)(sequence - _nextSequence));
             }
             packet = _packets[sequence].Packet;
             _packets.Remove(sequence);
@@ -79,9 +83,24 @@ internal sealed class RtpAudioPacketBuffer(TimeProvider clock, RtpAudioPacketBuf
         }
     }
 
-    private TimeSpan RemainingDelay()
+    private ushort NearestQueuedSequence()
     {
-        var now = clock.GetTimestamp();
+        var nearestDistance = ushort.MaxValue;
+        var nearestSequence = _nextSequence;
+        foreach (var candidate in _packets.Keys)
+        {
+            var distance = unchecked((ushort)(candidate - _nextSequence));
+            if (distance >= nearestDistance) continue;
+            nearestDistance = distance;
+            nearestSequence = candidate;
+        }
+        return nearestSequence;
+    }
+
+    private TimeSpan RemainingDelay() => RemainingDelay(clock.GetTimestamp());
+
+    private TimeSpan RemainingDelay(long now)
+    {
         var longestWait = TimeSpan.Zero;
         foreach (var entry in _packets.Values)
         {
