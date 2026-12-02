@@ -128,7 +128,7 @@
       "workspaceSubdir": "src",
       "url": "https://github.com/filoe/cscore.git",
       "branch": "master",
-      "revision": "40e4a2424c20e7e04a49d2ba1f7318369da6f752",
+      "revision": "eedf62bce372095c9dd368fc9745f08f997f596d",
       "bundle": "dependency-patches/CSCore-Wasapi.bundle",
       "projects": [
         "CSCore/CSCore.csproj"

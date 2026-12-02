@@ -177,8 +177,10 @@ internal static class Program
         var root = Path.Combine(Environment.CurrentDirectory, ".artifacts",
             $"g1-audio-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}");
         var location = new ConfigurationLocation(Path.Combine(root, "profile"));
-        var probe = new AudioEvidence();
         var timing = destination is null ? null : new RtpPlayoutEvidence(TimeProvider.System, playoutDelay);
+        using var playback = timing is null ? null : new PlaybackEvidence(timing);
+        var probe = new AudioEvidence { Playback = playback };
+        playback?.Start();
         Directory.CreateDirectory(root);
         Console.WriteLine($"Laufordner {root}");
         if (destination is not null)
@@ -226,7 +228,11 @@ internal static class Program
         finally
         {
             // Only the profile created for this invocation contains the temporary copy of the SIP settings.
-            try { timing?.Save(root); }
+            try
+            {
+                timing?.Save(root);
+                playback?.Save(root);
+            }
             finally { File.Delete(location.FilePath); }
         }
     }
@@ -302,7 +308,8 @@ internal static class Program
                     probe.Save(root);
                 }
             }
-            return probe.HasLatency && probe.HasBothSignals && recording.GetRecording(id).State == LiveRecordingState.Completed ? 0 : 3;
+            return probe.HasLatency && probe.HasBothSignals && probe.Playback?.HasLatencyBreakdown == true
+                && recording.GetRecording(id).State == LiveRecordingState.Completed ? 0 : 3;
         }
         finally { await connection.DisconnectAsync(); }
     }

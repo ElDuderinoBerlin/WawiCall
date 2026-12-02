@@ -51,6 +51,7 @@ internal sealed class AudioEvidence : IReceivedRtpPcmObserver
         Microphone = new MicrophoneInput(this);
     }
 
+    internal PlaybackEvidence? Playback { get; init; }
     internal IConversationPcmObserver Microphone { get; }
     internal bool HasLatency { get; private set; }
     internal bool HasBothSignals { get; private set; }
@@ -66,8 +67,12 @@ internal sealed class AudioEvidence : IReceivedRtpPcmObserver
     public bool TryObserveReceived(RtpPcmPacketPosition packet, int rate, int channels, ReadOnlySpan<short> samples)
     {
         if (channels == 1 && _received.Count < MaxBlocks)
-            _received.Enqueue(new(Now(), rate, samples.ToArray(),
-                new(packet.SynchronizationSource, packet.SequenceNumber, packet.Timestamp)));
+        {
+            var timestamp = Stopwatch.GetTimestamp();
+            Playback?.DecodedPacket(packet, rate, samples.Length, timestamp);
+            _received.Enqueue(new(Stopwatch.GetElapsedTime(_origin, timestamp), rate, samples.ToArray(),
+                new(packet.SynchronizationSource, packet.SequenceNumber, packet.Timestamp), packet));
+        }
         return true;
     }
 
@@ -111,6 +116,7 @@ internal sealed class AudioEvidence : IReceivedRtpPcmObserver
         var renderSegments = render.Length == 0 ? [] : RenderSegments(render).ToArray();
         if (renderSegments.Length > 0)
             Write($"Zusammenhängende WASAPI-Abschnitte: {renderSegments.Length}, längster Abschnitt: {renderSegments.Max(segment => segment.Samples.Length) * 1000 / AnalysisRate} ms.");
+        Playback?.Prepare();
         var output = MeasureOutput(arrivals, renderSegments);
         if (output.Length < 3)
         {
@@ -144,9 +150,16 @@ internal sealed class AudioEvidence : IReceivedRtpPcmObserver
                 if (Match(template, segment.Samples, from, until) is { } position)
                     positions.Add(segment.Position + TimeSpan.FromSeconds((double)position / AnalysisRate));
             }
-            if (positions.Count == 1) matches.Add((positions[0] - _arrivals[first.Packet].Position).TotalMilliseconds);
+            if (positions.Count != 1) continue;
+            var arrival = _arrivals[first.Packet].Position;
+            var rendered = positions[0];
+            if (rendered >= arrival)
+            {
+                Playback?.Match(first.RtpPosition, _origin, rendered);
+                matches.Add((rendered - arrival).TotalMilliseconds);
+            }
         }
-        return matches.Where(value => value >= 0).ToArray();
+        return matches.ToArray();
     }
 
     private static IEnumerable<RenderSegment> RenderSegments(RenderBlock[] blocks)
@@ -307,7 +320,8 @@ internal sealed class AudioEvidence : IReceivedRtpPcmObserver
 
     private readonly record struct PacketKey(uint Source, ushort Sequence, uint Timestamp);
     private readonly record struct Arrival(TimeSpan Position, int PayloadType);
-    private sealed record AudioBlock(TimeSpan Position, int Rate, short[] Samples, PacketKey Packet = default);
+    private sealed record AudioBlock(TimeSpan Position, int Rate, short[] Samples, PacketKey Packet = default,
+        RtpPcmPacketPosition RtpPosition = default);
     private sealed record RenderBlock(TimeSpan Position, long DeviceFrame, int Rate, short[] Samples);
     private sealed record RenderSegment(TimeSpan Position, double[] Samples);
 

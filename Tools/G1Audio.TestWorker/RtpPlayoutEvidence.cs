@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using WawiCallPro.Audio;
+using WawiCallPro.Interfaces.Audio;
 
 namespace WawiCallPro.G1Audio;
 
@@ -24,6 +25,9 @@ internal sealed class RtpPlayoutEvidence(TimeProvider clock, int initialDelayMil
     }
 
     public void OnCompleted(RtpAudioReceiveSummary summary) => _summaries.Enqueue(summary);
+
+    internal Dictionary<RtpPcmPacketPosition, long> DecoderEntries() => _handoffs
+        .GroupBy(row => row.Packet).ToDictionary(group => group.Key, group => group.First().DecoderTimestamp);
 
     internal void Save(string directory)
     {

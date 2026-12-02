@@ -4289,6 +4289,23 @@ Audio-Aufgaben ergänzen laufende Medienverarbeitung und Dateibearbeitung; die e
 - [x] ✅ RTP-Startpuffer unter Einstellungen → Audio → Aufnahme konfigurierbar machen (02.12.2026).
   40 oder 60 ms gelten ab dem nächsten Gespräch. Bestehende Profile ohne gespeicherten Wert
   verwenden 60 ms. Die Einstellung übernimmt der Audio-Host beim Erstellen der RTP-Wiedergabe.
+- [x] ✅ PCM-Füllstand, Unterläufe, WASAPI-Periode und ReleaseBuffer im 40-ms-G1-Lauf messen (02.12.2026).
+  Pro Debug/Any CPU mit Jabra Link 380 und PCMA. Median RTP bis digitaler WASAPI-Ausgabe
+  103,4 ms und Decoder-Eintritt bis Ausgabe rund 50,8 ms bei 16 zugeordneten Sprachfenstern.
+  Decoder-Eintritt bis PCM-Beobachtung 0,01 ms, bis FIFO-Write weitere 0,02 ms.
+  FIFO-Write bis erste Entnahme derselben PCM-Daten 10,18 ms und von dort bis Ende
+  des zugehörigen ReleaseBuffer-Aufrufs 0,02 ms. Bis zum Loopback-Signal vergingen
+  anschließend 40,94 ms. CSCore resampelte auf 48 kHz. Der erste FIFO-Read kann dem
+  tatsächlichen Einreichen desselben resampelten Samples vorausliegen.
+  Nach dem Schreiben lagen 20–30 ms PCM im Puffer. Zwischen erstem und letztem RTP-PCM
+  gab es null Unterläufe bei 2909 Lesevorgängen. Die gemessene Renderperiode und die
+  WASAPI-Standardperiode betrugen jeweils 10 ms. Der Renderpuffer fasste 1056 Frames
+  (22 ms) und das Padding vor dem Füllen betrug 12 ms.
+  1460 RTP-Pakete, null Sequenzlücken, verspätete oder verworfene Pakete. Die reguläre
+  Mono-WAV enthält 322165 Frames (20,135 s, PCM16 bei 16 kHz). Gegen beide Signalspuren
+  abgeglichen unterscheiden sich alle Archivsamples um höchstens 8 PCM-Einheiten von
+  der Summe der zeitlich zugeordneten Sende- und Empfangssamples.
+  Nachweise `.artifacts/g1-audio-20261202-201511-ffe1e7efc3b048198b9510fbdcd58912/`.
 - [x] ✅ Empfangs-PCM mit explizitem Aufnahmeanker an die Aufnahmesitzung anschließen (15.11.2026):
   `IReceivedPcmRecordingBindingFactory` in beiden Hosts registriert. `AttachAsync` bindet die optionale
   PCM-Quellfähigkeit `IConversationPcmFailureSource` an eine bereits aufnehmende Sitzung mit
