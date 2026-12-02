@@ -6,7 +6,7 @@ Unterordner sollen zusammengehörige Dateien leichter auffindbar machen. Ein kom
 
 ## ✅ Phase 0 – Bestand erfassen und Bedarf bewerten
 
-17 Projekte für eine Gruppierung vormerken. Bei 14 Projekten die bestehende Struktur beibehalten. Die Phasen 4 und 5 sind offen. Jede Tabellenzeile mit einer Änderung bildet einen eigenen Arbeitsschritt mit Prüfung und Commit.
+17 Projekte für eine Gruppierung vormerken. Bei 14 Projekten die bestehende Struktur beibehalten. Phase 5 ist offen. Jede Tabellenzeile mit einer Änderung bildet einen eigenen Arbeitsschritt mit Prüfung und Commit.
 
 ## ✅ Phase 1 – Audio als Pilot
 
@@ -45,14 +45,14 @@ Der Debug-Build für Audio, beide Anwendungshosts und die getesteten Projekte li
 | ✅ | `WawiCallPro.Utilities` | Die vorhandene Gliederung vertiefen. Unter `Persistence/` gruppieren sich 43 Dateien um `Recordings/`, `PhoneMatching/` und `Database/`. In `Operations/` gehören Logger und Log-Diagnose zusammen. Weitere Unterordner dort erst ableiten, wenn ihre Zuständigkeit eindeutig ist. Arbeitsplatzkennung und Gesprächsherkunft bleiben direkt unter Persistence. Debug Pro/Any CPU erfolgreich. Bestanden sind 476 Utilities-, 96 Office-, 414 Konsolen-, 104 Telefonie- und 75 fensterlose App-Tests. |
 | ✅ | `WawiCallPro.Utilities.Tests` | Die 45 C#-Dateien im Stamm nach `Configuration/`, `Recordings/`, `PhoneMatching/`, `Database/`, `Plugins/` sowie bei Bedarf `Hosting/` und `Operations/` gruppieren. Die eigenständigen Projekte `RuntimePlugin`, `SignedRuntimePlugin` und `PrivateDependency` behalten ihren Platz unter `Fixtures/` samt bestehendem Kompilierausschluss. Die beiden Plugin-Testhelfer verwenden die neuen relativen Pfade zu Fixtures. Debug Pro/Any CPU erfolgreich. Alle 476 Utilities- und 171 Datenbanktests sowie die Providerabnahme auf SQLite, SQL Server, PostgreSQL, MySQL und MariaDB bestanden. |
 
-## Phase 4 – COM-Automation und Plugin-Oberflächen
+## ✅ Phase 4 – COM-Automation und Plugin-Oberflächen
 
 | Status | Projekt | Empfehlung |
 | --- | --- | --- |
 | ✅ | `WawiCallPro.Automation` | `Registration/` für Klassenregistrierung und COM-Optionen, `Dispatch/` für Dispatch und Eingabeverarbeitung, `Operations/` für Router und fachliche Aufrufe. Anwendungseinstieg und Dienstregistrierung bleiben im Stamm. Debug Pro/Any CPU erfolgreich. Alle 24 Automationstests einschließlich x86- und x64-Typbibliothek sowie 66 fensterlose App-COM-Tests bestanden. |
 | ✅ | `WawiCallPro.Plugin.Windows` | `Parties/` für Suche, Aufträge und fachliche Listen, `Settings/` für Mandantenauswahl und Einstellungsregistrierung. Allgemeine UI-Verträge und gemeinsam genutzte Hilfen im Stamm lassen, solange sie dort übersichtlich bleiben. Debug Pro/Any CPU erfolgreich. Alle fünf verschobenen Designer-Dateitripel und ihre eingebetteten Ressourcennamen geprüft. 98 Pro-Adaptertests, 37 Utilities-Plugin-Tests und 34 fensterlose App-Tests bestanden. |
 | ✅ | `WawiCallPro.Plugins.Lexware.Pro` | `Directory/` für Verzeichnis, Adressen, Aufträge, Projekte und Einkäufe, `Connection/` für API-Verbindung und Sitzung, `Settings/` für die beiden Designer-Seiten und Einstellungslogik. Der Plugin-Einstieg bleibt im Stamm. Debug Pro/Any CPU erfolgreich. Beide Designer-Dateitripel und ihre eingebetteten Ressourcennamen geprüft. 98 Adaptertests und sechs fensterlose App-Tests bestanden. Plugin- und Editionsausgabe beider Hosts geprüft. |
-| ☐ | `WawiCallPro.Plugins.Lexware.FinOffice` | `Directory/` und `Connection/` analog nach Zuständigkeit einführen. Plugin-Einstieg, Dienstregistrierung und Fähigkeiten im Stamm belassen. Diesen Schritt durchführen, sobald die benötigte FinOffice-Build- und Testfreigabe vorliegt. |
+| ✅ | `WawiCallPro.Plugins.Lexware.FinOffice` | `Directory/` und `Connection/` analog nach Zuständigkeit einführen. Plugin-Einstieg, Dienstregistrierung und Fähigkeiten im Stamm belassen. Diesen Schritt durchführen, sobald die benötigte FinOffice-Build- und Testfreigabe vorliegt. Debug FinOffice/Any CPU erfolgreich. 54 Adaptertests und 36 fensterlose App-Tests bestanden. Plugin- und Editionsausgabe beider Hosts einschließlich eigener SQLite.Interop für x86 und x64 geprüft. Reguläre Debug-Hostausgaben anschließend wieder als Pro gebaut und geprüft. |
 
 ## Phase 5 – Desktop-Anwendung und Tests
 
