@@ -66,16 +66,24 @@ public static class DatabaseAutoUpdateServerAcceptance
         byte[]? existingDigest = null;
         foreach (var phase in new[] { StartupPhase.BackupBlocked, StartupPhase.Update, StartupPhase.AlreadyCurrent })
         {
-            var host = WawiCallHost.CreateBuilder(Assembly.GetExecutingAssembly()).ConfigureServices(services =>
+            var concurrent = phase == StartupPhase.Update ? new ConcurrentStartup(engine, new ServerDatabaseBackup(factory), latest) : null;
+            var hosts = Enumerable.Range(0, concurrent is null ? 1 : 2).Select(_ =>
+                WawiCallHost.CreateBuilder(Assembly.GetExecutingAssembly()).ConfigureServices(services =>
             {
                 services.AddSingleton(new ConfigurationLocation(profile));
                 services.AddSingleton<IUiDispatcher, InlineUiDispatcher>();
+                if (concurrent is not null)
+                {
+                    services.AddSingleton<IDatabaseMigrationEngineFactory>(concurrent);
+                    services.AddSingleton<IServerDatabaseBackup>(concurrent);
+                }
                 services.AddSingleton<CommunicationDatabase>();
-                services.AddSingleton(provider => new ObservedDatabase(provider.GetRequiredService<CommunicationDatabase>()));
+                services.AddSingleton(provider => new ObservedDatabase(provider.GetRequiredService<CommunicationDatabase>(), concurrent));
                 services.AddSingleton<ICommunicationDatabase>(provider => provider.GetRequiredService<ObservedDatabase>());
                 services.AddSingleton<DatabaseAutoUpdateStartup>();
                 services.AddHostedService(provider => provider.GetRequiredService<DatabaseAutoUpdateStartup>());
-            }).Build();
+            }).Build()).ToArray();
+            var host = hosts[0];
             if (phase == StartupPhase.BackupBlocked)
             {
                 var settings = host.Services.GetRequiredService<ConfigurationStore>();
@@ -92,12 +100,23 @@ public static class DatabaseAutoUpdateServerAcceptance
                 await File.WriteAllTextAsync(backups, "Block the backup directory");
             }
 
-            await HostExecution.RunAsync(host, async token =>
+            var competingStart = concurrent is null ? Task.CompletedTask : VerifyCompetingStartAsync(hosts[1]);
+            var primaryStart = HostExecution.RunAsync(host, async token =>
             {
                 await host.Services.GetRequiredService<DatabaseAutoUpdateStartup>().WaitForCompletionAsync(token);
+                await competingStart;
                 var observed = host.Services.GetRequiredService<ObservedDatabase>();
                 Assert.IsTrue(observed.StatusChecks > 0, "Startup did not inspect the database.");
                 Assert.AreEqual(phase == StartupPhase.AlreadyCurrent ? 0 : 1, observed.MaintenanceCalls);
+                if (concurrent is not null)
+                {
+                    Assert.AreEqual(1, observed.CompletedServerUpdates);
+                    Assert.AreEqual(2, concurrent.PendingStatusChecks);
+                    Assert.AreEqual(1, concurrent.BackupCalls);
+                    Assert.AreEqual(1, concurrent.MigrationCalls);
+                    Console.WriteLine($"Concurrent startup: both hosts saw v{before.AppliedVersions[^1]}, "
+                        + $"one backup was created, and migration v{latest} ran once.");
+                }
                 var status = await new DatabaseStatusService(factory, engine.Catalog).GetStatusAsync(target, token);
                 if (phase == StartupPhase.BackupBlocked)
                 {
@@ -155,23 +174,72 @@ public static class DatabaseAutoUpdateServerAcceptance
                 }
                 if (type != DatabaseType.SqlServer && verifyBackup is not null) await verifyBackup(backup);
             });
+            await Task.WhenAll(primaryStart, competingStart);
             if (phase == StartupPhase.BackupBlocked) File.Delete(backups);
         }
     }
 
+    private static Task VerifyCompetingStartAsync(IHost host) => HostExecution.RunAsync(host, async token =>
+    {
+        await host.Services.GetRequiredService<DatabaseAutoUpdateStartup>().WaitForCompletionAsync(token);
+        var observed = host.Services.GetRequiredService<ObservedDatabase>();
+        Assert.AreEqual(1, observed.MaintenanceCalls);
+        Assert.AreEqual(1, observed.CompletedServerUpdates);
+    });
+
     private enum StartupPhase { BackupBlocked, Update, AlreadyCurrent }
 
-    private sealed class ObservedDatabase(CommunicationDatabase database) : ICommunicationDatabase
+    private sealed class ConcurrentStartup(IDatabaseMigrationEngine engine, IServerDatabaseBackup backup, long pendingVersion)
+        : IDatabaseMigrationEngineFactory, IDatabaseMigrationEngine, IServerDatabaseBackup
+    {
+        private readonly TaskCompletionSource _bothInspected = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _pendingStatusChecks;
+        private int _backupCalls;
+        private int _migrationCalls;
+        public int PendingStatusChecks => Volatile.Read(ref _pendingStatusChecks);
+        public int BackupCalls => Volatile.Read(ref _backupCalls);
+        public int MigrationCalls => Volatile.Read(ref _migrationCalls);
+        public DatabaseMigrationCatalog Catalog => engine.Catalog;
+        public IDatabaseMigrationEngine GetEngine(DatabaseType type) => this;
+
+        public async Task RendezvousAsync(DatabaseMigrationStatus status, CancellationToken token)
+        {
+            Assert.AreEqual(DatabaseSchemaState.MigrationRequired, status.State);
+            CollectionAssert.AreEqual(new[] { pendingVersion }, status.PendingVersions.ToArray());
+            if (Interlocked.Increment(ref _pendingStatusChecks) == 2) _bothInspected.TrySetResult();
+            // Both hosts must read the old schema before either can attempt the update.
+            await _bothInspected.Task.WaitAsync(TimeSpan.FromSeconds(20), token);
+        }
+
+        public async Task CreateAsync(DatabaseTarget target, string destinationBase, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref _backupCalls);
+            await backup.CreateAsync(target, destinationBase, cancellationToken);
+        }
+
+        public void MigrateUp(DatabaseTarget target, long version)
+        {
+            Assert.AreEqual(pendingVersion, version);
+            Interlocked.Increment(ref _migrationCalls);
+            engine.MigrateUp(target, version);
+        }
+    }
+
+    private sealed class ObservedDatabase(CommunicationDatabase database, ConcurrentStartup? concurrent) : ICommunicationDatabase
     {
         private int _statusChecks;
         private int _maintenanceCalls;
+        private int _completedServerUpdates;
         public int StatusChecks => Volatile.Read(ref _statusChecks);
         public int MaintenanceCalls => Volatile.Read(ref _maintenanceCalls);
+        public int CompletedServerUpdates => Volatile.Read(ref _completedServerUpdates);
 
-        public Task<DatabaseMigrationStatus> GetStatusAsync(CancellationToken cancellationToken)
+        public async Task<DatabaseMigrationStatus> GetStatusAsync(CancellationToken cancellationToken)
         {
             Interlocked.Increment(ref _statusChecks);
-            return database.GetStatusAsync(cancellationToken);
+            var status = await database.GetStatusAsync(cancellationToken);
+            if (concurrent is not null) await concurrent.RendezvousAsync(status, cancellationToken);
+            return status;
         }
 
         public Task<DatabaseMigrationStatus> CreateAndMigrateAsync(IProgress<DatabaseMigrationProgress>? progress, CancellationToken cancellationToken)
@@ -186,10 +254,12 @@ public static class DatabaseAutoUpdateServerAcceptance
             return database.MigrateAsync(approveEmpty, progress, cancellationToken);
         }
 
-        public Task<DatabaseMigrationStatus> MigrateServerWithBackupAsync(string destinationBase, CancellationToken cancellationToken)
+        public async Task<DatabaseMigrationStatus> MigrateServerWithBackupAsync(string destinationBase, CancellationToken cancellationToken)
         {
             Interlocked.Increment(ref _maintenanceCalls);
-            return database.MigrateServerWithBackupAsync(destinationBase, cancellationToken);
+            var status = await database.MigrateServerWithBackupAsync(destinationBase, cancellationToken);
+            if (status.State == DatabaseSchemaState.Current) Interlocked.Increment(ref _completedServerUpdates);
+            return status;
         }
 
         public Task BackupSqliteAsync(string destinationFile, CancellationToken cancellationToken)
