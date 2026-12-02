@@ -31,7 +31,7 @@ Der Debug-Build für Audio, beide Anwendungshosts und die getesteten Projekte li
 | --- | --- | --- |
 | ✅ | `WawiCallPro.Telephony.Sip` | `Runtime/` für alle Teile von `SipTelephonyService`, `Media/` für Medien- und Klingeltonverträge, `Persistence/` für Outbox und Gesprächspersistenz. Registrierung und Abhängigkeiten bleiben am Projekteinstieg sichtbar. Debug Pro/Any CPU erfolgreich. Bestanden sind 104 Telefonie-, 414 Konsolen- und 90 fensterlose App-Tests. Vier optionale Audiogerätetests wurden übersprungen. |
 | ✅ | `WawiCallPro.Telephony.Tests` | `Sip/Runtime/` für sämtliche `SipRuntimeTests*`, `Sip/Persistence/` für Outbox und Persistenz. Den einzelnen Test des Zustandsautomaten im Projektstamm lassen. Debug Pro/Any CPU erfolgreich. Alle 104 Telefonietests bestanden. |
-| ☐ | `WawiCallPro.Console.Tests` | `Commands/` für Kommando- und Diagnosetests und `Audio/` mit `Rtp/` für die Audio-, Aufnahme- und RTP-Tests. Jede Partial-Testklasse einschließlich ihrer Hilfsdateien als Gruppe verschieben. `TablePagerTests.cs` ist einzeln im Stamm auffindbar. |
+| ✅ | `WawiCallPro.Console.Tests` | `Commands/` für Kommando- und Diagnosetests und `Audio/` mit `Rtp/` für die Audio-, Aufnahme- und RTP-Tests. Jede Partial-Testklasse einschließlich ihrer Hilfsdateien als Gruppe verschieben. `TablePagerTests.cs` ist einzeln im Stamm auffindbar. Debug Pro/Any CPU erfolgreich. Alle 414 Konsolentests bestanden. |
 | ☐ | `WawiCallPro.Core.Tests` | `Audio/`, `Companies/` und `PhoneNumbers/` an den Fachbereichen in Core ausrichten. `DispatcherTests.cs` und `QueuedSynchronizationContext.cs` gemeinsam unter `Threading/` ablegen. Einzelne Tests wie `PartySearchTests.cs` können im Stamm bleiben. |
 
 ## Phase 3 – Datenbank, Mail und Utilities
