@@ -13,7 +13,13 @@ public sealed class SipRtpPcmBridgeFactory(IRtpAudioPacketBufferFactory buffers,
     private static readonly object Gate = new();
     private static readonly ConditionalWeakTable<VoIPMediaSession, object> Bindings = new();
 
-    public IAsyncDisposable Create(VoIPMediaSession media, IAudioSink sink, PcmObservingAudioEncoder encoder)
+    public IAsyncDisposable Create(VoIPMediaSession media, IAudioSink sink, PcmObservingAudioEncoder encoder) =>
+        Create(media, sink, encoder, pacePlayback: false);
+
+    public IAsyncDisposable CreateForPlayback(VoIPMediaSession media, IAudioSink sink, PcmObservingAudioEncoder encoder) =>
+        Create(media, sink, encoder, pacePlayback: true);
+
+    private IAsyncDisposable Create(VoIPMediaSession media, IAudioSink sink, PcmObservingAudioEncoder encoder, bool pacePlayback)
     {
         ArgumentNullException.ThrowIfNull(media); ArgumentNullException.ThrowIfNull(sink); ArgumentNullException.ThrowIfNull(encoder);
         if (media.IsClosed || !ReferenceEquals(media.Media.AudioSink, sink))
@@ -22,9 +28,13 @@ public sealed class SipRtpPcmBridgeFactory(IRtpAudioPacketBufferFactory buffers,
         {
             if (Bindings.TryGetValue(media, out _)) throw new InvalidOperationException("Diese Mediensitzung besitzt bereits eine RTP-/PCM-Bindung.");
             Bindings.Add(media, new object());
-            try { return new SipRtpPcmBridge(media, sink, encoder,
-                new SipRtpAudioReceiver(buffers, clock, sink, encoder, logger),
-                () => { lock (Gate) Bindings.Remove(media); }); }
+            try
+            {
+                var receiver = new SipRtpAudioReceiver(buffers, clock, sink, encoder, logger) { PacePlayback = pacePlayback };
+                var bridge = new SipRtpPcmBridge(media, sink, encoder, receiver, () => { lock (Gate) Bindings.Remove(media); });
+                if (pacePlayback) encoder.WaitForReceivedPlayback = receiver.WaitForPlaybackThroughAsync;
+                return bridge;
+            }
             catch { Bindings.Remove(media); throw; }
         }
     }

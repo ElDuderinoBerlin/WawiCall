@@ -337,6 +337,11 @@ public sealed partial class ReceivedRtpPcmTests
         internal IAsyncDisposable Bridge { get; }
         private readonly IWaveSource _playback;
         internal Fixture(SDPWellKnownMediaFormatsEnum codec = SDPWellKnownMediaFormatsEnum.PCMA, ISipRtpPcmBridgeFactory? bridges = null)
+            : this(codec, bridges ?? CreateFactory(), pacePlayback: false)
+        {
+        }
+
+        internal Fixture(SDPWellKnownMediaFormatsEnum codec, ISipRtpPcmBridgeFactory bridges, bool pacePlayback)
         {
             Format = new(codec); Tap = new(Decoder);
             // Never call the device-resolving CSCore constructor. Exercise its real sink with only a memory buffer.
@@ -347,7 +352,7 @@ public sealed partial class ReceivedRtpPcmTests
             playbackField.SetValue(Endpoint, _playback);
             var source = new AudioExtrasSource(); source.RestrictFormats(format => format.Codec == Format.Codec); source.SetSource(AudioSourcesEnum.None);
             Media = new VoIPMediaSession(new MediaEndPoints { AudioSource = source, AudioSink = Endpoint }, IPAddress.Loopback, 0);
-            Bridge = (bridges ?? CreateFactory()).Create(Media, Endpoint, Tap);
+            Bridge = pacePlayback ? bridges.CreateForPlayback(Media, Endpoint, Tap) : bridges.Create(Media, Endpoint, Tap);
         }
         internal void Dispatch(RtpPcmPacketPosition position, byte[] payload)
         {

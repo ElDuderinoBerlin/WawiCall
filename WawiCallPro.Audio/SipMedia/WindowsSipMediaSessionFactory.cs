@@ -68,7 +68,7 @@ public sealed class WindowsSipMediaSessionFactory(ISipRtpPcmBridgeFactory bridge
             media = new ConversationVoipMediaSession(new MediaEndPoints { AudioSource = audio, AudioSink = audio },
                 bindAddress.Equals(IPAddress.Any) ? null : bindAddress)
                 { AcceptRtpFromAny = connection.AcceptRtpFromAny };
-            receive = bridges.Create(media, audio, pcm);
+            receive = bridges.CreateForPlayback(media, audio, pcm);
             return new RecordingInputMediaSession(new PcmSipMediaSession(new AudioSession(audio, media, _feedbackOutput, _log), pcm, receive),
                 devices, audio.ReadPlaybackBinding);
         }

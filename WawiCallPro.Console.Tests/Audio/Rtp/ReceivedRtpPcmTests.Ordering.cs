@@ -173,7 +173,7 @@ public sealed partial class ReceivedRtpPcmTests
     [DataRow(SDPWellKnownMediaFormatsEnum.G722)]
     public async Task UdpReceiveReordersRealRtpBeforeCscoreDecodes(SDPWellKnownMediaFormatsEnum codec)
     {
-        var clock = new DeadlineClock(); await using var fixture = new Fixture(codec, CreateFactory(clock));
+        var clock = new DeadlineClock(); await using var fixture = new Fixture(codec, CreateFactory(clock), pacePlayback: true);
         var observer = new Observer(); await using var subscription = fixture.Tap.Subscribe(observer);
         var arrived = 0; var complete = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         fixture.Media.OnRtpPacketReceived += (_, type, _) => { if (type == SDPMediaTypesEnum.audio && Interlocked.Increment(ref arrived) == 4) complete.TrySetResult(); };
@@ -188,6 +188,10 @@ public sealed partial class ReceivedRtpPcmTests
         foreach (var index in new[] { 0, 2, 2, 1 })
             sender.SendRtpRaw(SDPMediaTypesEnum.audio, payloads[index], (uint)(1000 + index * 160), 0, fixture.Format.FormatID, (ushort)(100 + index));
         await complete.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.AreEqual(0, fixture.Decoder.Decodes);
+        clock.Advance(TimeSpan.FromMilliseconds(60)); Assert.AreEqual(1, fixture.Decoder.Decodes);
+        clock.Advance(TimeSpan.FromMilliseconds(20)); Assert.AreEqual(2, fixture.Decoder.Decodes);
+        clock.Advance(TimeSpan.FromMilliseconds(20));
         CollectionAssert.AreEqual(new ushort[] { 100, 101, 102 }, observer.Frames.Select(frame => frame.Position.SequenceNumber).ToArray());
         CollectionAssert.AreEqual(expected, fixture.ReadPlayback(expected.Length)); Assert.AreEqual(3, fixture.Decoder.Decodes);
         Assert.IsFalse(subscription.Completion.IsCompleted);
@@ -279,9 +283,10 @@ public sealed partial class ReceivedRtpPcmTests
 
     private sealed class DeadlineClock : TimeProvider
     {
-        private long _ticks; private ManualTimer? _timer; private int _reads;
+        private readonly List<ManualTimer> _timers = [];
+        private long _ticks; private int _reads;
         internal bool FireImmediatelyAtZero, ExpireOnThirdRead;
-        internal bool TimerDisposed => _timer?.Disposed == true;
+        internal bool TimerDisposed => _timers[0].Disposed;
         public override long TimestampFrequency => TimeSpan.TicksPerSecond;
         public override long GetTimestamp()
         {
@@ -290,13 +295,21 @@ public sealed partial class ReceivedRtpPcmTests
         }
         public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
         {
-            Assert.IsNull(_timer); _timer = new(this, callback, state); _timer.Change(dueTime, period); return _timer;
+            var timer = new ManualTimer(this, callback, state);
+            _timers.Add(timer);
+            timer.Change(dueTime, period);
+            return timer;
         }
         internal void AdvanceWithoutTimer(TimeSpan elapsed) => _ticks += elapsed.Ticks;
         internal void Advance(TimeSpan elapsed)
         {
             AdvanceWithoutTimer(elapsed);
-            if (_timer is { Disposed: false } timer && timer.Due <= _ticks) { timer.Due = long.MaxValue; timer.Fire(); }
+            foreach (var timer in _timers)
+            {
+                if (timer.Disposed || timer.Due > _ticks) continue;
+                timer.Due = long.MaxValue;
+                timer.Fire();
+            }
         }
         private sealed class ManualTimer(DeadlineClock clock, TimerCallback callback, object? state) : ITimer
         {

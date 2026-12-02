@@ -21,7 +21,7 @@ public sealed class LivePcmRecordingFactory(IPersistedDuplexPcmRecordingFactory 
                 ? selected.WithSent(preparation) : (IConversationPcmFailureSource)preparation;
             recording = await recordings.StartAsync(input, calibrated, lifetime.Token).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
-            return new LivePcmRecording(preparation, recording, request, lifetime);
+            return new LivePcmRecording(preparation, recording, request, lifetime) { DrainRtpPlayback = source is not PlaybackRecordingSource };
         }
         catch
         {
@@ -44,6 +44,7 @@ public sealed class LivePcmRecording(LiveRecordingPreparation preparation, IDupl
     private readonly object _gate = new();
     private Task<PcmRecordingResult>? _stop;
     private Task? _dispose;
+    internal bool DrainRtpPlayback { get; init; } = true;
     public Guid RecordingId => request.RecordingId;
     public PcmRecordingState State => inner.State;
     public Task InputCompletion => inner.InputCompletion;
@@ -59,10 +60,11 @@ public sealed class LivePcmRecording(LiveRecordingPreparation preparation, IDupl
     }
     private async Task<PcmRecordingResult> StopCoreAsync()
     {
-        var stoppedAt = preparation.GetElapsed();
+        var stop = preparation.CaptureStop(DrainRtpPlayback, out var stoppedAt);
         try
         {
-            await preparation.DisposeAsync().ConfigureAwait(false);
+            try { if (DrainRtpPlayback) await preparation.DrainReceivedPlaybackAsync(stop).ConfigureAwait(false); }
+            finally { await preparation.DisposeAsync().ConfigureAwait(false); }
             if (inner is not IRecordingInputDrain drain) throw new PcmRecordingException(PcmRecordingFailure.TimelineConflict);
             var inputFrames = await drain.DrainInputAsync().ConfigureAwait(false);
             var stopFrames = (long)((Int128)stoppedAt.Ticks * request.SampleRate / TimeSpan.TicksPerSecond);

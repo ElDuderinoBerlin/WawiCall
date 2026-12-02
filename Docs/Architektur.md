@@ -2054,11 +2054,11 @@ nicht das Format früherer gepufferter Pakete bestimmen. Identische gepufferte D
 überholte Pakete werden vor der zustandsbehafteten Dekodierung gezählt und verworfen.
 
 Fehlende Sequenzen warten standardmäßig höchstens 60 ms seit dem ersten Hinweis auf die Lücke;
-zulässig sind 0–1000 ms. Die monotone Uhr dient ausschließlich dieser Wartefrist. Neue Pakete setzen
+zulässig sind 0–1000 ms. Im Modus für reine Paketordnung dient die monotone Uhr dieser Wartefrist. Neue Pakete setzen
 sie nicht zurück. Der Besitzer muss `NextPacketDelay` auch ohne weitere Netzankunft bedienen und
-Abfrage, genau eine Dekodierung sowie PCM-Übergabe als Pipeline serialisieren. Das ist ein Puffer zur
-Paketordnung, kein getakteter Wiedergabe-/Jitterregler, keine Verlustrekonstruktion und keine gemeinsame
-Sende-/Empfangszeitbasis. RTP-Zeitstempel werden nicht aus Ankunftszeiten neu geschrieben.
+Abfrage, genau eine Dekodierung sowie PCM-Übergabe als Pipeline serialisieren. Der Modus für die
+Gesprächsausgabe ergänzt die unten beschriebene getaktete Wiedergabe. Beide Modi erhalten
+die ursprünglichen RTP-Zeitstempel.
 
 Sequenzüberläufe sind zulässig; genau halbe Sequenzräume und Vorwärtssprünge über 1024 Sequenzen sind
 nicht eindeutig innerhalb dieses Fensters. Solche Sprünge, widersprüchliche Kopien, falsche Quellen/
@@ -2193,8 +2193,8 @@ Der besessene One-shot-Timer bedient `NextPacketDelay` auch ohne neues Paket. St
 Armen bereits fälliger Timer darf die Decoder-Sperre noch belegt vorfinden. In diesem Fall fragt
 derselbe Timer nach einer Millisekunde erneut ab, damit die letzte Lücke nicht ohne weitere Ankunft
 liegen bleibt. Es werden keine separaten Task-Warteschlangen für Timerabfragen aufgebaut.
-Ankunftszeiten bestimmen ausschließlich diese Frist; ursprüngliche RTP-Zeitstempel bleiben erhalten.
-Keine getaktete Wiedergabe, adaptive Latenzregelung oder Rekonstruktion verlorener Sprache.
+Dieser Ablauf beschreibt die ursprüngliche Paketordnung. Die Gesprächsausgabe berücksichtigt
+zusätzlich die Wiedergabefristen des folgenden Abschnitts.
 
 Bei Pufferfehlern werden Restdaten freigegeben und zeitabhängige Beobachter über
 `ReceivedMetadataUnavailable` gesperrt. Die bestehende Wiedergabe/passive Beobachtung kann danach
@@ -2223,6 +2223,35 @@ Gemeinsame Sende-/Empfangsanker und Aufnahmebedienung bleiben offen. Die ausdrü
 Aufnahmekopplung mit vorgegebenem Anker ist im folgenden Abschnitt beschrieben.
 Rollback: Receiver und seine Factory-Abhängigkeiten zurücknehmen und die vorherige synchrone
 Header-/PCM-Zuordnung wieder direkt an denselben Sink geben. Keine Konfiguration oder Migration geändert.
+
+### Getaktete RTP-Wiedergabe und Jitterregelung (02.12.2026)
+
+Die Windows-Mediensitzungen von App und Konsole aktivieren die Taktung des vorhandenen Paketpuffers.
+Der erste Frame wird nach 60 ms an den CSCore-Sink gegeben. Innerhalb eines zusammenhängenden
+Abschnitts ergeben sich die weiteren Termine aus den modularen RTP-Zeitstempeldifferenzen und
+der RTP-Taktrate. G.722 wird mit 8 kHz RTP-Takt terminiert und weiterhin zu 16-kHz-PCM dekodiert.
+Der bestehende Timer liefert auch ohne weitere Netzankunft. Nach einem verspäteten Timeraufruf
+bleibt zwischen Ausgaben mindestens die halbe RTP-Differenz beziehungsweise eine Millisekunde.
+Damit können die Übergaben zur vorgesehenen Zeitachse aufschließen.
+
+Der Puffer misst die Ankunft vor Eintritt in die serialisierte Decoder-Pipeline. Die Glättung
+der Ankunftsabweichung je eindeutigem, angenommenem Paket folgt
+[RFC 3550, Abschnitt 6.4.1](https://www.rfc-editor.org/rfc/rfc3550.html#section-6.4.1).
+Die lokale Nachpufferzeit beträgt 40 ms plus viermal den geglätteten Jitter, begrenzt auf 120 ms.
+Neu gepuffert wird bei einem unveränderten oder rückläufigen Zeitstempel, bei einem Sprung
+über 200 ms oder wenn ein Paket mehr als 20 ms nach seinem geplanten Termin eintrifft.
+Die Frist zur Paketordnung läuft
+auch dann ab, wenn frühere Pakete noch auf ihre Ausgabe warten. Bei einem fälligen Nachfolger
+gibt der Receiver diesen mit seinem Originalzeitstempel aus und überspringt fehlende Sequenzen.
+Die native Ausgabe bleibt für Stille bei Unterlauf zuständig. Hardwarelatenz, Geräteuhrdrift
+und gezielte Rekonstruktion verlorener Sprache liegen außerhalb dieser Taktung.
+
+Der Live-Mitschnitt setzt den lokalen Empfangsanker anhand der Ankunftszeit des ersten
+verwendbaren Pakets nach Aufnahmestart. Beim RTP-Aufnahmestopp wartet er bis zu 500 ms auf die
+bis zum Stopp angenommenen Pakete. Später eintreffende Pakete gelangen weiterhin zur
+Gesprächsausgabe. Der Mitschnitt ignoriert sie und meldet einen Zeitkonflikt, falls die
+vorherige Eingabe bis zum Ablauf der Wartezeit nicht verarbeitet wurde. Die WASAPI-Loopback-
+Aufnahme behält ihren eigenen Stopppfad. Die native Hörprobe über die FRITZ!Box gehört zu G1.
 
 ### Empfangsaufnahme mit explizitem Zeitanker und synchroner Fehlersperre (15.11.2026)
 

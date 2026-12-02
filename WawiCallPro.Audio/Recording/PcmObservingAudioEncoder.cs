@@ -18,6 +18,7 @@ public sealed class PcmObservingAudioEncoder(IAudioEncoder inner) : IAudioEncode
     private int _sentMetadataUnavailable;
     private SipRtpPcmSender? _sender;
     private readonly AsyncLocal<ReceiveContext?> _receiveContext = new();
+    internal Func<long, CancellationToken, Task>? WaitForReceivedPlayback { get; set; }
 
     public List<AudioFormat> SupportedFormats => inner.SupportedFormats;
     public long FailureCount => Interlocked.Read(ref _failureCount);
@@ -78,10 +79,13 @@ public sealed class PcmObservingAudioEncoder(IAudioEncoder inner) : IAudioEncode
         }
     }
 
-    internal void DeliverReceivedFrame(RtpPcmPacketPosition packet, EncodedAudioFrame frame, IAudioSink sink)
+    internal void DeliverReceivedFrame(RtpPcmPacketPosition packet, EncodedAudioFrame frame, IAudioSink sink) =>
+        DeliverReceivedFrame(packet, frame, sink, null);
+
+    internal void DeliverReceivedFrame(RtpPcmPacketPosition packet, EncodedAudioFrame frame, IAudioSink sink, long? arrivalTimestamp)
     {
         var previous = _receiveContext.Value;
-        var context = new ReceiveContext(packet, frame.EncodedAudio, frame.AudioFormat);
+        var context = new ReceiveContext(packet, frame.EncodedAudio, frame.AudioFormat) { ArrivalTimestamp = arrivalTimestamp };
         _receiveContext.Value = context;
         try
         {
@@ -144,7 +148,7 @@ public sealed class PcmObservingAudioEncoder(IAudioEncoder inner) : IAudioEncode
                 {
                     if (packet is null || Volatile.Read(ref _receivedMetadataUnavailable) != 0)
                         Retire(subscription, PcmObservationFailure.ReceivedMetadataUnavailable);
-                    else if (!received.TryObserveReceived(packet.Value, format.ClockRate, format.ChannelCount, pcm))
+                    else if (!ObserveReceived(received, packet.Value, format, pcm, _receiveContext.Value?.ArrivalTimestamp))
                         Retire(subscription, PcmObservationFailure.ObserverRejected);
                 }
                 else if (!observer.TryObserve(side, format.ClockRate, format.ChannelCount, pcm))
@@ -154,6 +158,12 @@ public sealed class PcmObservingAudioEncoder(IAudioEncoder inner) : IAudioEncode
             finally { subscription.Exit(); }
         }
     }
+
+    private static bool ObserveReceived(IReceivedRtpPcmObserver observer, RtpPcmPacketPosition position,
+        AudioFormat format, short[] pcm, long? arrivalTimestamp) =>
+        arrivalTimestamp is { } arrival && observer is IReceivedRtpArrivalObserver timed
+            ? timed.TryObserveReceivedAt(position, format.ClockRate, format.ChannelCount, pcm, arrival)
+            : observer.TryObserveReceived(position, format.ClockRate, format.ChannelCount, pcm);
 
     private void Retire(Subscription subscription, PcmObservationFailure? failure)
     {
@@ -178,6 +188,7 @@ public sealed class PcmObservingAudioEncoder(IAudioEncoder inner) : IAudioEncode
         private int _active = 1, _remaining = 1;
         private byte[]? _payload = payload;
         internal RtpPcmPacketPosition Packet { get; } = packet;
+        internal long? ArrivalTimestamp { get; init; }
         internal bool WasConsumed => Volatile.Read(ref _remaining) == 0;
         internal bool TryConsume(byte[] encoded, AudioFormat actual) => Volatile.Read(ref _active) == 1
             && ReferenceEquals(encoded, Volatile.Read(ref _payload)) && actual.FormatID == format.FormatID && actual.Codec == format.Codec

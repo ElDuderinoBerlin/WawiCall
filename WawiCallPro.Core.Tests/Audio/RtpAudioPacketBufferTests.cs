@@ -180,6 +180,98 @@ public sealed class RtpAudioPacketBufferTests
         Assert.ThrowsExactly<ArgumentNullException>(() => factory.Create(null!));
     }
 
+    [TestMethod]
+    [DataRow(59, RtpAudioEnqueueResult.Accepted, 0)]
+    [DataRow(60, RtpAudioEnqueueResult.Late, 1)]
+    public void PacedBufferExpiresGapEvenBehindItsUndeliveredHead(int arrivalMilliseconds, RtpAudioEnqueueResult expected, int missing)
+    {
+        var clock = new Clock();
+        using var buffer = Create(clock, new(17, 10, 8000) { PacePlayback = true });
+        buffer.TryEnqueue(Position(10), 8, [10]);
+        buffer.TryEnqueue(Position(12, 1320), 8, [12]);
+        clock.Advance(TimeSpan.FromMilliseconds(arrivalMilliseconds));
+        Assert.AreEqual(expected, buffer.TryEnqueue(Position(11, 1160), 8, [11]));
+        clock.Advance(TimeSpan.FromMilliseconds(60 - arrivalMilliseconds));
+
+        Assert.IsTrue(buffer.TryDequeue(out var first));
+        Assert.AreEqual((ushort)10, first.Position.SequenceNumber);
+        Assert.AreEqual(TimeSpan.FromMilliseconds(missing == 0 ? 20 : 40), buffer.NextPacketDelay);
+        Assert.IsFalse(buffer.TryDequeue(out _));
+        clock.Advance(TimeSpan.FromMilliseconds(20));
+        if (missing == 0)
+        {
+            Assert.IsTrue(buffer.TryDequeue(out var middle));
+            Assert.AreEqual((ushort)11, middle.Position.SequenceNumber);
+        }
+        else Assert.IsFalse(buffer.TryDequeue(out _));
+        clock.Advance(TimeSpan.FromMilliseconds(20));
+        Assert.IsTrue(buffer.TryDequeue(out var last));
+        Assert.AreEqual(1320u, last.Position.Timestamp);
+        Assert.AreEqual((long)missing, buffer.MissingPackets);
+    }
+
+    [TestMethod]
+    public void PacedBufferRebuffersWithMeasuredJitterAndThenFollowsTheNewTimeline()
+    {
+        var clock = new Clock();
+        using var buffer = Create(clock, new(17, 10, 8000) { PacePlayback = true });
+        buffer.TryEnqueue(Position(10), 8, [10]);
+        Assert.AreEqual(TimeSpan.FromMilliseconds(60), buffer.NextPacketDelay);
+        clock.Advance(TimeSpan.FromMilliseconds(60));
+        Assert.IsTrue(buffer.TryDequeue(out _));
+        clock.Advance(TimeSpan.FromMilliseconds(44));
+        Assert.AreEqual(RtpAudioEnqueueResult.Accepted, buffer.TryEnqueue(Position(11, 1160), 8, [11]));
+        // Arrival spacing 104 ms versus RTP spacing 20 ms gives jitter 84/16 ms and a 61 ms refill.
+        Assert.AreEqual(TimeSpan.FromMilliseconds(61), buffer.NextPacketDelay);
+        clock.Advance(TimeSpan.FromMilliseconds(20));
+        buffer.TryEnqueue(Position(12, 1320), 8, [12]);
+        Assert.AreEqual(TimeSpan.FromMilliseconds(41), buffer.NextPacketDelay);
+        clock.Advance(TimeSpan.FromMilliseconds(41));
+        Assert.IsTrue(buffer.TryDequeue(out var middle));
+        Assert.AreEqual(1160u, middle.Position.Timestamp);
+        Assert.AreEqual(TimeSpan.FromMilliseconds(20), buffer.NextPacketDelay);
+        clock.Advance(TimeSpan.FromMilliseconds(20));
+        Assert.IsTrue(buffer.TryDequeue(out var last));
+        Assert.AreEqual(1320u, last.Position.Timestamp);
+        Assert.IsNull(buffer.NextPacketDelay);
+    }
+
+    [TestMethod]
+    public void PacedBufferRestartsAfterTimestampDiscontinuityWithBoundedWait()
+    {
+        var clock = new Clock();
+        using var buffer = Create(clock, new(17, 10, 8000) { PacePlayback = true });
+        buffer.TryEnqueue(Position(10), 8, [10]);
+        clock.Advance(TimeSpan.FromMilliseconds(60));
+        Assert.IsTrue(buffer.TryDequeue(out _));
+        clock.Advance(TimeSpan.FromSeconds(10));
+        buffer.TryEnqueue(Position(11, 1_000_000), 8, [11]);
+        Assert.AreEqual(TimeSpan.FromMilliseconds(40), buffer.NextPacketDelay);
+        clock.Advance(TimeSpan.FromMilliseconds(40));
+        Assert.IsTrue(buffer.TryDequeue(out var packet));
+        Assert.AreEqual(1_000_000u, packet.Position.Timestamp);
+    }
+
+    [TestMethod]
+    public void PacedBufferApproachesTheOriginalTimelineAfterAStalledTimer()
+    {
+        var clock = new Clock();
+        using var buffer = Create(clock, new(17, 10, 8000) { PacePlayback = true });
+        for (ushort index = 0; index < 5; index++)
+            buffer.TryEnqueue(Position((ushort)(10 + index), 1000u + index * 160u), 8, [1]);
+
+        clock.Advance(TimeSpan.FromMilliseconds(90));
+        Assert.IsTrue(buffer.TryDequeue(out _));
+        for (var index = 0; index < 3; index++)
+        {
+            Assert.AreEqual(TimeSpan.FromMilliseconds(10), buffer.NextPacketDelay);
+            Assert.IsFalse(buffer.TryDequeue(out _));
+            clock.Advance(TimeSpan.FromMilliseconds(10));
+            Assert.IsTrue(buffer.TryDequeue(out _));
+        }
+        Assert.AreEqual(TimeSpan.FromMilliseconds(20), buffer.NextPacketDelay);
+    }
+
     private static List<BufferedRtpAudioPacket> Drain(IRtpAudioPacketBuffer buffer)
     {
         var packets = new List<BufferedRtpAudioPacket>(); while (buffer.TryDequeue(out var packet)) packets.Add(packet); return packets;

@@ -2,11 +2,16 @@ using WawiCallPro.Interfaces.Audio;
 
 namespace WawiCallPro.Audio;
 
-/// <summary>Anchors each RTP stream at its first local codec observation after explicit start.
+internal interface IReceivedRtpArrivalObserver : IReceivedRtpPcmObserver
+{
+    bool TryObserveReceivedAt(RtpPcmPacketPosition position, int rate, int channels, ReadOnlySpan<short> samples, long arrivalTimestamp);
+}
+
+/// <summary>Anchors each RTP stream locally after explicit start, before any playout delay.
 /// This is a local monitoring timeline, NOT remote sampling-clock synchronization or RTCP/NTP calibration.
 /// Later spacing comes exclusively from real RTP counters; callback scheduling cannot compress gaps.</summary>
 public sealed class LiveRecordingPreparation : IConversationPcmFailureSource, ISentRtpPcmObserver,
-    IReceivedRtpPcmObserver, IConversationPcmFailureObserver, IAsyncDisposable
+    IReceivedRtpArrivalObserver, IConversationPcmFailureObserver, IAsyncDisposable
 {
     internal static readonly TimeSpan MaximumInputLead = TimeSpan.FromMilliseconds(500);
     private readonly object _gate = new();
@@ -16,9 +21,11 @@ public sealed class LiveRecordingPreparation : IConversationPcmFailureSource, IS
     private readonly TaskCompletionSource<PcmObservationFailure?> _completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly Queue<Block> _pending = new();
     private readonly IConversationPcmSubscription _native;
+    private readonly Func<long, CancellationToken, Task>? _waitForReceivedPlayback;
     private IConversationPcmObserver? _observer;
     private SentPcmTimelineAnchor? _sent;
     private RtpPcmTimelineAnchor? _received;
+    private TimeSpan? _receivedStop;
     private bool _leased, _retired, _closed;
     private int _sampleCount;
     private Task? _dispose;
@@ -40,8 +47,31 @@ public sealed class LiveRecordingPreparation : IConversationPcmFailureSource, IS
         _clock = clock;
         var before = clock.GetTimestamp(); EpochUtc = clock.GetUtcNow();
         _origin = before + (clock.GetTimestamp() - before) / 2;
+        _waitForReceivedPlayback = (source as PcmObservingAudioEncoder)?.WaitForReceivedPlayback;
         _native = source.Subscribe(this);
         _ = ObserveCompletionAsync();
+    }
+
+    internal long CaptureStop(bool limitReceived, out TimeSpan elapsed)
+    {
+        lock (_gate)
+        {
+            var stop = _clock.GetTimestamp();
+            elapsed = _clock.GetElapsedTime(_origin, stop);
+            if (limitReceived && _waitForReceivedPlayback is not null) _receivedStop = elapsed;
+            return stop;
+        }
+    }
+
+    internal async Task DrainReceivedPlaybackAsync(long stop)
+    {
+        if (_waitForReceivedPlayback is null) return;
+        using var timeout = new CancellationTokenSource(MaximumInputLead, _clock);
+        try { await _waitForReceivedPlayback(stop, timeout.Token).ConfigureAwait(false); }
+        catch (OperationCanceledException) when (timeout.IsCancellationRequested)
+        {
+            throw new PcmRecordingException(PcmRecordingFailure.TimelineConflict);
+        }
     }
 
     public DuplexPcmRecordingRequest CreateRequest(PcmRecordingRequest recording)
@@ -58,15 +88,26 @@ public sealed class LiveRecordingPreparation : IConversationPcmFailureSource, IS
     {
         lock (_gate)
         {
+            if (_receivedStop is not null) return true;
             _sent ??= new(position.SynchronizationSource, position.Timestamp, position.RtpClockRate, Offset());
             return Observe(ConversationAudioSide.Sent, rate, channels, samples, position, null);
         }
     }
-    public bool TryObserveReceived(RtpPcmPacketPosition position, int rate, int channels, ReadOnlySpan<short> samples)
+    public bool TryObserveReceived(RtpPcmPacketPosition position, int rate, int channels, ReadOnlySpan<short> samples) =>
+        ObserveReceived(position, rate, channels, samples, Offset());
+
+    bool IReceivedRtpArrivalObserver.TryObserveReceivedAt(RtpPcmPacketPosition position, int rate, int channels,
+        ReadOnlySpan<short> samples, long arrivalTimestamp) =>
+        ObserveReceived(position, rate, channels, samples, _clock.GetElapsedTime(_origin, arrivalTimestamp));
+
+    private bool ObserveReceived(RtpPcmPacketPosition position, int rate, int channels, ReadOnlySpan<short> samples, TimeSpan offset)
     {
+        // A pre-start packet can still be queued when the live recorder subscribes.
+        if (offset < TimeSpan.Zero) return true;
         lock (_gate)
         {
-            _received ??= new(position.SynchronizationSource, position.SequenceNumber, position.Timestamp, position.RtpClockRate, Offset())
+            if (_receivedStop is { } stop && offset > stop) return true;
+            _received ??= new(position.SynchronizationSource, position.SequenceNumber, position.Timestamp, position.RtpClockRate, offset)
             {
                 TrimShortG722Overlap = position.RtpClockRate == 8000 && rate == 16000
             };

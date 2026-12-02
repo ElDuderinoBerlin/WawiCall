@@ -8,4 +8,8 @@ namespace WawiCallPro.Audio;
 public interface ISipRtpPcmBridgeFactory
 {
     IAsyncDisposable Create(VoIPMediaSession media, IAudioSink sink, PcmObservingAudioEncoder encoder);
+
+    /// <summary>Creates a receive binding that releases audio on its local RTP playout timeline.</summary>
+    IAsyncDisposable CreateForPlayback(VoIPMediaSession media, IAudioSink sink, PcmObservingAudioEncoder encoder) =>
+        Create(media, sink, encoder);
 }

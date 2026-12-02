@@ -8,6 +8,7 @@ namespace WawiCallPro.Audio;
 internal sealed class SipRtpAudioReceiver : IAsyncDisposable
 {
     private readonly IRtpAudioPacketBufferFactory _buffers;
+    private readonly TimeProvider _clock;
     private readonly IAudioSink _sink;
     private readonly PcmObservingAudioEncoder _encoder;
     private readonly ILogger _logger;
@@ -19,22 +20,29 @@ internal sealed class SipRtpAudioReceiver : IAsyncDisposable
     private bool _failed;
     private int _closing, _deliveryThread;
     private Task? _dispose;
+    private DrainRequest? _drainRequest;
+
+    internal bool PacePlayback { get; init; }
 
     internal SipRtpAudioReceiver(IRtpAudioPacketBufferFactory buffers, TimeProvider clock,
         IAudioSink sink, PcmObservingAudioEncoder encoder, ILogger logger)
     {
-        _buffers = buffers; _sink = sink; _encoder = encoder; _logger = logger;
+        _buffers = buffers; _clock = clock; _sink = sink; _encoder = encoder; _logger = logger;
         _timer = clock.CreateTimer(DeadlineReached, null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
     }
 
     internal void Receive(RtpPcmPacketPosition position, EncodedAudioFrame frame)
     {
+        var arrival = PacePlayback ? _clock.GetTimestamp() : (long?)null;
         if (!Enter()) return;
         try
         {
             if (_failed) { _sink.GotEncodedMediaFrame(frame); return; }
-            _buffer ??= _buffers.Create(new(position.SynchronizationSource, position.SequenceNumber, position.RtpClockRate));
-            var result = _buffer.TryEnqueue(position, frame.AudioFormat.FormatID, frame.EncodedAudio);
+            _buffer ??= _buffers.Create(new(position.SynchronizationSource, position.SequenceNumber, position.RtpClockRate)
+                { PacePlayback = PacePlayback });
+            var result = arrival is { } timestamp
+                ? _buffer.TryEnqueue(position, frame.AudioFormat.FormatID, frame.EncodedAudio, timestamp)
+                : _buffer.TryEnqueue(position, frame.AudioFormat.FormatID, frame.EncodedAudio);
             if (result is RtpAudioEnqueueResult.Failed or RtpAudioEnqueueResult.Closed)
             {
                 Fail();
@@ -42,7 +50,7 @@ internal sealed class SipRtpAudioReceiver : IAsyncDisposable
                 return;
             }
             if (result == RtpAudioEnqueueResult.Accepted)
-                _formats.Add(position.SequenceNumber, new(frame.MediaStreamIndex, frame.AudioFormat, frame.DurationMilliSeconds));
+                _formats.Add(position.SequenceNumber, new(frame.MediaStreamIndex, frame.AudioFormat, frame.DurationMilliSeconds, arrival));
             Drain();
             ArmDeadline();
         }
@@ -68,7 +76,34 @@ internal sealed class SipRtpAudioReceiver : IAsyncDisposable
         return true;
     }
 
-    private void Exit() { Volatile.Write(ref _deliveryThread, 0); _serial.Release(); }
+    private void Exit()
+    {
+        var request = Volatile.Read(ref _drainRequest);
+        if (request is not null && !HasQueuedAudioThrough(request.Timestamp))
+            request.Completion.TrySetResult();
+        Volatile.Write(ref _deliveryThread, 0);
+        _serial.Release();
+    }
+
+    internal async Task WaitForPlaybackThroughAsync(long timestamp, CancellationToken token)
+    {
+        await _serial.WaitAsync(token).ConfigureAwait(false);
+        DrainRequest request;
+        try
+        {
+            if (!HasQueuedAudioThrough(timestamp)) return;
+            request = new(timestamp);
+            if (Interlocked.CompareExchange(ref _drainRequest, request, null) is not null)
+                throw new InvalidOperationException("Die RTP-Aufnahme wartet bereits auf die gepufferte Wiedergabe.");
+        }
+        finally { _serial.Release(); }
+
+        try { await request.Completion.Task.WaitAsync(token).ConfigureAwait(false); }
+        finally { Interlocked.CompareExchange(ref _drainRequest, null, request); }
+    }
+
+    private bool HasQueuedAudioThrough(long timestamp) =>
+        _formats.Values.Any(frame => frame.ArrivalTimestamp is { } arrival && _clock.GetElapsedTime(arrival, timestamp) >= TimeSpan.Zero);
 
     private void Drain()
     {
@@ -78,7 +113,7 @@ internal sealed class SipRtpAudioReceiver : IAsyncDisposable
             _formats.Remove(packet.Position.SequenceNumber);
             // The buffer owns its copy. The sink borrows it synchronously; retain the packet's own format.
             var frame = new EncodedAudioFrame(format.StreamIndex, format.Format, format.Duration, packet.Payload.ToArray());
-            _encoder.DeliverReceivedFrame(packet.Position, frame, _sink);
+            _encoder.DeliverReceivedFrame(packet.Position, frame, _sink, PacePlayback ? packet.ArrivalTimestamp : null);
         }
     }
 
@@ -151,5 +186,9 @@ internal sealed class SipRtpAudioReceiver : IAsyncDisposable
         finally { _buffer?.Dispose(); _formats.Clear(); Exit(); }
     }
 
-    private sealed record FrameFormat(int StreamIndex, AudioFormat Format, uint Duration);
+    private sealed record FrameFormat(int StreamIndex, AudioFormat Format, uint Duration, long? ArrivalTimestamp);
+    private sealed record DrainRequest(long Timestamp)
+    {
+        internal TaskCompletionSource Completion { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
 }
