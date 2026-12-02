@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Text.Json;
 using Dapper;
 using Microsoft.Data.SqlClient;
@@ -61,16 +62,21 @@ public static class DatabaseAutoUpdateServerAcceptance
 
         var profile = Path.Combine(artifactDirectory, "startup-" + Guid.NewGuid().ToString("N"));
         var backups = Path.Combine(profile, "backups");
-        foreach (var blocked in new[] { true, false })
+        string? existingBackup = null;
+        byte[]? existingDigest = null;
+        foreach (var phase in new[] { StartupPhase.BackupBlocked, StartupPhase.Update, StartupPhase.AlreadyCurrent })
         {
             var host = WawiCallHost.CreateBuilder(Assembly.GetExecutingAssembly()).ConfigureServices(services =>
             {
                 services.AddSingleton(new ConfigurationLocation(profile));
                 services.AddSingleton<IUiDispatcher, InlineUiDispatcher>();
+                services.AddSingleton<CommunicationDatabase>();
+                services.AddSingleton(provider => new ObservedDatabase(provider.GetRequiredService<CommunicationDatabase>()));
+                services.AddSingleton<ICommunicationDatabase>(provider => provider.GetRequiredService<ObservedDatabase>());
                 services.AddSingleton<DatabaseAutoUpdateStartup>();
                 services.AddHostedService(provider => provider.GetRequiredService<DatabaseAutoUpdateStartup>());
             }).Build();
-            if (blocked)
+            if (phase == StartupPhase.BackupBlocked)
             {
                 var settings = host.Services.GetRequiredService<ConfigurationStore>();
                 var secrets = host.Services.GetRequiredService<ISecretProtector>();
@@ -89,8 +95,11 @@ public static class DatabaseAutoUpdateServerAcceptance
             await HostExecution.RunAsync(host, async token =>
             {
                 await host.Services.GetRequiredService<DatabaseAutoUpdateStartup>().WaitForCompletionAsync(token);
-                var status = await host.Services.GetRequiredService<ICommunicationDatabase>().GetStatusAsync(token);
-                if (blocked)
+                var observed = host.Services.GetRequiredService<ObservedDatabase>();
+                Assert.IsTrue(observed.StatusChecks > 0, "Startup did not inspect the database.");
+                Assert.AreEqual(phase == StartupPhase.AlreadyCurrent ? 0 : 1, observed.MaintenanceCalls);
+                var status = await new DatabaseStatusService(factory, engine.Catalog).GetStatusAsync(target, token);
+                if (phase == StartupPhase.BackupBlocked)
                 {
                     Assert.AreEqual(DatabaseSchemaState.MigrationRequired, status.State);
                     CollectionAssert.AreEqual(before.AppliedVersions.ToArray(), status.AppliedVersions.ToArray());
@@ -99,12 +108,23 @@ public static class DatabaseAutoUpdateServerAcceptance
                 }
 
                 Assert.AreEqual(DatabaseSchemaState.Current, status.State);
-                Assert.AreEqual(latest, status.AppliedVersions[^1]);
+                CollectionAssert.AreEqual(engine.Catalog.Versions.ToArray(), status.AppliedVersions.ToArray());
+                Assert.IsTrue(status.PendingVersions.IsEmpty);
                 var persisted = await host.Services.GetRequiredService<ICompanyRepository>().GetAsync(company, token);
                 Assert.IsNotNull(persisted);
                 Assert.AreEqual("Startup test company", persisted.Company.DisplayName);
 
-                var backup = Directory.GetFiles(backups).Single();
+                var backup = Directory.EnumerateFileSystemEntries(backups).Single();
+                var digest = SHA256.HashData(await File.ReadAllBytesAsync(backup, token));
+                if (phase == StartupPhase.AlreadyCurrent)
+                {
+                    Assert.AreEqual(existingBackup, backup);
+                    CollectionAssert.AreEqual(existingDigest, digest);
+                    Console.WriteLine($"Schema v{latest} restart: existing backup unchanged, no backup or migration calls.");
+                    return;
+                }
+                existingBackup = backup;
+                existingDigest = digest;
                 Assert.IsTrue(new FileInfo(backup).Length > 0);
                 Assert.AreEqual(type switch
                 {
@@ -135,8 +155,51 @@ public static class DatabaseAutoUpdateServerAcceptance
                 }
                 if (type != DatabaseType.SqlServer && verifyBackup is not null) await verifyBackup(backup);
             });
-            if (blocked) File.Delete(backups);
+            if (phase == StartupPhase.BackupBlocked) File.Delete(backups);
         }
+    }
+
+    private enum StartupPhase { BackupBlocked, Update, AlreadyCurrent }
+
+    private sealed class ObservedDatabase(CommunicationDatabase database) : ICommunicationDatabase
+    {
+        private int _statusChecks;
+        private int _maintenanceCalls;
+        public int StatusChecks => Volatile.Read(ref _statusChecks);
+        public int MaintenanceCalls => Volatile.Read(ref _maintenanceCalls);
+
+        public Task<DatabaseMigrationStatus> GetStatusAsync(CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref _statusChecks);
+            return database.GetStatusAsync(cancellationToken);
+        }
+
+        public Task<DatabaseMigrationStatus> CreateAndMigrateAsync(IProgress<DatabaseMigrationProgress>? progress, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref _maintenanceCalls);
+            return database.CreateAndMigrateAsync(progress, cancellationToken);
+        }
+
+        public Task<DatabaseMigrationStatus> MigrateAsync(bool approveEmpty, IProgress<DatabaseMigrationProgress>? progress, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref _maintenanceCalls);
+            return database.MigrateAsync(approveEmpty, progress, cancellationToken);
+        }
+
+        public Task<DatabaseMigrationStatus> MigrateServerWithBackupAsync(string destinationBase, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref _maintenanceCalls);
+            return database.MigrateServerWithBackupAsync(destinationBase, cancellationToken);
+        }
+
+        public Task BackupSqliteAsync(string destinationFile, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref _maintenanceCalls);
+            return database.BackupSqliteAsync(destinationFile, cancellationToken);
+        }
+
+        public Task RestoreSqliteNewAsync(string backupFile, CancellationToken cancellationToken) =>
+            database.RestoreSqliteNewAsync(backupFile, cancellationToken);
     }
 
     private static string CreateCandidate(DatabaseType type, string connectionString)

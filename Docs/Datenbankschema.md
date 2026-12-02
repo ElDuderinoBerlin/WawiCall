@@ -586,7 +586,9 @@ jeweils neue Testdatenbank zurück. Er vergleicht den Migrationsstand, die Tabel
 einschließlich Indizes und Constraints sowie die vollständigen Zeileninhalte mit dem Stand vor
 der Migration. Anschließend migriert er die zurückgespielte Datenbank erneut, vergleicht ihr
 Schema mit der aktualisierten Quelle und prüft, dass alle Daten und bisherigen
-Migrationseinträge erhalten bleiben. Der Test verwendet nur temporäre lokale Serverinstanzen.
+Migrationseinträge erhalten bleiben. Beim nächsten Start prüft der Test, dass der Startdienst
+bei aktuellem Schema weder eine Sicherung noch eine Migration anstößt und die vorhandene
+Sicherung unverändert bleibt. Der Test verwendet nur temporäre lokale Serverinstanzen.
 
 Das reproduzierbare `scripts/test-database-backup.ps1` verwendet ausschließlich eigene temporäre
 LocalDB-/MySQL-/PostgreSQL-Instanzen auf Loopback und deren neu angelegte Datenbanken; vorhandene
