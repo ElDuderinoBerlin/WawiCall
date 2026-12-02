@@ -1,6 +1,7 @@
 param(
     [switch]$FullAcceptance,
     [switch]$ProviderCompatibility,
+    [switch]$AutomaticRestore,
     [switch]$Mp3ProcessCrashes,
     [string]$MariaDbBin,
     [ValidateSet('SQL Server','MySQL','PostgreSQL','MariaDB')][string[]]$Engine,
@@ -36,6 +37,12 @@ using WawiCallPro.Utilities.Tests;
 var configurations = JsonSerializer.Deserialize<AuditTarget[]>(File.ReadAllText(args[0]))!;
 foreach(var item in configurations)
 {
+    if(args[4] == "automatic-restore")
+    {
+        await AutomaticDatabaseRestoreAcceptance.RunAsync(Enum.Parse<DatabaseType>(item.Type),
+            item.ConnectionString, args[1], item.Engine == "MariaDB" ? args[5] : args[2], args[3], item.Engine);
+        continue;
+    }
     var target = DatabaseTarget.Server(Enum.Parse<DatabaseType>(item.Type), item.ConnectionString, 5, 30);
     var factory = new DatabaseFactory(); var engine = new FluentMigratorEngine(target.Type);
     var receipt = await new DatabaseProvisioner(factory).CreateAsync(target);
@@ -136,9 +143,10 @@ $instance = 'WcpSchema' + $runId
 $database = 'wcp_schema_' + $runId
 $mysqlProcess = $null
 $mariaProcess = $null
+$mariaData = $null
 $pgProcess = $null
 $sqlCreated = $false
-if ($ProviderCompatibility) {
+if ($ProviderCompatibility -or $AutomaticRestore) {
     if (!$MariaDbBin) {
         $mariaCommand = Get-Command mariadbd.exe -ErrorAction SilentlyContinue
         if ($mariaCommand) { $MariaDbBin = Split-Path $mariaCommand.Source }
@@ -178,7 +186,7 @@ try {
     $mysqlProcess = Start-Process -FilePath (Join-Path $mysqlBin 'mysqld.exe') -ArgumentList @('--no-defaults',"--basedir=`"$mysqlBase`"","--datadir=`"$mysqlData`"",'--bind-address=127.0.0.1',"--port=$mysqlPort",'--mysqlx=0','--skip-log-bin','--innodb-buffer-pool-size=32M',"--log-error=`"$(Join-Path $runRoot 'mysql-server.log')`"") -WindowStyle Hidden -PassThru
     WaitPort $mysqlPort
     Write-Output 'Disposable MySQL instance started.'
-    if ($ProviderCompatibility) {
+    if ($ProviderCompatibility -or $AutomaticRestore) {
         $mariaPort = FreePort
         $mariaData = Join-Path $runRoot 'mariadb'
         $init = Start-Process -FilePath (Join-Path $MariaDbBin 'mysql_install_db.exe') -ArgumentList @("--datadir=`"$mariaData`"", "--port=$mariaPort", '--silent') -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $runRoot 'mariadb-init.log') -RedirectStandardError (Join-Path $runRoot 'mariadb-init.err')
@@ -204,14 +212,15 @@ try {
         @{Type='MySql';Engine='MySQL';ConnectionString="Server=127.0.0.1;Port=$mysqlPort;Database=$database;User ID=root;SslMode=None"},
         @{Type='PostgreSql';Engine='PostgreSQL';ConnectionString="Host=127.0.0.1;Port=$pgPort;Database=$database;Username=wcp_audit;SSL Mode=Disable"}
     )
-    if ($ProviderCompatibility) {
+    if ($ProviderCompatibility -or $AutomaticRestore) {
         $targets += @{Type='MySql';Engine='MariaDB';ConnectionString="Server=127.0.0.1;Port=$mariaPort;Database=$database;User ID=root;SslMode=None"}
     }
     if ($Engine) { $targets = @($targets | Where-Object { $_.Engine -in $Engine }) }
     if ($targets.Count -eq 0) { throw 'Keine passenden nativen Prüffälle ausgewählt.' }
     ConvertTo-Json -InputObject @($targets) | Set-Content -LiteralPath $config -Encoding utf8
-    $mode = if ($Mp3ProcessCrashes) { 'crashes' } elseif ($ProviderCompatibility) { 'providers' } elseif ($FullAcceptance) { 'full' } else { 'backup' }
-    & dotnet run --project (Join-Path $runner 'Runner.csproj') -c Debug '-p:Platform=Any CPU' "-p:LexwareProductLine=$LexwareProductLine" -- $config $audit $mysqlBin $pgBin $mode
+    $mode = if ($AutomaticRestore) { 'automatic-restore' } elseif ($Mp3ProcessCrashes) { 'crashes' } elseif ($ProviderCompatibility) { 'providers' } elseif ($FullAcceptance) { 'full' } else { 'backup' }
+    $mariaTools = if ($MariaDbBin) { $MariaDbBin } else { $mysqlBin }
+    & dotnet run --project (Join-Path $runner 'Runner.csproj') -c Debug '-p:Platform=Any CPU' "-p:LexwareProductLine=$LexwareProductLine" -- $config $audit $mysqlBin $pgBin $mode $mariaTools
     if ($LASTEXITCODE -ne 0) { throw 'Server schema audit failed' }
 } finally {
     if ($mariaProcess -and -not $mariaProcess.HasExited) {
@@ -227,15 +236,17 @@ try {
         if (-not $pgProcess.WaitForExit(15000)) { $pgProcess.Kill($true) }
     }
     if ($sqlCreated) {
-        & sqlcmd '-S' "(localdb)\$instance" '-E' '-Q' "IF DB_ID('$database') IS NOT NULL BEGIN ALTER DATABASE [$database] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [$database]; END" 2>&1 | Out-Null
+        foreach ($testDatabase in @($database, "${database}_startup")) {
+            & sqlcmd '-S' "(localdb)\$instance" '-E' '-Q' "IF DB_ID('$testDatabase') IS NOT NULL BEGIN ALTER DATABASE [$testDatabase] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [$testDatabase]; END" 2>&1 | Out-Null
+        }
         & SqlLocalDB stop $instance -k 2>&1 | Out-Null
         & SqlLocalDB delete $instance 2>&1 | Out-Null
     }
     Write-Output 'Disposable database instances stopped; existing services and databases were not used.'
     $resolvedRunRoot = [IO.Path]::GetFullPath($runRoot)
     $processes = Get-CimInstance Win32_Process
-    foreach ($dataPath in @($mysqlData, $pgData)) {
-        if (!(Test-Path -LiteralPath $dataPath)) { continue }
+    foreach ($dataPath in @($mysqlData, $pgData, $mariaData)) {
+        if (!$dataPath -or !(Test-Path -LiteralPath $dataPath)) { continue }
         $resolvedDataPath = (Resolve-Path -LiteralPath $dataPath).Path
         if (!$resolvedDataPath.StartsWith($resolvedRunRoot + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { throw 'Cleanup boundary violation' }
         if ((Get-Item -LiteralPath $resolvedDataPath).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Reparse point refused' }

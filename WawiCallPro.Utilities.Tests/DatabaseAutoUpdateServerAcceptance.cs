@@ -21,7 +21,11 @@ namespace WawiCallPro.Utilities.Tests;
 /// <summary>Runs the startup service against a previously populated database on a disposable test instance.</summary>
 public static class DatabaseAutoUpdateServerAcceptance
 {
-    public static async Task RunAsync(DatabaseType type, string connectionString, string artifactDirectory)
+    public static Task RunAsync(DatabaseType type, string connectionString, string artifactDirectory) =>
+        RunAsync(type, connectionString, artifactDirectory, null, null);
+
+    public static async Task RunAsync(DatabaseType type, string connectionString, string artifactDirectory,
+        Func<DatabaseTarget, Task>? beforeUpdate, Func<string, Task>? verifyBackup)
     {
         var candidate = CreateCandidate(type, connectionString);
         var target = DatabaseTarget.Server(type, candidate);
@@ -50,6 +54,7 @@ public static class DatabaseAutoUpdateServerAcceptance
                 """, new { id = DatabaseId.Encode(companyId), hash = SourceIdentityHash.Company(company), line = (int)company.ProductLine,
                     installation = company.InstallationId, external = company.ExternalId, now = DateTime.UtcNow.Ticks });
         }
+        if (beforeUpdate is not null) await beforeUpdate(target);
         var before = await new DatabaseStatusService(factory, engine.Catalog).GetStatusAsync(target);
         Assert.AreEqual(DatabaseSchemaState.MigrationRequired, before.State);
         CollectionAssert.AreEqual(new[] { latest }, before.PendingVersions.ToArray());
@@ -114,13 +119,21 @@ public static class DatabaseAutoUpdateServerAcceptance
                     Assert.IsNotNull(serverBackup);
                     Assert.IsTrue(new FileInfo(serverBackup).Length > 0);
                     Assert.AreEqual(Path.GetFileNameWithoutExtension(backup) + ".bak", Path.GetFileName(serverBackup));
-                    File.Delete(serverBackup);
+                    try
+                    {
+                        if (verifyBackup is not null) await verifyBackup(serverBackup);
+                    }
+                    finally
+                    {
+                        File.Delete(serverBackup);
+                    }
                 }
                 else if (type == DatabaseType.MySql)
                 {
                     var dump = await File.ReadAllTextAsync(backup, token);
                     StringAssert.Contains(dump, "Startup test company");
                 }
+                if (type != DatabaseType.SqlServer && verifyBackup is not null) await verifyBackup(backup);
             });
             if (blocked) File.Delete(backups);
         }

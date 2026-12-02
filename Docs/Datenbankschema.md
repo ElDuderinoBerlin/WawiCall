@@ -580,6 +580,12 @@ der Sicherung; sie ersetzt keine DBA-Abstimmung mit externen Werkzeugen.
 
 Die Wiederherstellung von Serversicherungen erfolgt administrativ. Produktive
 TLS-/Zertifikat-/Passwort-/Berechtigungsoptionen legt der Administrator fest.
+Der Hintergrundtest `scripts/test-database-backup.ps1 -AutomaticRestore` spielt für
+SQL Server, PostgreSQL, MySQL und MariaDB die vom Startdienst erzeugte Sicherung in eine
+jeweils neue Testdatenbank zurück. Er vergleicht den Migrationsstand, die Tabellendefinitionen
+einschließlich Indizes und Constraints sowie die vollständigen Zeileninhalte mit dem Stand vor
+der Migration. Der Test verwendet nur temporäre lokale Serverinstanzen.
+
 Das reproduzierbare `scripts/test-database-backup.ps1` verwendet ausschließlich eigene temporäre
 LocalDB-/MySQL-/PostgreSQL-Instanzen auf Loopback und deren neu angelegte Datenbanken; vorhandene
 Lexware-Dienste werden nicht verwendet. Benötigt SqlLocalDB/sqlcmd, mysqld/mysqldump/mysql/mysqladmin
