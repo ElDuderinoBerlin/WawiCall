@@ -411,7 +411,7 @@ public sealed class PluginRuntimeTests
     {
         var variant = ApplicationIdentity.GetProductLine(Assembly.GetExecutingAssembly());
         var configuration = typeof(PluginRuntimeTests).Assembly.GetCustomAttribute<AssemblyConfigurationAttribute>()!.Configuration;
-        var output = Path.Combine(Path.GetDirectoryName(source)!, "Fixtures", "SignedRuntimePlugin", "bin", configuration, variant, "net11.0");
+        var output = Path.Combine(Path.GetDirectoryName(source)!, "..", "Fixtures", "SignedRuntimePlugin", "bin", configuration, variant, "net11.0");
         var plugins = Path.Combine(_root, "plugins"); var target = Path.Combine(plugins, "SignedRuntimePlugin");
         Directory.CreateDirectory(target);
         foreach (var file in Directory.GetFiles(output)) File.Copy(file, Path.Combine(target, Path.GetFileName(file)));
@@ -743,7 +743,7 @@ public sealed class PluginRuntimeTests
     {
         var variant = ApplicationIdentity.GetProductLine(Assembly.GetExecutingAssembly());
         var configuration = typeof(PluginRuntimeTests).Assembly.GetCustomAttribute<AssemblyConfigurationAttribute>()!.Configuration;
-        var output = Path.Combine(Path.GetDirectoryName(source)!, "Fixtures", "RuntimePlugin", "bin", configuration, variant, "net11.0");
+        var output = Path.Combine(Path.GetDirectoryName(source)!, "..", "Fixtures", "RuntimePlugin", "bin", configuration, variant, "net11.0");
         var plugins = Path.Combine(_root, "plugins"); var destination = Path.Combine(plugins, "RuntimePlugin");
         Directory.CreateDirectory(destination);
         // Include duplicate contracts deliberately: the loader must still use the host's loaded contracts.

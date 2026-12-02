@@ -6,7 +6,7 @@ Unterordner sollen zusammengehörige Dateien leichter auffindbar machen. Ein kom
 
 ## ✅ Phase 0 – Bestand erfassen und Bedarf bewerten
 
-17 Projekte für eine Gruppierung vormerken. Bei 14 Projekten die bestehende Struktur beibehalten. Die Phasen 3 bis 5 sind offen. Jede Tabellenzeile mit einer Änderung bildet einen eigenen Arbeitsschritt mit Prüfung und Commit.
+17 Projekte für eine Gruppierung vormerken. Bei 14 Projekten die bestehende Struktur beibehalten. Die Phasen 4 und 5 sind offen. Jede Tabellenzeile mit einer Änderung bildet einen eigenen Arbeitsschritt mit Prüfung und Commit.
 
 ## ✅ Phase 1 – Audio als Pilot
 
@@ -34,7 +34,7 @@ Der Debug-Build für Audio, beide Anwendungshosts und die getesteten Projekte li
 | ✅ | `WawiCallPro.Console.Tests` | `Commands/` für Kommando- und Diagnosetests und `Audio/` mit `Rtp/` für die Audio-, Aufnahme- und RTP-Tests. Jede Partial-Testklasse einschließlich ihrer Hilfsdateien als Gruppe verschieben. `TablePagerTests.cs` ist einzeln im Stamm auffindbar. Debug Pro/Any CPU erfolgreich. Alle 414 Konsolentests bestanden. |
 | ✅ | `WawiCallPro.Core.Tests` | `Audio/`, `Companies/` und `PhoneNumbers/` an den Fachbereichen in Core ausrichten. `DispatcherTests.cs` und `QueuedSynchronizationContext.cs` gemeinsam unter `Threading/` ablegen. Einzelne Tests wie `PartySearchTests.cs` können im Stamm bleiben. Debug Pro/Any CPU erfolgreich. Alle 307 Core-Tests bestanden. Der einzelne Kontaktindextest bleibt wie der Verzeichnistest im Stamm. |
 
-## Phase 3 – Datenbank, Mail und Utilities
+## ✅ Phase 3 – Datenbank, Mail und Utilities
 
 | Status | Projekt | Empfehlung |
 | --- | --- | --- |
@@ -43,7 +43,7 @@ Der Debug-Build für Audio, beide Anwendungshosts und die getesteten Projekte li
 | ✅ | `WawiCallPro.Office` | `Connectors/` für Gmail, Graph und Outlook; `Accounts/` für Konten und Anmeldung; `Import/` für Import, MIME und Anhangsdateien; `Cache/` für Cache und dessen geschützte Daten. Die Zuordnung der verlinkten Outlook-Quellen in der Projektdatei berücksichtigen. Verlinkte Outlook-Quellen erscheinen unter Connectors/Outlook/Reference. Debug Pro/Any CPU erfolgreich. Alle 96 Office-Tests und der Datenbank-Mailimporttest bestanden. |
 | ✅ | `WawiCallPro.Office.Tests` | `Cache/` für die beiden Teile von `MailCacheTests`, `Import/` für Import und temporäre Outlook-Anhänge. Konfigurations- und Connectortests sind im Stamm gut auffindbar. Debug Pro/Any CPU erfolgreich. Alle 96 Office-Tests bestanden. |
 | ✅ | `WawiCallPro.Utilities` | Die vorhandene Gliederung vertiefen. Unter `Persistence/` gruppieren sich 43 Dateien um `Recordings/`, `PhoneMatching/` und `Database/`. In `Operations/` gehören Logger und Log-Diagnose zusammen. Weitere Unterordner dort erst ableiten, wenn ihre Zuständigkeit eindeutig ist. Arbeitsplatzkennung und Gesprächsherkunft bleiben direkt unter Persistence. Debug Pro/Any CPU erfolgreich. Bestanden sind 476 Utilities-, 96 Office-, 414 Konsolen-, 104 Telefonie- und 75 fensterlose App-Tests. |
-| ☐ | `WawiCallPro.Utilities.Tests` | Die 45 C#-Dateien im Stamm nach `Configuration/`, `Recordings/`, `PhoneMatching/`, `Database/`, `Plugins/` sowie bei Bedarf `Hosting/` und `Operations/` gruppieren. Die eigenständigen Projekte `RuntimePlugin`, `SignedRuntimePlugin` und `PrivateDependency` behalten ihren Platz unter `Fixtures/` samt bestehendem Kompilierausschluss. |
+| ✅ | `WawiCallPro.Utilities.Tests` | Die 45 C#-Dateien im Stamm nach `Configuration/`, `Recordings/`, `PhoneMatching/`, `Database/`, `Plugins/` sowie bei Bedarf `Hosting/` und `Operations/` gruppieren. Die eigenständigen Projekte `RuntimePlugin`, `SignedRuntimePlugin` und `PrivateDependency` behalten ihren Platz unter `Fixtures/` samt bestehendem Kompilierausschluss. Die beiden Plugin-Testhelfer verwenden die neuen relativen Pfade zu Fixtures. Debug Pro/Any CPU erfolgreich. Alle 476 Utilities- und 171 Datenbanktests sowie die Providerabnahme auf SQLite, SQL Server, PostgreSQL, MySQL und MariaDB bestanden. |
 
 ## Phase 4 – COM-Automation und Plugin-Oberflächen
 
