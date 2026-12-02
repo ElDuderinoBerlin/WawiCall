@@ -4306,6 +4306,17 @@ Audio-Aufgaben ergänzen laufende Medienverarbeitung und Dateibearbeitung; die e
   abgeglichen unterscheiden sich alle Archivsamples um höchstens 8 PCM-Einheiten von
   der Summe der zeitlich zugeordneten Sende- und Empfangssamples.
   Nachweise `.artifacts/g1-audio-20261202-201511-ffe1e7efc3b048198b9510fbdcd58912/`.
+- [x] ✅ G1-WASAPI-Paketpositionen für Sony WF-1000XM5 normalisieren (02.12.2026).
+  Bei gleichzeitig aktiver Sony-Aufnahme und -Wiedergabe meldet der Loopback 48 kHz PCM.
+  Die Geräteposition steigt je 480 PCM-Frames um 160 Einheiten. Die 16-kHz-Zeitachse
+  stimmt über gut 20 Sekunden bis auf 1,56 ms mit QPC überein. Nach Umrechnung ergeben
+  die erfassten Paketdaten einen zusammenhängenden Abschnitt von 20,41 Sekunden.
+  Die Umrechnung setzt eine konstante Abtastrate, mindestens 90 Prozent passende
+  Positionsschritte und eine Plausibilitätsprüfung gegen QPC voraus. WASAPI-Unterbrechungen
+  trennen die Abschnitte. Der Selbsttest deckt die Sony-Zeitachse und abweichende QPC-Werte ab.
+  Beide Pro-PCMA-Anrufe mit 40 ms lieferten je eine lesbare Archiv-WAV von 20,14 Sekunden
+  und keine RTP-Sequenzlücken. Der digitale Latenzvergleich benötigt einen Lauf mit der
+  korrigierten Zeitachse. Nachweis der nativen Pakete im G1-Lauf `20261202-203658`.
 - [x] ✅ Empfangs-PCM mit explizitem Aufnahmeanker an die Aufnahmesitzung anschließen (15.11.2026):
   `IReceivedPcmRecordingBindingFactory` in beiden Hosts registriert. `AttachAsync` bindet die optionale
   PCM-Quellfähigkeit `IConversationPcmFailureSource` an eine bereits aufnehmende Sitzung mit

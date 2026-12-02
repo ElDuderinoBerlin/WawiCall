@@ -79,6 +79,7 @@ internal sealed class WasapiEvidenceCapture(AudioEvidence evidence)
         finally { packets.ReleaseBuffer(frames); }
         var pcm = new short[frames];
         if (bytes is not null) PlaybackPacketPcm.Decode(bytes, format, pcm, false);
-        evidence.ObserveRender(qpc, deviceFrame, format.SampleRate, pcm);
+        evidence.ObserveRender(qpc, deviceFrame, format.SampleRate, pcm,
+            (flags & AudioClientBufferFlags.DataDiscontinuity) != 0);
     }
 }

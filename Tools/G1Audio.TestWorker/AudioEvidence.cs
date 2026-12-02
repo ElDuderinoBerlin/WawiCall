@@ -78,11 +78,11 @@ internal sealed class AudioEvidence : IReceivedRtpPcmObserver
 
     public bool TryObserve(ConversationAudioSide side, int rate, int channels, ReadOnlySpan<short> samples) => true;
 
-    internal void ObserveRender(long qpcTicks, long deviceFrame, int rate, short[] samples)
+    internal void ObserveRender(long qpcTicks, long deviceFrame, int rate, short[] samples, bool discontinuity)
     {
         var ticks = qpcTicks - _originQpcTicks;
         if (ticks >= 0 && _render.Count < MaxBlocks)
-            _render.Enqueue(new(TimeSpan.FromTicks(ticks), deviceFrame, rate, samples));
+            _render.Enqueue(new(TimeSpan.FromTicks(ticks), deviceFrame, rate, samples) { Discontinuity = discontinuity });
     }
 
     internal void OnWasapiFailure() => Interlocked.Increment(ref _wasapiFailures);
@@ -102,7 +102,15 @@ internal sealed class AudioEvidence : IReceivedRtpPcmObserver
         Write($"Frames: RTP-Eingang {received.Length}, Mikrofon {sent.Length}, WASAPI {render.Length}.");
         Write($"WASAPI-Fehler beim Öffnen oder Erfassen: {_wasapiFailures}.");
         Write($"WASAPI-Pakete ohne verwendbaren Zeitstempel oder PCM-Block: {_invalidWasapiPackets}.");
-        if (render.Length > 0) Write($"WASAPI-PCM-Spitze: {render.Max(frame => Peak(frame.Samples))}.");
+        if (render.Length > 0)
+        {
+            Write($"WASAPI-PCM-Spitze: {render.Max(frame => Peak(frame.Samples))}.");
+            using var packets = File.CreateText(Path.Combine(directory, "wasapi-loopback-packets.csv"));
+            packets.WriteLine("qpc_ticks_100ns;device_frame;sample_rate;frames;discontinuity");
+            foreach (var frame in render)
+                packets.WriteLine(FormattableString.Invariant(
+                    $"{frame.Position.Ticks + _originQpcTicks};{frame.DeviceFrame};{frame.Rate};{frame.Samples.Length};{frame.Discontinuity}"));
+        }
         WriteTrack(directory, RemoteWave, received, Write);
         WriteTrack(directory, LocalWave, sent, Write);
         HasBothSignals = HasSignal(received) && HasSignal(sent);
@@ -164,12 +172,13 @@ internal sealed class AudioEvidence : IReceivedRtpPcmObserver
 
     private static IEnumerable<RenderSegment> RenderSegments(RenderBlock[] blocks)
     {
+        blocks = NormalizeDevicePositions(blocks);
         var first = blocks[0];
         var previous = first;
         var samples = new List<short>();
         foreach (var block in blocks)
         {
-            if (samples.Count > 0 && !Adjacent(first, previous, block))
+            if (samples.Count > 0 && (block.Discontinuity || !Adjacent(first, previous, block)))
             {
                 yield return new(first.Position, Downsample(samples.ToArray(), first.Rate));
                 samples.Clear();
@@ -183,10 +192,39 @@ internal sealed class AudioEvidence : IReceivedRtpPcmObserver
 
     private static bool Adjacent(RenderBlock first, RenderBlock previous, RenderBlock current)
     {
-        if (previous.Rate != current.Rate || previous.DeviceFrame + previous.Samples.Length != current.DeviceFrame)
+        if (previous.Rate != current.Rate || current.Position <= previous.Position ||
+            previous.DeviceFrame + previous.Samples.Length != current.DeviceFrame)
             return false;
         var deviceElapsed = TimeSpan.FromSeconds((double)(current.DeviceFrame - first.DeviceFrame) / current.Rate);
         return (current.Position - first.Position - deviceElapsed).Duration() <= TimeSpan.FromMilliseconds(50);
+    }
+
+    private static RenderBlock[] NormalizeDevicePositions(RenderBlock[] blocks)
+    {
+        if (blocks.Length < 20) return blocks;
+        var first = blocks[0];
+        var last = blocks[^1];
+        var elapsed = last.Position - first.Position;
+        if (elapsed < TimeSpan.FromMilliseconds(200) || blocks.Any(block => block.Rate != first.Rate)) return blocks;
+
+        // A Bluetooth endpoint can report positions at its transport sample rate while
+        // returning PCM at the mix rate. Require a consistent ratio and verify it on QPC.
+        var steps = blocks.Zip(blocks.Skip(1), (left, right) => (left, right))
+            .Where(pair => !pair.right.Discontinuity && pair.right.DeviceFrame > pair.left.DeviceFrame)
+            .GroupBy(pair => (Frames: pair.left.Samples.Length, Step: pair.right.DeviceFrame - pair.left.DeviceFrame))
+            .OrderByDescending(group => group.Count()).FirstOrDefault();
+        if (steps is null || steps.Count() < (blocks.Length - 1) * 0.9 || steps.Key.Step == steps.Key.Frames)
+            return blocks;
+
+        var deviceRate = steps.Key.Step * (double)first.Rate / steps.Key.Frames;
+        if (deviceRate is < 8000 or > 192000 ||
+            Math.Abs((last.DeviceFrame - first.DeviceFrame) / deviceRate - elapsed.TotalSeconds) > 0.050)
+            return blocks;
+
+        return blocks.Select(block => block with
+        {
+            DeviceFrame = (long)Math.Round((block.DeviceFrame - first.DeviceFrame) * (double)steps.Key.Frames / steps.Key.Step)
+        }).ToArray();
     }
 
     private static bool Continuous(ReadOnlySpan<AudioBlock> group)
@@ -310,6 +348,13 @@ internal sealed class AudioEvidence : IReceivedRtpPcmObserver
             new(TimeSpan.FromMilliseconds(30), 240, 8000, new short[80])
         ]).ToArray();
         if (segments.Length != 2 || segments[0].Samples.Length != 80 || segments[1].Position != TimeSpan.FromMilliseconds(30)) return 1;
+        var bluetooth = Enumerable.Range(0, 30).Select(i => new RenderBlock(
+            TimeSpan.FromMilliseconds(i * 10 + (i % 3 == 1 ? -2 : i % 3 == 2 ? 3 : 0)),
+            i * 160, 48000, new short[480]) { Discontinuity = i == 15 }).ToArray();
+        var bluetoothSegments = RenderSegments(bluetooth).ToArray();
+        if (bluetoothSegments.Length != 2 || bluetoothSegments.Any(segment => segment.Samples.Length != 600)) return 1;
+        var inconsistentClock = bluetooth.Select(block => block with { Position = block.Position * 2 }).ToArray();
+        if (RenderSegments(inconsistentClock).Count() != inconsistentClock.Length) return 1;
         var longRender = new short[24 * 48000];
         Array.Fill(longRender, (short)1234, longRender.Length - 12, 12);
         var downsampled = Downsample(longRender, 48000);
@@ -322,7 +367,10 @@ internal sealed class AudioEvidence : IReceivedRtpPcmObserver
     private readonly record struct Arrival(TimeSpan Position, int PayloadType);
     private sealed record AudioBlock(TimeSpan Position, int Rate, short[] Samples, PacketKey Packet = default,
         RtpPcmPacketPosition RtpPosition = default);
-    private sealed record RenderBlock(TimeSpan Position, long DeviceFrame, int Rate, short[] Samples);
+    private sealed record RenderBlock(TimeSpan Position, long DeviceFrame, int Rate, short[] Samples)
+    {
+        internal bool Discontinuity { get; init; }
+    }
     private sealed record RenderSegment(TimeSpan Position, double[] Samples);
 
     private sealed class MicrophoneInput(AudioEvidence owner) : IConversationPcmObserver
