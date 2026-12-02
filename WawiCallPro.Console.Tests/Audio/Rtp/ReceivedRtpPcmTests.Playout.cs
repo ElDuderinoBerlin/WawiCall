@@ -60,9 +60,9 @@ public sealed partial class ReceivedRtpPcmTests
 
         clock.Advance(TimeSpan.FromMilliseconds(150));
         Assert.AreEqual(1, fixture.Decoder.Decodes);
-        clock.Advance(TimeSpan.FromMilliseconds(9));
+        clock.Advance(TimeSpan.FromTicks(9999));
         Assert.AreEqual(1, fixture.Decoder.Decodes);
-        clock.Advance(TimeSpan.FromMilliseconds(1));
+        clock.Advance(TimeSpan.FromTicks(1));
         Assert.AreEqual(2, fixture.Decoder.Decodes);
 
         await fixture.Bridge.DisposeAsync();

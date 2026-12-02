@@ -4265,6 +4265,27 @@ Audio-Aufgaben ergänzen laufende Medienverarbeitung und Dateibearbeitung; die e
   lässt sich weder der Auslöser des Rückstaus noch dessen Abhängigkeit vom Startpuffer
   abschließend belegen. 40 ms sind damit im Live-Vergleich noch nicht für die Aufnahme abgenommen.
   Nachweise `.artifacts/g1-startpuffer-ab-20261202-194412/{60,40}.log`.
+- [x] ✅ Wachsenden RTP-Rückstau beim Aufholen beheben und den 60/40-ms-Vergleich wiederholen (02.12.2026).
+  Die alte Zeitspur zeigte bis zum Rückstau fortlaufend 160 RTP-Ticks je PCMA-Paket.
+  Zwischen den Sequenzen 1050 und 1162 wurde in 111 von 113 Fällen der effektive Folgetermin
+  rund 10 ms nach der vorherigen tatsächlichen Decoderübergabe angesetzt. Die jeweilige
+  Verspätung floss damit in die Folgetermine ein. Am Ende warteten 49 Pakete auf die
+  abschließende Ausgabe. Die Aufnahme wartet beim Stopp höchstens 500 ms auf ihren
+  gepufferten Eingang. Der Rückstau erklärt, warum dieses Zeitlimit im alten Lauf nicht
+  ausreichte. Ein isolierter Test mit 13 ms wiederholter Timer-Verspätung reproduziert die
+  Terminverschiebung für 40 und 60 ms.
+  Die Korrektur berechnet den halben RTP-Abstand beim Aufholen vom vorherigen effektiven
+  Solltermin. Eine Millisekunde seit der Ist-Übergabe hält die Ausgabe auch bei Rückstand
+  gestaffelt. Pro Debug/Any CPU baut ohne Warnungen und Fehler. 314 Core-, 93 Konsolen-
+  und 25 App-Prüfungen bestanden.
+  Im erneuten Pro-Live-Vergleich mit Jabra und PCMA lag der Median RTP bis WASAPI bei
+  **126,7 ms** mit 60 ms Startpuffer (5 Sprachfenster) und **108,5 ms** in der auswertbaren
+  40-ms-Wiederholung (6 Sprachfenster). Der erste 40-ms-Lauf lieferte zwei Sprachfenster
+  und damit keinen WASAPI-Median. Bis zum Decoder lagen die Mediane bei 73,7 ms (60 ms)
+  sowie 51,1 und 51,2 ms (40 ms). Die maximale Warteschlange umfasste 5, 3 und 4 Pakete.
+  Alle drei regulären WAVs waren vollständig lesbar. Die Dauern betrugen 20,181 s, 20,119 s
+  und 20,182 s. Die drei Läufe hatten null Sequenzlücken, verspätete oder verworfene Pakete.
+  Nachweise `.artifacts/g1-startpuffer-nachholfix-20261202-195126/{60,40,40-wiederholung}.log`.
 - [x] ✅ Empfangs-PCM mit explizitem Aufnahmeanker an die Aufnahmesitzung anschließen (15.11.2026):
   `IReceivedPcmRecordingBindingFactory` in beiden Hosts registriert. `AttachAsync` bindet die optionale
   PCM-Quellfähigkeit `IConversationPcmFailureSource` an eine bereits aufnehmende Sitzung mit

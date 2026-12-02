@@ -53,7 +53,7 @@ internal sealed class RtpAudioPlayoutClock(TimeProvider clock, int rtpClockRate,
     {
         var arrivalElapsed = clock.GetElapsedTime(_origin!.Value, arrival);
         var schedule = Plan(timestamp, arrivalElapsed, targetDelay);
-        _lastDelivery = new(timestamp, schedule.Nominal, clock.GetElapsedTime(_origin.Value, now));
+        _lastDelivery = new(timestamp, schedule.Nominal, schedule.Effective, clock.GetElapsedTime(_origin.Value, now));
         return new(schedule.Nominal - arrivalElapsed, schedule.Effective - arrivalElapsed, schedule.Phase);
     }
 
@@ -63,11 +63,15 @@ internal sealed class RtpAudioPlayoutClock(TimeProvider clock, int rtpClockRate,
         var due = nominal;
         if (_lastDelivery is { } last)
         {
-            // A stalled callback can catch up gradually without dumping the queue into the sink.
+            // Advance catch-up from the planned deadline so repeated timer lateness cannot accumulate.
             var spacing = MediaSpacing(last.Timestamp, timestamp);
             var catchUpSpacing = IsContinuous(spacing) ? spacing / 2 : MinimumCatchUpSpacing;
-            var earliest = last.Actual + (catchUpSpacing > MinimumCatchUpSpacing ? catchUpSpacing : MinimumCatchUpSpacing);
-            if (due < earliest) due = earliest;
+            var nextCatchUp = last.Effective + catchUpSpacing;
+            if (due < nextCatchUp) due = nextCatchUp;
+
+            // Even far behind the timeline, keep a short gap instead of flushing every overdue frame at once.
+            var minimumGap = last.Actual + MinimumCatchUpSpacing;
+            if (due < minimumGap) due = minimumGap;
         }
         return (nominal, due, phase);
     }
@@ -92,5 +96,5 @@ internal sealed class RtpAudioPlayoutClock(TimeProvider clock, int rtpClockRate,
     private TimeSpan MediaSpacing(uint previous, uint current) =>
         TimeSpan.FromSeconds((double)unchecked((int)(current - previous)) / rtpClockRate);
 
-    private sealed record Delivery(uint Timestamp, TimeSpan Due, TimeSpan Actual);
+    private sealed record Delivery(uint Timestamp, TimeSpan Due, TimeSpan Effective, TimeSpan Actual);
 }

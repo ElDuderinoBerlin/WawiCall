@@ -262,14 +262,40 @@ public sealed class RtpAudioPacketBufferTests
 
         clock.Advance(TimeSpan.FromMilliseconds(90));
         Assert.IsTrue(buffer.TryDequeue(out _));
-        for (var index = 0; index < 3; index++)
+        foreach (var milliseconds in new[] { 1, 10, 19 })
         {
-            Assert.AreEqual(TimeSpan.FromMilliseconds(10), buffer.NextPacketDelay);
+            Assert.AreEqual(TimeSpan.FromMilliseconds(milliseconds), buffer.NextPacketDelay);
             Assert.IsFalse(buffer.TryDequeue(out _));
-            clock.Advance(TimeSpan.FromMilliseconds(10));
+            clock.Advance(TimeSpan.FromMilliseconds(milliseconds));
             Assert.IsTrue(buffer.TryDequeue(out _));
         }
         Assert.AreEqual(TimeSpan.FromMilliseconds(20), buffer.NextPacketDelay);
+    }
+
+    [TestMethod]
+    [DataRow(40)]
+    [DataRow(60)]
+    public void PacedBufferDoesNotCarryTimerLatenessIntoLaterDeadlines(int initialMilliseconds)
+    {
+        var clock = new Clock();
+        var initial = TimeSpan.FromMilliseconds(initialMilliseconds);
+        using var buffer = Create(clock, new(17, 10, 8000) { PacePlayback = true, InitialPlayoutDelay = initial });
+        const int packetCount = 48;
+        var frameDuration = TimeSpan.FromMilliseconds(20);
+        var timerLateness = TimeSpan.FromMilliseconds(13);
+        for (ushort index = 0; index < packetCount; index++)
+            buffer.TryEnqueue(Position((ushort)(10 + index), 1000u + index * 160u), 8, [1]);
+
+        for (var index = 0; index < packetCount; index++)
+        {
+            clock.Advance(buffer.NextPacketDelay!.Value + timerLateness);
+            Assert.IsTrue(buffer.TryDequeue(out var packet, out var schedule));
+            Assert.AreEqual(10 + index, (int)packet.Position.SequenceNumber);
+            Assert.AreEqual(initial + frameDuration * index, schedule!.Value.EffectiveFromArrival);
+            Assert.IsFalse(buffer.TryDequeue(out _));
+        }
+        Assert.AreEqual(0, buffer.Count);
+        Assert.AreEqual(0L, buffer.MissingPackets);
     }
 
     private static List<BufferedRtpAudioPacket> Drain(IRtpAudioPacketBuffer buffer)

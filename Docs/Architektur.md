@@ -2230,9 +2230,13 @@ Die Windows-Mediensitzungen von App und Konsole aktivieren die Taktung des vorha
 Der erste Frame wird nach 60 ms an den CSCore-Sink gegeben. Innerhalb eines zusammenhängenden
 Abschnitts ergeben sich die weiteren Termine aus den modularen RTP-Zeitstempeldifferenzen und
 der RTP-Taktrate. G.722 wird mit 8 kHz RTP-Takt terminiert und weiterhin zu 16-kHz-PCM dekodiert.
-Der bestehende Timer liefert auch ohne weitere Netzankunft. Nach einem verspäteten Timeraufruf
-bleibt zwischen Ausgaben mindestens die halbe RTP-Differenz beziehungsweise eine Millisekunde.
-Damit können die Übergaben zur vorgesehenen Zeitachse aufschließen.
+Der bestehende Timer liefert auch ohne weitere Netzankunft. Beim Aufholen plant er die nächste
+Übergabe bei kontinuierlichem RTP-Takt mindestens eine halbe Paketdauer nach dem vorherigen
+effektiven Solltermin. Bei einem Zeitstempelsprung beträgt dieser Abstand eine Millisekunde.
+Zusätzlich liegt sie mindestens eine Millisekunde nach der letzten tatsächlichen Übergabe.
+So bleibt die tatsächliche Ausgabe auch nach einem längeren Timerstillstand gestaffelt.
+Wiederholte Timer-Verspätungen verschieben den RTP-Zeitplan dadurch nicht um jeweils einen
+weiteren halben Paketabstand.
 
 Der Puffer misst die Ankunft vor Eintritt in die serialisierte Decoder-Pipeline. Die Glättung
 der Ankunftsabweichung je eindeutigem, angenommenem Paket folgt
