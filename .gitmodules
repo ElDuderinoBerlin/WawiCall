@@ -7,3 +7,6 @@
 [submodule "src/libphonenumber-csharp"]
 	path = src/libphonenumber-csharp
 	url = https://github.com/twcclegg/libphonenumber-csharp.git
+[submodule "src/SIPSorcery"]
+	path = src/SIPSorcery
+	url = https://github.com/sipsorcery-org/sipsorcery.git

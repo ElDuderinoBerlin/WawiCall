@@ -105,6 +105,10 @@ Diese liegen unter `src/CSCore` und `src/NAudio`. WawiCallPro referenziert weite
 CSCore-basierte Medienprojekt. Das Batch meldet abweichende Arbeitskopien mit lokalen Änderungen oder
 abweichendem Commit-Verlauf und bearbeitet die anderen Einträge weiter.
 
+Der SIPSorcery-Quellstand zu NuGet 10.0.17 liegt als Submodul unter `src/SIPSorcery`.
+`update-dependencies.bat -Name SIPSorcery` stellt den in `deps.json` fixierten Commit bereit.
+Die SIP-Projekte beziehen die Bibliothek beim Build aus dem NuGet-Paket der gleichen Version.
+
 ```powershell
 .\bootstrap.ps1 -CheckOnly
 .\debug-build.bat

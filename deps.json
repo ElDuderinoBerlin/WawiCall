@@ -114,6 +114,16 @@
       ]
     },
     {
+      "name": "SIPSorcery",
+      "workspaceSubdir": "src",
+      "url": "https://github.com/sipsorcery-org/sipsorcery.git",
+      "branch": "master",
+      "revision": "08c2ed0ad72c423ca06950dee2e842488a219884",
+      "projects": [
+        "src/SIPSorcery/SIPSorcery.csproj"
+      ]
+    },
+    {
       "name": "CSCore",
       "workspaceSubdir": "src",
       "url": "https://github.com/filoe/cscore.git",
