@@ -295,7 +295,7 @@ public sealed class StartupSplashTests
 
     private static void Save(Form form, string name, [CallerFilePath] string source = "")
     {
-        var output = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(source))!, ".artifacts", "lx-startup-log");
+        var output = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(source)!, "..", "..", ".artifacts", "lx-startup-log"));
         Directory.CreateDirectory(output);
         using var bitmap = WawiCallPro.App.Diagnostics.UiAudit.Capture(form);
         bitmap.Save(Path.Combine(output, name + ".png"), ImageFormat.Png);

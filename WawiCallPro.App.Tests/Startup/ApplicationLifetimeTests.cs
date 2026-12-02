@@ -142,7 +142,7 @@ public sealed class ApplicationLifetimeTests
         var queue = new CrashReportQueue(new ApplicationPaths(new ConfigurationLocation(profile)));
         exceptions = new AppExceptionBoundary(new CrashReporter(queue, application, new CrashApplicationInfo("test", "test"), TimeProvider.System));
         var mode = new StartupExecutionMode(SuppressNetwork: true) { IsolatedProfile = true, DocumentationProfileDirectory = profile };
-        var repository = Directory.GetParent(Path.GetDirectoryName(sourceFile)!)!.FullName;
+        var repository = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(sourceFile)!, "..", ".."));
         var configuration = typeof(MainForm).Assembly.GetCustomAttribute<AssemblyConfigurationAttribute>()!.Configuration;
         var framework = new DirectoryInfo(AppContext.BaseDirectory).Name;
         var plugins = Path.Combine(repository, "WawiCallPro.App", "bin", configuration, framework, "plugins");

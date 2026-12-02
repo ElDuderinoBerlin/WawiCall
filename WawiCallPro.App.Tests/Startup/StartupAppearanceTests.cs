@@ -34,8 +34,8 @@ public sealed class StartupAppearanceTests
     private static void RenderAffectedViews([CallerFilePath] string source = "")
     {
         AppUiStartup.Apply();
-        var output = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(source))!, ".artifacts", "startup-integration", "ui",
-            ApplicationIdentity.GetProductLine(typeof(MainForm).Assembly));
+        var output = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(source)!, "..", "..", ".artifacts", "startup-integration", "ui",
+            ApplicationIdentity.GetProductLine(typeof(MainForm).Assembly)));
         Directory.CreateDirectory(output);
         var originalFont = WindowsFormsSettings.DefaultFont;
         var originalAppearance = AppearanceObject.DefaultFont;

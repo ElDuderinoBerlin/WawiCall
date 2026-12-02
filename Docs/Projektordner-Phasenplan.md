@@ -6,7 +6,7 @@ Unterordner sollen zusammengehörige Dateien leichter auffindbar machen. Ein kom
 
 ## ✅ Phase 0 – Bestand erfassen und Bedarf bewerten
 
-17 Projekte für eine Gruppierung vormerken. Bei 14 Projekten die bestehende Struktur beibehalten. Phase 5 ist offen. Jede Tabellenzeile mit einer Änderung bildet einen eigenen Arbeitsschritt mit Prüfung und Commit.
+17 Projekte für eine Gruppierung vormerken. Bei 14 Projekten die bestehende Struktur beibehalten. Alle fünf Umsetzungsphasen sind abgeschlossen. Jede Tabellenzeile mit einer Änderung bildet einen eigenen Arbeitsschritt mit Prüfung und Commit.
 
 ## ✅ Phase 1 – Audio als Pilot
 
@@ -54,12 +54,12 @@ Der Debug-Build für Audio, beide Anwendungshosts und die getesteten Projekte li
 | ✅ | `WawiCallPro.Plugins.Lexware.Pro` | `Directory/` für Verzeichnis, Adressen, Aufträge, Projekte und Einkäufe, `Connection/` für API-Verbindung und Sitzung, `Settings/` für die beiden Designer-Seiten und Einstellungslogik. Der Plugin-Einstieg bleibt im Stamm. Debug Pro/Any CPU erfolgreich. Beide Designer-Dateitripel und ihre eingebetteten Ressourcennamen geprüft. 98 Adaptertests und sechs fensterlose App-Tests bestanden. Plugin- und Editionsausgabe beider Hosts geprüft. |
 | ✅ | `WawiCallPro.Plugins.Lexware.FinOffice` | `Directory/` und `Connection/` analog nach Zuständigkeit einführen. Plugin-Einstieg, Dienstregistrierung und Fähigkeiten im Stamm belassen. Diesen Schritt durchführen, sobald die benötigte FinOffice-Build- und Testfreigabe vorliegt. Debug FinOffice/Any CPU erfolgreich. 54 Adaptertests und 36 fensterlose App-Tests bestanden. Plugin- und Editionsausgabe beider Hosts einschließlich eigener SQLite.Interop für x86 und x64 geprüft. Reguläre Debug-Hostausgaben anschließend wieder als Pro gebaut und geprüft. |
 
-## Phase 5 – Desktop-Anwendung und Tests
+## ✅ Phase 5 – Desktop-Anwendung und Tests
 
 | Status | Projekt | Empfehlung |
 | --- | --- | --- |
 | ✅ | `WawiCallPro.App` | `Views/` nach `Calls/`, `History/`, `Settings/`, `Audio/`, `Mail/` und `Database/` gliedern. Die vorhandenen `DbConnection/`-Controls mit dem Datenbankassistenten abstimmen. In `Hosting/` zunächst die gut abgrenzbaren Gruppen `Startup/`, `Automation/` und `Logging/` bilden. `Program.cs` und die `MainForm`-Familie im Stamm lassen. Die Verbindungscontrols liegen unter Views/Database/DbConnection. Debug Pro/Any CPU und Plugin-Ausgabe beider Hosts geprüft. 273 fensterlose App-Tests bestanden, fünf optionale Audiogerätetests übersprungen. 28 Designer-Dateitripel und die Namen und Inhalte der statischen Assembly-Ressourcen geprüft. |
-| ☐ | `WawiCallPro.App.Tests` | Die umfangreiche Partial-Klasse `AppShellTests` zunächst vollständig unter `Shell/` bündeln. Dort lassen sich die Partial-Dateien bei Bedarf nach Feature weiter ordnen. Separate Tests unter `Automation/`, `Startup/`, `Audio/` und `Plugins/` ablegen. Gemeinsam genutzte Fixtures beim jeweiligen Testbereich halten. |
+| ✅ | `WawiCallPro.App.Tests` | Die umfangreiche Partial-Klasse `AppShellTests` zunächst vollständig unter `Shell/` bündeln. Dort lassen sich die Partial-Dateien bei Bedarf nach Feature weiter ordnen. Separate Tests unter `Automation/`, `Startup/`, `Audio/` und `Plugins/` ablegen. Gemeinsam genutzte Fixtures beim jeweiligen Testbereich halten. Vier quellpfadbezogene Testhelfer auf die neuen Ordner angepasst und bisherige Profil- und Artefaktziele geprüft. Debug Pro/Any CPU erfolgreich. Alle 710 Testfälle weiterhin auffindbar. 273 fensterlose App-Tests bestanden, fünf optionale Audiogerätetests übersprungen. |
 
 ## Projekte mit passender bestehender Struktur
 

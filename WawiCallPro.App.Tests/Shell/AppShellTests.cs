@@ -3568,7 +3568,8 @@ public sealed partial class AppShellTests
         Assert.IsFalse(entries.Any(entry => entry.Message.Contains("synthetic", StringComparison.Ordinal)));
     }
 
-    private static string RenderOutput([CallerFilePath] string source = "") => Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(source))!, ".artifacts", "app-shell", "settings-ui");
+    private static string RenderOutput([CallerFilePath] string source = "") =>
+        Path.GetFullPath(Path.Combine(Path.GetDirectoryName(source)!, "..", "..", ".artifacts", "app-shell", "settings-ui"));
     private static void CreateHandles(Control control)
     {
         _ = control.Handle;
