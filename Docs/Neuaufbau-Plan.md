@@ -4222,6 +4222,16 @@ Audio-Aufgaben ergänzen laufende Medienverarbeitung und Dateibearbeitung; die e
   Signal. Der Wert beschreibt den digitalen Ausgabeweg für dieses Profil. Die akustische
   Laufzeit bis zum Ohr und die Abnahme weiterer Geräte und Codecs sind davon unabhängig.
   Nachweis `.artifacts/g1-audio-20261202-184341-95a3d0ddb0a34d85bf1d4663112c06d5/measurement.txt`.
+- [x] ✅ G.722 mit PCMA am selben FRITZ!Box-Anschluss und Jabra Link 380 verglichen (02.12.2026).
+  Pro mit ausschließlich angebotenem G.722 und empfangenem RTP-Payloadtyp 9. Zwölf zugeordnete
+  Sprachfenster vom lokalen RTP-Empfang bis zur digitalen WASAPI-Ausgabe ergaben im Median
+  199,3 ms bei 131,4–199,5 ms. Gegenüber dem PCMA-Referenzlauf mit 124,2 ms lag der Median
+  um 75,1 ms höher. Bis zum Decoder lagen die Mediane bei 71,5 ms (G.722) und 71,3 ms (PCMA).
+  Der beobachtete Unterschied lag überwiegend nach der Dekodierung. Ein Vergleichslauf je
+  Codec erlaubt keine Zuordnung der Ursache zur Codec-Wahl allein.
+  WASAPI lieferte 2030 verwertbare Pakete. Der reguläre PCM16-Mitschnitt wurde abgeschlossen.
+  Alle 322567 PCM-Frames waren lesbar (20,160 s, 16 kHz, Mono). Beide Diagnosespuren enthielten
+  Signal. Nachweis `.artifacts/g1-audio-20261202-184820-35703e4401e148348ac9fa2966c7c089/measurement.txt`.
 - [x] ✅ Empfangs-PCM mit explizitem Aufnahmeanker an die Aufnahmesitzung anschließen (15.11.2026):
   `IReceivedPcmRecordingBindingFactory` in beiden Hosts registriert. `AttachAsync` bindet die optionale
   PCM-Quellfähigkeit `IConversationPcmFailureSource` an eine bereits aufnehmende Sitzung mit
