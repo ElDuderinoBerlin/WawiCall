@@ -4286,6 +4286,9 @@ Audio-Aufgaben ergänzen laufende Medienverarbeitung und Dateibearbeitung; die e
   Alle drei regulären WAVs waren vollständig lesbar. Die Dauern betrugen 20,181 s, 20,119 s
   und 20,182 s. Die drei Läufe hatten null Sequenzlücken, verspätete oder verworfene Pakete.
   Nachweise `.artifacts/g1-startpuffer-nachholfix-20261202-195126/{60,40,40-wiederholung}.log`.
+- [x] ✅ RTP-Startpuffer unter Einstellungen → Audio → Aufnahme konfigurierbar machen (02.12.2026).
+  40 oder 60 ms gelten ab dem nächsten Gespräch. Bestehende Profile ohne gespeicherten Wert
+  verwenden 60 ms. Die Einstellung übernimmt der Audio-Host beim Erstellen der RTP-Wiedergabe.
 - [x] ✅ Empfangs-PCM mit explizitem Aufnahmeanker an die Aufnahmesitzung anschließen (15.11.2026):
   `IReceivedPcmRecordingBindingFactory` in beiden Hosts registriert. `AttachAsync` bindet die optionale
   PCM-Quellfähigkeit `IConversationPcmFailureSource` an eine bereits aufnehmende Sitzung mit

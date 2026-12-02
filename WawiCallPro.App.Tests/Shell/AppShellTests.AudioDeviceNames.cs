@@ -60,4 +60,29 @@ public sealed partial class AppShellTests
         Assert.IsNull(defaultInput.CaptureDeviceId);
         await settings.StopAsync();
     });
+
+    [TestMethod]
+    public Task AudioSettingsSaveTheRtpStartBufferForNewCalls() => WithWorkspace(async (workspace, _, _) =>
+    {
+        using var settings = new FrmSettings(workspace);
+        settings.PrepareForBackgroundRun();
+        settings.SelectAutomationTab("settings-audio-levels");
+        await settings.PrepareAsync();
+        settings.Show();
+
+        var page = Field<SettingsPage>(settings, "settingsPage");
+        var editor = Field<ComboBoxEdit>(page, "rtpStartBufferEdit");
+        var label = Field<LabelControl>(page, "rtpStartBufferLabel");
+        Assert.IsTrue(editor.Visible);
+        Assert.AreEqual(60, editor.EditValue);
+        Assert.AreEqual(2, editor.Properties.Items.Count);
+        Assert.AreEqual(1, editor.Properties.Buttons.Count);
+        Assert.IsTrue(label.Right < editor.Left);
+        Assert.AreEqual(Field<SpinEdit>(page, "playbackBufferEdit").Left, editor.Left);
+
+        editor.EditValue = 40;
+        await page.SaveAsync(default);
+        Assert.AreEqual(40, (await workspace.Settings.LoadAsync()).Options.Devices.RtpStartBufferMilliseconds);
+        await settings.StopAsync();
+    });
 }

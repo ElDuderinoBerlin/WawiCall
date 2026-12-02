@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using SIPSorcery.Media;
 using SIPSorceryMedia.Abstractions;
 using WawiCallPro.Interfaces.Audio;
+using WawiCallPro.Utilities.Configuration;
 
 namespace WawiCallPro.Audio;
 
@@ -12,6 +13,12 @@ public sealed class SipRtpPcmBridgeFactory(IRtpAudioPacketBufferFactory buffers,
 {
     private static readonly object Gate = new();
     private static readonly ConditionalWeakTable<VoIPMediaSession, object> Bindings = new();
+
+    private readonly ApplicationConfigurationService? _configuration;
+
+    public SipRtpPcmBridgeFactory(IRtpAudioPacketBufferFactory buffers, TimeProvider clock,
+        ILogger<SipRtpPcmBridgeFactory> logger, ApplicationConfigurationService configuration)
+        : this(buffers, clock, logger) => _configuration = configuration;
 
     public TimeSpan? InitialPlayoutDelay { get; init; }
     public IRtpAudioReceiveDiagnostics? ReceiveDiagnostics { get; init; }
@@ -36,7 +43,8 @@ public sealed class SipRtpPcmBridgeFactory(IRtpAudioPacketBufferFactory buffers,
                 var receiver = new SipRtpAudioReceiver(buffers, clock, sink, encoder, logger)
                 {
                     PacePlayback = pacePlayback,
-                    InitialPlayoutDelay = InitialPlayoutDelay,
+                    InitialPlayoutDelay = InitialPlayoutDelay ?? (_configuration is { } configuration
+                        ? TimeSpan.FromMilliseconds(configuration.ConversationDevices.RtpStartBufferMilliseconds) : null),
                     Diagnostics = pacePlayback ? ReceiveDiagnostics : null
                 };
                 var bridge = new SipRtpPcmBridge(media, sink, encoder, receiver, () => { lock (Gate) Bindings.Remove(media); });

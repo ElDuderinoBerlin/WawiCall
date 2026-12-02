@@ -104,6 +104,7 @@ public sealed record AudioDeviceSettings
     public int RingVolumePercent { get; init; } = 100;
     public int CaptureBufferMilliseconds { get; init; }
     public int PlaybackBufferMilliseconds { get; init; }
+    public int RtpStartBufferMilliseconds { get; init; } = 60;
     public bool MicrophoneMuted { get; init; }
     public bool RecordConnectedCallsAutomatically { get; init; }
     public RecordingReceiveSource RecordingReceiveSource { get; init; } = RecordingReceiveSource.Rtp;

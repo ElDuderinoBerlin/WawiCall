@@ -73,7 +73,8 @@ public sealed class ApplicationConfigurationService : IHostedService
             MicrophoneVolumePercent = devices.MicrophoneVolumePercent,
             PlaybackVolumePercent = devices.PlaybackVolumePercent,
             CaptureBufferMilliseconds = devices.CaptureBufferMilliseconds,
-            PlaybackBufferMilliseconds = devices.PlaybackBufferMilliseconds
+            PlaybackBufferMilliseconds = devices.PlaybackBufferMilliseconds,
+            RtpStartBufferMilliseconds = devices.RtpStartBufferMilliseconds
         });
 
     public Task StopAsync(CancellationToken cancellationToken)
@@ -98,4 +99,5 @@ public sealed record ConversationDeviceSelection(string? CaptureId, string? Play
     public int? PlaybackVolumePercent { get; init; }
     public int? CaptureBufferMilliseconds { get; init; }
     public int? PlaybackBufferMilliseconds { get; init; }
+    public int RtpStartBufferMilliseconds { get; init; } = 60;
 }

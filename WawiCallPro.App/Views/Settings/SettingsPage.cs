@@ -387,6 +387,7 @@ public partial class SettingsPage : XtraUserControl
         ringVolumeSlider.Value = options.Devices.RingVolumePercent;
         captureBufferEdit.Value = options.Devices.CaptureBufferMilliseconds;
         playbackBufferEdit.Value = options.Devices.PlaybackBufferMilliseconds;
+        rtpStartBufferEdit.EditValue = options.Devices.RtpStartBufferMilliseconds;
         mutedEdit.Checked = options.Devices.MicrophoneMuted;
         automaticRecordingEdit.Checked = options.Devices.RecordConnectedCallsAutomatically;
         recordingFormatEdit.SelectedIndex = (int)options.GetRecordingOutput().Format - 1;
@@ -435,6 +436,7 @@ public partial class SettingsPage : XtraUserControl
                 PlaybackVolumePercent = playVolumeSlider.Value, RingVolumePercent = ringVolumeSlider.Value, MicrophoneMuted = mutedEdit.Checked,
                 CaptureBufferMilliseconds = decimal.ToInt32(captureBufferEdit.Value),
                 PlaybackBufferMilliseconds = decimal.ToInt32(playbackBufferEdit.Value),
+                RtpStartBufferMilliseconds = (int)rtpStartBufferEdit.EditValue,
                 RecordConnectedCallsAutomatically = automaticRecordingEdit.Checked,
                 RecordingReceiveSource = (RecordingReceiveSource)recordingSourceEdit.SelectedIndex, CaptureDeviceId = ReadDevice(captureDeviceEdit), PlaybackDeviceId = ReadDevice(playbackDeviceEdit), RingDeviceId = ReadDevice(ringDeviceEdit),
                 CaptureDeviceName = ReadDeviceName(captureDeviceEdit), PlaybackDeviceName = ReadDeviceName(playbackDeviceEdit), RingDeviceName = ReadDeviceName(ringDeviceEdit),
