@@ -154,12 +154,12 @@ Gelesene Referenzstände: Quantarix.Lexware.APIService `bb40d5e`, Quantarix.Pcfk
 OutlookBlazorAddin `f2d9e17`. APIService und OutlookBlazorAddin enthalten lokale Änderungen.
 Geprüft wurden die aktuellen Arbeitskopien; die Referenzen wurden nicht verändert.
 
-- WawiCallPro: [ProBusinessDirectory](../WawiCallPro.Plugins.Lexware.Pro/ProBusinessDirectory.cs),
-  [ProPartyDirectory](../WawiCallPro.Plugins.Lexware.Pro/ProPartyDirectory.cs),
-  [ProPartyAddresses](../WawiCallPro.Plugins.Lexware.Pro/ProPartyAddresses.cs),
-  [FinOfficeBusinessDirectory](../WawiCallPro.Plugins.Lexware.FinOffice/FinOfficeBusinessDirectory.cs),
-  [FinOfficePartyDirectory](../WawiCallPro.Plugins.Lexware.FinOffice/FinOfficePartyDirectory.cs),
-  [FinOfficePartyAddresses](../WawiCallPro.Plugins.Lexware.FinOffice/FinOfficePartyAddresses.cs),
+- WawiCallPro: [ProBusinessDirectory](../WawiCallPro.Plugins.Lexware.Pro/Directory/ProBusinessDirectory.cs),
+  [ProPartyDirectory](../WawiCallPro.Plugins.Lexware.Pro/Directory/ProPartyDirectory.cs),
+  [ProPartyAddresses](../WawiCallPro.Plugins.Lexware.Pro/Directory/ProPartyAddresses.cs),
+  [FinOfficeBusinessDirectory](../WawiCallPro.Plugins.Lexware.FinOffice/Directory/FinOfficeBusinessDirectory.cs),
+  [FinOfficePartyDirectory](../WawiCallPro.Plugins.Lexware.FinOffice/Directory/FinOfficePartyDirectory.cs),
+  [FinOfficePartyAddresses](../WawiCallPro.Plugins.Lexware.FinOffice/Directory/FinOfficePartyAddresses.cs),
   [IBusinessDirectory](../WawiCallPro.Interfaces/Directory/IBusinessDirectory.cs),
   [Party](../WawiCallPro.Interfaces/Parties/Party.cs).
 - Pro-API: [ILexwareApiServiceClient](../../Quantarix.Lexware.APIService/Quantarix.Lexware.APIService/ILexwareApiServiceClient.cs).

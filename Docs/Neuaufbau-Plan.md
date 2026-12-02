@@ -3081,15 +3081,15 @@ Eine nicht nachgewiesene Prüfung ist eine Nachweislücke, nicht automatisch ein
   `MailAttachmentActionsRenderAndRemainExplicitAtLargeFonts`;
   R17 `PartyWorkspaceRendersFilledEmptyErrorAndDetailsWithoutVisibleWindows`;
   R18 `StartupSplashTests.SplashMatchesReferenceAtSmallBoundsLargeFontsAndBothSkinsWithoutVisibleWindows`.
-  Einstiege in [AppShellTests](../WawiCallPro.App.Tests/AppShellTests.cs), dessen Teilklassen
-  [Designer-Verträge](../WawiCallPro.App.Tests/AppShellTests.DesignerContracts.cs),
-  [Settings](../WawiCallPro.App.Tests/AppShellTests.Settings.cs),
-  [Datenbank](../WawiCallPro.App.Tests/AppShellTests.Settings.Database.cs),
-  [Mail](../WawiCallPro.App.Tests/AppShellTests.Mail.cs),
-  [Mail-Einstellungen](../WawiCallPro.App.Tests/AppShellTests.MailSettings.cs),
-  [MP3-Option](../WawiCallPro.App.Tests/AppShellTests.AutomaticMp3.cs),
-  [Geschäftspartner](../WawiCallPro.App.Tests/AppShellTests.PartyWorkspace.cs) und
-  [Splash](../WawiCallPro.App.Tests/StartupSplashTests.cs).
+  Einstiege in [AppShellTests](../WawiCallPro.App.Tests/Shell/AppShellTests.cs), dessen Teilklassen
+  [Designer-Verträge](../WawiCallPro.App.Tests/Shell/AppShellTests.DesignerContracts.cs),
+  [Settings](../WawiCallPro.App.Tests/Shell/AppShellTests.Settings.cs),
+  [Datenbank](../WawiCallPro.App.Tests/Shell/AppShellTests.Settings.Database.cs),
+  [Mail](../WawiCallPro.App.Tests/Shell/AppShellTests.Mail.cs),
+  [Mail-Einstellungen](../WawiCallPro.App.Tests/Shell/AppShellTests.MailSettings.cs),
+  [MP3-Option](../WawiCallPro.App.Tests/Shell/AppShellTests.AutomaticMp3.cs),
+  [Geschäftspartner](../WawiCallPro.App.Tests/Shell/AppShellTests.PartyWorkspace.cs) und
+  [Splash](../WawiCallPro.App.Tests/Startup/StartupSplashTests.cs).
 
   **Befunde und Grenzen:** Die gemeinsame Buttonhilfe erhält nun tatsächlich DPI-bezogenes `Padding`
   von mindestens 12/6 logischen Pixeln und einheitliche Textmaße. Deshalb wurden die betroffenen vorhandenen

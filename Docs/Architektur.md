@@ -2623,7 +2623,7 @@ Der dabei festgestellte externe Byte-/Sample-Befund wurde anschließend separat 
 korrigiert; siehe den folgenden Capture-Teilpunkt. Der Beobachter erhält nun den korrigierten
 Codec-Eingang ohne die zuvor angehängten Nullsamples. Diese Korrektur ist keine RTP-Zeitachsenanbindung.
 
-20 neue isolierte Prüfungen in `WawiCallPro.Console.Tests/PcmObservationTests.cs`: echte PCMA-/
+20 neue isolierte Prüfungen in `WawiCallPro.Console.Tests/Audio/PcmObservationTests.cs`: echte PCMA-/
 PCMU-/G.722-Folgen mit unverändertem Codec-Ergebnis, tatsächliche PCM-Raten, Fehlerisolation,
 Ablehnung, Parallelität, Abmelde-/Freigaberennen einschließlich bereits abgemeldeter Callbacks,
 späte Fehler und Freigabe von Beobachterreferenzen. Zusätzlich echte Hostregistrierung und vorhandene
@@ -2675,7 +2675,7 @@ Rückwärtsanwenden dieses Patches; fremde Änderungen und insbesondere das cspr
 Anschließend beide WawiCallPro-Hosts in der aktiven Konfiguration neu bauen. Der Rollback stellt
 den bekannten Nullsample-/Dauerfehler wieder her; er ist kein empfohlener Betriebszustand.
 
-`WawiCallPro.Console.Tests/CscoreCaptureTests.cs` ruft den echten privaten Handler mit synthetischer
+`WawiCallPro.Console.Tests/Audio/CscoreCaptureTests.cs` ruft den echten privaten Handler mit synthetischer
 PCM-Quelle und injizierten Codec-/Formatfeldern auf. Der Test erzeugt ausschließlich ein
 uninitialisiertes Testobjekt und führt den normalen Konstruktor nicht aus, da dieser selbst mit
 deaktiviertem Source/Sink die Windows-Standardgeräte auflöst. Keine Hardwarefreigabe oder andere
@@ -2753,7 +2753,7 @@ Die Fehler-DTOs und ihre Standardtexte enthalten keine Dateipfade, PCM-Inhalte o
 Es gibt noch kein persistiertes Jobjournal, keine automatische Bereinigung und keinen Wiederanlauf nach
 Prozessabbruch. Aufnahmen dürfen deshalb noch nicht als gegen Absturz oder Stromausfall abgesichert gelten.
 
-Isolierte Tests in `WawiCallPro.Console.Tests/PcmRecordingTests.cs` belegen Duplex-Samples, Lücken,
+Isolierte Tests in `WawiCallPro.Console.Tests/Audio/PcmRecordingTests.cs` belegen Duplex-Samples, Lücken,
 Ratenwechsel, Pufferbesitz, begrenzten Überlauf, parallele Produzenten, Segmentgrenze, Stop-/Dispose-/
 Abbruchabläufe, Fehler und Ressourcenfreigabe sowie PCM→Quell-WAV→Misch-WAV→MP3 mit Dekodierung.
 Die tatsächlichen App-/Console-Registrierungen sind ohne Aufnahmeinitialisierung geprüft. Konkrete Läufe
@@ -2823,7 +2823,7 @@ werden bei Fehler/Abbruch entfernt; scheitert das Entfernen, meldet der Dienst `
 temporäre Datei kann zurückbleiben. Prozessabbruch und Stromausfall benötigen weiterhin den geplanten
 Job-Wiederanlauf. Gesprächs-/Aufnahme-IDs sind bislang Auftragsbezug, keine persistierte Jobverwaltung.
 
-Nachweise in `WawiCallPro.Console.Tests/ConversationWaveMixerTests.cs`: exakte Samples und Zeitfenster,
+Nachweise in `WawiCallPro.Console.Tests/Audio/ConversationWaveMixerTests.cs`: exakte Samples und Zeitfenster,
 Lücken, Reihenfolge, Kanäle, Clipping, echte Resampler, kurze Signalenden, Lesesperren und vollständige
 Freigabe, Abbruch, Quelldatei-/Ziel-/Finalisierungsfehler und WAV-zu-MP3-Übergabe mit Dekodierung.
 Beide echten Hostregistrierungen sind geprüft. Konkrete Läufe in
@@ -2880,7 +2880,7 @@ native Wrapper freigegeben und ein erneuter Finalisierungsversuch durch den CSCo
 `Mp3ConversionException` gibt nur feste Fehlercodes/-texte ohne Pfade, Quelldetails oder native
 InnerException weiter. Die alte `Finished`-Semantik gilt nicht als Erfolgssignal.
 
-Prüfungen in `WawiCallPro.Console.Tests/AudioConversionTests.cs` verwenden ausschließlich eigene
+Prüfungen in `WawiCallPro.Console.Tests/Audio/AudioConversionTests.cs` verwenden ausschließlich eigene
 temporäre Dateien und synthetische Töne: echte Encoder-/Decoderläufe, Dauer, Kanäle, Abtastraten,
 getrennte Stereofrequenzen, native Schreib-/Flushfehler und anschließende Wiederverwendung.
 Isolierte Doubles prüfen Encoderfehler, Abbruch einschließlich nicht kooperativer Rückkehr,

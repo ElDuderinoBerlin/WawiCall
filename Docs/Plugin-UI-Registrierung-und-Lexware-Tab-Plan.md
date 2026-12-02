@@ -26,12 +26,12 @@ Bestätigung der Audiogeräte und des zweiten Anschlusses. Dieser Entwurf hakt k
 |---|---|
 | [IWawiCallHostServices](../WawiCallPro.Interfaces/Hosting/IWawiCallHostServices.cs) | Technikunabhängige Hostdienste für Kontext, Dispatcher und Historie. Kein Zugriff auf die UI-Registrierung vorhanden. |
 | [PluginSession](../WawiCallPro.Utilities/Plugins/PluginSession.cs) | Gemeinsamer `WawiCallHostServices`-Adapter; Plugin wird über DI aufgebaut und mit `Configure` an Hostdienste gebunden. Neue UI-Fähigkeit hier sitzungsbezogen anbinden. |
-| [PluginSettingsViews](../WawiCallPro.Plugin.Windows/PluginSettingsViews.cs), [PluginViewAccess](../WawiCallPro.Plugin.Windows/PluginViewAccess.cs) | Bisher fragt der Host `IWawiCallPluginSettings` ab und fordert den Zugangseditor an. Ziel ist die ausdrückliche Anmeldung des Tabs durch das Plugin. |
-| [SettingsPage.PluginSettings](../WawiCallPro.App/Views/SettingsPage.PluginSettings.cs) | Host bettet bereits eine komplette Plugin-View ein und schützt den gemeinsamen Einstellungsentwurf. Diese Semantik erhalten. |
-| [ProConnectionSettingsPage](../WawiCallPro.Plugins.Lexware.Pro/ProConnectionSettingsPage.cs) | Pro besitzt seinen vollständigen Zugangseditor. Mandantenbereich dort als Teil der Plugin-View ergänzen. |
+| [PluginSettingsViews](../WawiCallPro.Plugin.Windows/Settings/PluginSettingsViews.cs), [PluginViewAccess](../WawiCallPro.Plugin.Windows/PluginViewAccess.cs) | Bisher fragt der Host `IWawiCallPluginSettings` ab und fordert den Zugangseditor an. Ziel ist die ausdrückliche Anmeldung des Tabs durch das Plugin. |
+| [SettingsPage.PluginSettings](../WawiCallPro.App/Views/Settings/SettingsPage.PluginSettings.cs) | Host bettet bereits eine komplette Plugin-View ein und schützt den gemeinsamen Einstellungsentwurf. Diese Semantik erhalten. |
+| [ProConnectionSettingsPage](../WawiCallPro.Plugins.Lexware.Pro/Settings/ProConnectionSettingsPage.cs) | Pro besitzt seinen vollständigen Zugangseditor. Mandantenbereich dort als Teil der Plugin-View ergänzen. |
 | [FinOffice-Plugin](../WawiCallPro.Plugins.Lexware.FinOffice/LexwarePlugin.cs) | Bietet bisher keinen eigenen Einstellungs-Tab an. Neue View für seine Mandanten-/Quellenfunktionen bereitstellen; bestehende Installationserkennung verwenden. |
 | [CompanySelector](../WawiCallPro.App/Views/CompanySelector.cs), [MainForm.Companies](../WawiCallPro.App/MainForm.Companies.cs) | Mandanten-UI und ihre Lade-/Auswahllogik befinden sich noch in der App. Die Datenabfragen selbst liegen bereits hinter dem Plugin-Verzeichnisdienst. |
-| [AppAutomationCatalog](../WawiCallPro.App/Hosting/AppAutomationCatalog.cs) | Zugangseditor ist über `settings-wawi` erreichbar. Die öffentliche COM-View-ID erhalten und auf den registrierten Tab abbilden. |
+| [AppAutomationCatalog](../WawiCallPro.App/Hosting/Automation/AppAutomationCatalog.cs) | Zugangseditor ist über `settings-wawi` erreichbar. Die öffentliche COM-View-ID erhalten und auf den registrierten Tab abbilden. |
 
 Die Gestaltung des zentralen Dialogs wurde mit
 `D:\Application-Development\LxTranslate\LxTranslate.App\Views\FrmSettings.cs` verglichen.
@@ -237,7 +237,7 @@ Die getrennte Veröffentlichungsschnittstelle ändert den Laufzeitkontext erst n
 Der Dialogkontext und die UI-Erzeugung sind seit dem Zusatzauftrag vom 22.11. angeschlossen.
 Die separate Publisher-/Registry-Anbindung an die tatsächliche Pluginsitzung bleibt Phase 2.
 
-Modell: [PluginSettingsRegistry.cs](../WawiCallPro.Plugin.Windows/PluginSettingsRegistry.cs).
+Modell: [PluginSettingsRegistry.cs](../WawiCallPro.Plugin.Windows/Settings/PluginSettingsRegistry.cs).
 `CreateScope(pluginId)` erzeugt eine hostseitige Sitzung mit eigener und unveränderlicher ID.
 `Session.Ui` ist eine separate Fassade. Anmeldungen bleiben bis `Session.Activate()` unsichtbar;
 nach Aktivierung ist die Anmeldephase geschlossen. Höchstens eine Sitzung ist aktiv.
@@ -257,7 +257,7 @@ gleichzeitig gehaltene Factory-Leases je Eintrag. Tab-ID 1–64 Zeichen (`a-z`, 
 Formatzeichen oder äußere Leerzeichen, Reihenfolge 0–10000. Diagnosen enthalten feste Fehlercodes
 ohne übergebene Titel, Schlüssel oder Konfigurationswerte.
 
-Prüfung: [PluginSettingsRegistryTests.cs](../WawiCallPro.App.Tests/PluginSettingsRegistryTests.cs)
+Prüfung: [PluginSettingsRegistryTests.cs](../WawiCallPro.App.Tests/Plugins/PluginSettingsRegistryTests.cs)
 enthält **25 neue Prüffälle** für Lazy-Registrierung, Aktivierung, Rollback einer vorgemerkten Sitzung,
 doppelte/parallele Anmeldungen, Metadatenvalidierung/Unicode, Mengenbegrenzungen, veraltete Schlüssel,
 Widerruf mit mehreren Pins, konkurrierende Freigabe, Registry-/Sitzungsshutdown und tatsächliche

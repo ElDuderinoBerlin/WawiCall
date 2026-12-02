@@ -97,7 +97,7 @@ und die jeweiligen Folgearbeiten fest.
   Batch und Velopack liefert Pro. Die editionsspezifischen Wrapper übergeben ihre Produktlinie
   explizit. App und Konsole bauten in Pro Debug mit 0 Warnungen und 0 Fehlern.
 - ✅ **R-04 · Mittel · Designer-DPI** –
-  [`LexwareSettingsPage.Designer.cs`](../WawiCallPro.Plugins.Lexware.Pro/LexwareSettingsPage.Designer.cs) wurde vom
+  [`LexwareSettingsPage.Designer.cs`](../WawiCallPro.Plugins.Lexware.Pro/Settings/LexwareSettingsPage.Designer.cs) wurde vom
   Designer neu serialisiert: `AutoScaleDimensions` 7F×15F → **9F×19F**, neue `Margin = 4`, `Size (0, 266)`,
   Kindgrößen `(1, 58)`/`(1, 208)`, `RowStyle()` statt `AutoSize`. Das ist die in AGENTS.md beschriebene
   Designer-DPI-Drift („Unbeabsichtigte Größenänderungen durch abweichende Designer-DPI nicht mitcommitten“).
@@ -150,7 +150,7 @@ Ausführung: `dotnet test <Projekt> -c Debug --no-build` auf dem Arbeitsbaum (Pr
 Ob T-02/T-03 schon auf HEAD `94d43d8` fehlschlagen, ist noch offen. Erst nach der Trennung aus Phase 0
 gegen HEAD und gegen jeden einzelnen Arbeitsbaum-Commit, vor allem die Paketupdates aus R-05, abgleichen.
 
-- ✅ **T-01 · Mittel · veraltete Erwartung** – `WawiCallPro.Office.Tests/MailCacheTests.cs:30,56`
+- ✅ **T-01 · Mittel · veraltete Erwartung** – `WawiCallPro.Office.Tests/Cache/MailCacheTests.cs:30,56`
   (`SqliteCacheIncludesProtectedAttachmentBlobsAndWorksWithoutTheProvider`,
   `ExistingVersionThirteenCacheUpgradesContactSchemaWithoutReplacingMailOrBlobs`) erwarten
   `MAX(version) = 14`, tatsächlich 15. Ursache: `Migration015RecordingFormats` (Commit `ccd3d53`, 23.11.2026)
@@ -190,7 +190,7 @@ gegen HEAD und gegen jeden einzelnen Arbeitsbaum-Commit, vor allem die Paketupda
   System.Text.Json 11. **Ursache (Codeanalyse):** `ProResponseGuard` (Z. 45–57) setzt für ein `errors`-Objekt bzw. einen
   fehlerhaften Inhalt korrekt `Failure = InvalidResponse`. Wirft danach jedoch der API-Client beim
   Deserialisieren selbst, z. B. wegen `errors` als Objekt statt Array, landet die Ausnahme im pauschalen
-  `catch` von [`ProApiSession.cs`](../WawiCallPro.Plugins.Lexware.Pro/ProApiSession.cs) (Z. 81) und wird
+  `catch` von [`ProApiSession.cs`](../WawiCallPro.Plugins.Lexware.Pro/Connection/ProApiSession.cs) (Z. 81) und wird
   unabhängig vom bereits ermittelten Guard-Ergebnis zu `ApiUnavailable`. Ob der Client wirft oder `null`
   liefert, hängt vom Stand von `Quantarix.Lexware.APIService` bzw. System.Text.Json ab.
   → Im pauschalen `catch` zuerst `_connection?.Failure` übernehmen (`?? ApiUnavailable`). Danach
@@ -203,10 +203,10 @@ gegen HEAD und gegen jeden einzelnen Arbeitsbaum-Commit, vor allem die Paketupda
 
 - ✅ **R-07 · Mittel · Regel „Dapper für alle Zugriffe“** – Direkte ADO.NET-Command-Ausführung entgegen
   AGENTS.md („einschließlich Infrastruktur- und Metadatenabfragen … keine direkte ADO.NET-Command-Ausführung“):
-  - [`DatabaseMigrationLock.cs:65,77,144`](../WawiCallPro.Database/DatabaseMigrationLock.cs) (`sp_getapplock`, `GET_LOCK`, `pg_try_advisory_lock`, `pg_backend_pid`)
-  - [`DatabaseMigrationPermissions.cs:32,80,95,117,129`](../WawiCallPro.Database/DatabaseMigrationPermissions.cs)
-  - [`DatabaseProvisioner.cs:68,75`](../WawiCallPro.Database/DatabaseProvisioner.cs) (`PRAGMA user_version`, `CREATE DATABASE`)
-  - [`SqliteDatabaseBackup.cs:50–54`](../WawiCallPro.Database/SqliteDatabaseBackup.cs) (`journal_mode`, `integrity_check`, `foreign_key_check`)
+  - [`DatabaseMigrationLock.cs:65,77,144`](../WawiCallPro.Database/MigrationRuntime/DatabaseMigrationLock.cs) (`sp_getapplock`, `GET_LOCK`, `pg_try_advisory_lock`, `pg_backend_pid`)
+  - [`DatabaseMigrationPermissions.cs:32,80,95,117,129`](../WawiCallPro.Database/MigrationRuntime/DatabaseMigrationPermissions.cs)
+  - [`DatabaseProvisioner.cs:68,75`](../WawiCallPro.Database/Maintenance/DatabaseProvisioner.cs) (`PRAGMA user_version`, `CREATE DATABASE`)
+  - [`SqliteDatabaseBackup.cs:50–54`](../WawiCallPro.Database/Maintenance/SqliteDatabaseBackup.cs) (`journal_mode`, `integrity_check`, `foreign_key_check`)
   - [`Migration006MultiCompanyLookup.cs:14–18`](../WawiCallPro.Database/Migrations/Migration006MultiCompanyLookup.cs)
     (`connection.CreateCommand()` + `ExecuteScalar`), während `Migration015RecordingFormats.cs:29` im selben
     Muster bereits Dapper (`connection.ExecuteScalar<string>(…, transaction)`) verwendet.
@@ -271,7 +271,7 @@ gegen HEAD und gegen jeden einzelnen Arbeitsbaum-Commit, vor allem die Paketupda
     `deps.json` gepinnt. Pro Debug: App und Konsole ohne Warnungen und Fehler, 16 isolierte Prüfungen
     einschließlich `IOException` und `UnauthorizedAccessException` in beiden Richtungen sowie zwei App-Tests bestanden.
 - ✅ **R-11 · Niedrig · Temporäre Mail-Anhänge** –
-  [`OutlookDesktopConnector.cs:115–125`](../WawiCallPro.Office/OutlookDesktopConnector.cs) speichert Anhänge
+  [`OutlookDesktopConnector.cs:115–125`](../WawiCallPro.Office/Connectors/OutlookDesktopConnector.cs) speichert Anhänge
   kurzzeitig unter `%TEMP%\wcp-mail-<guid>`. Im `finally` kann `File.Delete`/`Directory.Delete` werfen; dann
   bleibt die Datei mit personenbezogenen Daten liegen **und** die ursprüngliche Ausnahme wird verdeckt.
   → Löschen im `finally` einzeln absichern (Fehler nur protokollieren), optional Aufräumen alter
@@ -312,7 +312,7 @@ gegen HEAD und gegen jeden einzelnen Arbeitsbaum-Commit, vor allem die Paketupda
     vor dem UI-Start. Die synchrone SIP-Medienfactory wartet im Fehlerpfad auf die Freigabe vor der Rückgabe.
     Audio-Gerätewechsel und Wiedergabe verwenden ihre Audio-Worker und synchrone Geräteadapter. Der RTP-Pfad
     ist bereits über AU-01 vom Gerätewechsel entkoppelt.
-- ✅ **R-14 · Niedrig · SIP-Antworten** – [`SipTelephonyService.cs:158`](../WawiCallPro.Telephony.Sip/SipTelephonyService.cs):
+- ✅ **R-14 · Niedrig · SIP-Antworten** – [`SipTelephonyService.cs:158`](../WawiCallPro.Telephony.Sip/Runtime/SipTelephonyService.cs):
   Die OPTIONS-Antwort wird direkt im Transport-Handler abgewartet, die BusyHere-Antwort (Zeile 466) dagegen über
   `Track(...)`. Per Reflection gegen SIPSorcery 10.0.17 geprüft: `SIPTransportRequestReceived` ist ein
   `SIPTransportRequestAsyncDelegate` mit Rückgabe `Task`, also **kein** `async void`; ein Fehler landet daher
@@ -325,9 +325,9 @@ gegen HEAD und gegen jeden einzelnen Arbeitsbaum-Commit, vor allem die Paketupda
     Fünf gezielte SIP-Tests in Pro Debug bestanden. Für die TCP-Regression fordert der Testregistrar
     einen freien TCP-Port an. App und Konsole bauten ohne Warnungen oder Fehler.
 - ✅ **R-15 · Niedrig · Verschluckte Ausnahmen** – Leere `catch`-Blöcke ohne Diagnose:
-  [`LexwareSettingsPage.cs:82`](../WawiCallPro.Plugins.Lexware.Pro/LexwareSettingsPage.cs) (Zugriffstest; Ergebnis
+  [`LexwareSettingsPage.cs:82`](../WawiCallPro.Plugins.Lexware.Pro/Settings/LexwareSettingsPage.cs) (Zugriffstest; Ergebnis
   wird zwar als Notice gemeldet, Fehlerkategorie geht aber verloren),
-  [`AppAutomationCatalog.cs:52`](../WawiCallPro.App/Hosting/AppAutomationCatalog.cs) (`catch { }` im 2-s-Watcher,
+  [`AppAutomationCatalog.cs:52`](../WawiCallPro.App/Hosting/Automation/AppAutomationCatalog.cs) (`catch { }` im 2-s-Watcher,
   fängt auch Programmierfehler dauerhaft ab), `AppCompositionRoot.cs:122`, `AzureAnnouncementSpeech.cs:58`.
   Die Audio-/RTP-Fälle (`SipRtpAudioReceiver`, `DuplexPcmRecording*`, `LiveRecording*`) sind kommentiert und
   bewusst (Timer-/Callback-Grenzen). → In den App-/Plugin-Fällen mindestens eine Kategorie ohne Quell- oder
@@ -462,7 +462,7 @@ Insgesamt sehr defensiv gebaut: begrenzte Warteschlangen, atomare Veröffentlich
 keine Payloads oder Gerätedetails im Log, klare Besitzregeln beim Dispose.
 
 - ✅ **AU-01 · Mittel · RTP-Empfang von der Geräteverwaltung entkoppelt** –
-  [`RecoveringConversationAudio`](../WawiCallPro.Audio/RecoveringConversationAudio.cs)
+  [`RecoveringConversationAudio`](../WawiCallPro.Audio/Devices/RecoveringConversationAudio.cs)
   verwendet im Empfangspfad keinen Gerätebefehls-Lock. Auflösung, Öffnen und
   Freigabe der Endpunkte laufen außerhalb der kurzen Ausgabesperre. Ein
   Codecwechsel weckt den Geräteworker. Ein inzwischen überholter Endpunkt wird
@@ -485,13 +485,13 @@ keine Payloads oder Gerätedetails im Log, klare Besitzregeln beim Dispose.
   Der Windows-Test weist die verweigerte Öffnung über eine isolierte Semaphore-ACL nach und prüft
   die WAV-Datei unter dem Ausweichnamen. Ein zweiter Test prüft den Fehlercode nach der Freigabe.
   Pro Debug für Any CPU mit 0 Warnungen und 0 Fehlern gebaut. Alle 23 LiveRecordingTests bestanden.
-  [Implementierung](../WawiCallPro.Audio/LiveRecordingMediaSession.cs)
+  [Implementierung](../WawiCallPro.Audio/Recording/LiveRecordingMediaSession.cs)
 - ✅ **AU-04 · Niedrig · Ansage-Aufnahme meldet das Zeitlimit** – Erreicht die
   Mikrofonaufnahme die Höchstdauer von fünf Minuten, erscheint eine Warnung im Log-Fenster
   und im Betriebsprotokoll. Die Aufnahme wird weiterhin als Entwurf bereitgestellt.
   Pro Debug für Any CPU mit 0 Warnungen und 0 Fehlern gebaut. Alle 19 Tests zur Meldungsausgabe
   bestanden. Die Zeitlimit-Verzweigung wurde im Code geprüft, ohne ein Mikrofon zu öffnen.
-  [Ansageaufnahme](../WawiCallPro.Audio/WindowsAnnouncementAudio.cs)
+  [Ansageaufnahme](../WawiCallPro.Audio/Announcements/WindowsAnnouncementAudio.cs)
 - ✅ **AU-05 · Info · Netzwerkpfade** – Die vorhandene Pfadregel für WAV-Mischung und
   Konvertierung bleibt bestehen. Die Build-Dokumentation erklärt die Anforderung eines
   absoluten Pfades mit Laufwerksbuchstaben und die Voraussetzungen für ein verbundenes
@@ -513,7 +513,7 @@ keine Payloads oder Gerätedetails im Log, klare Besitzregeln beim Dispose.
   veröffentlicht. Pro Debug für Any CPU mit 0 Warnungen und 0 Fehlern gebaut. Sechs gezielte
   Tests bestanden, darunter parallele Auflösung, Wiederverwendung nach Konfigurationsneuladen,
   Katalogabruf und Abbruch eines wartenden Aufrufs. Die Prüfungen verwendeten Testdaten ohne
-  echte Cloud-Abrufe. [Katalogtests](../WawiCallPro.App.Tests/CloudAnnouncementSpeechTests.cs)
+  echte Cloud-Abrufe. [Katalogtests](../WawiCallPro.App.Tests/Audio/CloudAnnouncementSpeechTests.cs)
 
 ## B2 – WawiCallPro.Telephony.Sip / WawiCallPro.Telephony ✅ abgeschlossen (TS-01 bis TS-06)
 
@@ -525,10 +525,10 @@ in die Datenbank. P-Asserted-Identity wird nur vom registrierten Proxy übernomm
 - ✅ **TS-01 · Hoch · Fremd-INVITE blockiert die Gesprächsspeicherung (behoben 28.11.2026)** –
   Drei Eigenschaften greifen ineinander:
   1. Der Transport lauscht standardmäßig auf `0.0.0.0:5060`
-     (`ApplicationOptions.cs:73–74`). [`SipTelephonyService.cs:144–156`](../WawiCallPro.Telephony.Sip/SipTelephonyService.cs)
+     (`ApplicationOptions.cs:73–74`). [`SipTelephonyService.cs:144–156`](../WawiCallPro.Telephony.Sip/Runtime/SipTelephonyService.cs)
      nimmt INVITEs **von jeder Quelle** an, nicht nur vom Registrar. Jeder Host im Netz kann damit klingeln
      lassen, das bekannte Muster der SIP-Scanner-Geisteranrufe.
-  2. [`SipCallerIdentity.Read`](../WawiCallPro.Telephony.Sip/SipCallerIdentity.cs) (Z. 27) übernimmt einen
+  2. [`SipCallerIdentity.Read`](../WawiCallPro.Telephony.Sip/Runtime/SipCallerIdentity.cs) (Z. 27) übernimmt einen
      beliebigen From-User **ohne Längen- oder Zeichenprüfung** als `RemoteAddress.OriginalValue`.
   3. `StorageContract.Address` lehnt mehr als 2048 Zeichen, Steuerzeichen und reinen Leerraum mit
      `ArgumentException` ab. `FlushPendingAsync` (Z. 603–627) wertet **jeden** Fehler als vorübergehend und
@@ -577,7 +577,7 @@ in die Datenbank. P-Asserted-Identity wird nur vom registrierten Proxy übernomm
     und prüft `Ended/Completed` sowie geschlossene Medien. Ohne den Fix bleibt der Anruf `Connected` (Test rot, geprüft).
     Pro Debug: `WawiCallPro.Telephony.Tests` 96/96, App und Konsole 0 Warnungen, 0 Fehler.
 - ✅ **TS-03 · Mittel · Manueller Aufnahmestart belegt die Ereignisschleife** –
-  `StartLiveRecordingAsync` ([`SipTelephonyService.LiveRecording.cs:14–23`](../WawiCallPro.Telephony.Sip/SipTelephonyService.LiveRecording.cs))
+  `StartLiveRecordingAsync` ([`SipTelephonyService.LiveRecording.cs:14–23`](../WawiCallPro.Telephony.Sip/Runtime/SipTelephonyService.LiveRecording.cs))
   führt `StartRecordingOnMediaAsync` **in** der SIP-Ereignisschleife aus und hält dabei `_commands`. Dazu
   gehören bis zu 5 s Warten auf beide PCM-Eingänge (`LivePcmRecordingFactory`), Datenbankzugriffe und
   der Journal-Beginn. BYE, Halten und DTMF der Gegenstelle bleiben solange liegen. Der automatische Start
@@ -599,7 +599,7 @@ in die Datenbank. P-Asserted-Identity wird nur vom registrierten Proxy übernomm
   und 0 Fehlern gebaut. 171 Datenbanktests, sechs SIP-Persistenztests, der Mailcache-Upgradetest
   und 15 Persistenzhosttests bestanden. Migration und Abfrage liefen auf isolierten Instanzen
   von SQLite, SQL Server, PostgreSQL, MySQL und MariaDB.
-  [SIP-Wiederherstellung](../WawiCallPro.Telephony.Sip/SipCallPersistence.cs)
+  [SIP-Wiederherstellung](../WawiCallPro.Telephony.Sip/Persistence/SipCallPersistence.cs)
 - ✅ **TS-05 · Niedrig · Agentwechsel und Transportabbau sind synchronisiert** –
   `CleanupTransport` entfernt Agent und Transport gemeinsam unter `_gate` aus dem aktiven
   Zustand. Ein Folgeagent wird ausschließlich für den weiterhin aktuellen Transport angelegt.
@@ -607,7 +607,7 @@ in die Datenbank. P-Asserted-Identity wird nur vom registrierten Proxy übernomm
   Zwei gezielte SIP-Loopbacktests bestanden. Nach abgewiesener Registrierung und Portkonflikt
   verarbeitet der erneut verbundene Dienst zwei aufeinanderfolgende Gespräche. Der Test für
   konkurrierende Rufannahme und Auflegen blieb grün. Debug/Pro für Any CPU mit 0 Warnungen
-  und 0 Fehlern gebaut. [SIP-Dienst](../WawiCallPro.Telephony.Sip/SipTelephonyService.cs)
+  und 0 Fehlern gebaut. [SIP-Dienst](../WawiCallPro.Telephony.Sip/Runtime/SipTelephonyService.cs)
 - ✅ **TS-06 · Niedrig · Re-INVITE-Zeitlimit und asynchroner Klingelton** –
   Halten und Fortsetzen warten bis zu 15 Sekunden auf die SIP-Bestätigung. Ein Gesprächsende
   bricht das Warten ab. Die Klingeltonausgabe wartet asynchron auf WASAPI-Abschluss oder
@@ -615,8 +615,8 @@ in die Datenbank. P-Asserted-Identity wird nur vom registrierten Proxy übernomm
   die Gegenstellenbestätigung und löst gezielt die eigene Re-INVITE-Frist aus.
   Debug/Pro für Any CPU mit 0 Warnungen und 0 Fehlern gebaut. Alle 101 Telefonietests und
   neun Klingelton-/Ausgabeprüfungen mit Testausgabe bestanden. Die optionale physische Wiedergabe
-  war nicht aktiviert. [Telefonietests](../WawiCallPro.Telephony.Tests/SipRuntimeTests.Audio.cs)
-  [Klingeltontests](../WawiCallPro.App.Tests/IncomingRingtoneTests.cs)
+  war nicht aktiviert. [Telefonietests](../WawiCallPro.Telephony.Tests/Sip/Runtime/SipRuntimeTests.Audio.cs)
+  [Klingeltontests](../WawiCallPro.App.Tests/Audio/IncomingRingtoneTests.cs)
 
 ## B3 – WawiCallPro.Automation / .Automation.Contracts 🟨 umgesetzt, nativer Sitzungstest offen
 
@@ -634,7 +634,7 @@ CLR-Schnittstellen. Die Klassenfabrik schreibt keine Registry-Einträge.
   und 20 native Prüfungen bestanden. Ein verifizierter Low-Integrity-Client wurde abgewiesen.
   Der Medium-Client sowie x86 und x64 in derselben Anmeldung funktionierten. Die native
   Negativprüfung aus einer zweiten interaktiven Anmeldung bleibt offen.
-  [COM-Grenze](../WawiCallPro.Automation/AutomationCallerSecurity.cs)
+  [COM-Grenze](../WawiCallPro.Automation/Registration/AutomationCallerSecurity.cs)
   [Microsoft zu CoInitializeSecurity](https://learn.microsoft.com/en-us/windows/win32/api/combaseapi/nf-combaseapi-coinitializesecurity)
 - ✅ **AT-02 · Niedrig · Lokale Freigabe für SIP-Anmeldung und Wählen per COM** –
   Die Freigabe unter **Einstellungen → Allgemein** ist standardmäßig aus. Die App prüft
@@ -667,7 +667,7 @@ Arbeitsbereich angepasst. Browse-Dialoge laufen über `XtraOpen/SaveFileDialog` 
 `UiWaitCursor`. Mail-HTML lädt keine externen Ressourcen (`BlockedMailResources`) und öffnet keine Links.
 
 - ✅ **AP-01 · Mittel · UI-Aktionen können nach Fehlern weiterlaufen** –
-  Nach dem Start protokolliert [`AppExceptionBoundary`](../WawiCallPro.App/Hosting/AppExceptionBoundary.cs)
+  Nach dem Start protokolliert [`AppExceptionBoundary`](../WawiCallPro.App/Hosting/Startup/AppExceptionBoundary.cs)
   gewöhnliche UI-Ausnahmen als `UiFailed`. Die Nachrichtenschleife bleibt aktiv.
   Folgefehler erscheinen als eigene Logeinträge mit Sequenznummer und bereinigter Diagnose.
   Start-, Host- und Prozessfehler sowie kritische UI-Ausnahmen wie eine Speicherzugriffsverletzung
@@ -796,14 +796,14 @@ Log nur strukturiert ohne fremde Meldungen; Einstellungen mit Hash-Konfliktschut
   Die Warnung `RecordingConversionJobFailed` enthält in den Protokolldetails die interne
   Auftrags-ID, die Phase und einen festen Fehlercode. Sie wird unabhängig von der Sammelwarnung
   ausgegeben. Die Details lassen WAV-Pfade, personenbezogene Daten und rohe Ausnahmetexte aus.
-  [Warteschlange](../WawiCallPro.Utilities/Persistence/RecordingConversionQueue.cs)
+  [Warteschlange](../WawiCallPro.Utilities/Persistence/Recordings/RecordingConversionQueue.cs)
   - Der Regressionstest liest das tatsächliche JSONL-Betriebsprotokoll. Er prüft drei Läufe
     mit gleicher Anzahl zurückgestellter Aufträge und unterschiedlichen IDs sowie Fehlern beim
     Start, bei der Ausführung und bei der Freigabe. Ein regulär als fehlgeschlagen bestätigter
     Auftrag erhält ebenfalls einen Eintrag. Debug/Pro für Any CPU mit 0 Warnungen und 0 Fehlern
     gebaut. 465 Utilities-Tests und 9 Console-Protokolltests bestanden. App und Console starteten
     erfolgreich mit isolierten Diagnoseprofilen.
-    [Regressionstest](../WawiCallPro.Utilities.Tests/RecordingConversionQueueTests.cs)
+    [Regressionstest](../WawiCallPro.Utilities.Tests/Recordings/RecordingConversionQueueTests.cs)
 
 ## B8 – WawiCallPro.Office ✅ abgeschlossen (OF-01 bis OF-05)
 
@@ -826,14 +826,14 @@ URLs sind gegen Host, UserInfo, Fragment und Länge abgesichert (`MailHttp`), Ab
   frühere Cursor und die Offline-Ansicht mit vorhandenen Nachrichten.
 
 - ✅ **OF-03 · Info · Mailimport unterscheidet Nachrichten mit fehlender oder gleicher Message-ID** –
-  Die Nachprüfung korrigiert den ursprünglichen Befund. [Gmail](../WawiCallPro.Office/GmailConnector.cs#L53-L84)
-  und [Graph](../WawiCallPro.Office/GraphMailConnector.cs#L75-L79) speichern den Header im separaten
-  Feld `InternetMessageId`. Sie lassen `StableId` frei. Der [Import](../WawiCallPro.Office/MailImportService.cs#L62-L80)
+  Die Nachprüfung korrigiert den ursprünglichen Befund. [Gmail](../WawiCallPro.Office/Connectors/GmailConnector.cs#L53-L84)
+  und [Graph](../WawiCallPro.Office/Connectors/GraphMailConnector.cs#L75-L79) speichern den Header im separaten
+  Feld `InternetMessageId`. Sie lassen `StableId` frei. Der [Import](../WawiCallPro.Office/Import/MailImportService.cs#L62-L80)
   verwendet dadurch `Content.Key.Id`, also die ID des Anbieters. Für Graph fordert der Client
-  [unveränderliche IDs](../WawiCallPro.Office/MailHttp.cs#L23-L28) an. Die Cache-Identität und bestehende
+  [unveränderliche IDs](../WawiCallPro.Office/Connectors/MailHttp.cs#L23-L28) an. Die Cache-Identität und bestehende
   Einträge erfordern für diesen Fall keine Migration. Die neuen [Connector-Tests](../WawiCallPro.Office.Tests/MailConnectorTests.cs)
   prüfen fehlende und identische Header mit unterschiedlichen Provider-IDs. Der
-  [Importtest](../WawiCallPro.Office.Tests/MailImportServiceTests.cs) bestätigt getrennte SQLite-Einträge
+  [Importtest](../WawiCallPro.Office.Tests/Import/MailImportServiceTests.cs) bestätigt getrennte SQLite-Einträge
   und die gezielte Aktualisierung einer Nachricht im zweiten Synchronisationslauf.
   Nachweis Pro Debug: 83 Office-Tests erfolgreich, darunter sechs neue Testfälle.
 
@@ -848,21 +848,21 @@ URLs sind gegen Host, UserInfo, Fragment und Länge abgesichert (`MailHttp`), Ab
     Neue Regressionstests belegen das Überschreiten des Kontingents an einer Seitengrenze, den
     Wiederanlauf mit unveränderten Einstellungen, den Import des zweiten Ordners, die Bereinigung
     erst nach der letzten Seite und den Erhalt des aktiven Caches beim abgelehnten Neuaufbau.
-    [Importtest](../WawiCallPro.Office.Tests/MailImportServiceTests.cs)
-    [Neuaufbautest](../WawiCallPro.Office.Tests/MailCacheTests.cs)
+    [Importtest](../WawiCallPro.Office.Tests/Import/MailImportServiceTests.cs)
+    [Neuaufbautest](../WawiCallPro.Office.Tests/Cache/MailCacheTests.cs)
 
 - ✅ **OF-05 · Mittel · Offline-Ansichten bleiben während Anbieterabfragen verfügbar** –
   Import und Neuaufbau behalten eine gemeinsame Schreibsperre. Die Sperre für den Zugriff
   auf die Cachedatei umfasst nur lokale Arbeit, etwa das Bestätigen einer Seite oder den
   atomaren Austausch der Datei. Bis zum Austausch lesen Ansichten beim Neuaufbau weiterhin
   aus der bisherigen Datei. Bereits gespeicherte Anhänge bleiben auch während eines
-  Anbieterdownloads abrufbar. [MailCacheService](../WawiCallPro.Office/MailCacheService.cs)
+  Anbieterdownloads abrufbar. [MailCacheService](../WawiCallPro.Office/Cache/MailCacheService.cs)
   - Vier Regressionstests halten den Anbieter beim Seitenabruf, beim Abruf von Anhängen,
     beim Neuaufbau und beim manuellen Nachladen eines fehlenden Anhangs an. Ordnerliste,
     Suche, Nachricht und gespeicherte Anhänge sind in dieser Zeit abrufbar. Eine zweite
     Cacheinstanz prüft den Zugriff über die dateibasierte Sperre. Der Pro-Debug-Build für
     Any CPU meldete 0 Warnungen und 0 Fehler. Alle 92 Office-Tests bestanden.
-    [Regressionstests](../WawiCallPro.Office.Tests/MailCacheTests.cs)
+    [Regressionstests](../WawiCallPro.Office.Tests/Cache/MailCacheTests.cs)
 
 ## B9 – WawiCallPro.Plugins.Lexware.Pro / .FinOffice ✅ abgeschlossen (LX-01 bis LX-03)
 
@@ -898,7 +898,7 @@ Tastaturabfragen geschrieben (AGENTS.md-konform). Leere Tabellen sind abgefangen
   Der [Konsolenleser](../WawiCallPro.Console/Diagnostics/DiagnosticLogReader.cs) akzeptiert
   das alte Sieben-Felder-Format und das aktuelle Format mit positiver `Sequence` und
   `Details` als Zeichenkette oder `null`. Schreiber, Dateiverweis und Konsolenleser
-  verwenden denselben [Feldvertrag](../WawiCallPro.Utilities/Operations/OperationLogRecord.cs).
+  verwenden denselben [Feldvertrag](../WawiCallPro.Utilities/Operations/Logging/OperationLogRecord.cs).
   Die Konsole zeigt Metadaten. Details bleiben in der Datei. Debug/Pro: 414 Console-Tests
   einschließlich Pagination und paralleler Schreib- und Lesezugriffe sowie 26 gezielte
   Utilities-Tests bestanden. Umgeleitetes `--logs` wurde mit isolierten Daten in beiden Formaten geprüft.

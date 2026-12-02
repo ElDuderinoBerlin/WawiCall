@@ -48,11 +48,11 @@ Grüne Häkchen bezeichnen ausschließlich tatsächlich abgeschlossene Arbeiten.
 | [ClassFactory.cs](../../Quantarix.Interop/COM/ClassFactory.cs) | Erzeugt `new T()` mit parameterlosem Konstruktor | Ein injizierter Aktivierungsweg fehlt; keine Service-Locator-Auflösung in die Fassade einbauen. |
 | [ComBase.cs](../../Quantarix.Interop/COM/ComBase.cs) und [IObjectSafetyImpl.cs](../../Quantarix.Interop/Interfaces/IObjectSafetyImpl.cs) | Lebensdauer an Finalizer gekoppelt; Basisklasse erbt Freigaben für nicht vertrauenswürdiges Scripting und Initialisieren | Nicht ungeprüft für eine Wähl-API erben. Lebensdauer und diese Freigaben getrennt behandeln. |
 | [RegistryTools.cs](../../Quantarix.Interop/COM/RegistryTools.cs) | Benutzer-/Maschinenregistrierung und beide Registry-Ansichten vorhanden; `LocalServer32` wird mit dem übergebenen Pfad befüllt | Vorhandenen Wrapper nutzen; Pfadquotierung, Argumente und zielgenaues Entfernen vor Wiederverwendung prüfen. |
-| [Wawi Program.cs](../WawiCallPro.App/Program.cs) und [AppApplicationContext.cs](../WawiCallPro.App/Hosting/AppApplicationContext.cs) | STA, WinForms-Nachrichtenschleife, Hoststart, Konfigurationsladung und geordnetes Beenden; regulärer Ablauf erzeugt und zeigt ein `MainForm` | Gute Basis für einen gemeinsamen Host, aber noch kein COM-Server und noch kein Start ohne Hauptformular. |
+| [Wawi Program.cs](../WawiCallPro.App/Program.cs) und [AppApplicationContext.cs](../WawiCallPro.App/Hosting/Startup/AppApplicationContext.cs) | STA, WinForms-Nachrichtenschleife, Hoststart, Konfigurationsladung und geordnetes Beenden; regulärer Ablauf erzeugt und zeigt ein `MainForm` | Gute Basis für einen gemeinsamen Host, aber noch kein COM-Server und noch kein Start ohne Hauptformular. |
 | [AppCompositionRoot.cs](../WawiCallPro.App/Hosting/AppCompositionRoot.cs) und [AppWorkspace.cs](../WawiCallPro.App/Hosting/AppWorkspace.cs) | Zentrale DI-Registrierungen, Plugin-, Mail-, Audio-, Telefonie- und Präsentationsdienste | Gemeinsame Instanzen erhalten; kein zweiter Container oder zweiter Telefoniedienst pro COM-Objekt. |
-| [AppInstanceGuard.cs](../WawiCallPro.App/Hosting/AppInstanceGuard.cs) | Instanzgrenze aus Produktlinie, Benutzer und Profil; `Local`-Objekte grenzen die Windows-Sitzung ein; Zweitstart fordert Aktivierung an | COM-Erzeugen muss davon getrennt werden: Es darf kein Fenster ungewollt aktivieren. |
+| [AppInstanceGuard.cs](../WawiCallPro.App/Hosting/Startup/AppInstanceGuard.cs) | Instanzgrenze aus Produktlinie, Benutzer und Profil; `Local`-Objekte grenzen die Windows-Sitzung ein; Zweitstart fordert Aktivierung an | COM-Erzeugen muss davon getrennt werden: Es darf kein Fenster ungewollt aktivieren. |
 | [MainForm.cs](../WawiCallPro.App/MainForm.cs), [MainForm.Telephony.cs](../WawiCallPro.App/MainForm.Telephony.cs) und [MainForm.Calls.cs](../WawiCallPro.App/MainForm.Calls.cs) | Routing, Dialogfabriken und Anrufdarstellung vorhanden; etliche Reaktionen sind noch an das Hauptformular gebunden | Ansichten über einen Präsentationsadapter öffnen; Gesprächsverarbeitung darf nicht von einem bereits erzeugten Formular abhängen. |
-| [ITelephonyService.cs](../WawiCallPro.Interfaces/Telephony/ITelephonyService.cs) und [FrmDial.cs](../WawiCallPro.App/Views/FrmDial.cs) | `DialAsync(CompanyKey, destination)`, Gesprächs-IDs und Statusereignisse; UI prüft Mandant, Registrierung und bestehende Gespräche | COM delegiert an dieselben Dienste. Bedienregeln zusätzlich im gemeinsamen Anwendungsdienst durchsetzen. |
+| [ITelephonyService.cs](../WawiCallPro.Interfaces/Telephony/ITelephonyService.cs) und [FrmDial.cs](../WawiCallPro.App/Views/Calls/FrmDial.cs) | `DialAsync(CompanyKey, destination)`, Gesprächs-IDs und Statusereignisse; UI prüft Mandant, Registrierung und bestehende Gespräche | COM delegiert an dieselben Dienste. Bedienregeln zusätzlich im gemeinsamen Anwendungsdienst durchsetzen. |
 
 Die Tabelle beschreibt den Ausgangsstand. Die implementierte Wawi-COM-Aktivierung und ihre Nachweise
 sind unten bei den abgeschlossenen Phasen dokumentiert.
@@ -610,14 +610,14 @@ Abnahme am 20.11.2026: Normaler Start und COM-Beitritt erfolgreich; reines COM-E
 #### Phase-3-Implementierung
 
 `Program` wertet `-Embedding` nach den unveränderten Velopack-Hooks aus und betreibt weiterhin eine
-STA-/WinForms-Nachrichtenschleife. [AppApplicationContext](../WawiCallPro.App/Hosting/AppApplicationContext.cs)
+STA-/WinForms-Nachrichtenschleife. [AppApplicationContext](../WawiCallPro.App/Hosting/Startup/AppApplicationContext.cs)
 veröffentlicht die injizierte Klassenfabrik vor dem Diensteanlauf, sowohl beim normalen als auch beim
 COM-Start. `GetStatus()` bleibt während der Initialisierung erreichbar. Der gemeinsame Instanzguard
 signalisiert die veröffentlichte Klassenfabrik; ein konkurrierender COM-Start wartet höchstens 45 Sekunden
 ohne Fensteraktivierung. Ein normaler Zweitstart übermittelt dagegen weiterhin den Benutzerauftrag;
 ein früher Auftrag bleibt bis zur UI-Bereitschaft vorgemerkt.
 
-[AppStartupPipeline](../WawiCallPro.App/Hosting/AppStartupPipeline.cs) verwendet die bereits im Host
+[AppStartupPipeline](../WawiCallPro.App/Hosting/Startup/AppStartupPipeline.cs) verwendet die bereits im Host
 registrierten Dienste mit ihren DI-Lebensdauern. COM prüft zunächst beide Lexware-Installationsmerkmale,
 lädt Konfiguration, initialisiert Darstellung und prüft die tatsächliche Lizenzregel. `SuppressNetwork`
 wird dafür nicht eingeschaltet. Hauptformular, Splash, Trayicon, SIP-Anmeldung, Mailimport und weitere
@@ -633,7 +633,7 @@ erscheinen. Danach wird genau ein vorhandenes `MainForm` erzeugt oder wiederherg
 und Host werden nicht pro COM-Objekt dupliziert. Die Klassenfabrik wird vor dem Stoppen der Dienste
 zurückgenommen; die Nachrichtenschleife bleibt bis zum asynchronen Freigeben des Containers verfügbar.
 
-[AppComIdentity](../WawiCallPro.App/Hosting/AppComIdentity.cs) begrenzt Produkt-CLSIDs auf das reguläre
+[AppComIdentity](../WawiCallPro.App/Hosting/Automation/AppComIdentity.cs) begrenzt Produkt-CLSIDs auf das reguläre
 Profil. Ein normales abweichendes Konfigurationsprofil veröffentlicht keine Produktklasse; COM mit
 abweichendem Profil benötigt eine eigene Fixture-Identität. `--com-fixture <absoluter Pfad>` akzeptiert
 nur eine zufällige eigene CLSID mit passender `WCP.p<GUID>`-ProgID und lehnt die Produkt-CLSIDs ab.
@@ -701,7 +701,7 @@ Abnahme: Jede im Katalog verfügbare Ansicht ist erreichbar; COM erzeugt keine z
 
 #### Phase-4-Implementierung
 
-[AppAutomationCatalog](../WawiCallPro.App/Hosting/AppAutomationCatalog.cs) lädt freigegebene Firmen
+[AppAutomationCatalog](../WawiCallPro.App/Hosting/Automation/AppAutomationCatalog.cs) lädt freigegebene Firmen
 und tatsächlich angebotene Pluginansichten asynchron vor `Ready`. COM-Katalogabfragen lesen nur
 abgelöste Momentaufnahmen. Das konfigurierte Plugin wird beim späteren sichtbaren Start nicht
 erneut gestartet; SIP, Audio und Mail bleiben bis zum ausdrücklichen Benutzerbetrieb zurückgestellt.
@@ -802,7 +802,7 @@ die Plugin-Lease bleibt bis zur Annahme des Rufaufbaus erhalten. Lizenz, beide I
 Produktlinie und berechtigter vollständiger Mandant werden vor dem Aufruf erneut geprüft.
 Der Dummy-Betrieb bleibt Lexware-unabhängig; die SIP-Anmeldung verlangt keine Warenwirtschaftsdaten.
 
-[AppAutomationTelephony](../WawiCallPro.App/Hosting/AppAutomationTelephony.cs) wird fensterlos als
+[AppAutomationTelephony](../WawiCallPro.App/Hosting/Automation/AppAutomationTelephony.cs) wird fensterlos als
 Metadatendienst gestartet, ohne ein Konto anzumelden. Erst `ConnectTelephony` meldet den gespeicherten
 Zugang an; Erfolg verlangt `Registered`. Fehlgeschlagene Anmeldung und kooperative Fristüberschreitung
 werden als sichere Auftragsfehler gemeldet, der Beobachter wird in allen Fällen entfernt. Ein früher

@@ -89,7 +89,7 @@ vom Dateiformat zurückgenommen werden.
 | Maßnahme im Quellcode | Beleg | Grenze dieses Nachweises |
 |---|---|---|
 | DPAPI mit CurrentUser und Zweckbindung; kein Klartext-Fallback | `WawiCallPro.Utilities/Security/WindowsUserSecretProtector.cs:18` | Keine erneute Ausführung der vorhandenen Konfigurations-/Migrationstests |
-| Strukturiertes Logging ohne fremde Meldungstexte, Scopes oder Exception-Inhalte | `WawiCallPro.Utilities/Operations/SafeFileLoggerProvider.cs:36` | Kein vollständiger Datenfluss- oder Logaudit |
+| Strukturiertes Logging ohne fremde Meldungstexte, Scopes oder Exception-Inhalte | `WawiCallPro.Utilities/Operations/Logging/SafeFileLoggerProvider.cs:36` | Kein vollständiger Datenfluss- oder Logaudit |
 | Eingebettete SHA-256-Freigabeliste für Pluginpakete | `WawiCallPro.Utilities/Plugins/PluginTrust.cs` | Setzt einen unveränderten Host und vertrauenswürdige Hostabhängigkeiten voraus. Freigegebene Plugins laufen im Hostprozess. |
 | Paketverbote für lokale Konfiguration, Schlüsseldateien, Logs, Datenbanken und Aufnahmen; SHA-256-Inventar | `scripts/Assert-ReleasePackage.ps1:16` | Dateinamen-/Inventarprüfung ist kein umfassender Inhalts- oder Secret-Scan |
 | Gepinnte lokale vpk-CLI 1.2.161 | `.config/dotnet-tools.json:6` | Kein Nachweis signierter Installer oder eines sicheren Updatepfads |
