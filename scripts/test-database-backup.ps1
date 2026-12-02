@@ -34,6 +34,13 @@ using System.Text.Json;
 using WawiCallPro.Database;
 using WawiCallPro.Database.Tests;
 using WawiCallPro.Utilities.Tests;
+if (args[0] == "--database-startup-worker")
+{
+    await DatabaseAutoUpdateServerAcceptance.RunStartupWorkerAsync(Enum.Parse<DatabaseType>(args[1]),
+        long.Parse(args[2], System.Globalization.CultureInfo.InvariantCulture), args[3],
+        int.Parse(args[4], System.Globalization.CultureInfo.InvariantCulture));
+    return;
+}
 var configurations = JsonSerializer.Deserialize<AuditTarget[]>(File.ReadAllText(args[0]))!;
 foreach(var item in configurations)
 {

@@ -582,9 +582,10 @@ Die Wiederherstellung von Serversicherungen erfolgt administrativ. Produktive
 TLS-/Zertifikat-/Passwort-/Berechtigungsoptionen legt der Administrator fest.
 Der Hintergrundtest `scripts/test-database-backup.ps1 -AutomaticRestore` spielt für
 SQL Server, PostgreSQL, MySQL und MariaDB die vom Startdienst erzeugte Sicherung in eine
-jeweils neue Testdatenbank zurück. Zwei parallel gestartete Hosts lesen vorher denselben
-alten Schemastand und konkurrieren um die Sperre des Datenbankservers. Der Test zählt dabei
-genau einen Sicherungsaufruf und genau einen ausgeführten Migrationsschritt.
+jeweils neue Testdatenbank zurück. Zwei gleichzeitig gestartete Windows-Prozesse lesen vorher
+denselben alten Schemastand und konkurrieren um die Sperre des Datenbankservers. Der Test
+prüft die unterschiedlichen Prozess-IDs und zählt über beide Prozesse zusammen genau einen
+Sicherungsaufruf und genau einen ausgeführten Migrationsschritt.
 Nach dem Zurückspielen vergleicht er den Migrationsstand, die Tabellendefinitionen
 einschließlich Indizes und Constraints sowie die vollständigen Zeileninhalte mit dem Stand vor
 der Migration. Anschließend migriert er die zurückgespielte Datenbank erneut, vergleicht ihr

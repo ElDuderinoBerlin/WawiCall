@@ -122,7 +122,7 @@ public static class AutomaticDatabaseRestoreAcceptance
                     await maintenance.ExecuteAsync(drop, new { restoreName }, commandTimeout: 60);
                 }
             }
-        });
+        }, separateProcesses: true);
     }
 
     private static async Task SeedAsync(DatabaseTarget target, DatabaseFactory factory, DatabaseMigrationCatalog catalog)

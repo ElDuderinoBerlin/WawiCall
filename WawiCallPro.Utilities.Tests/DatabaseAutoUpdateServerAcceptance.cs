@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -27,6 +28,10 @@ public static class DatabaseAutoUpdateServerAcceptance
 
     public static async Task RunAsync(DatabaseType type, string connectionString, string artifactDirectory,
         Func<DatabaseTarget, Task>? beforeUpdate, Func<string, Task>? verifyBackup)
+        => await RunAsync(type, connectionString, artifactDirectory, beforeUpdate, verifyBackup, separateProcesses: false);
+
+    public static async Task RunAsync(DatabaseType type, string connectionString, string artifactDirectory,
+        Func<DatabaseTarget, Task>? beforeUpdate, Func<string, Task>? verifyBackup, bool separateProcesses)
     {
         var candidate = CreateCandidate(type, connectionString);
         var target = DatabaseTarget.Server(type, candidate);
@@ -66,7 +71,11 @@ public static class DatabaseAutoUpdateServerAcceptance
         byte[]? existingDigest = null;
         foreach (var phase in new[] { StartupPhase.BackupBlocked, StartupPhase.Update, StartupPhase.AlreadyCurrent })
         {
-            var concurrent = phase == StartupPhase.Update ? new ConcurrentStartup(engine, new ServerDatabaseBackup(factory), latest) : null;
+            var processUpdate = separateProcesses && phase == StartupPhase.Update;
+            if (processUpdate)
+                await VerifySeparateProcessesAsync(type, latest, before.AppliedVersions[^1], profile);
+            var concurrent = !separateProcesses && phase == StartupPhase.Update
+                ? new ConcurrentStartup(engine, new ServerDatabaseBackup(factory), latest) : null;
             var hosts = Enumerable.Range(0, concurrent is null ? 1 : 2).Select(_ =>
                 WawiCallHost.CreateBuilder(Assembly.GetExecutingAssembly()).ConfigureServices(services =>
             {
@@ -80,8 +89,11 @@ public static class DatabaseAutoUpdateServerAcceptance
                 services.AddSingleton<CommunicationDatabase>();
                 services.AddSingleton(provider => new ObservedDatabase(provider.GetRequiredService<CommunicationDatabase>(), concurrent));
                 services.AddSingleton<ICommunicationDatabase>(provider => provider.GetRequiredService<ObservedDatabase>());
-                services.AddSingleton<DatabaseAutoUpdateStartup>();
-                services.AddHostedService(provider => provider.GetRequiredService<DatabaseAutoUpdateStartup>());
+                if (!processUpdate)
+                {
+                    services.AddSingleton<DatabaseAutoUpdateStartup>();
+                    services.AddHostedService(provider => provider.GetRequiredService<DatabaseAutoUpdateStartup>());
+                }
             }).Build()).ToArray();
             var host = hosts[0];
             if (phase == StartupPhase.BackupBlocked)
@@ -103,11 +115,15 @@ public static class DatabaseAutoUpdateServerAcceptance
             var competingStart = concurrent is null ? Task.CompletedTask : VerifyCompetingStartAsync(hosts[1]);
             var primaryStart = HostExecution.RunAsync(host, async token =>
             {
-                await host.Services.GetRequiredService<DatabaseAutoUpdateStartup>().WaitForCompletionAsync(token);
+                if (!processUpdate)
+                    await host.Services.GetRequiredService<DatabaseAutoUpdateStartup>().WaitForCompletionAsync(token);
                 await competingStart;
                 var observed = host.Services.GetRequiredService<ObservedDatabase>();
-                Assert.IsTrue(observed.StatusChecks > 0, "Startup did not inspect the database.");
-                Assert.AreEqual(phase == StartupPhase.AlreadyCurrent ? 0 : 1, observed.MaintenanceCalls);
+                if (!processUpdate)
+                {
+                    Assert.IsTrue(observed.StatusChecks > 0, "Startup did not inspect the database.");
+                    Assert.AreEqual(phase == StartupPhase.AlreadyCurrent ? 0 : 1, observed.MaintenanceCalls);
+                }
                 if (concurrent is not null)
                 {
                     Assert.AreEqual(1, observed.CompletedServerUpdates);
@@ -187,9 +203,96 @@ public static class DatabaseAutoUpdateServerAcceptance
         Assert.AreEqual(1, observed.CompletedServerUpdates);
     });
 
+    private static async Task VerifySeparateProcessesAsync(DatabaseType type, long pendingVersion, long previousVersion, string profile)
+    {
+        var rendezvous = Path.Combine(profile, "startup-processes");
+        Directory.CreateDirectory(rendezvous);
+        var results = await Task.WhenAll(RunWorkerAsync(1), RunWorkerAsync(2));
+        Assert.AreNotEqual(results[0].ProcessId, results[1].ProcessId);
+        foreach (var result in results)
+        {
+            Assert.AreEqual(previousVersion, result.ObservedVersion);
+            Assert.AreEqual(1, result.MaintenanceCalls);
+            Assert.AreEqual(1, result.CompletedUpdates);
+        }
+        Assert.AreEqual(1, results.Sum(result => result.Backups));
+        Assert.AreEqual(1, results.Sum(result => result.Migrations));
+        Console.WriteLine($"Processes {results[0].ProcessId} and {results[1].ProcessId}: both saw v{previousVersion}, "
+            + $"one backup was created, and migration v{pendingVersion} ran once.");
+
+        async Task<ProcessResult> RunWorkerAsync(int slot)
+        {
+            var start = new ProcessStartInfo("dotnet")
+            {
+                UseShellExecute = false, CreateNoWindow = true,
+                RedirectStandardOutput = true, RedirectStandardError = true
+            };
+            foreach (var argument in new[] { Assembly.GetEntryAssembly()!.Location, "--database-startup-worker",
+                         type.ToString(), pendingVersion.ToString(System.Globalization.CultureInfo.InvariantCulture), profile,
+                         slot.ToString(System.Globalization.CultureInfo.InvariantCulture) })
+                start.ArgumentList.Add(argument);
+            using var child = Process.Start(start)!;
+            var output = child.StandardOutput.BaseStream.CopyToAsync(Stream.Null);
+            var error = child.StandardError.ReadToEndAsync();
+            using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+            try
+            {
+                await child.WaitForExitAsync(timeout.Token);
+                await output;
+                var diagnostics = await error;
+                Assert.AreEqual(0, child.ExitCode, $"Startup worker {slot} failed. {diagnostics}");
+                var result = JsonSerializer.Deserialize<ProcessResult>(await File.ReadAllTextAsync(
+                    Path.Combine(rendezvous, $"result-{slot}.json"), timeout.Token));
+                Assert.IsNotNull(result);
+                Assert.AreEqual(child.Id, result.ProcessId);
+                return result;
+            }
+            finally
+            {
+                if (!child.HasExited)
+                {
+                    child.Kill(entireProcessTree: true);
+                    await child.WaitForExitAsync();
+                }
+            }
+        }
+    }
+
+    /// <summary>Runs one isolated audit worker against the shared test profile.</summary>
+    public static Task RunStartupWorkerAsync(DatabaseType type, long pendingVersion, string profile, int slot)
+    {
+        var rendezvous = Path.Combine(profile, "startup-processes");
+        var concurrent = new ConcurrentStartup(new FluentMigratorEngine(type),
+            new ServerDatabaseBackup(new DatabaseFactory()), pendingVersion, rendezvous, slot);
+        var host = WawiCallHost.CreateBuilder(Assembly.GetExecutingAssembly()).ConfigureServices(services =>
+        {
+            services.AddSingleton(new ConfigurationLocation(profile));
+            services.AddSingleton<IUiDispatcher, InlineUiDispatcher>();
+            services.AddSingleton<IDatabaseMigrationEngineFactory>(concurrent);
+            services.AddSingleton<IServerDatabaseBackup>(concurrent);
+            services.AddSingleton<CommunicationDatabase>();
+            services.AddSingleton(provider => new ObservedDatabase(provider.GetRequiredService<CommunicationDatabase>(), concurrent));
+            services.AddSingleton<ICommunicationDatabase>(provider => provider.GetRequiredService<ObservedDatabase>());
+            services.AddSingleton<DatabaseAutoUpdateStartup>();
+            services.AddHostedService(provider => provider.GetRequiredService<DatabaseAutoUpdateStartup>());
+        }).Build();
+        return HostExecution.RunAsync(host, async token =>
+        {
+            await host.Services.GetRequiredService<DatabaseAutoUpdateStartup>().WaitForCompletionAsync(token);
+            var observed = host.Services.GetRequiredService<ObservedDatabase>();
+            Assert.AreEqual(1, concurrent.PendingStatusChecks);
+            var result = new ProcessResult(Environment.ProcessId, concurrent.ObservedVersion, observed.MaintenanceCalls,
+                observed.CompletedServerUpdates, concurrent.BackupCalls, concurrent.MigrationCalls);
+            await File.WriteAllTextAsync(Path.Combine(rendezvous, $"result-{slot}.json"), JsonSerializer.Serialize(result), token);
+        });
+    }
+
+    private sealed record ProcessResult(int ProcessId, long ObservedVersion, int MaintenanceCalls, int CompletedUpdates, int Backups, int Migrations);
+
     private enum StartupPhase { BackupBlocked, Update, AlreadyCurrent }
 
-    private sealed class ConcurrentStartup(IDatabaseMigrationEngine engine, IServerDatabaseBackup backup, long pendingVersion)
+    private sealed class ConcurrentStartup(IDatabaseMigrationEngine engine, IServerDatabaseBackup backup, long pendingVersion,
+        string? rendezvous = null, int slot = 0)
         : IDatabaseMigrationEngineFactory, IDatabaseMigrationEngine, IServerDatabaseBackup
     {
         private readonly TaskCompletionSource _bothInspected = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -199,6 +302,7 @@ public static class DatabaseAutoUpdateServerAcceptance
         public int PendingStatusChecks => Volatile.Read(ref _pendingStatusChecks);
         public int BackupCalls => Volatile.Read(ref _backupCalls);
         public int MigrationCalls => Volatile.Read(ref _migrationCalls);
+        public long ObservedVersion { get; private set; }
         public DatabaseMigrationCatalog Catalog => engine.Catalog;
         public IDatabaseMigrationEngine GetEngine(DatabaseType type) => this;
 
@@ -206,9 +310,19 @@ public static class DatabaseAutoUpdateServerAcceptance
         {
             Assert.AreEqual(DatabaseSchemaState.MigrationRequired, status.State);
             CollectionAssert.AreEqual(new[] { pendingVersion }, status.PendingVersions.ToArray());
+            ObservedVersion = status.AppliedVersions[^1];
             if (Interlocked.Increment(ref _pendingStatusChecks) == 2) _bothInspected.TrySetResult();
             // Both hosts must read the old schema before either can attempt the update.
-            await _bothInspected.Task.WaitAsync(TimeSpan.FromSeconds(20), token);
+            if (rendezvous is null)
+            {
+                await _bothInspected.Task.WaitAsync(TimeSpan.FromSeconds(20), token);
+                return;
+            }
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+            deadline.CancelAfter(TimeSpan.FromSeconds(30));
+            await File.WriteAllTextAsync(Path.Combine(rendezvous, $"ready-{slot}"), "", deadline.Token);
+            while (!File.Exists(Path.Combine(rendezvous, $"ready-{3 - slot}")))
+                await Task.Delay(TimeSpan.FromMilliseconds(20), deadline.Token);
         }
 
         public async Task CreateAsync(DatabaseTarget target, string destinationBase, CancellationToken cancellationToken)
