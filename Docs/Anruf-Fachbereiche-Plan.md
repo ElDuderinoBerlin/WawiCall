@@ -107,7 +107,8 @@ Grundlage sind die [Trefferentscheidung](../WawiCallPro.Core/PhoneNumbers/Caller
   Nachweis im Test: Die Trefferliste benennt Vollnummer, Stammnummer und bestätigten Block. Beide positiven Treffer bleiben sichtbar und die Auswahl erfolgt erst nach dem Übernehmen.
 - [x] ✅ Bei fehlendem oder veraltetem Cache für einen Suchmandanten den unvollständigen Suchstand anzeigen. Eine manuelle Auswahl aus einem verfügbaren Treffer bleibt als vorläufig erkennbar.
   Nachweis im Test: Ein vollständig geladener Mandant genügt bei fehlendem oder altem Cache des anderen Mandanten nicht zur automatischen Auswahl. Der Anruf speichert die manuelle Wahl mit unvollständigem Suchstand. Die Statusleiste zeigt sie weiterhin als vorläufig.
-- [ ] Nach der Auswahl die Fachansichten ausschließlich für den gewählten Mandanten und Datensatz prüfen. Eine spätere Cache-Aktualisierung überschreibt die manuelle Wahl nicht.
+- [x] ✅ Nach der Auswahl die Fachansichten ausschließlich für den gewählten Mandanten und Datensatz prüfen. Eine spätere Cache-Aktualisierung überschreibt die manuelle Wahl nicht.
+  Nachweis im Test: Der Desktop-Test lädt beide Mandanten über den Telefon-Cache-Dienst neu. Die Fachansicht behält den gewählten Besitzer und ihre Auswahl. Auch wenn nur noch der andere Mandant passt, bleibt die manuelle Wahl nach erneuter Suche und erneutem Öffnen der Trefferliste in der Historie erhalten.
 
 ## Phase 5 · Prüfen und abnehmen
 

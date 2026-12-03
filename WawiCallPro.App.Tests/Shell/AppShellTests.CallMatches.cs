@@ -1,11 +1,15 @@
 using System.Collections.Immutable;
 using DevExpress.XtraEditors;
+using DevExpress.XtraBars.Docking2010.Views;
+using DevExpress.XtraBars.Navigation;
 using DevExpress.XtraGrid.Views.Grid;
 using Microsoft.Extensions.DependencyInjection;
 using WawiCallPro.App.Hosting;
+using WawiCallPro.App.Diagnostics;
 using WawiCallPro.App.Views;
 using WawiCallPro.Database.Contracts;
 using WawiCallPro.Interfaces.Companies;
+using WawiCallPro.Interfaces.Directory;
 using WawiCallPro.Interfaces.Parties;
 using WawiCallPro.Interfaces.PhoneNumbers;
 using WawiCallPro.Interfaces.Telephony;
@@ -211,6 +215,104 @@ public sealed partial class AppShellTests
         Assert.AreEqual(customer.Key, history.Parties.Single(party => party.IsSelected).Party);
         Assert.AreEqual("manual", history.Lookup!.SelectionReason);
         Assert.IsFalse(history.Lookup.IsComplete);
+        await form.PrepareToCloseAsync();
+    });
+
+    [TestMethod]
+    public Task StoredCallChoiceAndOpenedViewSurviveCacheChangesAndReopenedLookup() => WithWorkspace(async (workspace, services, plugin) =>
+    {
+        await SeedCallerCachesAsync(workspace, services);
+        var companies = await workspace.Directory.GetCompaniesAsync();
+        await workspace.Companies.SelectAsync(companies[0]);
+        var first = MatchCustomer(companies[0].Key);
+        var owner = MatchCustomer(companies[1].Key) with { DisplayName = "Gewählter Betrieb", Phones = [] };
+        var contact = first with
+        {
+            Key = new(owner.Key.Company, PartyKind.CustomerContact, "07", owner.Key.ExternalId),
+            DisplayName = "Gewählter Kontakt",
+            Number = null
+        };
+        await ReplaceMatchCacheAsync(services, first.Key.Company, [first]);
+        await ReplaceMatchCacheAsync(services, owner.Key.Company, [owner, contact]);
+        var source = (TestDirectory)workspace.Directory;
+        var loadedKeys = new List<PartyKey>();
+        source.ReadParty = (key, _) =>
+        {
+            loadedKeys.Add(key);
+            return Task.FromResult<Party?>(key == owner.Key ? owner : key == contact.Key ? contact : null);
+        };
+        source.Read = query => Task.FromResult(new PartyPage(query.Company,
+            new(query.Company == first.Key.Company ? [first] : [owner, contact], false)));
+
+        using var form = new MainForm(workspace.Application, workspace.Configuration, workspace, services.GetRequiredService<AppUiState>());
+        form.PrepareForBackgroundRun();
+        form.Show();
+        var call = await CreateWorkspaceCallAsync(services);
+        await form.ObserveCallAsync(call);
+        var lookup = form.OwnedForms.OfType<FrmCallerLookup>().Single(window => window.CallId == call.Id);
+        lookup.Show();
+        var page = Field<Dictionary<Guid, (BaseDocument Document, CallDetailsPage Page)>>(form, "_callPages")[call.Id].Page;
+        var grid = Field<GridView>(lookup.Page, "view");
+        grid.FocusedRowHandle = grid.LocateByValue("Name", contact.DisplayName);
+        Field<SimpleButton>(lookup.Page, "chooseButton").PerformClick();
+        await WaitForOperationAsync(lookup.Page);
+        await page.PendingLoads;
+        Assert.AreEqual(contact.Key, page.Context!.Party);
+        CollectionAssert.AreEquivalent(new[] { owner.Key, contact.Key }, loadedKeys.ToArray());
+        SelectCallBusinessArea(page, "orders");
+        await page.PendingLoads;
+        Assert.AreEqual(owner.Key, plugin.CreatedParties.Single());
+        var frame = Field<NavigationFrame>(page, "businessFrame");
+        var opened = frame.SelectedPage;
+        var committed = (await workspace.History.GetCallAsync(call.Id))!;
+        Assert.AreEqual("manual", committed.Lookup!.SelectionReason);
+
+        var cache = services.GetRequiredService<IPartyCacheRepository>();
+        var before = (await cache.GetStateAsync(owner.Key.Company)).Revision;
+        contact = contact with { DisplayName = "Kontakt nach Aktualisierung" };
+        var refresh = await workspace.PhoneCache.RefreshAsync();
+        Assert.HasCount(2, refresh.Companies);
+        Assert.IsTrue(refresh.Companies.All(result => result.State == PhoneCacheRefreshState.Updated));
+        Assert.IsGreaterThan(before, (await cache.GetStateAsync(owner.Key.Company)).Revision);
+        await lookup.Page.SearchAsync();
+        Assert.AreEqual(contact.Key, lookup.Page.Decision!.Selection!.Party);
+        Assert.AreSame(opened, frame.SelectedPage);
+
+        contact = contact with { Phones = [contact.Phones[0] with { OriginalValue = "+49307654321", E164 = "+49307654321" }] };
+        refresh = await workspace.PhoneCache.RefreshAsync();
+        Assert.IsTrue(refresh.Companies.All(result => result.State == PhoneCacheRefreshState.Updated));
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            await lookup.Page.SearchAsync();
+            Assert.AreEqual(CallerMatchDecisionKind.SelectionUnavailable, lookup.Page.Decision!.Kind);
+            Assert.IsNull(lookup.Page.Decision.Selection);
+            Assert.AreEqual(first.Key, lookup.Page.Decision.Groups.SelectMany(group => group.Candidates).Single().Party);
+        }
+
+        lookup.Close();
+        await WaitForDialStateAsync(() => lookup.IsDisposed);
+        var openLookup = typeof(MainForm).GetMethod("OpenCallLookupAsync", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        await (Task)openLookup.Invoke(form, [page, false])!;
+        var reopened = form.OwnedForms.OfType<FrmCallerLookup>().Single(window => window.CallId == call.Id);
+        Assert.AreEqual(CallerMatchDecisionKind.SelectionUnavailable, reopened.Page.Decision!.Kind);
+        Assert.Contains("bleibt erhalten", reopened.Page.StatusText);
+        Assert.Contains("Auswahl bleibt erhalten", Field<DevExpress.XtraBars.BarStaticItem>(reopened, "statusText").Caption);
+        reopened.ClientSize = new Size(720, 600);
+        reopened.PerformLayout();
+        Application.DoEvents();
+        var renderDirectory = Path.Combine(RenderOutput(), "call-matches");
+        Directory.CreateDirectory(renderDirectory);
+        using (var image = UiAudit.Capture(reopened))
+            image.Save(Path.Combine(renderDirectory, "manual-choice-after-cache-refresh.png"), System.Drawing.Imaging.ImageFormat.Png);
+        Assert.AreEqual(contact.Key, page.Context!.Party);
+        Assert.AreSame(opened, frame.SelectedPage);
+        Assert.AreEqual(owner.Key, plugin.CreatedParties.Single());
+        Assert.AreEqual(first.Key.Company, workspace.Companies.Current.Company!.Key);
+        var after = (await workspace.History.GetCallAsync(call.Id))!;
+        Assert.AreEqual(contact.Key, after.Parties.Single(party => party.IsSelected).Party);
+        Assert.AreEqual(owner.Key.Company, after.Call.Company);
+        Assert.AreEqual("manual", after.Lookup!.SelectionReason);
+        Assert.AreEqual(committed.Parties.Single(party => party.IsSelected).Match, after.Parties.Single(party => party.IsSelected).Match);
         await form.PrepareToCloseAsync();
     });
 

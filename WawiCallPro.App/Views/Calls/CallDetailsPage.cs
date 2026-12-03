@@ -135,6 +135,13 @@ public partial class CallDetailsPage : XtraUserControl
             statusLabel.Text = "Die bereits gespeicherte manuelle Zuordnung bleibt erhalten. Bitte ausdrücklich erneut entscheiden."; return;
         }
         token.ThrowIfCancellationRequested();
+        if (Context is { } unchanged && decision.Selection is { } retained && unchanged.Party == retained.Party)
+        {
+            if (_acceptedDecision?.Selection?.IsProvisional != retained.IsProvisional)
+                statusLabel.Text = retained.IsProvisional ? "Vorläufige Zuordnung" : "Zuordnung bestätigt.";
+            _acceptedDecision = decision;
+            return;
+        }
         var previousParty = Context?.Party;
         var context = await _scope.SelectAsync(decision);
         _acceptedDecision = decision;

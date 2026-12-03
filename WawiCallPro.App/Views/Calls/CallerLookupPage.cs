@@ -205,19 +205,28 @@ public partial class CallerLookupPage : XtraUserControl
             _request = request;
             searchButton.Enabled = numberEdit.Enabled = chooseButton.Enabled = false;
             cancelButton.Enabled = true;
-            var previous = number == _lastNumber ? _decision?.Selection : null;
+            var previous = _boundCall is null && number == _lastNumber ? _decision?.Selection : null;
             _decision = null; grid.DataSource = Array.Empty<CandidateRow>();
             selectionLabel.Text = "Suchstand wird geprüft …";
             try
             {
+                if (_boundCall is { } call)
+                {
+                    var stored = await _workspace.History.GetCallAsync(call.Id, request.Token);
+                    if (stored?.Lookup is { SelectionReason: "manual" } lookup
+                        && stored.Parties.SingleOrDefault(party => party.IsSelected) is { } selected)
+                        previous = new(selected.Party, CallerMatchSelectionKind.Manual, !lookup.IsComplete, lookup);
+                }
                 await _workspace.PhoneSearch.RefreshAsync(request.Token);
                 var result = await Task.Run(() => _workspace.PhoneSearch.Find(incoming, request.Token), request.Token);
                 request.Token.ThrowIfCancellationRequested();
                 _lastNumber = number;
                 var context = _context with { ActiveCompany = _workspace.Companies.Current.Company?.Key };
                 var decision = _workspace.CallerDecisions.Evaluate(result, context, previous);
-                Display(_boundCall is { } boundCall ? AppCallAssociation.RespectDialCompany(decision, boundCall) : decision);
-                if (_accept is not null) await _accept(_decision!, request.Token);
+                if (_boundCall is { } boundCall) decision = AppCallAssociation.RespectDialCompany(decision, boundCall);
+                Display(decision);
+                if (_accept is not null && (previous?.Kind != CallerMatchSelectionKind.Manual || decision.Selection is not null))
+                    await _accept(decision, request.Token);
             }
             catch (OperationCanceledException) when (request.IsCancellationRequested)
             { ShowStatus("Suche abgebrochen. Keine neue Zuordnung übernommen.", "Suche abgebrochen"); selectionLabel.Text = "Keine Zuordnung."; }
@@ -277,14 +286,19 @@ public partial class CallerLookupPage : XtraUserControl
                 ? "Zuordnung: " + string.Join(" · ", rows.Where(row => row.Candidate.Party == selection.Party).Select(row => row.Firma + " · " + row.Name + " · " + row.Rolle))
                     + (selection.Kind == CallerMatchSelectionKind.Manual ? " (manuell" : " (automatisch")
                     + (selection.IsProvisional ? ", vorläufig)" : ")")
-                : "Keine Zuordnung übernommen. Einen Datensatz markieren und ausdrücklich übernehmen.";
-            var decisionStatus = DecisionText(decision.Kind);
+                : _boundCall is not null && decision.Kind == CallerMatchDecisionKind.SelectionUnavailable
+                    ? "Die gespeicherte manuelle Zuordnung bleibt erhalten."
+                    : "Keine Zuordnung übernommen. Einen Datensatz markieren und ausdrücklich übernehmen.";
+            var decisionStatus = _boundCall is not null && decision.Kind == CallerMatchDecisionKind.SelectionUnavailable
+                ? "Die gespeicherte manuelle Zuordnung bleibt erhalten. Der Datensatz ist im aktuellen Suchergebnis nicht verfügbar."
+                : DecisionText(decision.Kind);
             var compactStatus = decision.Kind switch
             {
                 CallerMatchDecisionKind.Manual when decision.Selection?.IsProvisional == true => "Vorläufig zugeordnet",
                 CallerMatchDecisionKind.Unique or CallerMatchDecisionKind.LineUnique or CallerMatchDecisionKind.Manual => "Zugeordnet",
                 CallerMatchDecisionKind.Incomplete => "Suchstand unvollständig",
                 CallerMatchDecisionKind.LineConflict => "Zuordnung prüfen",
+                CallerMatchDecisionKind.SelectionUnavailable when _boundCall is not null => "Auswahl bleibt erhalten",
                 CallerMatchDecisionKind.SelectionUnavailable => "Auswahl veraltet",
                 CallerMatchDecisionKind.NoMatch => "Kein Treffer",
                 CallerMatchDecisionKind.NoSearchCompanies => "Keine Suchfirmen",
