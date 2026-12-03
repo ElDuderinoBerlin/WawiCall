@@ -1,0 +1,56 @@
+# Anruf-Fachbereiche · Umsetzungsplan
+
+## Zielbild
+
+Jeder Anruf hat einen Gesprächs-Tab. Im Kopf stehen nach der Zuordnung der Lexware-Mandant, der Kunde oder Lieferant und gegebenenfalls die Kontaktperson. Darunter zeigt ein horizontales DevExpress `WindowsUIButtonPanel` die verfügbaren Fachbereiche. Ein `NavigationFrame` stellt jeweils die ausgewählte Fachansicht dar. Die Anrufsteuerung, der Aufnahmestatus und die Gesprächsnotiz bleiben im selben Gesprächs-Tab erreichbar.
+
+**Beispiel für einen zugeordneten Anruf**
+
+- **Tab** zeigt „Anruf Müller GmbH · 11:44“.
+- **Kopf** zeigt „Musterfirma · Müller GmbH · Petra König“.
+- **Fachbereiche** sind Stammdaten, Aufträge, Top-Artikel, offene Posten, Zahlungsverhalten, Umsatzentwicklung und Projekte.
+
+Stammdaten ist die Startansicht. Die Leiste zeigt nur Funktionen, die das aktive Lexware-Plugin für den ausgewählten Datensatz anbietet. Bei Lieferanten gelten deren Fachbereiche und Bezeichnungen. Der Tab-Titel folgt weiter dem eingestellten Muster. Ohne Zuordnung erscheinen im Standardfall Rufnummer und Uhrzeit.
+
+## Phase 1 · Fachbereiche und Zuordnung festlegen
+
+- [ ] Die vorhandenen Plugin-Fachansichten je Rolle erfassen. Dazu gehören Stamm- und Kontaktdaten, Aufträge beziehungsweise Bestellungen, Artikelbezug, Top-Artikel, offene Posten, Zahlungsverhalten, Umsatzentwicklung und Projekte, soweit die jeweilige Produktlinie sie anbietet.
+- [ ] Pro Fachbereich die sichtbare Bezeichnung, Reihenfolge und die bestehende technische Kennung festlegen. Bereichskennungen für Navigation und Wiederherstellung verwenden.
+- [ ] Bei einer Kontaktperson den zugehörigen Kunden oder Lieferanten für dessen Fachansichten verwenden. Den Kontakt separat im Kopf anzeigen. Für jeden Datenabruf den tatsächlich zugeordneten Lexware-Mandanten verwenden.
+- [ ] Die bestehende Entscheidung für automatische, manuelle und vorläufige Zuordnung als Grundlage übernehmen. Annehmen und Notizen sind auch bei offener Zuordnung möglich.
+
+## Phase 2 · Fachbereichsleiste im Gesprächs-Tab aufbauen
+
+- [ ] Im Designer ein `TableLayoutPanel` für Kontextzeile, Leiste und Fachinhalt anlegen. Ein `WindowsUIButtonPanel` horizontal ausrichten und die aktive Auswahl sichtbar hervorheben.
+- [ ] Den Inhalt mit `NavigationFrame` und `NavigationPage` einbinden. Pro angebotenem Fachbereich eine Auswahl vorsehen. Nach der Zuordnung zunächst Stammdaten aktivieren.
+- [ ] Bei schmaler Fläche die Buttons umbrechen lassen und die Leistenhöhe entsprechend anpassen. Tastaturbedienung, Fokus, Beschriftungen und aktiven Skin berücksichtigen.
+- [ ] Bei offenem Suchergebnis den Zuordnungsstatus und den Einstieg zur vorhandenen Trefferliste anzeigen. Nach Auswahl den Kopf aktualisieren und die passenden Fachbereiche einblenden.
+
+## Phase 3 · Daten laden und Eingaben erhalten
+
+- [ ] Die bestehende Plugin-View-Lebensdauer nutzen. Eine Fachansicht beim ersten Öffnen laden und beim erneuten Aufruf ihre Filter, Auswahl und Eingaben wieder anzeigen.
+- [ ] Beim Umschalten den aktiven Fachbereich eindeutig markieren. Lade-, Leer- und Fehlerzustände im Inhaltsbereich anzeigen.
+- [ ] Beim Schließen des Gesprächs oder Wechseln der Zuordnung ausstehende Ladeaufträge beenden. Verspätete Ergebnisse nur übernehmen, wenn sie noch zur angezeigten Auswahl gehören.
+- [ ] Bei erneuter Zuordnung bestehende Fachansichten mit ihrem ursprünglichen Mandanten und Datensatz verbunden halten. Ansichten mit ungespeicherten Eingaben über den vorhandenen Schließschutz behandeln.
+
+## Phase 4 · Mehrfachtreffer prüfen
+
+- [ ] Dieselbe Nummer in zwei Mandanten führt zu zwei klar beschrifteten Treffern. Der Anruf kann angenommen werden, während die Zuordnung offen ist.
+- [ ] Zwei Fundstellen desselben Datensatzes ergeben eine Trefferzeile mit beiden Fundstellen. Gleichnamige Kontakte mit unterschiedlichen Besitzern bleiben getrennt.
+- [ ] Einen exakten Treffer neben einem positiven Stammnummern- oder Blocktreffer anzeigen. Die Trefferart ist erkennbar, und die Auswahl erfolgt ausdrücklich.
+- [ ] Bei fehlendem oder veraltetem Cache für einen Suchmandanten den unvollständigen Suchstand anzeigen. Eine manuelle Auswahl aus einem verfügbaren Treffer bleibt als vorläufig erkennbar.
+- [ ] Nach der Auswahl die Fachansichten ausschließlich für den gewählten Mandanten und Datensatz prüfen. Eine spätere Cache-Aktualisierung überschreibt die manuelle Wahl nicht.
+
+## Phase 5 · Prüfen und abnehmen
+
+- [ ] Die Leiste mit Kunden-, Lieferanten- und Kontaktzuordnung prüfen. Einen Datensatz ohne optionale Fachbereiche sowie den Zustand ohne Zuordnung einschließen.
+- [ ] Den Wechsel zwischen Fachbereichen und zurück prüfen. Filter, Zeilenauswahl und ungespeicherte Eingaben bleiben beim Wechsel erhalten.
+- [ ] Das Layout bei kleinem Fenster, größerer Schrift, höherer DPI und aktivem Skin prüfen. Trefferliste, Leiste, Anrufsteuerung und Notiz müssen bedienbar bleiben.
+- [ ] Den gemeinsamen G1-Fall mit derselben Rufnummer in zwei Testmandanten durchführen. Den zweiten Treffer wählen, eine Notiz speichern, die App neu starten und Mandant, Besitzer, Kontakt und Notiz in der Historie kontrollieren.
+- [ ] Die betroffenen Projekte und Anwendungshosts in der vorgesehenen Debug-Konfiguration bauen. Nachweise im Neuaufbau-Plan verlinken und abgeschlossene Phasen abhaken.
+
+## Bezug
+
+- [Neuaufbau-Plan mit G1-Abnahme](Neuaufbau-Plan.md)
+- [DevExpress WindowsUIButtonPanel](https://docs.devexpress.com/WindowsForms/DevExpress.XtraBars.Docking2010.WindowsUIButtonPanel._members)
+- [DevExpress NavigationFrame](https://docs.devexpress.com/WindowsForms/DevExpress.XtraBars.Navigation.NavigationFrame._members)
