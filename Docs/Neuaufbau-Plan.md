@@ -3158,6 +3158,17 @@ IDE-Konfiguration ausführen. Jeder abgeschlossene A-Punkt erhält seinen eigene
 Der reine Abgleich vom 19.11.2026 führte A1–A4 noch nicht aus. A1, A2, A3 und A4 sind seit 20.11.2026
 wie oben nachgewiesen; die gemeinsame Abnahme G1–G6 ist weiterhin offen.
 
+- [x] ✅ Belastung für die Rufnummernzuordnung mit isolierten Daten vorbereiten (03.12.2026).
+  Reproduzierbarer Pro-Debug-Test mit 10.000 synthetischen Kontakten in zwei SQLite-Mandanten
+  und 1000 Zuordnungen. Dieselbe Rufnummer bleibt in beiden Mandanten sichtbar. Während
+  des blockierten Katalogabrufs liefert die Suche sofort den Aktualisierungsstatus. Nach Entzug
+  des Zugriffs erscheint der entfernte Mandant bei neuen Treffern nicht mehr. Die frühere
+  Zuordnung bleibt unverändert. Eine abgebrochene wartende Aktualisierung beendet den laufenden
+  Abruf nicht. 19 Indexprüfungen bestanden. Im isolierten Einzellauf 5,59 s für den
+  Testdatenaufbau, 1,84 s für den Indexaufbau und 47 ms für 1000 Suchaufrufe.
+  Die Messwerte gelten für den lokalen Testbestand. Reale Quellen und Lastziele bleiben G6.
+  Nachweise `.artifacts/phase7-8-independent-20261203/{phone-index-load,phone-index-timing}.log`.
+
 #### Phase-8-Restliste: gemeinsame Abnahme mit dem Benutzer
 
 Alle folgenden Punkte bleiben offen, bis wir den konkreten Lauf gemeinsam durchgeführt und ausgewertet haben.

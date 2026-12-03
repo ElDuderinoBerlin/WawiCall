@@ -1,4 +1,6 @@
 using System.Collections.Immutable;
+using System.Diagnostics;
+using System.Globalization;
 using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -21,8 +23,78 @@ namespace WawiCallPro.Utilities.Tests;
 [TestClass]
 public sealed class PhoneSearchIndexTests
 {
+    public TestContext TestContext { get; set; } = null!;
+
     [TestMethod]
     public Task RealDiCachesPublishSeparateCompaniesAndReuseOnlyUnchangedIndexes() => RunAsync(RunAcceptanceAsync);
+
+    [TestMethod]
+    public Task CallerLookupsStayCompanyBoundDuringLargeCacheRefresh() => RunAsync(async services =>
+    {
+        await using var test = new Fixture(services);
+        const int rowsPerCompany = 5000;
+        const int lookups = 1000;
+        await test.SelectAsync(test.A, test.B);
+        var cache = services.GetRequiredService<IPartyCacheRepository>();
+        var stopwatch = Stopwatch.StartNew();
+        foreach (var company in new[] { test.A, test.B })
+        {
+            await test.SeedAsync(company);
+            var state = await cache.GetStateAsync(company.Key);
+            var parties = Enumerable.Range(0, rowsPerCompany).Select(index =>
+            {
+                var id = index.ToString(CultureInfo.InvariantCulture);
+                var phone = index == rowsPerCompany - 1 ? "+49301234567" : FormattableString.Invariant($"+4930800{index:D5}");
+                return new Party
+                {
+                    Key = new(company.Key, PartyKind.Customer, id), DisplayName = "Synthetic " + id,
+                    Phones = [new(phone, PhoneKind.Telephone, new("fixture", id, "phone"), phone)]
+                };
+            }).ToImmutableArray();
+            await cache.ReplaceAsync(new(company.Key, state.Revision, parties, test.Clock.Now, state.ParserVersion, state.ContextVersion));
+        }
+        var seedTime = stopwatch.Elapsed;
+        stopwatch.Restart();
+        Assert.IsTrue((await test.Search.RefreshAsync()).IsComplete);
+        var indexTime = stopwatch.Elapsed;
+        var original = test.Find();
+        CollectionAssert.AreEquivalent(new[] { test.A.Key, test.B.Key }, original.Candidates.Select(hit => hit.Party.Company).ToArray());
+        var catalogReads = test.Source.Reads;
+        var profileReads = test.Matching.ProfileReads;
+        stopwatch.Restart();
+        for (var index = 0; index < lookups; index++)
+            Assert.HasCount(2, test.Find().Candidates);
+        var lookupTime = stopwatch.Elapsed;
+        Assert.AreEqual(catalogReads, test.Source.Reads);
+        Assert.AreEqual(profileReads, test.Matching.ProfileReads);
+
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        test.Source.Read = async token =>
+        {
+            started.TrySetResult();
+            await release.Task.WaitAsync(token);
+            return [test.B];
+        };
+        var refresh = test.Search.RefreshAsync();
+        try
+        {
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            var during = await Task.Run(test.Find).WaitAsync(TimeSpan.FromSeconds(2));
+            Assert.AreEqual(PhoneSearchScopeState.Refreshing, during.Index.State);
+            Assert.IsEmpty(during.Candidates);
+            using var cancel = new CancellationTokenSource();
+            var queued = test.Search.RefreshAsync(cancel.Token);
+            cancel.Cancel();
+            await Assert.ThrowsAsync<OperationCanceledException>(async () => await queued);
+        }
+        finally { release.TrySetResult(); }
+        Assert.AreEqual(PhoneSearchScopeState.Partial, (await refresh).State);
+        Assert.AreEqual(test.B.Key, test.Find().Candidates.Single().Party.Company);
+        Assert.HasCount(2, original.Candidates);
+        TestContext.WriteLine(FormattableString.Invariant(
+            $"{2 * rowsPerCompany} SQLite rows, seed {seedTime.TotalMilliseconds:F0} ms, publish {indexTime.TotalMilliseconds:F0} ms, {lookups} lookups {lookupTime.TotalMilliseconds:F0} ms."));
+    });
 
     /// <summary>Also run against each isolated native database by the provider acceptance script.</summary>
     public static async Task RunAcceptanceAsync(IServiceProvider services)
