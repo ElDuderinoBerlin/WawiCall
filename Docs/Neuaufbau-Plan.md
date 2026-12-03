@@ -2080,6 +2080,14 @@ die Firmenauswahl und Trefferansicht bestehen die gezielte Designer-/DPI-/Schrif
   und die Registrierung an der tatsächlichen FRITZ!Box bleiben Teil der nativen Abnahme.
   Nachweis `.artifacts/phase7-8-independent-20261203/tls.log`.
 
+- [x] ✅ SIP-Wiederanmeldung nach geschlossenem Registrar-Socket prüfen (03.12.2026).
+  Der Loopback-Registrar verliert seinen tatsächlich geöffneten UDP- beziehungsweise TCP-Socket.
+  Der Client meldet Reconnecting und sperrt Wählen. Nach erneutem Binden desselben Ports
+  registriert sich die bestehende Sitzung selbstständig. Die Kontosperre bleibt während
+  des Ausfalls aktiv. Die Medien bleiben geschlossen, die Datenbank-Recovery läuft nur
+  einmal, und die anschließende Abmeldung gibt den Besitz frei. Zwei Pro-Debug-Fälle
+  bestanden. Nachweis `.artifacts/phase7-8-independent-20261203/registrar-restart.log`.
+
 - [ ] Reale Ende-zu-Ende-Abnahme mit zwei SIP-Endpunkten über die FRITZ!Box und tatsächlichen Audiogeräten
   durchführen; noch offene TLS-/NAT-/IPv6-Profile und Ausfallszenarien nachweisen. Die abgehakten
   Implementierungs- und isolierten Prüfpunkte ersetzen diese Gesamtphasenabnahme nicht.
