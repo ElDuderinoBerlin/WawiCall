@@ -3196,6 +3196,18 @@ wie oben nachgewiesen; die gemeinsame Abnahme G1–G6 ist weiterhin offen.
   Die Messwerte gelten für den lokalen Testbestand. Reale Quellen und Lastziele bleiben G6.
   Nachweise `.artifacts/phase7-8-independent-20261203/{phone-index-load,phone-index-timing}.log`.
 
+- [x] ✅ Fensterlose Desktop-Regressionsprüfungen für G1–G6 aktualisieren (03.12.2026).
+  44 gezielte Pro-Debug-Tests prüfen den Kernablauf nach erneutem Hoststart, gespeicherte
+  Zuordnungen und Notizen, Schließschutz und Entwurfswiederanlauf, Zweitstart, Hintergrundfenster,
+  Hotkey-Registrierung mit Test-Backend, Einstellungen, Monitorgrenzen und Mandantenwechsel
+  bei laufender Suche. Weitere 15 native Prüfungen über x86-/x64-COM bestätigen auf dem regulären
+  Pro-App-Host die Mandanten- und Zeitraumgrenzen der Historie, die Seitennavigation sowie
+  den Sprung zum gewählten Gespräch im nicht sichtbaren History-Grid. Eigene Testprofile,
+  synthetische Quellen sowie die bestätigte Bereinigung der COM-Testregistrierungen
+  halten die Läufe von der Arbeitsplatzabnahme getrennt.
+  Nachweise `.artifacts/phase7-8-independent-20261203/{app-existing,app-failure-paths,app-background-windows}.log`
+  und `.artifacts/phase7-8-independent-20261203/native-history/results.json`.
+
 #### Phase-8-Restliste: gemeinsame Abnahme mit dem Benutzer
 
 Alle folgenden Punkte bleiben offen, bis wir den konkreten Lauf gemeinsam durchgeführt und ausgewertet haben.
