@@ -99,7 +99,8 @@ Grundlage sind die [Trefferentscheidung](../WawiCallPro.Core/PhoneNumbers/Caller
 
 ## Phase 4 · Mehrfachtreffer prüfen
 
-- [ ] Dieselbe Nummer in zwei Mandanten führt zu zwei klar beschrifteten Treffern. Der Anruf kann angenommen werden, während die Zuordnung offen ist.
+- [x] ✅ Dieselbe Nummer in zwei Mandanten führt zu zwei klar beschrifteten Treffern. Der Anruf kann angenommen werden, während die Zuordnung offen ist.
+  Nachweis im Test: Zwei Treffer mit identischem Namen und identischer Rufnummer erscheinen getrennt nach Mandant. Der Telefonie-Testadapter erhält den Annahmebefehl für dieselbe Gesprächs-ID, während die Historie keine Auswahl enthält.
 - [ ] Zwei Fundstellen desselben Datensatzes ergeben eine Trefferzeile mit beiden Fundstellen. Gleichnamige Kontakte mit unterschiedlichen Besitzern bleiben getrennt.
 - [ ] Einen exakten Treffer neben einem positiven Stammnummern- oder Blocktreffer anzeigen. Die Trefferart ist erkennbar, und die Auswahl erfolgt ausdrücklich.
 - [ ] Bei fehlendem oder veraltetem Cache für einen Suchmandanten den unvollständigen Suchstand anzeigen. Eine manuelle Auswahl aus einem verfügbaren Treffer bleibt als vorläufig erkennbar.
