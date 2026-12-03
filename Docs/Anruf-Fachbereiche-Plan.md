@@ -15,7 +15,7 @@ Stammdaten ist die Startansicht. Die Leiste zeigt nur Funktionen, die das aktive
 ## Phase 1 · Fachbereiche und Zuordnung festlegen
 
 - [x] ✅ Die vorhandenen Plugin-Fachansichten je Rolle erfassen. Dazu gehören Stamm- und Kontaktdaten, Aufträge beziehungsweise Bestellungen, Artikelbezug, Top-Artikel, offene Posten, Zahlungsverhalten, Umsatzentwicklung und Projekte, soweit die jeweilige Produktlinie sie anbietet.
-- [ ] Pro Fachbereich die sichtbare Bezeichnung, Reihenfolge und die bestehende technische Kennung festlegen. Bereichskennungen für Navigation und Wiederherstellung verwenden.
+- [x] ✅ Pro Fachbereich die sichtbare Bezeichnung, Reihenfolge und die bestehende technische Kennung festlegen. Bereichskennungen für Navigation und Wiederherstellung verwenden.
 - [ ] Bei einer Kontaktperson den zugehörigen Kunden oder Lieferanten für dessen Fachansichten verwenden. Den Kontakt separat im Kopf anzeigen. Für jeden Datenabruf den tatsächlich zugeordneten Lexware-Mandanten verwenden.
 - [ ] Die bestehende Entscheidung für automatische, manuelle und vorläufige Zuordnung als Grundlage übernehmen. Annehmen und Notizen sind auch bei offener Zuordnung möglich.
 
@@ -33,6 +33,25 @@ Stammdaten ist die Startansicht. Die Leiste zeigt nur Funktionen, die das aktive
 Aufträge, Bestellungen, Top-Artikel und Einkäufe betrachten die letzten zwölf Monate bis einschließlich heute. Die Auftrags- bzw. Bestellansicht enthält bereits den Artikelbezug. Die Kontaktrolle übernimmt für Fachbereiche die Rolle ihres Besitzers gemäß der unten festgelegten Zuordnung.
 
 Quellen im Repository [gemeinsame Fachansichten](../WawiCallPro.Plugin.Windows/Parties/PartyBusinessViews.cs), [Pro](../WawiCallPro.Plugins.Lexware.Pro/LexwarePlugin.cs), [FinOffice](../WawiCallPro.Plugins.Lexware.FinOffice/LexwarePlugin.cs) und [Stammdaten im Gespräch](../WawiCallPro.App/Views/Calls/CallDetailsPage.cs).
+
+### Reihenfolge und Bereichskennungen
+
+| Position | Kennung | Kunde | Lieferant |
+| --- | --- | --- | --- |
+| 1 | `master-data` | Stammdaten | Stammdaten |
+| 2 | `orders` | Aufträge | Bestellungen |
+| 3 | `purchases` | Ausgeblendet | Einkäufe |
+| 4 | `top-items` | Top-Artikel | Top-Artikel |
+| 5 | `open-items` | Offene Posten, sobald verfügbar | Offene Posten, sobald verfügbar |
+| 6 | `payment-behavior` | Zahlungsverhalten, sobald verfügbar | Zahlungsverhalten, sobald verfügbar |
+| 7 | `revenue-trend` | Umsatzentwicklung, sobald verfügbar | Umsatzentwicklung, sobald verfügbar |
+| 8 | `projects` | Projekte | Projekte |
+
+Die Leiste behält diese relative Reihenfolge bei und zeigt nur die für Produktlinie und Besitzerrolle implementierten Fachbereiche. Bei einem vorhandenen Datenabruf bleibt der Bereich auch mit leerem Ergebnis oder Ladefehler erreichbar. Bestellungen zeigen Artikelpositionen, Einkäufe die Einkaufsbelege einschließlich Wareneingängen und Eingangsrechnungen. Der vorhandene Mailbereich gehört weiterhin zum Host.
+
+Die Auswahl in der Leiste und die Zielseite im `NavigationFrame` verwenden dieselbe Bereichskennung. Bei einer neuen Zuordnung ist `master-data` aktiv. Bei einer Wiederherstellung wird die gespeicherte Kennung nur übernommen, wenn der Bereich im wiederhergestellten Kontext angeboten wird. Der Rückfall ist `master-data`. Beschriftung und Position dürfen sich ändern, ohne die Zuordnung einer gespeicherten Kennung zu verändern.
+
+Grundlage der Kennungen ist der [bestehende Katalog der Plugin-Ansichten](../WawiCallPro.Plugin.Windows/Parties/PartyBusinessViews.cs).
 
 ## Phase 2 · Fachbereichsleiste im Gesprächs-Tab aufbauen
 
