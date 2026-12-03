@@ -643,7 +643,10 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
     private void Begin(Agent agent, CallDirection direction, string? number, CompanyKey? company)
     {
         agent.Id = Guid.NewGuid();
-        _callLines[agent.Id] = CallerLineConfiguration.ContextFor(_account!);
+        var line = CallerLineConfiguration.ContextFor(_account!);
+        if (direction == CallDirection.Incoming)
+            line = line with { DefaultRegion = _configuration.IncomingPhoneRegion };
+        _callLines[agent.Id] = line;
         var now = _clock.GetUtcNow();
         agent.State = _states.Create(new() { Id = agent.Id, Revision = 0, Company = company, Origin = _origin, Direction = direction, State = CallState.Created,
             LocalAddress = new(NumberPresentation.Available, _account!.Username),

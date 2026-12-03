@@ -18,6 +18,7 @@ public sealed class ApplicationConfigurationService : IHostedService
         _store.ComTelephonyPermissionSaved += ApplyComTelephonyPermission;
         _store.SipAccountConfigured += ApplySipAccountConfigured;
         _store.UserSettingsSaved += ApplyUserSettings;
+        _store.IncomingPhoneRegionSaved += ApplyIncomingPhoneRegion;
     }
     public ApplicationConfigurationService(ConfigurationStore store, WawiCallPro.Utilities.Operations.RuntimeLoggingSettings logging)
         : this(store) { _logging = logging; }
@@ -27,6 +28,7 @@ public sealed class ApplicationConfigurationService : IHostedService
     private bool _allowComTelephony;
     private bool _hasSipAccount;
     private UserSettings _userSettings = new();
+    private string _incomingPhoneRegion = new IncomingCallSettings().DefaultRegion;
     private ConversationDeviceSelection _conversationDevices = new(null, null);
 
     private long _erpRevision;
@@ -36,6 +38,7 @@ public sealed class ApplicationConfigurationService : IHostedService
     public bool AllowComTelephony => Volatile.Read(ref _allowComTelephony);
     public bool HasSipAccount => Volatile.Read(ref _hasSipAccount);
     public UserSettings UserSettings => Volatile.Read(ref _userSettings);
+    public string IncomingPhoneRegion => Volatile.Read(ref _incomingPhoneRegion);
 
     public async Task StartAsync(CancellationToken cancellationToken)
     {
@@ -48,12 +51,14 @@ public sealed class ApplicationConfigurationService : IHostedService
         ApplyComTelephonyPermission(loaded.Options.User.AllowComTelephony);
         ApplySipAccountConfigured(loaded.Options.SipAccount is not null);
         ApplyUserSettings(loaded.Options.User);
+        ApplyIncomingPhoneRegion(loaded.Options.IncomingCalls.DefaultRegion);
         _current = loaded;
     }
 
     private void ApplyComTelephonyPermission(bool allowed) => Volatile.Write(ref _allowComTelephony, allowed);
     private void ApplySipAccountConfigured(bool configured) => Volatile.Write(ref _hasSipAccount, configured);
     private void ApplyUserSettings(UserSettings settings) => Volatile.Write(ref _userSettings, settings);
+    private void ApplyIncomingPhoneRegion(string region) => Volatile.Write(ref _incomingPhoneRegion, region);
 
     private void ApplyErp(ErpConnectionSettings settings, bool keyChanged)
     {
@@ -84,6 +89,7 @@ public sealed class ApplicationConfigurationService : IHostedService
         _store.ComTelephonyPermissionSaved -= ApplyComTelephonyPermission;
         _store.SipAccountConfigured -= ApplySipAccountConfigured;
         _store.UserSettingsSaved -= ApplyUserSettings;
+        _store.IncomingPhoneRegionSaved -= ApplyIncomingPhoneRegion;
         return Task.CompletedTask;
     }
 }

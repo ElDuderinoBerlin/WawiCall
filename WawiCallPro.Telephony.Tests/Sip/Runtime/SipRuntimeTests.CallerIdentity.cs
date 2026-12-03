@@ -1,11 +1,37 @@
 using System.Net;
 using SIPSorcery.SIP;
+using WawiCallPro.Core.PhoneNumbers;
+using WawiCallPro.Interfaces.PhoneNumbers;
 using WawiCallPro.Interfaces.Telephony;
 
 namespace WawiCallPro.Telephony.Tests;
 
 public sealed partial class SipRuntimeTests
 {
+    [TestMethod]
+    [DataRow("DE", "03012345678", "+493012345678")]
+    [DataRow("GB", "02079460958", "+442079460958")]
+    public async Task IncomingNationalNumberUsesConfiguredRegion(string region, string number, string expected)
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        await fixture.Runtime.ConnectAsync();
+        await UntilAsync(() => fixture.Runtime.Registration.State == RegistrationState.Registered);
+        await fixture.SetIncomingCallsAsync(new() { DefaultRegion = region });
+        var target = SIPURI.ParseSIPURI(fixture.Destination);
+        var from = new SIPFromHeader(null, SIPURI.ParseSIPURI($"sip:{number}@example.invalid"), "test-origin");
+        var invite = SIPRequest.GetRequest(SIPMethodsEnum.INVITE, target, new SIPToHeader(null, target, null), from);
+        await fixture.RegistrarTransport.SendRequestAsync(new SIPEndPoint(SIPProtocolsEnum.udp, IPAddress.Loopback, fixture.LocalPort), invite);
+        await UntilAsync(() => fixture.Runtime.GetCalls().Any(call => call.State == CallState.Ringing));
+
+        var call = fixture.Runtime.GetCalls().Single();
+        var line = fixture.Runtime.GetLineContext(call.Id);
+        var interpreted = new PhoneNumberInterpreter(new LibPhoneNumberParser()).InterpretIncoming(call.RemoteAddress, line);
+        Assert.AreEqual(region, line?.DefaultRegion);
+        Assert.AreEqual(number, call.RemoteAddress.OriginalValue);
+        Assert.AreEqual(PhoneNumberAddressKind.Public, interpreted.Kind);
+        Assert.AreEqual(expected, interpreted.Address.E164);
+    }
+
     [TestMethod]
     [DataRow(false, false, NumberPresentation.Available)]
     [DataRow(true, false, NumberPresentation.Available)]

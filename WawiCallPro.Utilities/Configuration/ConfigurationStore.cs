@@ -40,6 +40,7 @@ public sealed class ConfigurationStore(
     internal event Action<bool>? ComTelephonyPermissionSaved;
     internal event Action<bool>? SipAccountConfigured;
     internal event Action<UserSettings>? UserSettingsSaved;
+    internal event Action<string>? IncomingPhoneRegionSaved;
 
     /// <summary>Creates dialog-local connection edits without changing the saved or running configuration.</summary>
     public PluginConnectionEditContext BeginPluginConnectionEdit(ConfigurationSnapshot snapshot, WawiCallPro.Utilities.Security.ISecretProtector secrets)
@@ -190,6 +191,7 @@ public sealed class ConfigurationStore(
                 ComTelephonyPermissionSaved?.Invoke(options.User.AllowComTelephony);
                 SipAccountConfigured?.Invoke(options.SipAccount is not null);
                 UserSettingsSaved?.Invoke(options.User);
+                IncomingPhoneRegionSaved?.Invoke(options.IncomingCalls.DefaultRegion);
                 ErpSaved?.Invoke(options.Erp, options.ProductClientKeyEdit is not null);
                 phoneSearchChanges?.ConfigurationSaved(options);
             }
