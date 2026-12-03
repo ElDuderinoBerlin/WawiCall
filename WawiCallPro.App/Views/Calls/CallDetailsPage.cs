@@ -253,7 +253,9 @@ public partial class CallDetailsPage : XtraUserControl
         {
             await operation.PublishAsync(workspace.Dispatcher, () =>
             {
-                if (!_views.ContainsKey(page)) ShowBusinessMessage(page, PageOperation.Describe(error));
+                if (!_views.ContainsKey(page))
+                    ShowBusinessMessage(page, "Fachansicht konnte nicht geladen werden. " + PageOperation.Describe(error)
+                        + " Zum Wiederholen den Bereich erneut auswählen.");
             });
         }
         finally { if (handle is not null) await handle.DisposeAsync(); }

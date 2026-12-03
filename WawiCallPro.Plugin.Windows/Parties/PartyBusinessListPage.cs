@@ -48,7 +48,7 @@ public sealed partial class PartyBusinessListPage : XtraUserControl
             false => "Offen",
             _ => "Unbekannt"
         }, row.Name, row.StartedOn, row.EndedOn)).ToArray();
-        Bind(rows, "PartyProjects-v1", result.Message ?? (rows.Length == 0 ? "Für diesen Kunden sind keine Projekte hinterlegt." : ""));
+        Bind(rows, "PartyProjects-v1", result.Message ?? (rows.Length == 0 ? "Keine Projekte vorhanden." : ""));
     }
 
     public void AttachLayout(Action<GridView, string> restore, Action<GridView, string> save)

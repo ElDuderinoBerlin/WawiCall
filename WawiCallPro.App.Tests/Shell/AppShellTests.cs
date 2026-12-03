@@ -2376,6 +2376,42 @@ public sealed partial class AppShellTests
             .Single(button => Equals(button.Tag, id)).Checked = true;
 
     [TestMethod]
+    public Task SelectedBusinessAreaShowsLoadAndErrorAndCanRetry() => WithWorkspace(async (workspace, services, plugin) =>
+    {
+        await SeedCallerCachesAsync(workspace, services);
+        using var page = new CallDetailsPage();
+        page.Bind(workspace, await CreateWorkspaceCallAsync(services));
+        var decision = await BuildWorkspaceDecisionAsync(workspace);
+        await page.AcceptAsync(workspace.CallerDecisions.Choose(decision, decision.Groups[0].Candidates[0].Party), default);
+        await page.PendingLoads;
+
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        plugin.CreateAsync = async (_, _, _) =>
+        {
+            await release.Task;
+            throw new InvalidOperationException("Internal test detail");
+        };
+        SelectCallBusinessArea(page, "orders");
+        var frame = Field<DevExpress.XtraBars.Navigation.NavigationFrame>(page, "businessFrame");
+        Assert.AreEqual("orders", frame.SelectedPage.Name);
+        await WaitForDialStateAsync(() => frame.SelectedPage.Controls.OfType<LabelControl>().Any());
+        var message = frame.SelectedPage.Controls.OfType<LabelControl>().Single();
+        Assert.Contains("wird geladen", message.Text);
+        release.SetResult();
+        await page.PendingLoads;
+        Assert.Contains("konnte nicht geladen werden", message.Text);
+        Assert.DoesNotContain("Internal test detail", message.Text);
+
+        plugin.CreateAsync = null;
+        SelectCallBusinessArea(page, "master-data");
+        SelectCallBusinessArea(page, "orders");
+        await page.PendingLoads;
+        Assert.AreSame(plugin.CreatedControls.Single(), frame.SelectedPage.Controls[0]);
+        Assert.IsTrue(message.IsDisposed);
+        await page.StopAsync();
+    });
+
+    [TestMethod]
     public Task SipStatePersistenceKeepsAssignedCompanyAndManualEvidenceAfterFurtherTransitions() => WithWorkspace(async (workspace, services, plugin) =>
     {
         await SeedCallerCachesAsync(workspace, services);

@@ -110,7 +110,12 @@ public partial class CallDetailsPage
     private static void ShowBusinessMessage(NavigationPage page, string message)
     {
         if (page.Controls.Count == 0)
-            page.Controls.Add(new LabelControl { Dock = DockStyle.Top, AutoSizeMode = LabelAutoSizeMode.Vertical });
+            page.Controls.Add(new LabelControl
+            {
+                Dock = DockStyle.Top,
+                AutoSizeMode = LabelAutoSizeMode.Vertical,
+                AccessibleRole = AccessibleRole.StaticText
+            });
         if (page.Controls[0] is LabelControl label) label.Text = message;
     }
 }
