@@ -120,6 +120,12 @@ public partial class CallDetailsPage : XtraUserControl
             && (currentIndex.State is not (PhoneSearchScopeState.Ready or PhoneSearchScopeState.Partial)
                 || decision.Selection.Kind != CallerMatchSelectionKind.Manual && !currentIndex.IsComplete))
         { statusLabel.Text = "Suchstand geändert oder abgelaufen. Die Anrufauswahl wurde nicht übernommen; bitte erneut suchen."; return; }
+        if (Context is { } current && current.Party != decision.Selection?.Party && HasUnsavedChanges)
+        {
+            var error = new UnsavedPluginChangesException();
+            statusLabel.Text = error.Message;
+            throw error;
+        }
         var history = await _workspace.CallAssociations.SaveAsync(Call.Id, decision, token);
         if (_scope.IsEnded || _stopping.IsCancellationRequested) return;
         if (history.Parties.SingleOrDefault(party => party.IsSelected)?.Party != decision.Selection?.Party)

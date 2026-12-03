@@ -2368,7 +2368,19 @@ public sealed partial class AppShellTests
         Assert.IsTrue(livePluginControls.All(control => frame.Pages.Cast<DevExpress.XtraBars.Navigation.NavigationPage>().Contains(control.Parent)));
         plugin.CreatedControls.First(control => !control.IsDisposed).Tag = true;
         Assert.IsTrue(page.HasUnsavedChanges);
+        await Assert.ThrowsExactlyAsync<UnsavedPluginChangesException>(() =>
+            page.AcceptAsync(workspace.CallerDecisions.Choose(decision, first), default));
+        Assert.AreEqual(next, page.Context!.Party);
+        Assert.AreEqual(next, (await workspace.History.GetCallAsync(call.Id))!.Parties.Single(party => party.IsSelected).Party);
         foreach (var control in plugin.CreatedControls.Where(control => !control.IsDisposed)) control.Tag = false;
+        SelectCallBusinessArea(page, "orders");
+        var savedOrders = frame.SelectedPage.Controls[0];
+        await page.AcceptAsync(workspace.CallerDecisions.Choose(decision, first), default);
+        await page.PendingLoads;
+        await page.AcceptAsync(workspace.CallerDecisions.Choose(decision, next), default);
+        await page.PendingLoads;
+        SelectCallBusinessArea(page, "orders");
+        Assert.AreSame(savedOrders, frame.SelectedPage.Controls[0]);
         await page.StopAsync(); Assert.AreEqual(plugin.Created, plugin.Disposed);
     });
 
