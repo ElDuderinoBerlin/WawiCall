@@ -86,6 +86,12 @@ public partial class CallerLookupPage : XtraUserControl
         notesPanel.FocusDraft();
     }
 
+    internal void FocusMatches()
+    {
+        tabs.SelectedTabPage = resultsTab;
+        grid.Focus();
+    }
+
     internal bool IsEditingText => numberEdit.ContainsFocus || notesPanel.IsEditingDraft;
 
     internal void BindCall(CallSnapshot call, Func<CallerMatchDecision, CancellationToken, Task> accept)

@@ -2214,6 +2214,7 @@ public sealed partial class AppShellTests
     public Task CallDetailsRenderEmptyLoadedAndPluginContextsWithoutVisibleWindows() => WithWorkspace(async (workspace, services, plugin) =>
     {
         AppUiStartup.Apply(); await SeedCallerCachesAsync(workspace, services);
+        plugin.ViewDescriptors = PartyBusinessViews.Descriptors;
         var decision = await BuildWorkspaceDecisionAsync(workspace);
         var oldFont = WindowsFormsSettings.DefaultFont; var oldAppearance = AppearanceObject.DefaultFont;
         var oldSkin = DevExpress.LookAndFeel.UserLookAndFeel.Default.ActiveSkinName;
@@ -2237,6 +2238,11 @@ public sealed partial class AppShellTests
                 host.PerformLayout(); Application.DoEvents();
                 Assert.IsTrue(Field<XtraTabControl>(page, "tabs").Height > 80);
                 Assert.IsTrue(Field<TableLayoutPanel>(page, "actions").Right <= page.Width);
+                var sections = Field<CallBusinessButtonPanel>(page, "businessButtons");
+                Assert.AreEqual(loaded, sections.Visible);
+                if (loaded)
+                    CollectionAssert.AreEqual(new[] { "master-data", "orders", "purchases", "top-items", "projects" },
+                        sections.Buttons.OfType<DevExpress.XtraBars.Docking2010.WindowsUIButton>().Select(button => (string)button.Tag).ToArray());
                 using var shot = UiAudit.Capture(host); shot.Save(Path.Combine(output, $"call-{width}-{fontSize:0}-{scale:0.0}-{skin}-{loaded}.png"), ImageFormat.Png);
                 await page.StopAsync();
             }
@@ -2258,6 +2264,8 @@ public sealed partial class AppShellTests
         var page = Field<Dictionary<Guid, (DevExpress.XtraBars.Docking2010.Views.BaseDocument Document, CallDetailsPage Page)>>(form, "_callPages")[call.Id].Page;
         var lookup = form.OwnedForms.OfType<FrmCallerLookup>().Single(lookup => lookup.CallId == call.Id);
         var decision = workspace.CallerDecisions.Choose(lookup.Page.Decision!, new(companies[1].Key, PartyKind.Customer, "01"));
+        Assert.IsNull(page.Context);
+        Assert.Contains("Auswahl erforderlich", Field<LabelControl>(page, "selectionLabel").Text);
         await page.AcceptAsync(decision, CancellationToken.None); await page.PendingLoads;
         Assert.AreEqual(call.Id, page.Context!.CallId); Assert.AreEqual(companies[1].Key, page.Context.Party.Company);
         Assert.AreEqual(companies[0].Key, workspace.Companies.Current.Company!.Key);
@@ -2301,7 +2309,8 @@ public sealed partial class AppShellTests
         else await page.AcceptAsync(workspace.CallerDecisions.Choose(result, second), CancellationToken.None);
         release.SetResult(); await page.PendingLoads;
         Assert.DoesNotContain("Late A", Field<LabelControl>(page, "detailsLabel").Text);
-        if (!endCall) { Assert.Contains("Current B", Field<LabelControl>(page, "detailsLabel").Text); Assert.AreEqual(second, page.Context!.Party); }
+        Assert.DoesNotContain("Late A", Field<LabelControl>(page, "selectionLabel").Text);
+        if (!endCall) { Assert.Contains("Current B", Field<LabelControl>(page, "selectionLabel").Text); Assert.AreEqual(second, page.Context!.Party); }
         else Assert.AreEqual(0, plugin.Created);
         await page.StopAsync();
     });
@@ -2312,13 +2321,15 @@ public sealed partial class AppShellTests
         await SeedCallerCachesAsync(workspace, services);
         var call = await CreateWorkspaceCallAsync(services);
         var decision = await BuildWorkspaceDecisionAsync(workspace);
-        var first = decision.Groups[0].Candidates.First().Party;
-        var next = decision.Groups[1].Candidates.First().Party;
+        var first = decision.Groups[0].Candidates.Single(candidate => candidate.Party.Kind == PartyKind.SupplierContact).Party;
+        var next = decision.Groups[1].Candidates.Single(candidate => candidate.Party.Kind == PartyKind.SupplierContact).Party;
+        var firstOwner = new PartyKey(first.Company, PartyKind.Supplier, first.OwnerExternalId!);
+        var nextOwner = new PartyKey(next.Company, PartyKind.Supplier, next.OwnerExternalId!);
         using var page = new CallDetailsPage(); page.Bind(workspace, call);
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         plugin.CreateAsync = async (id, party, token) =>
-        { if (party == first) { entered.TrySetResult(); await release.Task; } return plugin.CreateView(id, party); };
+        { if (party == firstOwner) { entered.TrySetResult(); await release.Task; } return plugin.CreateView(id, party); };
         await page.AcceptAsync(workspace.CallerDecisions.Choose(decision, first), CancellationToken.None);
         await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
         await page.AcceptAsync(workspace.CallerDecisions.Choose(decision, next), CancellationToken.None);
@@ -2328,9 +2339,14 @@ public sealed partial class AppShellTests
         var contextualTabs = tabs.TabPages.Cast<XtraTabPage>().Where(tab => tab.Tag is CallViewContext).ToArray();
         var mailTabs = contextualTabs.Where(tab => tab.Controls.OfType<MailPage>().Any()).ToArray();
         CollectionAssert.AreEquivalent(new[] { first, next }, mailTabs.Select(tab => ((CallViewContext)tab.Tag!).Party).ToArray());
-        var pluginTabs = contextualTabs.Except(mailTabs).ToArray();
-        Assert.HasCount(2, pluginTabs);
-        Assert.IsTrue(pluginTabs.All(tab => ((CallViewContext)tab.Tag!).Party == next));
+        Assert.HasCount(contextualTabs.Length, mailTabs);
+        var frame = Field<DevExpress.XtraBars.Navigation.NavigationFrame>(page, "businessFrame");
+        Assert.AreEqual("master-data", frame.SelectedPage.Name);
+        var livePluginControls = plugin.CreatedControls.Where(control => !control.IsDisposed).ToArray();
+        Assert.HasCount(2, livePluginControls);
+        Assert.IsTrue(plugin.CreatedControls.Zip(plugin.CreatedParties).All(pair => pair.Second ==
+            (pair.First.IsDisposed ? firstOwner : nextOwner)));
+        Assert.IsTrue(livePluginControls.All(control => frame.Pages.Cast<DevExpress.XtraBars.Navigation.NavigationPage>().Contains(control.Parent)));
         plugin.CreatedControls.First(control => !control.IsDisposed).Tag = true;
         Assert.IsTrue(page.HasUnsavedChanges);
         foreach (var control in plugin.CreatedControls.Where(control => !control.IsDisposed)) control.Tag = false;

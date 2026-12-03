@@ -87,7 +87,7 @@ Grundlage sind die [Trefferentscheidung](../WawiCallPro.Core/PhoneNumbers/Caller
 - [x] ✅ Im Designer ein `TableLayoutPanel` für Kontextzeile, Leiste und Fachinhalt anlegen. Ein `WindowsUIButtonPanel` horizontal ausrichten und die aktive Auswahl sichtbar hervorheben.
 - [x] ✅ Den Inhalt mit `NavigationFrame` und `NavigationPage` einbinden. Pro angebotenem Fachbereich eine Auswahl vorsehen. Nach der Zuordnung zunächst Stammdaten aktivieren.
 - [x] ✅ Bei schmaler Fläche die Buttons umbrechen lassen und die Leistenhöhe entsprechend anpassen. Tastaturbedienung, Fokus, Beschriftungen und aktiven Skin berücksichtigen.
-- [ ] Bei offenem Suchergebnis den Zuordnungsstatus und den Einstieg zur vorhandenen Trefferliste anzeigen. Nach Auswahl den Kopf aktualisieren und die passenden Fachbereiche einblenden.
+- [x] ✅ Bei offenem Suchergebnis den Zuordnungsstatus und den Einstieg zur vorhandenen Trefferliste anzeigen. Nach Auswahl den Kopf aktualisieren und die passenden Fachbereiche einblenden.
 
 ## Phase 3 · Daten laden und Eingaben erhalten
 

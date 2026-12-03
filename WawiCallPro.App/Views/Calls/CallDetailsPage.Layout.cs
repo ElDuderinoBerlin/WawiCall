@@ -42,8 +42,9 @@ public partial class CallDetailsPage
         if (tabs.SelectedTabPage == masterTab)
         {
             var businessWidth = Math.Max(1, width - businessLayout.Padding.Horizontal);
-            height += businessLayout.Padding.Vertical + businessButtons.Height + businessButtons.Margin.Vertical
-                + selectionLabel.GetPreferredSize(new Size(businessWidth, 0)).Height + selectionLabel.Margin.Vertical;
+            height += businessLayout.Padding.Vertical + selectionLabel.GetPreferredSize(new Size(businessWidth, 0)).Height
+                + selectionLabel.Margin.Vertical;
+            if (businessButtons.Visible) height += businessButtons.Height + businessButtons.Margin.Vertical;
         }
         foreach (Control control in layout.Controls)
         {

@@ -96,7 +96,11 @@ public partial class MainForm
                 _callNotificationsHandled.Add(page.Call.Id);
                 if (existing.WindowState == FormWindowState.Minimized) existing.WindowState = FormWindowState.Normal;
                 existing.Show();
-                if (!_backgroundRun) existing.Activate();
+                if (!_backgroundRun)
+                {
+                    existing.Activate();
+                    existing.Page.FocusMatches();
+                }
             }
             return;
         }
@@ -119,11 +123,22 @@ public partial class MainForm
         {
             reusable?.PrepareForReuse();
             lookup.BindCall(page.Call, page.AcceptAsync);
+            var callId = page.Call.Id;
+            lookup.Page.StatusChanged += (sender, _) =>
+            {
+                if (lookup.CallId == callId && sender is CallerLookupPage { Decision.Selection: null } caller)
+                    page.UpdateOpenAssociation(caller.CompactStatusText);
+            };
             lookup.BindNotes(page.Notes);
             // Hidden lookup windows still own the search and close with the main form.
             lookup.Owner = this;
             if (incoming) await ShowCallNotificationAsync(page);
-            else { _callNotificationsHandled.Add(page.Call.Id); lookup.Show(this); }
+            else
+            {
+                _callNotificationsHandled.Add(page.Call.Id);
+                lookup.Show(this);
+                if (!_backgroundRun) lookup.Page.FocusMatches();
+            }
         }
         finally
         {

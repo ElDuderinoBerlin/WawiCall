@@ -28,6 +28,7 @@ public partial class CallDetailsPage : XtraUserControl
     private CallerMatchDecision? _acceptedDecision;
     private bool _resourcesDisposed;
     private CallNotesSession? _notes;
+    private string _lookupStatus = "";
     internal event Action<CallDetailsPage>? ChooseRequested;
     internal event Action<CallDetailsPage>? TabTitleChanged;
     private string? _tabOwnerName;
@@ -98,9 +99,19 @@ public partial class CallDetailsPage : XtraUserControl
             + (Call.RemoteAddress.Presentation == NumberPresentation.Withheld ? "Unterdrückte Nummer" : Call.RemoteAddress.OriginalValue ?? "Unbekannte Nummer")
             + " · " + (Call.State switch { CallState.Created => "Neu", CallState.Dialing => "Rufaufbau", CallState.Ringing => "Klingelt", CallState.Connected => "Verbunden", CallState.Held => "Gehalten", CallState.Ended => "Beendet", _ => "Fehlgeschlagen" });
         chooseButton.Enabled = !_scope.IsEnded && _workspace?.CanUseBusinessDirectory == true;
-        reloadButton.Enabled = chooseButton.Enabled && Context is not null;
+        reloadButton.Visible = Context is not null;
+        reloadButton.Enabled = chooseButton.Enabled;
         if (_scope.IsEnded) statusLabel.Text = "Gespräch beendet. Bereits geöffnete Fachansichten bleiben erhalten.";
     }
+
+    internal void UpdateOpenAssociation(string lookupStatus)
+    {
+        if (IsDisposed || _scope?.IsEnded == true) return;
+        _lookupStatus = lookupStatus;
+        if (Context is not null) return;
+        selectionLabel.Text = string.IsNullOrWhiteSpace(lookupStatus) ? "Zuordnung offen" : "Zuordnung offen · " + lookupStatus;
+    }
+
     internal async Task AcceptAsync(CallerMatchDecision decision, CancellationToken token)
     {
         if (_scope is null || _workspace is null || _scope.IsEnded || _stopTask is not null) return;
@@ -124,10 +135,17 @@ public partial class CallDetailsPage : XtraUserControl
         TabTitleChanged?.Invoke(this);
         ShowCall();
         ResetBusinessNavigation();
-        tabs.SelectedTabPage = masterTab;
-        selectionLabel.Text = context is null ? "Keine Zuordnung für diesen Anruf." : context.CompanyName + " · " + Role(context) + " " + context.PartyName;
-        detailsLabel.Text = context is null ? "Keine Stammdaten zugeordnet." : "Details für diese Auswahl werden geladen …";
-        if (context is not null) QueueLoad();
+        if (tabs.SelectedTabPage != notesTab) tabs.SelectedTabPage = masterTab;
+        if (context is null)
+        {
+            UpdateOpenAssociation(_lookupStatus);
+            detailsLabel.Text = "";
+            statusLabel.Text = chooseButton.Enabled ? "Trefferliste öffnen, um die Zuordnung zu prüfen." : "Rufnummernsuche ist nicht verfügbar.";
+            return;
+        }
+        selectionLabel.Text = context.CompanyName + " · " + Role(context) + " " + context.PartyName;
+        detailsLabel.Text = "Stammdaten werden geladen …";
+        QueueLoad();
     }
     private void QueueLoad()
     {
@@ -165,6 +183,8 @@ public partial class CallDetailsPage : XtraUserControl
                 _tabOwnerName = contact ? owner?.DisplayName : null;
                 if (contact)
                     selectionLabel.Text = context.CompanyName + " · " + (owner is null ? "" : owner.DisplayName + " · ") + context.PartyName;
+                else if (owner is not null)
+                    selectionLabel.Text = context.CompanyName + " · " + owner.DisplayName;
                 TabTitleChanged?.Invoke(this);
                 detailsLabel.Text = owner is null
                     ? "Der zugeordnete Kunden- oder Lieferantendatensatz ist in diesem Mandanten nicht verfügbar."
@@ -176,18 +196,8 @@ public partial class CallDetailsPage : XtraUserControl
                     ResetBusinessNavigation();
                     statusLabel.Text = "Stammdaten konnten nicht geladen werden.";
                 }
-            }) || owner is null || party is null) return;
+            }) || party is null) return;
 
-            var plugin = await workspace.GetPluginAsync(operation.CancellationToken);
-            if (!await operation.PublishAsync(workspace.Dispatcher, () => ShowBusinessNavigation(owner.Key, plugin.Views))) return;
-            foreach (var button in businessButtons.Buttons.OfType<DevExpress.XtraBars.Docking2010.WindowsUIButton>().Skip(1).ToArray())
-            {
-                operation.CancellationToken.ThrowIfCancellationRequested();
-                var id = (string)button.Tag;
-                var page = _businessPages[(owner.Key, id)];
-                if (_views.ContainsKey(page)) continue;
-                await LoadBusinessViewAsync(operation, page, owner.Key, id);
-            }
             if (workspace.Mail is not null)
             {
                 MailPage? mail = null;
@@ -201,7 +211,19 @@ public partial class CallDetailsPage : XtraUserControl
                     mailTab.Controls.Add(mail); AddContextTab(mailTab); _mailViews.Add(party.Key, mail);
                 }) && mail is not null) await mail.ReloadAsync();
             }
-            await operation.PublishAsync(workspace.Dispatcher, () => statusLabel.Text = "Details für diese Anrufzuordnung geladen.");
+            if (owner is null) return;
+            var plugin = await workspace.GetPluginAsync(operation.CancellationToken);
+            if (!await operation.PublishAsync(workspace.Dispatcher, () => ShowBusinessNavigation(owner.Key, plugin.Views))) return;
+            foreach (var button in businessButtons.Buttons.OfType<DevExpress.XtraBars.Docking2010.WindowsUIButton>().Skip(1).ToArray())
+            {
+                operation.CancellationToken.ThrowIfCancellationRequested();
+                var id = (string)button.Tag;
+                var page = _businessPages[(owner.Key, id)];
+                if (_views.ContainsKey(page)) continue;
+                await LoadBusinessViewAsync(operation, page, owner.Key, id);
+            }
+            await operation.PublishAsync(workspace.Dispatcher, () => statusLabel.Text = _acceptedDecision?.Selection?.IsProvisional == true
+                ? "Vorläufige Zuordnung" : "Stammdaten und Fachansichten geladen.");
         }
         catch (OperationCanceledException) when (operation.CancellationToken.IsCancellationRequested) { }
         catch (Exception exception)

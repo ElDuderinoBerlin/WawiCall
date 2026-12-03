@@ -17,6 +17,7 @@ public partial class CallDetailsPage
     private void ResetBusinessNavigation()
     {
         SelectBusinessButton(masterButton, masterPage);
+        businessButtons.Visible = false;
         _businessOwner = null;
         while (businessButtons.Buttons.Count > 1)
             businessButtons.Buttons.RemoveAt(businessButtons.Buttons.Count - 1);
@@ -36,11 +37,13 @@ public partial class CallDetailsPage
 
         if (!wasSameOwner) ResetBusinessNavigation();
         _businessOwner = owner;
+        businessButtons.Visible = true;
         var existingIds = businessButtons.Buttons.OfType<WindowsUIButton>().Skip(1).Select(button => button.Tag);
         if (existingIds.SequenceEqual(available.Select(view => (object)view.Id))) return;
 
         ResetBusinessNavigation();
         _businessOwner = owner;
+        businessButtons.Visible = true;
         foreach (var descriptor in available)
         {
             var key = (owner, descriptor.Id);
