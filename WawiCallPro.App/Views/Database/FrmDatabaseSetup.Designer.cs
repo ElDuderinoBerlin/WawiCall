@@ -30,6 +30,7 @@ namespace WawiCallPro.App.Views
             pgConnection = new DevExpress.XtraBars.Navigation.NavigationPage();
             pgMigration = new DevExpress.XtraBars.Navigation.NavigationPage();
             setupMessage = new DevExpress.XtraEditors.LabelControl();
+            testStatus = new DevExpress.XtraEditors.LabelControl();
             navFrame = new DevExpress.XtraBars.Navigation.NavigationFrame();
             pnlNav = new System.Windows.Forms.TableLayoutPanel();
             btnCancel = new DevExpress.XtraEditors.SimpleButton();
@@ -62,6 +63,13 @@ namespace WawiCallPro.App.Views
             pnlNav.Padding = new System.Windows.Forms.Padding(8);
             pnlNav.Size = new System.Drawing.Size(893, 58);
             pnlNav.TabIndex = 0;
+            testStatus.AccessibleRole = System.Windows.Forms.AccessibleRole.StatusBar;
+            testStatus.Dock = System.Windows.Forms.DockStyle.Bottom;
+            testStatus.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
+            testStatus.AutoSizeMode = DevExpress.XtraEditors.LabelAutoSizeMode.Vertical;
+            testStatus.Padding = new System.Windows.Forms.Padding(16, 4, 16, 4);
+            testStatus.Name = "testStatus";
+            testStatus.Visible = false;
             //
             // btnCancel
             //
@@ -127,6 +135,7 @@ namespace WawiCallPro.App.Views
             AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             ClientSize = new System.Drawing.Size(893, 537);
             Controls.Add(navFrame);
+            Controls.Add(testStatus);
             Controls.Add(pnlNav);
             setupMessage.Dock = System.Windows.Forms.DockStyle.Top;
             setupMessage.AutoSizeMode = DevExpress.XtraEditors.LabelAutoSizeMode.Vertical;
@@ -195,6 +204,7 @@ namespace WawiCallPro.App.Views
         #endregion
 
         private DevExpress.XtraEditors.LabelControl setupMessage;
+        private DevExpress.XtraEditors.LabelControl testStatus;
         private DevExpress.XtraBars.Navigation.NavigationFrame navFrame;
         private System.Windows.Forms.TableLayoutPanel pnlNav;
         private DevExpress.XtraEditors.SimpleButton btnBack;

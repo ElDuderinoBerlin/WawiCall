@@ -2917,6 +2917,50 @@ public sealed partial class AppShellTests
     });
 
     [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public Task DatabaseConnectionTestShowsProgressAndResultBesideButtons(bool success) => WithWorkspace(async (workspace, services, _) =>
+    {
+        var service = new PendingDatabaseSetup(workspace.DatabaseSetup)
+        {
+            Result = new(success, success ? "Testserver erreichbar." : "Der Testserver ist nicht erreichbar.")
+        };
+        using var form = new FrmDatabaseSetup(service, services.GetRequiredService<AppUiState>());
+        form.PrepareForBackgroundRun();
+        form.Show();
+        await form.CurrentOperation;
+        Field<UcDbStep1DbType>(form, "_ucStep1").SelectedDbType = DatabaseType.SqlServer;
+        Field<SimpleButton>(form, "btnNext").PerformClick();
+        var step = Field<UcDbStep2Connection>(form, "_ucStep2");
+        var sql = Field<WawiCallPro.App.Views.DbConnection.UcConSqlServer>(step, "ucSqlServer");
+        var server = Field<TextEdit>(sql, "txtSqlServer");
+        var portLabel = Field<LabelControl>(sql, "lblSqlPort");
+        var status = Field<LabelControl>(form, "testStatus");
+        var test = Field<SimpleButton>(form, "btnTestConnection");
+        Assert.IsGreaterThanOrEqualTo(16, portLabel.Left - server.Right);
+
+        test.PerformClick();
+        await service.Entered.Task;
+        Assert.IsTrue(status.Visible);
+        Assert.AreEqual("Verbindung wird geprüft …", status.Text);
+        service.Release.TrySetResult();
+        await form.CurrentOperation;
+        StringAssert.StartsWith(status.Text, success ? "Test erfolgreich:" : "Test fehlgeschlagen:");
+        Assert.Contains(service.Result.Message, status.Text);
+        Assert.IsTrue(test.Enabled);
+        form.PerformLayout();
+        Application.DoEvents();
+        Assert.IsLessThanOrEqualTo(Field<TableLayoutPanel>(form, "pnlNav").Top, status.Bottom);
+        var output = Path.Combine(RenderOutput(), "database-connection-test");
+        Directory.CreateDirectory(output);
+        using (var image = UiAudit.Capture(form))
+            image.Save(Path.Combine(output, $"sql-server-{success}.png"), ImageFormat.Png);
+        server.Text = "anderer-testserver";
+        Assert.IsFalse(status.Visible);
+        await form.StopAsync();
+    });
+
+    [TestMethod]
     public Task DatabaseSetupControlsRenderAllProvidersAndKeepQuotedPasswordsOutOfPreviews() => WithWorkspace(async (workspace, services, plugin) =>
     {
         AppUiStartup.Apply();
@@ -4245,6 +4289,7 @@ public sealed partial class AppShellTests
 
     private sealed class PendingDatabaseSetup(WawiCallPro.Utilities.Persistence.IDatabaseSetupService inner) : WawiCallPro.Utilities.Persistence.IDatabaseSetupService
     {
+        internal DatabaseConnectionTestResult Result { get; init; } = new(true, "Completed");
         internal TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal TaskCompletionSource Cancelled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -4256,7 +4301,7 @@ public sealed partial class AppShellTests
             Entered.TrySetResult();
             await Release.Task;
             cancellationToken.ThrowIfCancellationRequested();
-            return new(true, "Completed");
+            return Result;
         }
         public Task<DatabaseMigrationStatus> InspectAsync(WawiCallPro.Utilities.Persistence.DatabaseSetupDraft draft, CancellationToken cancellationToken = default) => inner.InspectAsync(draft, cancellationToken);
         public Task<DatabaseMigrationStatus> InitializeAsync(WawiCallPro.Utilities.Persistence.DatabaseSetupDraft draft, bool approveEmpty, IProgress<DatabaseMigrationProgress>? progress = null, CancellationToken cancellationToken = default) => inner.InitializeAsync(draft, approveEmpty, progress, cancellationToken);

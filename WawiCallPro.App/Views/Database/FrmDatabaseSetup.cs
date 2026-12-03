@@ -10,6 +10,7 @@ namespace WawiCallPro.App.Views;
 /// <summary>Three-step setup adopted from LxTranslate. A candidate database never replaces live repositories.</summary>
 public partial class FrmDatabaseSetup : XtraForm
 {
+    private const string ConnectionInstructions = "Verbindung eingeben und testen. „Einrichten“ legt das Schema an oder aktualisiert es.";
     private readonly IDatabaseSetupService? _service;
     private readonly CancellationTokenSource _lifetime = new();
     private ConfigurationSnapshot? _snapshot;
@@ -30,6 +31,7 @@ public partial class FrmDatabaseSetup : XtraForm
         AppIconHelper.Apply(this);
         Load += Setup_Load;
         FormClosing += Setup_FormClosing;
+        _ucStep2.ConnectionChanged += Connection_Changed;
         FontChanged += Appearance_Changed;
         LookAndFeel.StyleChanged += Appearance_Changed;
         UpdateActions();
@@ -112,6 +114,7 @@ public partial class FrmDatabaseSetup : XtraForm
     }
     private void SelectStep(int step)
     {
+        testStatus.Visible = false;
         _step = step;
         navFrame.SelectedPage = step switch { 0 => pgDbType, 1 => pgConnection, _ => pgMigration };
         UpdateActions();
@@ -122,7 +125,7 @@ public partial class FrmDatabaseSetup : XtraForm
         if (_step == 0)
         {
             _ucStep2.SelectProvider(_ucStep1.SelectedDbType);
-            setupMessage.Text = "Verbindung eingeben und testen. „Einrichten“ legt das Schema an oder aktualisiert es.";
+            setupMessage.Text = ConnectionInstructions;
             SelectStep(1);
             return;
         }
@@ -158,13 +161,42 @@ public partial class FrmDatabaseSetup : XtraForm
     }
     private async void BtnTestConnection_Click(object? sender, EventArgs e)
     {
-        if (_service is null || !_ucStep2.ValidateInputs()) { setupMessage.Text = "Bitte die Verbindungsparameter vervollständigen."; return; }
+        if (_service is null || _busy) return;
+        setupMessage.Text = ConnectionInstructions;
+        if (!_ucStep2.ValidateInputs())
+        {
+            ShowTestStatus("Verbindungstest: Bitte die Verbindungsparameter prüfen.");
+            return;
+        }
         var draft = _ucStep2.ReadDraft();
+        ShowTestStatus("Verbindung wird geprüft …");
         await RunAsync(async token =>
         {
             using var loading = LoadingIndicator.Show(_ucStep2);
-            setupMessage.Text = (await _service.TestAsync(draft, token)).Message;
+            try
+            {
+                var result = await _service.TestAsync(draft, token);
+                if (!_closing)
+                    ShowTestStatus((result.Success ? "Test erfolgreich: " : "Test fehlgeschlagen: ") + result.Message);
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                if (!_closing) ShowTestStatus("Verbindungstest abgebrochen.");
+            }
+            catch (Exception)
+            {
+                if (!_closing) ShowTestStatus("Verbindungstest fehlgeschlagen. Server, Port, Zugangsdaten und Verschlüsselung prüfen.");
+            }
         });
+    }
+
+    private void Connection_Changed(object? sender, EventArgs e) => testStatus.Visible = false;
+
+    private void ShowTestStatus(string message)
+    {
+        if (IsDisposed) return;
+        testStatus.Text = message;
+        testStatus.Visible = true;
     }
     private void BtnBack_Click(object? sender, EventArgs e) { if (!_busy && !_ready) SelectStep(Math.Max(0, _step - 1)); }
     private async void BtnFinish_Click(object? sender, EventArgs e)

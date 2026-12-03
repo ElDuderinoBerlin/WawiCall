@@ -12,6 +12,7 @@ public partial class UcDbStep2Connection : XtraUserControl
 {
     private DatabaseType _type = DatabaseType.Sqlite;
     private bool _loading;
+    internal event EventHandler? ConnectionChanged;
     public UcDbStep2Connection()
     {
         InitializeComponent();
@@ -85,6 +86,7 @@ public partial class UcDbStep2Connection : XtraUserControl
     {
         if (_loading) return;
         _errorProvider.ClearErrors();
+        ConnectionChanged?.Invoke(this, EventArgs.Empty);
         try
         {
             var draft = ReadDraft();

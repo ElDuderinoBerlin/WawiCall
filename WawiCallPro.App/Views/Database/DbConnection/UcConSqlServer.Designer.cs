@@ -113,6 +113,7 @@ namespace WawiCallPro.App.Views.DbConnection
 
             lblSqlPort.Anchor = System.Windows.Forms.AnchorStyles.Left;
             lblSqlPort.Location = new System.Drawing.Point(477, 6);
+            lblSqlPort.Margin = new System.Windows.Forms.Padding(24, 3, 3, 3);
             lblSqlPort.Name = "lblSqlPort";
 
             lblSqlPort.Size = new System.Drawing.Size(74, 30);
@@ -173,6 +174,7 @@ namespace WawiCallPro.App.Views.DbConnection
 
             tablePanelRoot.SetColumnSpan(chkTrustCert, 2);
             chkTrustCert.Location = new System.Drawing.Point(6, 112);
+            chkTrustCert.Margin = new System.Windows.Forms.Padding(24, 3, 3, 3);
             chkTrustCert.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
             chkTrustCert.Name = "chkTrustCert";
             chkTrustCert.ToolTip = "Das Serverzertifikat ohne Überprüfung der Vertrauenskette akzeptieren.";
@@ -214,6 +216,7 @@ namespace WawiCallPro.App.Views.DbConnection
 
             lblSqlPwd.Anchor = System.Windows.Forms.AnchorStyles.Left;
             lblSqlPwd.Location = new System.Drawing.Point(6, 182);
+            lblSqlPwd.Margin = new System.Windows.Forms.Padding(24, 3, 3, 3);
             lblSqlPwd.Name = "lblSqlPwd";
 
             lblSqlPwd.Size = new System.Drawing.Size(124, 30);
