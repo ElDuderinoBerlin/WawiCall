@@ -18,7 +18,7 @@ public sealed partial class AppShellTests
         var edit = Field<TextEdit>(page, "callTabTitleEdit");
         var preview = Field<LabelControl>(page, "callTabTitlePreview");
         Assert.AreEqual(CallTabTitlePattern.Default, edit.Text);
-        Assert.Contains("Anruf Petra König · Musterfirma · 11:44", preview.Text);
+        Assert.Contains("Anruf Petra König · 11:44", preview.Text);
         Assert.Contains("Anruf 03012345678 · 11:44", preview.Text);
 
         edit.Text = "{Mandatnt}";

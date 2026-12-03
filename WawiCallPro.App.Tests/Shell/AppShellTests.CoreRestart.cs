@@ -107,7 +107,7 @@ public sealed partial class AppShellTests
                     var selected = popup.Page.Decision!.Selection!; Assert.AreEqual(CallerMatchSelectionKind.Manual, selected.Kind);
                     Assert.AreEqual(companies[1].Key, selected.Party.Company); Assert.AreEqual(companies[0].Key, workspace.Companies.Current.Company!.Key);
                     await page.PendingLoads;
-                    Assert.Contains(companies[1].DisplayName, pages[call.Id].Document.Caption);
+                    Assert.Contains("Aktuelle Stammdaten", pages[call.Id].Document.Caption);
                     Assert.DoesNotContain("Firma B Kontakt", pages[call.Id].Document.Caption);
                     var controls = Field<CallControlPanel>(page, "callControls");
                     if (kind == "incoming") await InvokeActionAsync(controls, "Answer_Click");

@@ -7,7 +7,7 @@ namespace WawiCallPro.Utilities.Configuration;
 /// <summary>Formats the title of a conversation document from its selected Lexware record.</summary>
 public static partial class CallTabTitlePattern
 {
-    public const string Default = "Anruf {Kunde} · {Mandant} · {Zeit}";
+    public const string Default = "Anruf {Kunde} · {Zeit}";
     public const string ValidationMessage = "Titelmuster mit 1 bis 120 Zeichen und gültigen Platzhaltern eingeben.";
 
     [GeneratedRegex(@"\{(Kunde|Mandant|Kontakt|Rufnummer|Datum|Zeit|Richtung)\}")]

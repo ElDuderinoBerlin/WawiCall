@@ -2927,7 +2927,7 @@ Konfiguration; Profildaten werden nicht in das portable Exportformat aufgenommen
   oder Benutzerabnahme. Detaillierte frühere Teilnachweise oberhalb bleiben erhalten. Phase 8 bleibt 🟨.
 
 - [x] ✅ Titel für Anruf-Tabs unter Einstellungen → Allgemein konfigurierbar machen.
-  Standard ist `Anruf {Kunde} · {Mandant} · {Zeit}`. Kunde bezeichnet den zugeordneten
+  Standard ist `Anruf {Kunde} · {Zeit}`. Kunde bezeichnet den zugeordneten
   Geschäftskunden oder Privatkunden, Mandant die zugehörige Lexware-Firma. Bei zugeordneter
   Kontaktperson liefert Kunde den Besitzer. Ohne Zuordnung erscheinen Rufnummer und Uhrzeit.
   Die Live-Vorschau zeigt beide Fälle. Speichern aktualisiert offene Tabs. Pro-Debug-Builds
