@@ -2098,6 +2098,15 @@ die Firmenauswahl und Trefferansicht bestehen die gezielte Designer-/DPI-/Schrif
   Audiogeräte bleiben Teil der nativen Abnahme.
   Nachweis `.artifacts/phase7-8-independent-20261203/rtp-port-translation.log`.
 
+- [x] ✅ Regulären Pro-App-Host über COM mit lokalem SIP-Gegenpunkt abnehmen (03.12.2026).
+  24 native Katalog- und Bereitschaftsprüfungen decken fehlendes Konto, fehlende Datenbank,
+  Registrierung, SIP 180, Klingelzeitüberschreitung und die gemeinsame Gesprächs-ID in
+  x86- und x64-Clients ab. 54 weitere Prüfungen decken Annehmen, konkurrierende Kommandos,
+  DTMF per SIP INFO, Mikrofonstatus, Halten/Fortsetzen, Weiterleiten und Abmelden ab.
+  Der Pro-Debug-Host läuft mit isoliertem Profil und Loopback-Medienersatz. Beide Prüfläufe
+  räumen ihre COM-Testregistrierungen auf und beenden die Hosts geordnet.
+  Nachweise `.artifacts/phase7-8-independent-20261203/{native-call-catalog,native-incoming}/results.json`.
+
 - [ ] Reale Ende-zu-Ende-Abnahme mit zwei SIP-Endpunkten über die FRITZ!Box und tatsächlichen Audiogeräten
   durchführen; noch offene TLS-/NAT-/IPv6-Profile und Ausfallszenarien nachweisen. Die abgehakten
   Implementierungs- und isolierten Prüfpunkte ersetzen diese Gesamtphasenabnahme nicht.
