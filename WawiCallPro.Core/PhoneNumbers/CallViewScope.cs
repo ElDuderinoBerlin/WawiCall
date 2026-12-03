@@ -7,6 +7,7 @@ namespace WawiCallPro.Core.PhoneNumbers;
 public sealed class CallViewScopeFactory : ICallViewScopeFactory
 {
     public ICallViewScope Create(CallSnapshot call) => new CallViewScope(call);
+    public ICallViewScope CreateForConversation(CallSnapshot call) => new CallViewScope(call, keepConversationOpen: true);
 }
 internal sealed class CallViewScope : ICallViewScope
 {
@@ -17,11 +18,14 @@ internal sealed class CallViewScope : ICallViewScope
     private long _revision;
     private bool _disposed;
     private Task? _disposeTask;
-    internal CallViewScope(CallSnapshot call)
+    private readonly bool _keepConversationOpen;
+    internal CallViewScope(CallSnapshot call) : this(call, false) { }
+    internal CallViewScope(CallSnapshot call, bool keepConversationOpen)
     {
         ArgumentNullException.ThrowIfNull(call);
         if (call.Id == Guid.Empty || call.Revision < 0) throw new ArgumentException("Invalid call identity.", nameof(call));
         _call = call;
+        _keepConversationOpen = keepConversationOpen;
     }
     public Guid CallId => _call.Id;
     public CallSnapshot Call { get { lock (_gate) return _call; } }
@@ -36,7 +40,12 @@ internal sealed class CallViewScope : ICallViewScope
             if (call.Id != CallId) throw new ArgumentException("Wrong call identity.", nameof(call));
             if (call.Revision <= _call.Revision || Ended(_call)) return false;
             _call = call;
-            if (Ended(call)) { old = _selection; _selection = new(); _revision++; }
+            if (Ended(call))
+            {
+                old = _selection;
+                _selection = new();
+                if (!_keepConversationOpen) _revision++;
+            }
         }
         if (old is not null) await CancelAsync(old).ConfigureAwait(false);
         return true;
@@ -49,7 +58,7 @@ internal sealed class CallViewScope : ICallViewScope
         lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            if (Ended(_call)) throw new InvalidOperationException("Call has ended.");
+            if (Ended(_call) && !_keepConversationOpen) throw new InvalidOperationException("Call has ended.");
             if (decision.Selection is { } selected)
             {
                 var group = decision.Groups.Single(group => group.Company.Company == selected.Party.Company);
@@ -67,7 +76,7 @@ internal sealed class CallViewScope : ICallViewScope
         lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            if (_current is null || Ended(_call)) throw new InvalidOperationException("No active call selection.");
+            if (_current is null || Ended(_call) && !_keepConversationOpen) throw new InvalidOperationException("No active call selection.");
             return new Operation(this, _current, CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _selection.Token));
         }
     }
@@ -75,7 +84,7 @@ internal sealed class CallViewScope : ICallViewScope
     {
         lock (_gate)
         {
-            if (_disposed || Ended(_call) || _current != context || context.Revision != _revision || token.IsCancellationRequested) return false;
+            if (_disposed || (Ended(_call) && !_keepConversationOpen) || _current != context || context.Revision != _revision || token.IsCancellationRequested) return false;
             publish(); return true;
         }
     }

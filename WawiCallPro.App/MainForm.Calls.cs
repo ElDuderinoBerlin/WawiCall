@@ -126,8 +126,9 @@ public partial class MainForm
             var callId = page.Call.Id;
             lookup.Page.StatusChanged += (sender, _) =>
             {
-                if (lookup.CallId == callId && sender is CallerLookupPage { Decision.Selection: null } caller)
-                    page.UpdateOpenAssociation(caller.CompactStatusText);
+                if (lookup.CallId != callId || sender is not CallerLookupPage caller) return;
+                if (caller.Decision is { } decision) page.DisplayLookupChoices(decision);
+                if (caller.Decision?.Selection is null) page.UpdateOpenAssociation(caller.CompactStatusText);
             };
             lookup.BindNotes(page.Notes);
             // Hidden lookup windows still own the search and close with the main form.

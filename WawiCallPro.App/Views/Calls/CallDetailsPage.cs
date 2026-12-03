@@ -63,7 +63,7 @@ public partial class CallDetailsPage : XtraUserControl
         _arranging = true;
         try
         {
-            UiButtonSizing.Apply(chooseButton, reloadButton);
+            UiButtonSizing.Apply(chooseButton, reloadButton, applyChoiceButton);
             UpdateBusinessButtonHeight();
             UpdateContentExtent();
         }
@@ -71,7 +71,8 @@ public partial class CallDetailsPage : XtraUserControl
     }
     internal void Bind(AppWorkspace workspace, CallSnapshot call)
     {
-        _workspace = workspace; _scope = workspace.CallScopes.Create(call);
+        _workspace = workspace; _scope = workspace.CallScopes.CreateForConversation(call);
+        _choiceLine = (workspace.Telephony as ICallLineContextProvider)?.GetLineContext(call.Id);
         callControls.Bind(workspace.Telephony, call);
         _notes = workspace.CallNotes.Create(call.Id);
         notesPanel.Bind(_notes);
@@ -99,16 +100,16 @@ public partial class CallDetailsPage : XtraUserControl
         callLabel.Text = "Anruf " + Call.StartedAtUtc.LocalDateTime.ToString("T") + " · "
             + (Call.RemoteAddress.Presentation == NumberPresentation.Withheld ? "Unterdrückte Nummer" : Call.RemoteAddress.OriginalValue ?? "Unbekannte Nummer")
             + " · " + (Call.State switch { CallState.Created => "Neu", CallState.Dialing => "Rufaufbau", CallState.Ringing => "Klingelt", CallState.Connected => "Verbunden", CallState.Held => "Gehalten", CallState.Ended => "Beendet", _ => "Fehlgeschlagen" });
-        chooseButton.Enabled = !_scope.IsEnded && _workspace?.CanUseBusinessDirectory == true;
+        chooseButton.Visible = !_scope.IsEnded;
         reloadButton.Visible = Context is not null;
-        reloadButton.Enabled = chooseButton.Enabled;
-        if (_scope.IsEnded) statusLabel.Text = "Gespräch beendet. Bereits geöffnete Fachansichten bleiben erhalten.";
+        reloadButton.Enabled = _workspace?.CanUseBusinessDirectory == true;
+        UpdateChoiceControls();
         UpdateMasterEditAction();
     }
 
     internal void UpdateOpenAssociation(string lookupStatus)
     {
-        if (IsDisposed || _scope?.IsEnded == true) return;
+        if (IsDisposed) return;
         _lookupStatus = lookupStatus;
         if (Context is not null) return;
         selectionLabel.Text = string.IsNullOrWhiteSpace(lookupStatus) ? "Zuordnung offen" : "Zuordnung offen · " + lookupStatus;
@@ -116,7 +117,7 @@ public partial class CallDetailsPage : XtraUserControl
 
     internal async Task AcceptAsync(CallerMatchDecision decision, CancellationToken token)
     {
-        if (_scope is null || _workspace is null || _scope.IsEnded || _stopTask is not null) return;
+        if (_scope is null || _workspace is null || _stopTask is not null) return;
         var currentIndex = _workspace.PhoneSearch.GetStatus();
         if (currentIndex.Generation != decision.IndexGeneration || decision.Selection is not null
             && (currentIndex.State is not (PhoneSearchScopeState.Ready or PhoneSearchScopeState.Partial)
@@ -129,12 +130,13 @@ public partial class CallDetailsPage : XtraUserControl
             throw error;
         }
         var history = await _workspace.CallAssociations.SaveAsync(Call.Id, decision, token);
-        if (_scope.IsEnded || _stopping.IsCancellationRequested) return;
+        if (_stopping.IsCancellationRequested) return;
         if (history.Parties.SingleOrDefault(party => party.IsSelected)?.Party != decision.Selection?.Party)
         {
             statusLabel.Text = "Die bereits gespeicherte manuelle Zuordnung bleibt erhalten. Bitte ausdrücklich erneut entscheiden."; return;
         }
         token.ThrowIfCancellationRequested();
+        DisplayLookupChoices(decision);
         if (Context is { } unchanged && decision.Selection is { } retained && unchanged.Party == retained.Party)
         {
             if (_acceptedDecision?.Selection?.IsProvisional != retained.IsProvisional)
@@ -155,7 +157,8 @@ public partial class CallDetailsPage : XtraUserControl
         {
             UpdateOpenAssociation(_lookupStatus);
             detailsLabel.Text = "";
-            statusLabel.Text = chooseButton.Enabled ? "Trefferliste öffnen, um die Zuordnung zu prüfen." : "Rufnummernsuche ist nicht verfügbar.";
+            statusLabel.Text = choiceEdit.Properties.DataSource is ChoiceRow[] { Length: > 0 }
+                ? "Einen Treffer auswählen und übernehmen." : "";
             return;
         }
         selectionLabel.Text = context.CompanyName + " · " + Role(context) + " " + context.PartyName;
@@ -164,7 +167,7 @@ public partial class CallDetailsPage : XtraUserControl
     }
     private void QueueLoad()
     {
-        if (_scope?.Current is not { } context || _scope.IsEnded || _stopTask is not null) return;
+        if (_scope?.Current is not { } context || _stopTask is not null) return;
         if (_loadingContext == context && _currentLoad is { IsCompleted: false }) return;
         _loadingContext = context;
         _currentLoad = LoadAsync();
@@ -236,7 +239,7 @@ public partial class CallDetailsPage : XtraUserControl
                 UpdateMasterEditAction();
             })) return;
             await operation.PublishAsync(workspace.Dispatcher, () => statusLabel.Text = _acceptedDecision?.Selection?.IsProvisional == true
-                ? "Vorläufige Zuordnung" : "Stammdaten geladen.");
+                ? "Vorläufige Zuordnung" : "");
         }
         catch (OperationCanceledException) when (operation.CancellationToken.IsCancellationRequested) { }
         catch (Exception exception)

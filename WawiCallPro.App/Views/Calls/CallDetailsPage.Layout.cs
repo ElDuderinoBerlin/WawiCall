@@ -50,9 +50,10 @@ public partial class CallDetailsPage
                 if (editMasterButton.Visible) height += editMasterButton.Height + editMasterButton.Margin.Vertical;
                 if (_editingMasterData)
                 {
-                    var chrome = Math.Max(tabs.Font.Height, tabs.Height - masterTab.Height)
-                        + businessFrame.Margin.Vertical + masterContent.Margin.Vertical;
-                    height += Math.Max(0, masterEditor.GetContentHeight(businessWidth) + chrome - tabs.Font.Height * 6);
+                    var widthForEditor = masterContent.ClientSize.Width > 0 ? masterContent.ClientSize.Width : businessWidth;
+                    var outerHeight = layout.Padding.Vertical + tabs.Margin.Vertical;
+                    var tabChrome = Math.Max(tabs.Font.Height, tabs.Height - masterContent.ClientSize.Height);
+                    height = Math.Max(height, outerHeight + tabChrome + masterEditor.GetContentHeight(widthForEditor));
                 }
             }
         }

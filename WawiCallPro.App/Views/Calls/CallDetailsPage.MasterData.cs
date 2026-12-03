@@ -13,13 +13,14 @@ public partial class CallDetailsPage
     {
         if (editMasterButton is null) return;
         editMasterButton.Visible = _supportsMasterDataEditing && !_editingMasterData;
-        editMasterButton.Enabled = !_openingMasterEditor && _scope?.IsEnded == false && _workspace?.CanUseBusinessDirectory == true;
+        editMasterButton.Enabled = !_openingMasterEditor && _stopTask is null && Context is not null
+            && _workspace?.CanUseBusinessDirectory == true;
     }
 
     private void EditMaster_Click(object? sender, EventArgs e)
     {
         if (_workspace?.PartyMasterData is not { } access || _scope?.Current is not { } current
-            || current != _businessContext || _scope.IsEnded || _openingMasterEditor || _businessOwner is not { } owner) return;
+            || current != _businessContext || _stopTask is not null || _openingMasterEditor || _businessOwner is not { } owner) return;
         TrackLoad(OpenMasterEditorAsync(access, owner));
     }
 

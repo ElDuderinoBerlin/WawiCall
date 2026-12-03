@@ -2223,8 +2223,9 @@ public sealed partial class AppShellTests
         {
             foreach (var (width, height, fontSize, scale, skin) in new[] { (900, 650, 10F, 1F, oldSkin), (640, 480, 10F, 1F, oldSkin),
                 (900, 650, 16F, 1F, oldSkin), (900, 650, 10F, 1.5F, oldSkin), (900, 650, 16F, 1F, "Office 2019 Black") })
-            foreach (var loaded in new[] { false, true })
+            foreach (var state in new[] { "empty", "choices", "loaded" })
             {
+                var loaded = state == "loaded";
                 DevExpress.LookAndFeel.UserLookAndFeel.Default.SetSkinStyle(skin);
                 using var font = new Font("Segoe UI", fontSize); WindowsFormsSettings.DefaultFont = AppearanceObject.DefaultFont = font;
                 using var host = new FrmCallerLookup(); host.PrepareForBackgroundRun();
@@ -2233,21 +2234,68 @@ public sealed partial class AppShellTests
                 using var page = new CallDetailsPage { Dock = DockStyle.Fill };
                 page.Bind(workspace, await CreateWorkspaceCallAsync(services)); host.Controls.Add(page);
                 host.Show(); Application.DoEvents();
+                if (state == "choices") page.DisplayLookupChoices(decision);
                 if (loaded) { await page.AcceptAsync(workspace.CallerDecisions.Choose(decision, decision.Groups[1].Candidates.First().Party), CancellationToken.None); await page.PendingLoads; }
                 if (scale != 1F) host.Scale(new SizeF(scale, scale));
                 host.PerformLayout(); Application.DoEvents();
                 Assert.IsTrue(Field<XtraTabControl>(page, "tabs").Height > 80);
                 Assert.IsTrue(Field<TableLayoutPanel>(page, "actions").Right <= page.Width);
+                var choiceEdit = Field<LookUpEdit>(page, "choiceEdit");
+                Assert.AreEqual(state != "empty", choiceEdit.Visible);
+                if (choiceEdit.Visible) Assert.IsTrue(choiceEdit.Width > 100 && choiceEdit.Right <= page.Width);
                 var sections = Field<CallBusinessButtonPanel>(page, "businessButtons");
                 Assert.AreEqual(loaded, sections.Visible);
                 if (loaded)
                     CollectionAssert.AreEqual(new[] { "master-data", "orders", "purchases", "top-items", "projects" },
                         sections.Buttons.OfType<DevExpress.XtraBars.Docking2010.WindowsUIButton>().Select(button => (string)button.Tag).ToArray());
-                using var shot = UiAudit.Capture(host); shot.Save(Path.Combine(output, $"call-{width}-{fontSize:0}-{scale:0.0}-{skin}-{loaded}.png"), ImageFormat.Png);
+                using var shot = UiAudit.Capture(host); shot.Save(Path.Combine(output, $"call-{width}-{fontSize:0}-{scale:0.0}-{skin}-{state}.png"), ImageFormat.Png);
                 await page.StopAsync();
             }
         }
         finally { DevExpress.LookAndFeel.UserLookAndFeel.Default.SetSkinStyle(oldSkin); WindowsFormsSettings.DefaultFont = oldFont; AppearanceObject.DefaultFont = oldAppearance; }
+    });
+
+    [TestMethod]
+    public Task EndedConversationAllowsExplicitInlineSelectionAndKeepsNoteAndContactInHistory() => WithWorkspace(async (workspace, services, plugin) =>
+    {
+        await SeedCallerCachesAsync(workspace, services);
+        plugin.ViewDescriptors = PartyBusinessViews.Descriptors;
+        var call = await CreateWorkspaceCallAsync(services);
+        var persistence = services.GetRequiredService<ISipCallPersistence>();
+        var ringing = await persistence.SaveAsync(call with { Revision = 1, State = CallState.Ringing, StateChangedAtUtc = call.StateChangedAtUtc.AddSeconds(1) });
+        var endedAt = ringing.StateChangedAtUtc.AddSeconds(1);
+        var ended = await persistence.SaveAsync(ringing with { Revision = 2, State = CallState.Ended,
+            StateChangedAtUtc = endedAt, EndedAtUtc = endedAt, EndReason = CallEndReason.Missed });
+        var decision = await BuildWorkspaceDecisionAsync(workspace);
+        var contact = decision.Groups[1].Candidates.First(candidate => candidate.Party.OwnerExternalId is not null);
+        using var host = new Form { Opacity = 0, ShowInTaskbar = false };
+        using var page = new CallDetailsPage { Dock = DockStyle.Fill };
+        host.Controls.Add(page);
+        page.Bind(workspace, ringing);
+        host.Show();
+        page.DisplayLookupChoices(decision);
+        await page.ObserveAsync(ended);
+        var edit = Field<LookUpEdit>(page, "choiceEdit");
+        Assert.IsTrue(edit.Visible);
+        Assert.IsNull(edit.EditValue);
+        var apply = Field<SimpleButton>(page, "applyChoiceButton");
+        Assert.IsFalse(apply.Enabled);
+        edit.EditValue = contact.Party;
+        Assert.IsTrue(apply.Enabled);
+        apply.PerformClick();
+        await page.PendingLoads;
+        Assert.AreEqual(contact.Party, page.Context?.Party);
+        await page.PendingLoads;
+        Assert.IsTrue(Field<CallBusinessButtonPanel>(page, "businessButtons").Visible);
+        page.Notes.SetDraft("G1 Testnotiz");
+        await page.Notes.SaveAsync();
+        await page.StopAsync();
+
+        var stored = (await workspace.History.GetCallAsync(call.Id))!;
+        Assert.AreEqual(CallState.Ended, stored.Call.State);
+        Assert.AreEqual(contact.Party.Company, stored.Call.Company);
+        Assert.AreEqual(contact.Party, stored.Parties.Single(candidate => candidate.IsSelected).Party);
+        Assert.AreEqual("G1 Testnotiz", stored.Notes.Single().Text);
     });
     [TestMethod]
     public Task CallWorkspacesKeepMainEditsAndHaveIndependentPartyContextsAndHistory() => WithWorkspace(async (workspace, services, plugin) =>

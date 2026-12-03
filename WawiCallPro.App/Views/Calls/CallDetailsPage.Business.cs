@@ -85,7 +85,7 @@ public partial class CallDetailsPage
         else if (_businessOwner is { } owner && _businessPages.TryGetValue((owner, id), out var page))
         {
             SelectBusinessButton(button, page);
-            if (_scope?.Current is not { } context || context != _businessContext || _scope.IsEnded
+            if (_scope?.Current is not { } context || context != _businessContext
                 || _stopping.IsCancellationRequested || _views.ContainsKey(page)) return;
             var key = (page, context.Revision);
             if (_businessLoads.TryGetValue(key, out var pending) && !pending.IsCompleted) return;
