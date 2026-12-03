@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using DevExpress.XtraEditors;
 using DevExpress.XtraGrid.Views.Grid;
 using Microsoft.Extensions.DependencyInjection;
@@ -8,6 +9,8 @@ using WawiCallPro.Interfaces.Companies;
 using WawiCallPro.Interfaces.Parties;
 using WawiCallPro.Interfaces.PhoneNumbers;
 using WawiCallPro.Interfaces.Telephony;
+using WawiCallPro.Utilities.Configuration;
+using WawiCallPro.Utilities.Persistence;
 
 namespace WawiCallPro.App.Tests;
 
@@ -159,6 +162,57 @@ public sealed partial class AppShellTests
             Assert.AreEqual(CallerMatchSelectionKind.Manual, lookup.Page.Decision!.Selection!.Kind);
             await lookup.StopAsync();
         });
+
+    [TestMethod]
+    [DataRow(false, PhoneSearchCompanyState.CacheMissing, "Cache fehlt")]
+    [DataRow(true, PhoneSearchCompanyState.CacheStale, "Cache veraltet")]
+    public Task CallerLookupKeepsAnExplicitChoiceProvisionalWithIncompleteCache(bool seedOldCache,
+        PhoneSearchCompanyState expectedState, string expectedLabel) => WithWorkspace(async (workspace, services, _) =>
+    {
+        await workspace.Database.CreateAndMigrateAsync();
+        var companies = await workspace.Directory.GetCompaniesAsync();
+        var selections = companies.Select(company => new CompanySettings
+            { Company = company.Key, DisplayName = company.DisplayName, IncludeInPhoneCache = true }).ToImmutableArray();
+        var options = await workspace.Settings.LoadAsync();
+        await workspace.Settings.SaveAsync(options.Options with { Companies = selections }, options);
+        foreach (var company in companies)
+            await services.GetRequiredService<ICompanyRepository>().WriteAsync(new(company, null, DateTimeOffset.UtcNow));
+        var metadata = services.GetRequiredService<IPhoneCacheMetadata>();
+        var cache = services.GetRequiredService<IPartyCacheRepository>();
+        var customer = MatchCustomer(companies[0].Key);
+        await cache.ReplaceAsync(new(customer.Key.Company, 0, [customer], DateTimeOffset.UtcNow,
+            metadata.ParserVersion, metadata.GetContextVersion(selections[0])));
+        if (seedOldCache)
+            await cache.ReplaceAsync(new(companies[1].Key, 0, [], DateTimeOffset.UtcNow.AddDays(-7),
+                metadata.ParserVersion, metadata.GetContextVersion(selections[1])));
+
+        using var form = new MainForm(workspace.Application, workspace.Configuration, workspace, services.GetRequiredService<AppUiState>());
+        form.PrepareForBackgroundRun();
+        form.Show();
+        var call = await CreateWorkspaceCallAsync(services);
+        await form.ObserveCallAsync(call);
+        var lookup = form.OwnedForms.OfType<FrmCallerLookup>().Single(window => window.CallId == call.Id);
+        var page = lookup.Page;
+        var decision = page.Decision!;
+        Assert.AreEqual(CallerMatchDecisionKind.Incomplete, decision.Kind);
+        Assert.IsNull(decision.Selection);
+        Assert.AreEqual(expectedState, decision.Groups.Single(group => group.Company.Company == companies[1].Key).Company.State);
+        Assert.AreEqual("Suchstand unvollständig", page.CompactStatusText);
+        Assert.Contains(companies[1].DisplayName + ": " + expectedLabel, Field<LabelControl>(page, "scopeLabel").Text);
+
+        lookup.Show();
+        Field<GridView>(page, "view").FocusedRowHandle = 0;
+        Field<SimpleButton>(page, "chooseButton").PerformClick();
+        await WaitForOperationAsync(page);
+        Assert.AreEqual(customer.Key, page.Decision!.Selection!.Party);
+        Assert.IsTrue(page.Decision.Selection.IsProvisional);
+        Assert.AreEqual("Vorläufig zugeordnet", page.CompactStatusText);
+        var history = (await workspace.History.GetCallAsync(call.Id))!;
+        Assert.AreEqual(customer.Key, history.Parties.Single(party => party.IsSelected).Party);
+        Assert.AreEqual("manual", history.Lookup!.SelectionReason);
+        Assert.IsFalse(history.Lookup.IsComplete);
+        await form.PrepareToCloseAsync();
+    });
 
     private static Party MatchCustomer(CompanyKey company) => new()
     {

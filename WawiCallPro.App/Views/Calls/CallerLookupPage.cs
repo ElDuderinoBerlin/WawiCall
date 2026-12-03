@@ -239,15 +239,23 @@ public partial class CallerLookupPage : XtraUserControl
         { ShowStatus("Suchstand geändert oder abgelaufen. Bitte erneut suchen, bevor ein Datensatz übernommen wird.", "Suchstand geändert"); chooseButton.Enabled = false; return; }
         _decision = _decision with { Lookup = _decision.Lookup with { IsComplete = current.IsComplete }, Groups = _decision.Groups.Select(group =>
             group with { Company = current.Companies.Single(company => company.Company == group.Company.Company) }).ToImmutableArray() };
-        Display(_workspace.CallerDecisions.Choose(_decision, row.Candidate.Party));
+        var choice = _workspace.CallerDecisions.Choose(_decision, row.Candidate.Party);
+        Display(choice);
         if (_accept is not null && _operation is not null)
         {
             chooseButton.Enabled = false;
             await _operation.RunAsync(async token =>
             {
                 using var loading = LoadingIndicator.Show(grid);
-                await _accept(_decision!, token);
-                if (!_callEnded) ShowStatus("Zuordnung für diesen Anruf gespeichert.", "Zuordnung gespeichert");
+                await _accept(choice, token);
+                if (!_callEnded)
+                {
+                    if (choice.Selection?.IsProvisional == true)
+                        ShowStatus("Vorläufige Zuordnung für diesen Anruf gespeichert. Der Suchstand reicht nicht für eine bestätigte Zuordnung.",
+                            "Vorläufig zugeordnet");
+                    else
+                        ShowStatus("Zuordnung für diesen Anruf gespeichert.", "Zuordnung gespeichert");
+                }
             });
             if (!IsDisposed && !Disposing) UpdateFocusedDetails();
         }
@@ -273,6 +281,7 @@ public partial class CallerLookupPage : XtraUserControl
             var decisionStatus = DecisionText(decision.Kind);
             var compactStatus = decision.Kind switch
             {
+                CallerMatchDecisionKind.Manual when decision.Selection?.IsProvisional == true => "Vorläufig zugeordnet",
                 CallerMatchDecisionKind.Unique or CallerMatchDecisionKind.LineUnique or CallerMatchDecisionKind.Manual => "Zugeordnet",
                 CallerMatchDecisionKind.Incomplete => "Suchstand unvollständig",
                 CallerMatchDecisionKind.LineConflict => "Zuordnung prüfen",
