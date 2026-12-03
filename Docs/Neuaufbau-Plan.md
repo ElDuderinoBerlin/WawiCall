@@ -3451,6 +3451,11 @@ Im Ergebnisraster ausschließlich Testaliasnamen und eine sachliche Beobachtung 
 | 8 – E2: Neustart und Vergleich | Wieder regulär beenden und mit demselben Profil starten. E1 und E2 in Historie/Details vergleichen. | Genau ein Eintrag je Prüfanruf. E1 gehört weiterhin zu A, E2 zu B; ihre Marker und historischen Besitzer-/Mandantenzuordnungen sind getrennt und unverändert. Keine Dubletten oder Notizverluste. |
 | 9 – Auswerten und wiederholen | Beobachtungen mit bereinigtem Logzeitfenster abgleichen. Abmelden, Testlauf regulär beenden. Danach die andere Edition mit eigenem Profil/Testbestand und dokumentiertem Build durch dieselben Schritte führen. | Nur tatsächlich bestandene Schritte bestätigen. G1 erst abhaken, wenn beide Editionen einschließlich Mehrdeutigkeit und Neustart erfolgreich ausgewertet sind. Profil/DB bis zur Auswertung erhalten; keine automatische Löschung oder Rückübernahme in Produktivdaten. |
 
+**Fachbereiche vor G1/E2:** Die isolierte Desktop-Abnahme der Rollen, des Zustands beim
+Ansichtswechsel und des Layouts ist abgeschlossen. Pro App und Console sind in Debug/Any CPU
+gebaut. Der Live-Fall mit zwei Testmandanten und Neustart bleibt offen. Prüfnachweise und
+Fingerabdruck des Pro-Builds stehen im [Fachbereiche-Plan](Anruf-Fachbereiche-Plan.md#phase-5--prüfen-und-abnehmen).
+
 **Ergebnisraster – noch kein Live-Ergebnis:**
 
 | Nachweis | FinOffice | Pro |

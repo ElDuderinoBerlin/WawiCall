@@ -119,7 +119,10 @@ Grundlage sind die [Trefferentscheidung](../WawiCallPro.Core/PhoneNumbers/Caller
 - [x] ✅ Das Layout bei kleinem Fenster, größerer Schrift, höherer DPI und aktivem Skin prüfen. Trefferliste, Leiste, Anrufsteuerung und Notiz müssen bedienbar bleiben.
   Sechs verdeckte Desktop-Renderfälle bestanden. Kontrolliert wurden kleine Fenster, bis 16 pt, simulierte Skalierung bis 150 % und helle sowie dunkle DevExpress-Skins. Die Anrufsteuerung, Trefferliste, Fachbereichsleiste, Notizaktionen und Stammdatenbearbeitung blieben erreichbar.
 - [ ] Den gemeinsamen G1-Fall mit derselben Rufnummer in zwei Testmandanten durchführen. Den zweiten Treffer wählen, eine Notiz speichern, die App neu starten und Mandant, Besitzer, Kontakt und Notiz in der Historie kontrollieren.
-- [ ] Die betroffenen Projekte und Anwendungshosts in der vorgesehenen Debug-Konfiguration bauen. Nachweise im Neuaufbau-Plan verlinken und abgeschlossene Phasen abhaken.
+- [x] ✅ Die betroffenen Projekte und Anwendungshosts in der vorgesehenen Debug-Konfiguration bauen. Nachweise im Neuaufbau-Plan verlinken und abgeschlossene Phasen abhaken.
+  Pro App und Console wurden regulär mit Debug und Any CPU ohne Warnungen und Fehler gebaut. Die Desktop-App für den G1-Lauf ist `WawiCallPro.App.Pro.exe` mit Dateiversion `0.1.0.807`. SHA-256 der zugehörigen DLL ist `D78E8677ADAAC47853161825AC2879DE6DF965140AE09A2F86287DDD0072FF05`.
+
+Für den gemeinsamen G1-Fall sind zwei freigegebene Testmandanten im selben Pro-Testlauf und dieselbe vom zweiten Anschluss übermittelte Rufnummer erforderlich. Beide Mandanten vor dem Anruf im Telefon-Cache vollständig aktualisieren. Die manuellen Schritte für Auswahl, Notiz, Neustart und Historie stehen im [Neuaufbau-Plan](Neuaufbau-Plan.md).
 
 ## Bezug
 
