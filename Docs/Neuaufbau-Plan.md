@@ -2088,6 +2088,16 @@ die Firmenauswahl und Trefferansicht bestehen die gezielte Designer-/DPI-/Schrif
   einmal, und die anschließende Abmeldung gibt den Besitz frei. Zwei Pro-Debug-Fälle
   bestanden. Nachweis `.artifacts/phase7-8-independent-20261203/registrar-restart.log`.
 
+- [x] ✅ Übersetzten RTP-Quellport mit IPv4 und IPv6 lokal prüfen (03.12.2026).
+  Der echte Medienadapter verhandelt PCMU per SDP. Ein lokaler Socket liefert RTP von
+  einem anderen als dem im SDP angebotenen Port. Mit aktivierter Option für abweichende
+  RTP-Endpunkte übernimmt die Rückroute diesen Port. Mit der Standardeinstellung bleibt
+  die Rückroute am ausgehandelten Port. Die Matrix prüft beide Einstellungen je Adressfamilie
+  und eine Regression für die automatische SDP-Adresse. Fünf Pro-Debug-Prüfungen bestanden.
+  Der Test deckt die Entscheidung über die Rückroute ab. Router-/Firewall-NAT und physische
+  Audiogeräte bleiben Teil der nativen Abnahme.
+  Nachweis `.artifacts/phase7-8-independent-20261203/rtp-port-translation.log`.
+
 - [ ] Reale Ende-zu-Ende-Abnahme mit zwei SIP-Endpunkten über die FRITZ!Box und tatsächlichen Audiogeräten
   durchführen; noch offene TLS-/NAT-/IPv6-Profile und Ausfallszenarien nachweisen. Die abgehakten
   Implementierungs- und isolierten Prüfpunkte ersetzen diese Gesamtphasenabnahme nicht.

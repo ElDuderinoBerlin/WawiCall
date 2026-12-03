@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Net;
+using System.Net.Sockets;
 using CSCore.CoreAudioAPI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -80,6 +81,49 @@ public sealed class ConversationDeviceRecoveryTests
         await peer.Start();
         peer.SendAudio(160, new AudioEncoder().EncodeAudio(new short[160], Pcmu));
         await received.Task.WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
+    [TestMethod]
+    [DataRow("127.0.0.1", false)]
+    [DataRow("127.0.0.1", true)]
+    [DataRow("::1", false)]
+    [DataRow("::1", true)]
+    public async Task SipRtpReturnRouteFollowsTheConfiguredPolicyForATranslatedSourcePort(string address, bool followSource)
+    {
+        var local = IPAddress.Parse(address);
+        using var services = new ServiceCollection().AddAudioConversion().AddLogging().BuildServiceProvider();
+        var factory = new WindowsSipMediaSessionFactory(services.GetRequiredService<ISipRtpPcmBridgeFactory>());
+        await using var owned = factory.Create(new SipAccountOptions
+        {
+            Connection = new() { BindAddress = address, AcceptRtpFromAny = followSource, CodecOrder = "PCMU" }
+        }, new());
+        var media = (VoIPMediaSession)owned.Session;
+        var offer = media.CreateOffer(local);
+        Assert.AreEqual(local, IPAddress.Parse(offer.Connection.ConnectionAddress));
+        using var peer = new VoIPMediaSession(format => format.Codec == AudioCodecsEnum.PCMU);
+        Assert.AreEqual(SetDescriptionResultEnum.OK, peer.SetRemoteDescription(SdpType.offer, offer));
+        var answer = peer.CreateAnswer(local);
+        var peerAudio = answer.Media.Single(item => item.Media == SDPMediaTypesEnum.audio);
+        peerAudio.SsrcAttributes.Clear();
+        Assert.AreEqual(SetDescriptionResultEnum.OK, media.SetRemoteDescription(SdpType.answer, answer));
+        Assert.AreEqual(new IPEndPoint(local, peerAudio.Port), media.AudioStream.DestinationEndPoint);
+
+        using var translated = new UdpClient(new IPEndPoint(local, 0));
+        var translatedSource = (IPEndPoint)translated.Client.LocalEndPoint!;
+        var incoming = new TaskCompletionSource<IPEndPoint>(TaskCreationOptions.RunContinuationsAsynchronously);
+        media.OnRtpPacketReceived += (source, kind, packet) =>
+        {
+            if (kind == SDPMediaTypesEnum.audio && packet.Header.SyncSource == 12345) incoming.TrySetResult(source);
+        };
+        var rtp = new RTPPacket(160);
+        rtp.Header.SyncSource = 12345;
+        rtp.Header.SequenceNumber = 1;
+        rtp.Header.Timestamp = 160;
+        var bytes = rtp.GetBytes();
+        var destination = new IPEndPoint(local, offer.Media.Single(item => item.Media == SDPMediaTypesEnum.audio).Port);
+        await translated.SendAsync(bytes, bytes.Length, destination);
+        Assert.AreEqual(translatedSource, await incoming.Task.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.AreEqual(followSource ? translatedSource : new IPEndPoint(local, peerAudio.Port), media.AudioStream.DestinationEndPoint);
     }
 
     [TestMethod]
