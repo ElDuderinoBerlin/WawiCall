@@ -1,3 +1,5 @@
+using DevExpress.Utils.Controls;
+
 namespace WawiCallPro.App.Views;
 
 public partial class CallDetailsPage
@@ -8,7 +10,7 @@ public partial class CallDetailsPage
         layout.SuspendLayout();
         try
         {
-            selectionLabel.Visible = statusLabel.Visible = actions.Visible = showAssociation;
+            statusLabel.Visible = actions.Visible = showAssociation;
         }
         finally { layout.ResumeLayout(); }
     }
@@ -16,10 +18,18 @@ public partial class CallDetailsPage
     protected override void OnLayout(LayoutEventArgs e)
     {
         base.OnLayout(e);
+        UpdateBusinessButtonHeight();
         UpdateContentExtent();
     }
 
     private void DetailsContent_SizeChanged(object? sender, EventArgs e) => UpdateContentExtent();
+
+    private void UpdateBusinessButtonHeight()
+    {
+        if (businessButtons is null || IsDisposed) return;
+        var height = ((IXtraResizableControl)businessButtons).MinSize.Height;
+        if (businessButtons.Height != height) businessButtons.Height = height;
+    }
 
     private void UpdateContentExtent()
     {
@@ -27,6 +37,12 @@ public partial class CallDetailsPage
 
         var width = Math.Max(1, layout.ClientSize.Width - layout.Padding.Horizontal);
         var height = layout.Padding.Vertical + tabs.Margin.Vertical + tabs.Font.Height * 6;
+        if (tabs.SelectedTabPage == masterTab)
+        {
+            var businessWidth = Math.Max(1, width - businessLayout.Padding.Horizontal);
+            height += businessLayout.Padding.Vertical + businessButtons.Height + businessButtons.Margin.Vertical
+                + selectionLabel.GetPreferredSize(new Size(businessWidth, 0)).Height + selectionLabel.Margin.Vertical;
+        }
         foreach (Control control in layout.Controls)
         {
             if (ReferenceEquals(control, tabs) || !control.Visible) continue;
@@ -35,6 +51,7 @@ public partial class CallDetailsPage
         }
 
         var extent = new Size(0, height);
+        if (layout.MinimumSize != extent) layout.MinimumSize = extent;
         if (AutoScrollMinSize != extent) AutoScrollMinSize = extent;
     }
 }
