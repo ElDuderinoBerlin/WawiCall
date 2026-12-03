@@ -2072,6 +2072,14 @@ die Firmenauswahl und Trefferansicht bestehen die gezielte Designer-/DPI-/Schrif
   TLS- und tatsächliche Geräteprofile gehören weiterhin zur Gesamtabnahme.
   Nachweise unter `.artifacts/phase7-8-independent-20261203/`.
 
+- [x] ✅ SIP-TLS mit einem nicht vertrauenswürdigen Zertifikat lokal prüfen (03.12.2026).
+  Der Loopback-Registrar bietet ein kurzlebiges selbstsigniertes Zertifikat mit passender
+  IP-Adresse an. Der Client meldet `TlsHandshakeFailed`, sendet keine SIP-Nutzdaten und
+  kann nach Abmelden wieder über UDP registrieren. Die Vertrauensspeicher bleiben unverändert.
+  Zwei TLS-Fehlerfälle im Pro-Debug-Testlauf bestanden. Ein gültiges Vertrauensverhältnis
+  und die Registrierung an der tatsächlichen FRITZ!Box bleiben Teil der nativen Abnahme.
+  Nachweis `.artifacts/phase7-8-independent-20261203/tls.log`.
+
 - [ ] Reale Ende-zu-Ende-Abnahme mit zwei SIP-Endpunkten über die FRITZ!Box und tatsächlichen Audiogeräten
   durchführen; noch offene TLS-/NAT-/IPv6-Profile und Ausfallszenarien nachweisen. Die abgehakten
   Implementierungs- und isolierten Prüfpunkte ersetzen diese Gesamtphasenabnahme nicht.
