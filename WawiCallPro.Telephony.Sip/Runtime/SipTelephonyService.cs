@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Collections.Immutable;
+using System.Net;
 using System.Net.Sockets;
 using System.Threading.Channels;
 using Microsoft.Extensions.Logging;
@@ -813,7 +814,10 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
     {
         var account = _account ?? throw new TelephonyException("AccountMissing");
         var protocol = account.Transport.ToString().ToLowerInvariant();
-        return new SIPURI(user, account.Server + ":" + account.Port, "transport=" + protocol,
+        var host = IPAddress.TryParse(account.Server, out var address)
+            ? new IPEndPoint(address, account.Port).ToString()
+            : account.Server + ":" + account.Port;
+        return new SIPURI(user, host, "transport=" + protocol,
             account.Transport == SipTransport.Tls ? SIPSchemesEnum.sips : SIPSchemesEnum.sip);
     }
     private string Destination(string value)

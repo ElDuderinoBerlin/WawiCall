@@ -115,7 +115,10 @@ seltener benötigte Netzwerkwahl erscheint unter „Erweitert“.
 
 Serverport und lokaler SIP-Port sind verschiedene Einstellungen, auch wenn beide im LAN-Profil 5060
 lauten. Ein lokaler Portwert 0 für automatische Zuteilung darf erst angeboten werden, wenn Registrierung,
-Contact-Adressen und eingehende Anrufe damit praktisch nachgewiesen sind. IPv6 ist ebenfalls gesondert zu prüfen.
+Contact-Adressen und eingehende Anrufe damit praktisch nachgewiesen sind. Für ein IPv6-Profil
+können Registrar und lokale Bind-Adresse als IPv6-Adressen angegeben werden. Registrierung,
+Wählen und Ablehnen sind lokal mit UDP und TCP auf `::1` geprüft. Die Verwendung über eine
+FRITZ!Box und IPv6-RTP mit den tatsächlichen Audiogeräten sind separat zu prüfen.
 
 Das SIP-Konto gehört zum Arbeitsplatz, unabhängig vom ausgewählten Wawi-Mandanten. App und Console
 müssen koordinieren, welcher Prozess das Konto und den lokalen SIP-Port tatsächlich betreibt.

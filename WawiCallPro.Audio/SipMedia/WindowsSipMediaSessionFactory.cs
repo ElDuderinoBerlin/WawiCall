@@ -66,7 +66,7 @@ public sealed class WindowsSipMediaSessionFactory(ISipRtpPcmBridgeFactory bridge
             // The SDK advertises an explicitly supplied wildcard in an initial SDP offer.
             // An unspecified media bind lets it select a usable local address for SDP.
             media = new ConversationVoipMediaSession(new MediaEndPoints { AudioSource = audio, AudioSink = audio },
-                bindAddress.Equals(IPAddress.Any) ? null : bindAddress)
+                bindAddress.Equals(IPAddress.Any) || bindAddress.Equals(IPAddress.IPv6Any) ? null : bindAddress)
                 { AcceptRtpFromAny = connection.AcceptRtpFromAny };
             receive = bridges.CreateForPlayback(media, audio, pcm);
             return new RecordingInputMediaSession(new PcmSipMediaSession(new AudioSession(audio, media, _feedbackOutput, _log), pcm, receive),

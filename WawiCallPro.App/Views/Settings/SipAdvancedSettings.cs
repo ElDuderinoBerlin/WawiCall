@@ -9,7 +9,7 @@ internal sealed class SipAdvancedSettings
     internal const string DefaultCodecOrder = "Standard";
     internal const string DefaultCodecOrderWithoutG722 = "Standard ohne G.722";
 
-    [DisplayName("Bind-Adresse"), Category("Netzwerk"), Description("Lokale IPv4-Adresse; 0.0.0.0 verwendet alle Schnittstellen."), DefaultValue("0.0.0.0")]
+    [DisplayName("Bind-Adresse"), Category("Netzwerk"), Description("Lokale IPv4- oder IPv6-Adresse. 0.0.0.0 bindet an alle IPv4-Schnittstellen, :: an alle IPv6-Schnittstellen."), DefaultValue("0.0.0.0")]
     public string BindAddress { get; set; } = "0.0.0.0";
 
     [DisplayName("Lokaler SIP-Port"), Category("Netzwerk"), Description("Lokaler Empfangsport. Der Serverport steht in der Standardansicht."), DefaultValue(5060)]

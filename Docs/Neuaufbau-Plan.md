@@ -2062,6 +2062,16 @@ die Firmenauswahl und Trefferansicht bestehen die gezielte Designer-/DPI-/Schrif
   PC-/Windows-Nutzer auch bei fehlender oder gescheiterter Aufnahme protokollieren; Historie nach Zeitraum abfragen.
 - [x] ✅ Keine fest eingetragene Testansage, automatische Annahme oder Aufnahme aus dem alten Versuchscode übernehmen.
 
+- [x] ✅ SIP über IPv6 mit einem lokalen Registrar verifizieren (03.12.2026).
+  Lokale Bind-Adresse und Registrar-Literal unterstützen IPv6. SIP setzt die URI-Klammern
+  unabhängig von der Eingabeform. IPv4 bleibt der Standard. Die Konto-Lease verwendet für
+  IPv6-Schreibvarianten denselben Schlüssel. Drei UDP-/TCP-Fälle mit `::1` prüfen Registrierung,
+  Contact, ausgehenden INVITE, eingehenden Ruf, Ablehnen und Abmelden. Die Tests verwenden
+  Loopback-Adressen, synthetische Zugangsdaten und einen Medienersatz. Pro Debug/Any CPU,
+  107 Telefonietests sowie App- und Konsolenbuild bestanden. Externe FRITZ!Box-, NAT-,
+  TLS- und tatsächliche Geräteprofile gehören weiterhin zur Gesamtabnahme.
+  Nachweise unter `.artifacts/phase7-8-independent-20261203/`.
+
 - [ ] Reale Ende-zu-Ende-Abnahme mit zwei SIP-Endpunkten über die FRITZ!Box und tatsächlichen Audiogeräten
   durchführen; noch offene TLS-/NAT-/IPv6-Profile und Ausfallszenarien nachweisen. Die abgehakten
   Implementierungs- und isolierten Prüfpunkte ersetzen diese Gesamtphasenabnahme nicht.

@@ -46,7 +46,10 @@ public sealed class SipAccountLeaseFactory : ISipAccountLeaseFactory
     {
         var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WawiCallPro", "SipOwners");
         Directory.CreateDirectory(root);
-        var identity = account.Server!.ToUpperInvariant() + ":" + account.Port + "/" + account.Username;
+        var server = account.Server!;
+        if (IPAddress.TryParse(server, out var address) && address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6)
+            server = address.ToString();
+        var identity = server.ToUpperInvariant() + ":" + account.Port + "/" + account.Username;
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity)));
         try { return new FileStream(Path.Combine(root, hash + ".lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
         catch (IOException) { throw new TelephonyException("AccountInUse"); }
