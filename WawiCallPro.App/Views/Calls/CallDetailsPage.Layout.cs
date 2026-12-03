@@ -1,5 +1,3 @@
-using DevExpress.Utils.Controls;
-
 namespace WawiCallPro.App.Views;
 
 public partial class CallDetailsPage
@@ -22,12 +20,16 @@ public partial class CallDetailsPage
         UpdateContentExtent();
     }
 
-    private void DetailsContent_SizeChanged(object? sender, EventArgs e) => UpdateContentExtent();
+    private void DetailsContent_SizeChanged(object? sender, EventArgs e)
+    {
+        UpdateBusinessButtonHeight();
+        UpdateContentExtent();
+    }
 
     private void UpdateBusinessButtonHeight()
     {
-        if (businessButtons is null || IsDisposed) return;
-        var height = ((IXtraResizableControl)businessButtons).MinSize.Height;
+        if (businessButtons is null || !businessButtons.IsHandleCreated || IsDisposed) return;
+        var height = businessButtons.GetRequiredHeight();
         if (businessButtons.Height != height) businessButtons.Height = height;
     }
 

@@ -20,6 +20,7 @@ public partial class CallDetailsPage
         _businessOwner = null;
         while (businessButtons.Buttons.Count > 1)
             businessButtons.Buttons.RemoveAt(businessButtons.Buttons.Count - 1);
+        UpdateBusinessButtonHeight();
     }
 
     private void ShowBusinessNavigation(PartyKey owner, IEnumerable<PluginViewDescriptor> descriptors)
@@ -82,6 +83,7 @@ public partial class CallDetailsPage
         button.Appearance.FontStyleDelta = FontStyle.Bold;
         businessFrame.SelectedPage = page;
         if (!button.Checked) button.Checked = true;
+        UpdateBusinessButtonHeight();
     }
 
     private static void ShowBusinessMessage(NavigationPage page, string message)

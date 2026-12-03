@@ -62,6 +62,8 @@ public partial class CallDetailsPage : XtraUserControl
         try
         {
             UiButtonSizing.Apply(chooseButton, reloadButton);
+            UpdateBusinessButtonHeight();
+            UpdateContentExtent();
         }
         finally { _arranging = false; }
     }

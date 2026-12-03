@@ -24,7 +24,7 @@ partial class CallDetailsPage
         masterTab = new DevExpress.XtraTab.XtraTabPage();
         masterTab.Name = "masterTab";
         businessLayout = new System.Windows.Forms.TableLayoutPanel();
-        businessButtons = new DevExpress.XtraBars.Docking2010.WindowsUIButtonPanel();
+        businessButtons = new WawiCallPro.App.Views.CallBusinessButtonPanel();
         masterButton = new DevExpress.XtraBars.Docking2010.WindowsUIButton();
         businessFrame = new DevExpress.XtraBars.Navigation.NavigationFrame();
         masterPage = new DevExpress.XtraBars.Navigation.NavigationPage();
@@ -77,7 +77,13 @@ partial class CallDetailsPage
         businessButtons.Orientation = System.Windows.Forms.Orientation.Horizontal;
         businessButtons.ContentAlignment = System.Drawing.ContentAlignment.MiddleLeft;
         businessButtons.UseButtonBackgroundImages = false;
+        businessButtons.WrapButtons = true;
+        businessButtons.AccessibleName = "Fachbereiche";
+        businessButtons.TabStop = true;
+        businessButtons.ButtonInterval = 10;
         businessButtons.Dock = System.Windows.Forms.DockStyle.Top;
+        businessButtons.HandleCreated += DetailsContent_SizeChanged;
+        businessButtons.SizeChanged += DetailsContent_SizeChanged;
         businessButtons.Buttons.Add(masterButton);
         businessButtons.ButtonChecked += BusinessButton_Checked;
         masterButton.Tag = "master-data";
@@ -142,7 +148,7 @@ partial class CallDetailsPage
     private DevExpress.XtraTab.XtraTabControl tabs;
     private DevExpress.XtraTab.XtraTabPage masterTab;
     private System.Windows.Forms.TableLayoutPanel businessLayout;
-    private DevExpress.XtraBars.Docking2010.WindowsUIButtonPanel businessButtons;
+    private WawiCallPro.App.Views.CallBusinessButtonPanel businessButtons;
     private DevExpress.XtraBars.Docking2010.WindowsUIButton masterButton;
     private DevExpress.XtraBars.Navigation.NavigationFrame businessFrame;
     private DevExpress.XtraBars.Navigation.NavigationPage masterPage;
