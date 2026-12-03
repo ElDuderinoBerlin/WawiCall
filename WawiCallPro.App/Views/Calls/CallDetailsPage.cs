@@ -151,10 +151,15 @@ public partial class CallDetailsPage : XtraUserControl
     {
         if (_scope?.Current is not { } context || _scope.IsEnded || _stopTask is not null) return;
         if (_loadingContext == context && _currentLoad is { IsCompleted: false }) return;
-        _loads.RemoveAll(task => task.IsCompleted);
         _loadingContext = context;
         _currentLoad = LoadAsync();
-        _loads.Add(_currentLoad);
+        TrackLoad(_currentLoad);
+    }
+
+    private void TrackLoad(Task task)
+    {
+        _loads.RemoveAll(previous => previous.IsCompletedSuccessfully);
+        _loads.Add(task);
         _pendingLoads = Task.WhenAll(_loads.ToArray());
     }
     private async Task LoadAsync()
@@ -214,16 +219,8 @@ public partial class CallDetailsPage : XtraUserControl
             if (owner is null) return;
             var plugin = await workspace.GetPluginAsync(operation.CancellationToken);
             if (!await operation.PublishAsync(workspace.Dispatcher, () => ShowBusinessNavigation(owner.Key, plugin.Views))) return;
-            foreach (var button in businessButtons.Buttons.OfType<DevExpress.XtraBars.Docking2010.WindowsUIButton>().Skip(1).ToArray())
-            {
-                operation.CancellationToken.ThrowIfCancellationRequested();
-                var id = (string)button.Tag;
-                var page = _businessPages[(owner.Key, id)];
-                if (_views.ContainsKey(page)) continue;
-                await LoadBusinessViewAsync(operation, page, owner.Key, id);
-            }
             await operation.PublishAsync(workspace.Dispatcher, () => statusLabel.Text = _acceptedDecision?.Selection?.IsProvisional == true
-                ? "Vorläufige Zuordnung" : "Stammdaten und Fachansichten geladen.");
+                ? "Vorläufige Zuordnung" : "Stammdaten geladen.");
         }
         catch (OperationCanceledException) when (operation.CancellationToken.IsCancellationRequested) { }
         catch (Exception exception)

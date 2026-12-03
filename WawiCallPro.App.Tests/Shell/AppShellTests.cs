@@ -2268,6 +2268,17 @@ public sealed partial class AppShellTests
         Assert.Contains("Auswahl erforderlich", Field<LabelControl>(page, "selectionLabel").Text);
         await page.AcceptAsync(decision, CancellationToken.None); await page.PendingLoads;
         Assert.AreEqual(call.Id, page.Context!.CallId); Assert.AreEqual(companies[1].Key, page.Context.Party.Company);
+        Assert.HasCount(original.Length, plugin.CreatedControls);
+        SelectCallBusinessArea(page, "orders");
+        await page.PendingLoads;
+        var orders = plugin.CreatedControls.Last();
+        orders.Tag = true;
+        SelectCallBusinessArea(page, "master-data");
+        SelectCallBusinessArea(page, "orders");
+        await page.PendingLoads;
+        Assert.AreSame(orders, plugin.CreatedControls.Last());
+        Assert.AreEqual(true, orders.Tag);
+        orders.Tag = false;
         Assert.AreEqual(companies[0].Key, workspace.Companies.Current.Company!.Key);
         Assert.IsTrue(original.All(control => !control.IsDisposed));
         Assert.AreEqual(companies[1].Key, (await workspace.History.GetCallAsync(call.Id))!.Call.Company);
@@ -2331,8 +2342,14 @@ public sealed partial class AppShellTests
         plugin.CreateAsync = async (id, party, token) =>
         { if (party == firstOwner) { entered.TrySetResult(); await release.Task; } return plugin.CreateView(id, party); };
         await page.AcceptAsync(workspace.CallerDecisions.Choose(decision, first), CancellationToken.None);
+        await page.PendingLoads;
+        SelectCallBusinessArea(page, "orders");
         await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
         await page.AcceptAsync(workspace.CallerDecisions.Choose(decision, next), CancellationToken.None);
+        await WaitForDialStateAsync(() => Field<CallBusinessButtonPanel>(page, "businessButtons").Buttons.Count > 1);
+        SelectCallBusinessArea(page, "orders");
+        SelectCallBusinessArea(page, "master");
+        SelectCallBusinessArea(page, "master-data");
         release.SetResult(); await page.PendingLoads;
         Assert.AreEqual(1, plugin.Disposed); Assert.AreEqual(3, plugin.Created);
         var tabs = Field<XtraTabControl>(page, "tabs");
@@ -2352,6 +2369,11 @@ public sealed partial class AppShellTests
         foreach (var control in plugin.CreatedControls.Where(control => !control.IsDisposed)) control.Tag = false;
         await page.StopAsync(); Assert.AreEqual(plugin.Created, plugin.Disposed);
     });
+
+    private static void SelectCallBusinessArea(CallDetailsPage page, string id) =>
+        Field<CallBusinessButtonPanel>(page, "businessButtons").Buttons
+            .OfType<DevExpress.XtraBars.Docking2010.WindowsUIButton>()
+            .Single(button => Equals(button.Tag, id)).Checked = true;
 
     [TestMethod]
     public Task SipStatePersistenceKeepsAssignedCompanyAndManualEvidenceAfterFurtherTransitions() => WithWorkspace(async (workspace, services, plugin) =>

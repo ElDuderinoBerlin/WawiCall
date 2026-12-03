@@ -11,6 +11,7 @@ public partial class CallDetailsPage
     private static readonly string[] BusinessOrder =
         ["orders", "purchases", "top-items", "open-items", "payment-behavior", "revenue-trend", "projects"];
     private readonly Dictionary<(PartyKey Owner, string Id), NavigationPage> _businessPages = [];
+    private readonly Dictionary<(NavigationPage Page, long Revision), Task> _businessLoads = [];
     private PartyKey? _businessOwner;
     private WindowsUIButton? _activeBusinessButton;
 
@@ -75,7 +76,24 @@ public partial class CallDetailsPage
         if (button == masterButton)
             SelectBusinessButton(button, masterPage);
         else if (_businessOwner is { } owner && _businessPages.TryGetValue((owner, id), out var page))
+        {
             SelectBusinessButton(button, page);
+            if (_scope?.Current is not { } context || _scope.IsEnded || _stopTask is not null || _views.ContainsKey(page)) return;
+            var key = (page, context.Revision);
+            if (_businessLoads.TryGetValue(key, out var pending) && !pending.IsCompleted) return;
+            foreach (var finished in _businessLoads.Where(load => load.Value.IsCompleted).Select(load => load.Key).ToArray())
+                _businessLoads.Remove(finished);
+            var task = OpenBusinessViewAsync(page, owner, id);
+            _businessLoads[key] = task;
+            TrackLoad(task);
+        }
+    }
+
+    private async Task OpenBusinessViewAsync(NavigationPage page, PartyKey owner, string id)
+    {
+        using var operation = _scope!.BeginOperation(_stopping.Token);
+        try { await LoadBusinessViewAsync(operation, page, owner, id); }
+        catch (OperationCanceledException) when (operation.CancellationToken.IsCancellationRequested) { }
     }
 
     private void SelectBusinessButton(WindowsUIButton button, NavigationPage page)

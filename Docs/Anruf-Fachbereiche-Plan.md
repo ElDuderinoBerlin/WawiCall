@@ -91,7 +91,7 @@ Grundlage sind die [Trefferentscheidung](../WawiCallPro.Core/PhoneNumbers/Caller
 
 ## Phase 3 · Daten laden und Eingaben erhalten
 
-- [ ] Die bestehende Plugin-View-Lebensdauer nutzen. Eine Fachansicht beim ersten Öffnen laden und beim erneuten Aufruf ihre Filter, Auswahl und Eingaben wieder anzeigen.
+- [x] ✅ Die bestehende Plugin-View-Lebensdauer nutzen. Eine Fachansicht beim ersten Öffnen laden und beim erneuten Aufruf ihre Filter, Auswahl und Eingaben wieder anzeigen.
 - [ ] Beim Umschalten den aktiven Fachbereich eindeutig markieren. Lade-, Leer- und Fehlerzustände im Inhaltsbereich anzeigen.
 - [ ] Beim Schließen des Gesprächs oder Wechseln der Zuordnung ausstehende Ladeaufträge beenden. Verspätete Ergebnisse nur übernehmen, wenn sie noch zur angezeigten Auswahl gehören.
 - [ ] Bei erneuter Zuordnung bestehende Fachansichten mit ihrem ursprünglichen Mandanten und Datensatz verbunden halten. Ansichten mit ungespeicherten Eingaben über den vorhandenen Schließschutz behandeln.
