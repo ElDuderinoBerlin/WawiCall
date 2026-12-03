@@ -99,12 +99,16 @@ public sealed partial class AppShellTests
                     else call = await Begin(CallDirection.Incoming);
                     var pages = Field<Dictionary<Guid, (DevExpress.XtraBars.Docking2010.Views.BaseDocument Document, CallDetailsPage Page)>>(form, "_callPages");
                     var page = pages[call.Id].Page;
+                    Assert.Contains("+49301234567", pages[call.Id].Document.Caption);
                     var popup = form.OwnedForms.OfType<FrmCallerLookup>().Single(item => item.CallId == call.Id);
                     Assert.AreEqual(CallerMatchDecisionKind.Ambiguous, popup.Page.Decision!.Kind);
                     var matches = Field<GridView>(popup.Page, "view"); matches.FocusedRowHandle = matches.LocateByValue("Name", "Firma B Kontakt");
                     await InvokeActionAsync(popup.Page, "Choose_Click");
                     var selected = popup.Page.Decision!.Selection!; Assert.AreEqual(CallerMatchSelectionKind.Manual, selected.Kind);
                     Assert.AreEqual(companies[1].Key, selected.Party.Company); Assert.AreEqual(companies[0].Key, workspace.Companies.Current.Company!.Key);
+                    await page.PendingLoads;
+                    Assert.Contains(companies[1].DisplayName, pages[call.Id].Document.Caption);
+                    Assert.DoesNotContain("Firma B Kontakt", pages[call.Id].Document.Caption);
                     var controls = Field<CallControlPanel>(page, "callControls");
                     if (kind == "incoming") await InvokeActionAsync(controls, "Answer_Click");
                     if (kind == "outgoing") await Publish(phone.Current! with { Revision = phone.Current!.Revision + 1,

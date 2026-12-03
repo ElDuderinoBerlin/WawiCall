@@ -60,6 +60,12 @@ public partial class FrmSettings : XtraForm
         }
         finally { _sizingMinimum = false; }
     }
+    internal event EventHandler? CallTabTitleSaved
+    {
+        add => settingsPage.CallTabTitleSaved += value;
+        remove => settingsPage.CallTabTitleSaved -= value;
+    }
+
     internal bool RestartRequested { get; private set; }
     private void ContentSize_DpiChanged(object? sender, DpiChangedEventArgs e) => ContentSize_Changed(sender, e);
     private void Settings_RestartRequested(object? sender, EventArgs e)

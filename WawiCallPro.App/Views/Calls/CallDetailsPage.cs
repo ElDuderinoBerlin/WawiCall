@@ -4,6 +4,8 @@ using WawiCallPro.App.Hosting;
 using WawiCallPro.Interfaces.PhoneNumbers;
 using WawiCallPro.Interfaces.Telephony;
 using WawiCallPro.Plugin.Windows;
+using WawiCallPro.Interfaces.Parties;
+using WawiCallPro.Utilities.Configuration;
 
 namespace WawiCallPro.App.Views;
 
@@ -24,6 +26,16 @@ public partial class CallDetailsPage : XtraUserControl
     private bool _resourcesDisposed;
     private CallNotesSession? _notes;
     internal event Action<CallDetailsPage>? ChooseRequested;
+    internal event Action<CallDetailsPage>? TabTitleChanged;
+    private string? _tabOwnerName;
+
+    internal string FormatTabTitle(string pattern)
+    {
+        var context = Context;
+        var isContact = context?.Party.OwnerExternalId is not null;
+        return CallTabTitlePattern.Format(pattern, Call, isContact ? _tabOwnerName : context?.PartyName,
+            context?.CompanyName, isContact ? context?.PartyName : null);
+    }
     internal CallSnapshot Call => _scope!.Call;
     internal CallViewContext? Context => _scope?.Current;
     internal Task PendingLoads => _pendingLoads;
@@ -103,6 +115,8 @@ public partial class CallDetailsPage : XtraUserControl
         token.ThrowIfCancellationRequested();
         var context = await _scope.SelectAsync(decision);
         _acceptedDecision = decision;
+        _tabOwnerName = null;
+        TabTitleChanged?.Invoke(this);
         ShowCall();
         selectionLabel.Text = context is null ? "Keine Zuordnung für diesen Anruf." : "Auswahl für diesen Anruf: " + context.CompanyName + " · " + context.PartyName;
         detailsLabel.Text = context is null ? "Keine Stammdaten zugeordnet." : "Details für diese Auswahl werden geladen …";
@@ -132,6 +146,19 @@ public partial class CallDetailsPage : XtraUserControl
                     + "\n" + string.Join("\n", party.Phones.Select(phone => phone.OriginalValue))
                     + "\n" + string.Join("\n", party.Addresses.Select(address => string.Join(" ", new[] { address.Street, address.HouseNumber, address.PostalCode, address.City }.Where(value => !string.IsNullOrEmpty(value)))));
             })) return;
+            if (context.Party.OwnerExternalId is { } ownerId)
+            {
+                var kind = context.Party.Kind == PartyKind.CustomerContact ? PartyKind.Customer : PartyKind.Supplier;
+                var ownerKey = new PartyKey(context.Party.Company, kind, ownerId);
+                Party? owner;
+                try { owner = await _workspace!.Directory.GetPartyAsync(ownerKey, operation.CancellationToken); }
+                catch (Exception error) when (error is not OperationCanceledException) { owner = null; }
+                if (!await operation.PublishAsync(_workspace!.Dispatcher, () =>
+                {
+                    _tabOwnerName = owner?.Key == ownerKey ? owner.DisplayName : null;
+                    TabTitleChanged?.Invoke(this);
+                })) return;
+            }
             if (party is null) return;
             if (_workspace.Mail is not null)
             {

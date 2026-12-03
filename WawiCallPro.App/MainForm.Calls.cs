@@ -59,11 +59,28 @@ public partial class MainForm
         var previous = tabbedView.ActiveDocument ?? _lastDocument;
         var host = new Panel { Dock = DockStyle.Fill }; page.Dock = DockStyle.Fill; host.Controls.Add(page);
         var document = tabbedView.AddDocument(host);
-        document.Caption = "Anruf " + call.StartedAtUtc.LocalDateTime.ToString("T");
         _callPages.Add(call.Id, (document, page));
+        page.TabTitleChanged += RefreshCallTabTitle;
+        RefreshCallTabTitle(page);
         if (previous is not null) ActivateDocument(previous);
         await OpenCallLookupAsync(page, true);
     }
+    private void RefreshCallTabTitles()
+    {
+        foreach (var (_, page) in _callPages.Values) RefreshCallTabTitle(page);
+    }
+
+    private void RefreshCallTabTitle(CallDetailsPage page)
+    {
+        if (_workspace is null || !_callPages.TryGetValue(page.Call.Id, out var item)) return;
+        item.Document.Caption = page.FormatTabTitle(_workspace.Configuration.UserSettings.CallTabTitle);
+        if (item.Document is DevExpress.XtraBars.Docking2010.Views.Tabbed.Document tab)
+        {
+            var title = page.FormatTabTitle("{Kunde} · {Mandant} · {Rufnummer}");
+            tab.Tooltip = title + Environment.NewLine + page.Call.StartedAtUtc.LocalDateTime.ToString("g");
+        }
+    }
+
     private async void Call_ChooseRequested(CallDetailsPage page)
     {
         try { await OpenCallLookupAsync(page, false); }

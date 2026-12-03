@@ -1,0 +1,35 @@
+using DevExpress.XtraEditors;
+using WawiCallPro.App.Views;
+using WawiCallPro.Utilities.Configuration;
+
+namespace WawiCallPro.App.Tests;
+
+public sealed partial class AppShellTests
+{
+    [TestMethod]
+    public Task CallTabTitleSettingsPreviewSaveAndRestoreThePattern() => WithWorkspace(async (workspace, _, _) =>
+    {
+        using var settings = new FrmSettings(workspace);
+        settings.PrepareForBackgroundRun();
+        await settings.PrepareAsync();
+        settings.Show();
+
+        var page = Field<SettingsPage>(settings, "settingsPage");
+        var edit = Field<TextEdit>(page, "callTabTitleEdit");
+        var preview = Field<LabelControl>(page, "callTabTitlePreview");
+        Assert.AreEqual(CallTabTitlePattern.Default, edit.Text);
+        Assert.Contains("Anruf Petra König · Musterfirma · 11:44", preview.Text);
+        Assert.Contains("Anruf 03012345678 · 11:44", preview.Text);
+
+        edit.Text = "{Mandatnt}";
+        Assert.IsFalse(string.IsNullOrWhiteSpace(edit.ErrorText));
+        edit.Text = "{Zeit} · {Kunde}";
+        Assert.Contains("11:44 · Petra König", preview.Text);
+        await page.SaveAsync(default);
+        Assert.AreEqual(edit.Text, (await workspace.Settings.LoadAsync()).Options.User.CallTabTitle);
+
+        Field<SimpleButton>(page, "callTabTitleReset").PerformClick();
+        Assert.AreEqual(CallTabTitlePattern.Default, edit.Text);
+        await settings.StopAsync();
+    });
+}

@@ -19,6 +19,7 @@ public sealed record UserSettings
     public string? ActivePluginId { get; init; }
     public CompanyKey? PreferredCompany { get; init; }
     public bool ShowCallNotifications { get; init; } = true;
+    public string CallTabTitle { get; init; } = CallTabTitlePattern.Default;
     public IncomingWindowAttention CallerWindowAttention { get; init; } = IncomingWindowAttention.Foreground;
     public IncomingWindowAttention MainWindowAttention { get; init; }
     public bool ShowIncomingCallToasts { get; init; }

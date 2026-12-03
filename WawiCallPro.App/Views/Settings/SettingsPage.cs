@@ -364,6 +364,8 @@ public partial class SettingsPage : XtraUserControl
         reuseCallDialogEdit.Checked = options.User.ReuseCallDialog;
         incomingCallToastEdit.Checked = options.User.ShowIncomingCallToasts;
         showToolTipsEdit.Checked = options.User.ShowToolTips;
+        callTabTitleEdit.Text = options.User.CallTabTitle;
+        CallTabTitle_Changed(this, EventArgs.Empty);
         minimizedEdit.Checked = options.User.StartMinimized;
         comTelephonyEdit.Checked = options.User.AllowComTelephony;
         comIncomingCallsEdit.Checked = options.User.AllowComIncomingCalls;
@@ -420,6 +422,7 @@ public partial class SettingsPage : XtraUserControl
                 CallerWindowAttention = (IncomingWindowAttention)callerWindowAttentionEdit.SelectedIndex,
                 MainWindowAttention = (IncomingWindowAttention)mainWindowAttentionEdit.SelectedIndex,
                 ShowToolTips = showToolTipsEdit.Checked,
+                CallTabTitle = callTabTitleEdit.Text.Trim(),
                 AllowComTelephony = comTelephonyEdit.Checked,
                 AllowComIncomingCalls = comIncomingCallsEdit.Checked,
                 ReuseCallDialog = reuseCallDialogEdit.Checked,
@@ -652,6 +655,7 @@ public partial class SettingsPage : XtraUserControl
             await ValidateRecordingDestinationAsync(options.RecordingStorage, token);
             await _workspace!.Settings.SaveAsync(options, _snapshot!, token);
             AppToolTips.SetEnabled(options.User.ShowToolTips);
+            CallTabTitleSaved?.Invoke(this, EventArgs.Empty);
             Apply(await _workspace.Settings.LoadAsync(token));
             if (publishCompany) await _workspace.Companies.SelectAsync(company);
             if (_autoStartState is { CanChange: true } && startWithWindows != _autoStartState.Enabled)
@@ -725,6 +729,33 @@ public partial class SettingsPage : XtraUserControl
         first.ShowWindowHotkey != second.ShowWindowHotkey || first.DialHotkey != second.DialHotkey
         || first.CallerLookupHotkey != second.CallerLookupHotkey || first.HistoryHotkey != second.HistoryHotkey
         || first.MuteMicrophoneHotkey != second.MuteMicrophoneHotkey;
+
+    internal event EventHandler? CallTabTitleSaved;
+
+    private void CallTabTitle_Changed(object? sender, EventArgs e)
+    {
+        var pattern = callTabTitleEdit.Text.Trim();
+        var valid = CallTabTitlePattern.IsValid(pattern);
+        callTabTitleEdit.ErrorText = valid ? "" : CallTabTitlePattern.ValidationMessage;
+        var date = new DateTime(2026, 12, 3, 11, 44, 0, DateTimeKind.Local);
+        var call = new WawiCallPro.Interfaces.Telephony.CallSnapshot
+        {
+            Id = Guid.Empty,
+            Revision = 0,
+            State = WawiCallPro.Interfaces.Telephony.CallState.Ringing,
+            Direction = WawiCallPro.Interfaces.Telephony.CallDirection.Incoming,
+            StartedAtUtc = date.ToUniversalTime(),
+            StateChangedAtUtc = date.ToUniversalTime(),
+            LocalAddress = new(WawiCallPro.Interfaces.Telephony.NumberPresentation.Unknown),
+            RemoteAddress = new(WawiCallPro.Interfaces.Telephony.NumberPresentation.Available, "03012345678")
+        };
+        callTabTitlePreview.Text = valid
+            ? "Mit Zuordnung: " + CallTabTitlePattern.Format(pattern, call, "Petra König", "Musterfirma", "Kontaktperson")
+                + Environment.NewLine + "Ohne Zuordnung: " + CallTabTitlePattern.Format(pattern, call)
+            : CallTabTitlePattern.ValidationMessage;
+    }
+
+    private void CallTabTitleReset_Click(object? sender, EventArgs e) => callTabTitleEdit.Text = CallTabTitlePattern.Default;
 
     private async void RefreshCache_Click(object? sender, EventArgs e)
     {

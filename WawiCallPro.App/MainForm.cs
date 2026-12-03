@@ -451,6 +451,7 @@ public partial class MainForm : RibbonForm
         settings.ConfigureLayoutPersistence(_state);
         settings.FormClosed += MailSettingsClosed;
         settings.FormClosed += CompanySettings_Closed;
+        settings.CallTabTitleSaved += (_, _) => RefreshCallTabTitles();
         if (_audioDevices is not null) settings.ConfigureAudioDevices(_audioDevices);
         settings.ConfigureAnnouncementSpeech(ResolveCloudAnnouncementSpeech);
         if (plugins) settings.SelectPluginsTab();
