@@ -66,6 +66,51 @@ public sealed partial class AppShellTests
         }, phone);
     }
 
+    [TestMethod]
+    public Task CallerLookupKeepsBothSourceFieldsAndSeparatesSameNamedContacts() => WithWorkspace(async (workspace, services, _) =>
+    {
+        await SeedCallerCachesAsync(workspace, services);
+        var companies = await workspace.Directory.GetCompaniesAsync();
+        var company = companies[0].Key;
+        var baseCustomer = MatchCustomer(company);
+        var customer = baseCustomer with
+        {
+            Phones = [baseCustomer.Phones[0], baseCustomer.Phones[0] with { Source = new("fixture", "01", "phone2") }]
+        };
+        var ownerA = customer with { Key = new(company, PartyKind.Customer, "02"), DisplayName = "Besitzer Nord", Number = "200", Phones = [] };
+        var ownerB = ownerA with { Key = new(company, PartyKind.Customer, "03"), DisplayName = "Besitzer Süd", Number = "300" };
+        var contactA = baseCustomer with { Key = new(company, PartyKind.CustomerContact, "05", "02"), DisplayName = "Alex Test", Number = null };
+        var contactB = contactA with { Key = new(company, PartyKind.CustomerContact, "05", "03") };
+        await ReplaceMatchCacheAsync(services, company, [customer, ownerA, ownerB, contactA, contactB]);
+        await ReplaceMatchCacheAsync(services, companies[1].Key, []);
+
+        using var lookup = new FrmCallerLookup(workspace, services.GetRequiredService<AppUiState>());
+        lookup.PrepareForBackgroundRun();
+        lookup.Show();
+        var page = lookup.Page;
+        Field<TextEdit>(page, "numberEdit").Text = "+49301234567";
+        await page.SearchAsync();
+        var group = page.Decision!.Groups.Single(group => group.Company.Company == company);
+        Assert.HasCount(3, group.Candidates);
+        var match = group.Candidates.Single(candidate => candidate.Party == customer.Key);
+        CollectionAssert.AreEquivalent(new[] { "phone", "phone2" }, match.Evidence.Select(evidence => evidence.Match.Source!.FieldName).ToArray());
+        CollectionAssert.AreEquivalent(new[] { contactA.Key, contactB.Key },
+            group.Candidates.Where(candidate => candidate.DisplayName == "Alex Test").Select(candidate => candidate.Party).ToArray());
+
+        var grid = Field<GridView>(page, "view");
+        Assert.AreEqual(3, grid.DataRowCount);
+        var customerRow = grid.LocateByValue("Name", customer.DisplayName);
+        Assert.IsGreaterThanOrEqualTo(0, customerRow);
+        grid.FocusedRowHandle = customerRow;
+        var details = Field<LabelControl>(page, "detailsLabel").Text;
+        Assert.IsTrue(details.Split('\n').Any(line => line.EndsWith("Quelle: phone", StringComparison.Ordinal)));
+        Assert.Contains("Quelle: phone2", details);
+        var owners = Enumerable.Range(0, grid.DataRowCount).Where(row => Equals(grid.GetRowCellValue(row, "Name"), "Alex Test"))
+            .Select(row => grid.GetRowCellValue(row, "Organisation")).ToArray();
+        CollectionAssert.AreEquivalent(new[] { "Besitzer Nord (200)", "Besitzer Süd (300)" }, owners);
+        await lookup.StopAsync();
+    });
+
     private static Party MatchCustomer(CompanyKey company) => new()
     {
         Key = new(company, PartyKind.Customer, "01"),
