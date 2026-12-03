@@ -2339,13 +2339,15 @@ public sealed partial class AppShellTests
         using var page = new CallDetailsPage(); page.Bind(workspace, call);
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        CancellationToken firstRequest = default;
         plugin.CreateAsync = async (id, party, token) =>
-        { if (party == firstOwner) { entered.TrySetResult(); await release.Task; } return plugin.CreateView(id, party); };
+        { if (party == firstOwner) { firstRequest = token; entered.TrySetResult(); await release.Task; } return plugin.CreateView(id, party); };
         await page.AcceptAsync(workspace.CallerDecisions.Choose(decision, first), CancellationToken.None);
         await page.PendingLoads;
         SelectCallBusinessArea(page, "orders");
         await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
         await page.AcceptAsync(workspace.CallerDecisions.Choose(decision, next), CancellationToken.None);
+        Assert.IsTrue(firstRequest.IsCancellationRequested);
         await WaitForDialStateAsync(() => Field<CallBusinessButtonPanel>(page, "businessButtons").Buttons.Count > 1);
         SelectCallBusinessArea(page, "orders");
         SelectCallBusinessArea(page, "master");

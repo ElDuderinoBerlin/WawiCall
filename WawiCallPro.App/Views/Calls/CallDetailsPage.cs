@@ -120,12 +120,10 @@ public partial class CallDetailsPage : XtraUserControl
             && (currentIndex.State is not (PhoneSearchScopeState.Ready or PhoneSearchScopeState.Partial)
                 || decision.Selection.Kind != CallerMatchSelectionKind.Manual && !currentIndex.IsComplete))
         { statusLabel.Text = "Suchstand geändert oder abgelaufen. Die Anrufauswahl wurde nicht übernommen; bitte erneut suchen."; return; }
-        await _scope.SelectAsync(decision with { Selection = null });
         var history = await _workspace.CallAssociations.SaveAsync(Call.Id, decision, token);
-        if (_scope.IsEnded) return;
+        if (_scope.IsEnded || _stopping.IsCancellationRequested) return;
         if (history.Parties.SingleOrDefault(party => party.IsSelected)?.Party != decision.Selection?.Party)
         {
-            if (_acceptedDecision is not null) await _scope.SelectAsync(_acceptedDecision);
             statusLabel.Text = "Die bereits gespeicherte manuelle Zuordnung bleibt erhalten. Bitte ausdrücklich erneut entscheiden."; return;
         }
         token.ThrowIfCancellationRequested();
@@ -269,6 +267,7 @@ public partial class CallDetailsPage : XtraUserControl
         if (_scope is not null) await _scope.DisposeAsync();
         await Task.WhenAll(_mailViews.Values.Select(page => page.StopAsync()));
         await Task.WhenAll(_loads.ToArray());
+        _businessLoads.Clear();
         _mailViews.Clear();
         foreach (var handle in _views.Values) await handle.DisposeAsync();
         _views.Clear();

@@ -2,6 +2,7 @@ using DevExpress.XtraBars.Docking2010;
 using DevExpress.XtraBars.Navigation;
 using DevExpress.XtraEditors;
 using WawiCallPro.Interfaces.Parties;
+using WawiCallPro.Interfaces.PhoneNumbers;
 using WawiCallPro.Plugin.Windows;
 
 namespace WawiCallPro.App.Views;
@@ -13,6 +14,7 @@ public partial class CallDetailsPage
     private readonly Dictionary<(PartyKey Owner, string Id), NavigationPage> _businessPages = [];
     private readonly Dictionary<(NavigationPage Page, long Revision), Task> _businessLoads = [];
     private PartyKey? _businessOwner;
+    private CallViewContext? _businessContext;
     private WindowsUIButton? _activeBusinessButton;
 
     private void ResetBusinessNavigation()
@@ -20,6 +22,7 @@ public partial class CallDetailsPage
         SelectBusinessButton(masterButton, masterPage);
         businessButtons.Visible = false;
         _businessOwner = null;
+        _businessContext = null;
         while (businessButtons.Buttons.Count > 1)
             businessButtons.Buttons.RemoveAt(businessButtons.Buttons.Count - 1);
         UpdateBusinessButtonHeight();
@@ -38,12 +41,14 @@ public partial class CallDetailsPage
 
         if (!wasSameOwner) ResetBusinessNavigation();
         _businessOwner = owner;
+        _businessContext = Context;
         businessButtons.Visible = true;
         var existingIds = businessButtons.Buttons.OfType<WindowsUIButton>().Skip(1).Select(button => button.Tag);
         if (existingIds.SequenceEqual(available.Select(view => (object)view.Id))) return;
 
         ResetBusinessNavigation();
         _businessOwner = owner;
+        _businessContext = Context;
         businessButtons.Visible = true;
         foreach (var descriptor in available)
         {
@@ -78,7 +83,8 @@ public partial class CallDetailsPage
         else if (_businessOwner is { } owner && _businessPages.TryGetValue((owner, id), out var page))
         {
             SelectBusinessButton(button, page);
-            if (_scope?.Current is not { } context || _scope.IsEnded || _stopTask is not null || _views.ContainsKey(page)) return;
+            if (_scope?.Current is not { } context || context != _businessContext || _scope.IsEnded
+                || _stopping.IsCancellationRequested || _views.ContainsKey(page)) return;
             var key = (page, context.Revision);
             if (_businessLoads.TryGetValue(key, out var pending) && !pending.IsCompleted) return;
             foreach (var finished in _businessLoads.Where(load => load.Value.IsCompleted).Select(load => load.Key).ToArray())
