@@ -14,10 +14,25 @@ Stammdaten ist die Startansicht. Die Leiste zeigt nur Funktionen, die das aktive
 
 ## Phase 1 · Fachbereiche und Zuordnung festlegen
 
-- [ ] Die vorhandenen Plugin-Fachansichten je Rolle erfassen. Dazu gehören Stamm- und Kontaktdaten, Aufträge beziehungsweise Bestellungen, Artikelbezug, Top-Artikel, offene Posten, Zahlungsverhalten, Umsatzentwicklung und Projekte, soweit die jeweilige Produktlinie sie anbietet.
+- [x] ✅ Die vorhandenen Plugin-Fachansichten je Rolle erfassen. Dazu gehören Stamm- und Kontaktdaten, Aufträge beziehungsweise Bestellungen, Artikelbezug, Top-Artikel, offene Posten, Zahlungsverhalten, Umsatzentwicklung und Projekte, soweit die jeweilige Produktlinie sie anbietet.
 - [ ] Pro Fachbereich die sichtbare Bezeichnung, Reihenfolge und die bestehende technische Kennung festlegen. Bereichskennungen für Navigation und Wiederherstellung verwenden.
 - [ ] Bei einer Kontaktperson den zugehörigen Kunden oder Lieferanten für dessen Fachansichten verwenden. Den Kontakt separat im Kopf anzeigen. Für jeden Datenabruf den tatsächlich zugeordneten Lexware-Mandanten verwenden.
 - [ ] Die bestehende Entscheidung für automatische, manuelle und vorläufige Zuordnung als Grundlage übernehmen. Annehmen und Notizen sind auch bei offener Zuordnung möglich.
+
+### Vorhandene Ansichten je Rolle
+
+| Fachbereich | Kunde in Pro und FinOffice | Lieferant in Pro und FinOffice |
+| --- | --- | --- |
+| Stamm- und Kontaktdaten | Die Desktop-App zeigt den gewählten Stamm- oder Kontaktdatensatz mit Rufnummern, E-Mail und Adressen. | Dieselbe Ansicht verwendet den Lieferantenstamm oder dessen Kontakt. |
+| Aufträge und Artikelbezug | Auftragsbestätigungen mit Artikelpositionen. | Bestellungen mit Artikelpositionen. |
+| Einkäufe | Keine eindeutig zugeordneten Einkaufsbelege. | Bestellungen, Wareneingänge und Eingangsrechnungen. |
+| Top-Artikel | Ranking aus Auftragspositionen nach Menge je Einheit mit den zugehörigen Belegen. | Gleiches Ranking aus Bestellpositionen. |
+| Offene Posten, Zahlungsverhalten, Umsatzentwicklung | Kennungen und Platzhalter sind vorhanden. Die fachlichen Datenansichten stehen noch aus. | Derselbe Stand. |
+| Projekte | Direkte Zuordnung zum Kunden. Pro verwendet die Kundennummer, FinOffice die interne Kundenschlüsselbeziehung. | Zuordnung über Projektreferenzen auf Einkaufsbelegen der letzten zwölf Monate. |
+
+Aufträge, Bestellungen, Top-Artikel und Einkäufe betrachten die letzten zwölf Monate bis einschließlich heute. Die Auftrags- bzw. Bestellansicht enthält bereits den Artikelbezug. Die Kontaktrolle übernimmt für Fachbereiche die Rolle ihres Besitzers gemäß der unten festgelegten Zuordnung.
+
+Quellen im Repository [gemeinsame Fachansichten](../WawiCallPro.Plugin.Windows/Parties/PartyBusinessViews.cs), [Pro](../WawiCallPro.Plugins.Lexware.Pro/LexwarePlugin.cs), [FinOffice](../WawiCallPro.Plugins.Lexware.FinOffice/LexwarePlugin.cs) und [Stammdaten im Gespräch](../WawiCallPro.App/Views/Calls/CallDetailsPage.cs).
 
 ## Phase 2 · Fachbereichsleiste im Gesprächs-Tab aufbauen
 
