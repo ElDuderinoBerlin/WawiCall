@@ -70,6 +70,8 @@ internal static class AppCompositionRoot
                 services.AddSingleton<IAppAutoStart, WindowsAppAutoStart>();
                 services.AddSingleton<LogWindowService>();
                 services.AddSingleton<ILogWindowService>(provider => provider.GetRequiredService<LogWindowService>());
+                services.AddSingleton<PhoneCacheActivity>();
+                services.AddSingleton<WawiCallPro.Utilities.Persistence.IPhoneCacheRefreshObserver>(provider => provider.GetRequiredService<PhoneCacheActivity>());
                 services.AddSingleton<SafeFileLoggerProvider>();
                 services.Replace(ServiceDescriptor.Singleton<ILoggerProvider, UiLogProvider>());
                 services.AddSingleton<IWindowDisplayEnvironment, WindowDisplayEnvironment>();

@@ -137,9 +137,8 @@ public partial class MainForm : RibbonForm
         };
         _ = ReloadPluginShellAsync();
         _ = ReloadCompaniesAsync();
-        AppendOutput(_workspace?.CanUseBusinessDirectory == true
-            ? "Anwendung gestartet. Ausgewählte Telefon-Cachequellen werden im Hintergrund aktualisiert."
-            : "Anwendung gestartet. Lexware-abhängige Cacheaktualisierung ist gesperrt.");
+        ObservePhoneCacheActivity();
+        AppendOutput("Anwendung gestartet.");
     }
 
     private void ConfigureAppearanceRibbon()
@@ -568,7 +567,7 @@ public partial class MainForm : RibbonForm
         recordingInventoryItem.ImageOptions.SvgImage = RibbonIconHelper.Load("DatabaseCheck");
         sipConnectItem.ImageOptions.SvgImage = RibbonIconHelper.Load("SipConnect");
     }
-    private void DisposePage() { DisposeCompanyRestore(); DisposePluginShell(); DisposeMailOperation(); DisposePartyOpening(); UnbindTelephony(); tray.Visible = false; tray.Dispose(); _operation?.Dispose(); }
+    private void DisposePage() { UnbindPhoneCacheActivity(); DisposeCompanyRestore(); DisposePluginShell(); DisposeMailOperation(); DisposePartyOpening(); UnbindTelephony(); tray.Visible = false; tray.Dispose(); _operation?.Dispose(); }
     internal Control? GetActiveDocumentView() => (tabbedView.ActiveDocument ?? _lastDocument)?.Control is Panel { Controls.Count: > 0 } host ? host.Controls[0] : null;
     private void ActivateDocument(BaseDocument document)
     {

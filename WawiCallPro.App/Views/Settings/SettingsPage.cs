@@ -769,18 +769,12 @@ public partial class SettingsPage : XtraUserControl
             try
             {
                 await SaveAsync(cancellation.Token);
-                var progress = new Progress<PhoneCacheProgress>(value =>
-                {
-                    if (IsDisposed || !ReferenceEquals(_cacheCancellation, cancellation) || cancellation.IsCancellationRequested) return;
-                    var phase = value.Phase switch { PhoneCacheRefreshPhase.Reading => "Daten lesen", PhoneCacheRefreshPhase.Normalizing => "Rufnummern verarbeiten", _ => "Cache speichern" };
-                    ReportSettingsNotice(WawiCallPro.Utilities.Operations.OperationEvent.SettingsCacheUpdating);
-                });
-                var result = await _workspace!.PhoneCache.RefreshAsync(progress, cancellation.Token);
+                ReportSettingsNotice(WawiCallPro.Utilities.Operations.OperationEvent.SettingsCacheUpdating);
+                var result = await _workspace!.PhoneCache.RefreshAsync(cancellationToken: cancellation.Token);
                 foreach (var row in _cacheCompanies)
                     if (result.Companies.FirstOrDefault(company => company.Company == row.Key) is { } company)
                         row.CacheStatus = DescribeCacheResult(company);
                 cacheGrid.RefreshDataSource();
-                var updated = result.Companies.Count(company => company.State == PhoneCacheRefreshState.Updated);
                 ReportSettingsNotice(WawiCallPro.Utilities.Operations.OperationEvent.SettingsCacheUpdated);
             }
             catch (OperationCanceledException) when (cancellation.IsCancellationRequested)

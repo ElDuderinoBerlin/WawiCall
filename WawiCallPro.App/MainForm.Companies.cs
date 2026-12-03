@@ -1,7 +1,40 @@
+using DevExpress.XtraBars;
+using WawiCallPro.App.Hosting;
+
 namespace WawiCallPro.App;
 
 public partial class MainForm
 {
+    private PhoneCacheActivity? _phoneCacheActivity;
+    private Action? _phoneCacheChanged;
+
+    internal void BindPhoneCacheActivity(PhoneCacheActivity activity) => _phoneCacheActivity = activity;
+
+    private void ObservePhoneCacheActivity()
+    {
+        if (_phoneCacheActivity is not { } activity) return;
+        var ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
+        _phoneCacheChanged = () => ui.Post(_ => UpdatePhoneCacheStatus(), null);
+        activity.Changed += _phoneCacheChanged;
+        UpdatePhoneCacheStatus();
+    }
+
+    private void UpdatePhoneCacheStatus()
+    {
+        if (_closing || IsDisposed) return;
+        var status = _phoneCacheActivity?.Current;
+        phoneCacheStatusItem.Caption = status ?? "";
+        phoneCacheStatusItem.Visibility = phoneCacheProgressItem.Visibility =
+            status is null ? BarItemVisibility.Never : BarItemVisibility.Always;
+    }
+
+    private void UnbindPhoneCacheActivity()
+    {
+        if (_phoneCacheActivity is { } activity) activity.Changed -= _phoneCacheChanged;
+        _phoneCacheChanged = null;
+        _phoneCacheActivity = null;
+    }
+
     internal Task ReloadCompaniesAsync()
     {
         if (_workspace is null || _closing) return Task.CompletedTask;

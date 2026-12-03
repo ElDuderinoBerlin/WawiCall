@@ -223,6 +223,7 @@ internal sealed class AppApplicationContext : ApplicationContext
     private MainForm CreateMainForm()
     {
         var form = ActivatorUtilities.CreateInstance<MainForm>(_host.Services);
+        form.BindPhoneCacheActivity(_host.Services.GetRequiredService<PhoneCacheActivity>());
         form.VisibleChanged += OnMainFormVisibilityChanged;
         form.ResolveCloudAnnouncementSpeech = _host.Services.GetService<Func<AnnouncementSpeechProvider, CancellationToken, Task<WawiCallPro.Audio.IAnnouncementSpeech?>>>();
         if (_host.Services.GetService<IAppHotkeyFactory>() is { } hotkeys)

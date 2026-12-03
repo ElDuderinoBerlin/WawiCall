@@ -25,7 +25,8 @@ public sealed class PhoneCacheService(
     IPhoneNumberParser parser,
     IPhoneNumberInterpreter interpreter,
     TimeProvider clock,
-    IPhoneCacheMetadata metadata) : IPhoneCacheService
+    IPhoneCacheMetadata metadata,
+    IPhoneCacheRefreshObserver? observer = null) : IPhoneCacheService
 {
     private readonly SemaphoreSlim _gate = new(1);
 
@@ -35,11 +36,14 @@ public sealed class PhoneCacheService(
     private async Task<PhoneCacheRefreshResult> RefreshCoreAsync(IProgress<PhoneCacheProgress>? progress, CancellationToken token)
     {
         await _gate.WaitAsync(token).ConfigureAwait(false);
+        var started = false;
         try
         {
             var snapshot = await settings.LoadAsync(token).ConfigureAwait(false);
             var selected = snapshot.Options.Companies.Where(company => company.IncludeInPhoneCache).ToArray();
             if (selected.Length == 0) return new([]);
+            started = true;
+            observer?.Started();
             if (!SameDatabase(snapshot.Options.Database, activeSettings.Current.Options.Database))
                 throw new PhoneCacheRefreshException(PhoneCacheRefreshFailure.RestartRequired);
             if ((await database.GetStatusAsync(token).ConfigureAwait(false)).State != DatabaseSchemaState.Current)
@@ -79,9 +83,20 @@ public sealed class PhoneCacheService(
                     }));
                 }
             }
-            return new(results.ToImmutable());
+            var result = new PhoneCacheRefreshResult(results.ToImmutable());
+            observer?.Completed(result);
+            return result;
         }
-        finally { _gate.Release(); }
+        catch (Exception exception) when (started && exception is not OperationCanceledException)
+        {
+            observer?.Failed();
+            throw;
+        }
+        finally
+        {
+            try { if (started) observer?.Stopped(); }
+            finally { _gate.Release(); }
+        }
     }
 
     private async Task<PhoneCacheCompanyResult> RefreshCompanyAsync(Company company, CompanySettings selection,
@@ -99,13 +114,13 @@ public sealed class PhoneCacheService(
         var offset = 0;
         while (true)
         {
-            progress?.Report(new(company.DisplayName, number, total, PhoneCacheRefreshPhase.Reading, parties.Count));
+            Report(PhoneCacheRefreshPhase.Reading, parties.Count);
             var response = await directory.GetPartiesAsync(new(company.Key, new PageRequest(offset, 500)), token).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
             if (response is null || response.Company != company.Key || response.Page is null || response.Page.Items.IsDefault ||
                 response.Page.Items.Length > 500 || (response.Page.HasMore && response.Page.Items.IsEmpty))
                 throw new PhoneCacheRefreshException(PhoneCacheRefreshFailure.InvalidSource);
-            progress?.Report(new(company.DisplayName, number, total, PhoneCacheRefreshPhase.Normalizing, parties.Count));
+            Report(PhoneCacheRefreshPhase.Normalizing, parties.Count);
             foreach (var party in response.Page.Items)
             {
                 token.ThrowIfCancellationRequested();
@@ -125,7 +140,7 @@ public sealed class PhoneCacheService(
             return new(company.Key, company.DisplayName, PhoneCacheRefreshState.SelectionChanged);
 
         var replacement = new PartyCacheReplacement(company.Key, revision, parties.ToImmutable(), observedAt, parser.Version, ContextVersion(selection));
-        progress?.Report(new(company.DisplayName, number, total, PhoneCacheRefreshPhase.Saving, parties.Count));
+        Report(PhoneCacheRefreshPhase.Saving, parties.Count);
         if (existing is null || existing.Company != company)
             await companies.WriteAsync(new(company, existing?.Version, observedAt), token).ConfigureAwait(false);
         // These are independently observed source errors, also retained if a later cache commit conflicts.
@@ -134,6 +149,13 @@ public sealed class PhoneCacheService(
             return new(company.Key, company.DisplayName, PhoneCacheRefreshState.SelectionChanged);
         var saved = await cache.ReplaceAsync(replacement, token).ConfigureAwait(false);
         return new(company.Key, company.DisplayName, PhoneCacheRefreshState.Updated, parties.Count, phoneCount, failures.Count, saved.Revision);
+
+        void Report(PhoneCacheRefreshPhase phase, int partyCount)
+        {
+            var update = new PhoneCacheProgress(company.DisplayName, number, total, phase, partyCount);
+            observer?.Report(update);
+            progress?.Report(update);
+        }
 
         ImmutableArray<PartyPhone> Normalize(PartyKey party, ImmutableArray<PartyPhone> phones)
         {

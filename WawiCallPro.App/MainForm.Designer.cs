@@ -22,6 +22,10 @@ partial class MainForm
         ribbon = new DevExpress.XtraBars.Ribbon.RibbonControl();
         statusBar = new DevExpress.XtraBars.Ribbon.RibbonStatusBar();
         statusItem = new DevExpress.XtraBars.BarStaticItem();
+        phoneCacheStatusItem = new DevExpress.XtraBars.BarStaticItem();
+        phoneCacheProgressItem = new DevExpress.XtraBars.BarEditItem();
+        phoneCacheProgressEditor = new DevExpress.XtraEditors.Repository.RepositoryItemMarqueeProgressBar();
+        ((System.ComponentModel.ISupportInitialize)phoneCacheProgressEditor).BeginInit();
         telephonyStatusItem = new DevExpress.XtraBars.BarStaticItem();
         skinGallery = new DevExpress.XtraBars.SkinDropDownButtonItem();
         paletteGallery = new DevExpress.XtraBars.SkinPaletteRibbonGalleryBarItem();
@@ -364,6 +368,18 @@ partial class MainForm
         telephonyStatusItem.Caption = "SIP: Nicht angemeldet";
         ribbon.Items.Add(telephonyStatusItem);
         statusBar.ItemLinks.Add(telephonyStatusItem);
+        phoneCacheStatusItem.Name = "phoneCacheStatusItem";
+        phoneCacheStatusItem.Visibility = DevExpress.XtraBars.BarItemVisibility.Never;
+        phoneCacheProgressEditor.Name = "phoneCacheProgressEditor";
+        phoneCacheProgressItem.Name = "phoneCacheProgressItem";
+        phoneCacheProgressItem.Edit = phoneCacheProgressEditor;
+        phoneCacheProgressItem.EditWidth = 100;
+        phoneCacheProgressItem.Visibility = DevExpress.XtraBars.BarItemVisibility.Never;
+        ribbon.RepositoryItems.Add(phoneCacheProgressEditor);
+        ribbon.Items.Add(phoneCacheStatusItem);
+        ribbon.Items.Add(phoneCacheProgressItem);
+        statusBar.ItemLinks.Add(phoneCacheStatusItem);
+        statusBar.ItemLinks.Add(phoneCacheProgressItem);
         statusBar.Dock = System.Windows.Forms.DockStyle.Bottom;
         statusItem.Caption = "Nicht verbunden";
         homeNav.Text = "Startseite";
@@ -510,6 +526,7 @@ partial class MainForm
         ((System.ComponentModel.ISupportInitialize)tabbedView).EndInit();
         ((System.ComponentModel.ISupportInitialize)documentManager).EndInit();
         ((System.ComponentModel.ISupportInitialize)dockManager).EndInit();
+        ((System.ComponentModel.ISupportInitialize)phoneCacheProgressEditor).EndInit();
         AutoScaleDimensions = new System.Drawing.SizeF(7F, 14F);
         AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
         Name = "MainForm";
@@ -518,6 +535,9 @@ partial class MainForm
     private DevExpress.XtraBars.Ribbon.RibbonControl ribbon;
     private DevExpress.XtraBars.Ribbon.RibbonStatusBar statusBar;
     private DevExpress.XtraBars.BarStaticItem statusItem;
+    private DevExpress.XtraBars.BarStaticItem phoneCacheStatusItem;
+    private DevExpress.XtraBars.BarEditItem phoneCacheProgressItem;
+    private DevExpress.XtraEditors.Repository.RepositoryItemMarqueeProgressBar phoneCacheProgressEditor;
     private DevExpress.XtraBars.BarStaticItem telephonyStatusItem;
     private DevExpress.XtraBars.SkinDropDownButtonItem skinGallery;
     private DevExpress.XtraBars.SkinPaletteRibbonGalleryBarItem paletteGallery;

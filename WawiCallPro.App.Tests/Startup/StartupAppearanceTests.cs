@@ -2,10 +2,13 @@ using System.Drawing.Imaging;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using DevExpress.LookAndFeel;
+using DevExpress.XtraBars;
+using DevExpress.XtraBars.Ribbon;
 using DevExpress.Utils;
 using DevExpress.XtraEditors;
 using Quantarix.DevExpressExtensions.Licensing;
 using WawiCallPro.App.Hosting;
+using WawiCallPro.Interfaces.PhoneNumbers;
 using ApplicationIdentity = WawiCallPro.Utilities.ApplicationIdentity;
 using WawiCallPro.Utilities.Configuration;
 using WawiCallPro.Utilities.Hosting;
@@ -56,7 +59,15 @@ public sealed class StartupAppearanceTests
                     try
                     {
                         using var form = CreateView(surface, populated, root);
-                        if (form is MainForm main) main.PrepareForBackgroundRun();
+                        PhoneCacheActivity? cache = null;
+                        if (form is MainForm main)
+                        {
+                            main.PrepareForBackgroundRun();
+                            cache = new(new LogWindowService());
+                            main.BindPhoneCacheActivity(cache);
+                            if (populated)
+                                cache.Report(new("Testmandant", 2, 2, PhoneCacheRefreshPhase.Normalizing, 500));
+                        }
                         form.Font = font;
                         _ = form.Handle;
                         // Bind the real Load handlers, without Show/ShowDialog or a foreground window.
@@ -70,10 +81,18 @@ public sealed class StartupAppearanceTests
                         var name = $"{surface}-{(populated ? "populated" : "empty")}-{(small ? "small" : "normal")}-font{fontSize:0}";
                         Save(form, Path.Combine(output, name + ".png"));
                         CheckBounds(form);
+                        if (form is MainForm testMain) CheckCacheProgress(testMain.StatusBar, populated);
                         form.Scale(new SizeF(1.5F, 1.5F));
                         form.PerformLayout();
                         Save(form, Path.Combine(output, name + "-scale150.png"));
                         CheckBounds(form);
+                        if (form is MainForm scaledMain)
+                        {
+                            CheckCacheProgress(scaledMain.StatusBar, populated);
+                            cache!.Stopped();
+                            Application.DoEvents();
+                            CheckCacheProgress(scaledMain.StatusBar, false);
+                        }
                         if (form is MainForm) { Assert.AreEqual(0d, form.Opacity); Assert.IsFalse(form.ShowInTaskbar); }
                         else Assert.IsFalse(form.Visible);
                     }
@@ -83,6 +102,16 @@ public sealed class StartupAppearanceTests
         }
         finally { WindowsFormsSettings.DefaultFont = originalFont; AppearanceObject.DefaultFont = originalAppearance; }
         File.WriteAllText(Path.Combine(output, "appearance.txt"), "Skin=" + UserLookAndFeel.Default.SkinName + "; no visible windows; scale150 is a layout simulation.");
+    }
+
+    private static void CheckCacheProgress(RibbonStatusBar statusBar, bool running)
+    {
+        var progress = statusBar.ItemLinks.Single(link => link.Item.Name == "phoneCacheProgressItem").Item;
+        var text = statusBar.ItemLinks.Single(link => link.Item.Name == "phoneCacheStatusItem").Item;
+        var visibility = running ? BarItemVisibility.Always : BarItemVisibility.Never;
+        Assert.AreEqual(visibility, progress.Visibility);
+        Assert.AreEqual(visibility, text.Visibility);
+        if (running) Assert.AreEqual("Telefon-Cache 2/2 · Nummern verarbeiten", text.Caption);
     }
 
     private static Form CreateView(string surface, bool populated, string root)
