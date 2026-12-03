@@ -15,6 +15,8 @@ internal static class FinOfficeCapabilities
             _ => new CapabilitySupport(FeatureAvailability.Unsupported,
                 "Im WawiCallPro-Adapter noch nicht implementiert; kein erfolgreicher Leerabruf und keine Schreibfreigabe.")).ToBuilder();
         entries[BusinessFeature.MasterData] = new(FeatureAvailability.Partial, "Stammdaten-Snapshot mit Identität, Name, E-Mail, Anschriften und Rufnummern; kein vollständiger Stammdateneditor.");
+        entries[BusinessFeature.UpdateMasterData] = new(FeatureAvailability.Partial, "Firma, Name, Straße, PLZ, Ort, Telefon und E-Mail der Hauptanschrift.");
+        entries[BusinessFeature.UpdateAddresses] = new(FeatureAvailability.Partial, "Ausgewählte Felder der Hauptanschrift im gewählten Mandanten.");
         entries[BusinessFeature.Customers] = new(FeatureAvailability.Partial, "Lesender Kunden-Snapshot; Bankdaten, freie Felder und vollständige Konditionen fehlen.");
         entries[BusinessFeature.Suppliers] = new(FeatureAvailability.Partial, "Lesender Lieferanten-Snapshot; Bankdaten, freie Felder und vollständige Konditionen fehlen.");
         entries[BusinessFeature.ContactPersons] = new(FeatureAvailability.Partial, "Kontaktpersonen mit Besitzerbindung und eigenen Rufnummern; keine Kontaktanschriften.");

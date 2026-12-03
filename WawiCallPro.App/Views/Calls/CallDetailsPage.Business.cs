@@ -23,6 +23,8 @@ public partial class CallDetailsPage
         businessButtons.Visible = false;
         _businessOwner = null;
         _businessContext = null;
+        _supportsMasterDataEditing = false;
+        UpdateMasterEditAction();
         while (businessButtons.Buttons.Count > 1)
             businessButtons.Buttons.RemoveAt(businessButtons.Buttons.Count - 1);
         UpdateBusinessButtonHeight();
@@ -111,6 +113,7 @@ public partial class CallDetailsPage
         businessFrame.SelectedPage = page;
         if (!button.Checked) button.Checked = true;
         UpdateBusinessButtonHeight();
+        UpdateContentExtent();
     }
 
     private static void ShowBusinessMessage(NavigationPage page, string message)

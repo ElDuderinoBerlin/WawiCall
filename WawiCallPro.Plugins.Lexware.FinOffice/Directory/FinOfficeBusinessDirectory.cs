@@ -6,8 +6,8 @@ using WawiCallPro.Interfaces.Parties;
 
 namespace WawiCallPro.Plugins.Lexware.FinOffice;
 
-public sealed class FinOfficeBusinessDirectory(IFinOfficeInstallationSource source, FinOfficePartyDirectory parties, IFinOfficeCompanySession sessions)
-    : IBusinessDirectory, IPartyOrderSource, IPartyPurchaseSource, IPartyProjectSource
+public sealed partial class FinOfficeBusinessDirectory(IFinOfficeInstallationSource source, FinOfficePartyDirectory parties, IFinOfficeCompanySession sessions)
+    : IPartyMasterDataDirectory, IPartyOrderSource, IPartyPurchaseSource, IPartyProjectSource
 {
     private readonly FinOfficePartyOrders _orders = new(sessions);
     private readonly FinOfficePartyPurchases _purchases = new(sessions);

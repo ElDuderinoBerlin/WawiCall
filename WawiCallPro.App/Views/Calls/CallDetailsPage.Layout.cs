@@ -15,9 +15,9 @@ public partial class CallDetailsPage
 
     protected override void OnLayout(LayoutEventArgs e)
     {
-        base.OnLayout(e);
         UpdateBusinessButtonHeight();
         UpdateContentExtent();
+        base.OnLayout(e);
     }
 
     private void DetailsContent_SizeChanged(object? sender, EventArgs e)
@@ -45,6 +45,16 @@ public partial class CallDetailsPage
             height += businessLayout.Padding.Vertical + selectionLabel.GetPreferredSize(new Size(businessWidth, 0)).Height
                 + selectionLabel.Margin.Vertical;
             if (businessButtons.Visible) height += businessButtons.Height + businessButtons.Margin.Vertical;
+            if (businessFrame.SelectedPage == masterPage)
+            {
+                if (editMasterButton.Visible) height += editMasterButton.Height + editMasterButton.Margin.Vertical;
+                if (_editingMasterData)
+                {
+                    var chrome = Math.Max(tabs.Font.Height, tabs.Height - masterTab.Height)
+                        + businessFrame.Margin.Vertical + masterContent.Margin.Vertical;
+                    height += Math.Max(0, masterEditor.GetContentHeight(businessWidth) + chrome - tabs.Font.Height * 6);
+                }
+            }
         }
         foreach (Control control in layout.Controls)
         {

@@ -7,8 +7,8 @@ using WawiCallPro.Interfaces.Parties;
 
 namespace WawiCallPro.Plugins.Lexware.Pro;
 
-public sealed class ProBusinessDirectory(IProApiSession session, IProPropertyStore propertyStore, ProPartyDirectory parties)
-    : IBusinessDirectory, IBusinessDirectoryConnectionState, IPartyOrderSource, IPartyPurchaseSource, IPartyProjectSource
+public sealed partial class ProBusinessDirectory(IProApiSession session, IProPropertyStore propertyStore, ProPartyDirectory parties)
+    : IPartyMasterDataDirectory, IBusinessDirectoryConnectionState, IPartyOrderSource, IPartyPurchaseSource, IPartyProjectSource
 {
     private readonly ProPartyOrders _orders = new(session, parties);
     private readonly ProPartyPurchases _purchases = new(session, parties);

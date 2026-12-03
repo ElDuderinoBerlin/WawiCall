@@ -13,6 +13,10 @@ public interface IProApiSession : IAsyncDisposable
     /// <summary>Read-only operation with a scoped company and at most one renewal after explicit token rejection.</summary>
     Task<T> ReadCompanyAsync<T>(CompanyKey company,
         Func<ILexwareApiServiceClient, string, CancellationToken, Task<T?>> read, CancellationToken cancellationToken) where T : class;
+
+    Task<T> WriteCompanyAsync<T>(CompanyKey company,
+        Func<ILexwareApiServiceClient, string, CancellationToken, Task<T?>> write, CancellationToken cancellationToken) where T : class =>
+        throw new NotSupportedException();
 }
 
 /// <summary>Owns the HTTP transport and serializes token and company scopes, including asynchronous shutdown.</summary>
@@ -43,6 +47,14 @@ public sealed class ProApiSession(IProInstallationSource installations, IProApiC
         ArgumentNullException.ThrowIfNull(company);
         ArgumentNullException.ThrowIfNull(read);
         return ReadAsync(company, read, false, cancellationToken);
+    }
+
+    public Task<T> WriteCompanyAsync<T>(CompanyKey company,
+        Func<ILexwareApiServiceClient, string, CancellationToken, Task<T?>> write, CancellationToken cancellationToken) where T : class
+    {
+        ArgumentNullException.ThrowIfNull(company);
+        ArgumentNullException.ThrowIfNull(write);
+        return ReadAsync(company, write, false, cancellationToken);
     }
 
     private async Task<T> ReadAsync<T>(CompanyKey? company,

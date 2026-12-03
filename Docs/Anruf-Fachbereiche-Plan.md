@@ -95,6 +95,7 @@ Grundlage sind die [Trefferentscheidung](../WawiCallPro.Core/PhoneNumbers/Caller
 - [x] ✅ Beim Umschalten den aktiven Fachbereich eindeutig markieren. Lade-, Leer- und Fehlerzustände im Inhaltsbereich anzeigen.
 - [x] ✅ Beim Schließen des Gesprächs oder Wechseln der Zuordnung ausstehende Ladeaufträge beenden. Verspätete Ergebnisse nur übernehmen, wenn sie noch zur angezeigten Auswahl gehören.
 - [x] ✅ Bei erneuter Zuordnung bestehende Fachansichten mit ihrem ursprünglichen Mandanten und Datensatz verbunden halten. Ansichten mit ungespeicherten Eingaben über den vorhandenen Schließschutz behandeln.
+- [x] ✅ Stammdaten über das injizierte Wawi-Plugin bearbeiten. `IPartyMasterDataDirectory` erweitert `IBusinessDirectory`. Pro schreibt die Rechnungsanschrift des Kunden beziehungsweise die Bestellanschrift des Lieferanten per Lexware-API. Financial Office schreibt die Hauptanschrift des gewählten Mandanten über die Lexware-Stammdatenansicht. Firma, Vor- und Nachname, Straße, PLZ, Ort, Telefon und E-Mail sind im Bearbeitungsmodus änderbar. Die Datensatznummer und die Stammdatenübersicht verwenden Labels.
 
 ## Phase 4 · Mehrfachtreffer prüfen
 

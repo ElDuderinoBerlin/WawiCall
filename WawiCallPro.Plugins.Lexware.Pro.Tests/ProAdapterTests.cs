@@ -79,6 +79,46 @@ public sealed class ProAdapterTests
     };
 
     [TestMethod]
+    [DataRow(PartyKind.Customer, "invoiceAddress", "updateCustomerInvoiceAddress")]
+    [DataRow(PartyKind.Supplier, "orderAddress", "updateSupplierOrderAddress")]
+    public async Task MasterDataWritesOnlyChangedFieldsInTheSelectedCompany(PartyKind kind, string address, string mutation)
+    {
+        var telephone = "0100";
+        var handler = new ScriptedHandler((request, _) =>
+        {
+            if (IsLogin(request)) return Task.FromResult(Json("""{"data":{"token":"opaque-token"}}"""));
+            if (request.Query.StartsWith("mutation", StringComparison.Ordinal))
+            {
+                telephone = "0200";
+                return Task.FromResult(Json("""{"data":{"updated":{"party":{"id":11}}}}"""));
+            }
+            var data = new Dictionary<string, object?>
+            {
+                ["id"] = 11, ["number"] = "00042", ["contactPersons"] = Array.Empty<object>(),
+                ["additionalAddresses"] = Array.Empty<object>(), ["invoiceAddress"] = null, ["shippingAddress"] = null
+            };
+            data[address] = new { company = "Testfirma", telephone, fax = "0099" };
+            return Task.FromResult(Json("{\"data\":{\"party\":" + JsonSerializer.Serialize(data) + "}}"));
+        });
+        await using var provider = Build(handler);
+        var directory = (IPartyMasterDataDirectory)provider.GetRequiredService<IBusinessDirectory>();
+        var key = new PartyKey(new(LexwareProductLine.Pro, "isolated-installation", "2"), kind, "11");
+        var original = (await directory.GetMasterDataAsync(key, default))!;
+        var saved = await directory.SaveMasterDataAsync(original, original.Fields with { Telephone = "0200" }, default);
+        Assert.AreEqual(key, saved.Party.Key);
+        Assert.AreEqual("0200", saved.Fields.Telephone);
+        Assert.IsTrue(saved.Address.Phones.Any(phone => phone.Kind == PhoneKind.Fax && phone.OriginalValue == "0099"));
+        await Assert.ThrowsExactlyAsync<PartyMasterDataConflictException>(() =>
+            directory.SaveMasterDataAsync(original, original.Fields with { Telephone = "0300" }, default));
+        var write = handler.Requests.Single(request => request.Query.StartsWith("mutation", StringComparison.Ordinal));
+        Assert.AreEqual("2", write.Headers["CompanyId"]);
+        Assert.Contains(mutation, write.Query);
+        Assert.Contains("id: 11, telephone: \"0200\"", write.Query);
+        Assert.DoesNotContain("fax:", write.Query);
+        Assert.DoesNotContain("email:", write.Query);
+    }
+
+    [TestMethod]
     public async Task AllCustomerMailFieldsAndContactSecondMailKeepTheirExactOwnersAndSources()
     {
         const string record = """
@@ -137,7 +177,8 @@ public sealed class ProAdapterTests
         Assert.AreEqual(FeatureAvailability.Partial, report.Context.Suppliers.GetAvailability(BusinessFeature.AdditionalAddresses));
         Assert.AreEqual(FeatureAvailability.Partial, report.GetAvailability(BusinessFeature.AdditionalAddresses));
         Assert.AreEqual(FeatureAvailability.Unsupported, report.GetAvailability(BusinessFeature.Orders));
-        Assert.AreEqual(FeatureAvailability.Unsupported, report.GetAvailability(BusinessFeature.UpdateAddresses));
+        Assert.AreEqual(FeatureAvailability.Partial, report.GetAvailability(BusinessFeature.UpdateAddresses));
+        Assert.AreEqual(FeatureAvailability.Partial, report.GetAvailability(BusinessFeature.UpdateMasterData));
         Assert.AreEqual(Enum.GetValues<BusinessFeature>().Length, report.Entries.Count);
         Assert.AreEqual("1", handler.Requests.Last().Headers["CompanyId"]);
         var restored = JsonSerializer.Deserialize<CapabilitySet>(JsonSerializer.Serialize(report))!;

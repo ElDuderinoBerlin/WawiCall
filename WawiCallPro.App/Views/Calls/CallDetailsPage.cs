@@ -37,7 +37,7 @@ public partial class CallDetailsPage : XtraUserControl
     {
         var context = Context;
         var isContact = context?.Party.OwnerExternalId is not null;
-        return CallTabTitlePattern.Format(pattern, Call, isContact ? _tabOwnerName : context?.PartyName,
+        return CallTabTitlePattern.Format(pattern, Call, _tabOwnerName ?? (isContact ? null : context?.PartyName),
             context?.CompanyName, isContact ? context?.PartyName : null);
     }
     internal CallSnapshot Call => _scope!.Call;
@@ -46,7 +46,8 @@ public partial class CallDetailsPage : XtraUserControl
     internal CallNotesSession Notes => _notes!;
     internal Task ToggleMicrophoneMuteAsync() => callControls.ToggleMicrophoneMuteAsync();
     internal bool HasUnsavedNotes => _notes?.HasUnsavedChanges == true;
-    internal bool HasUnsavedChanges => _views.Values.Any(view => view.HasUnsavedChanges);
+    internal bool HasUnsavedChanges => _editingMasterData && masterEditor.HasUnsavedChanges
+        || _views.Values.Any(view => view.HasUnsavedChanges);
     public CallDetailsPage()
     {
         InitializeComponent();
@@ -102,6 +103,7 @@ public partial class CallDetailsPage : XtraUserControl
         reloadButton.Visible = Context is not null;
         reloadButton.Enabled = chooseButton.Enabled;
         if (_scope.IsEnded) statusLabel.Text = "Gespräch beendet. Bereits geöffnete Fachansichten bleiben erhalten.";
+        UpdateMasterEditAction();
     }
 
     internal void UpdateOpenAssociation(string lookupStatus)
@@ -133,11 +135,13 @@ public partial class CallDetailsPage : XtraUserControl
             statusLabel.Text = "Die bereits gespeicherte manuelle Zuordnung bleibt erhalten. Bitte ausdrücklich erneut entscheiden."; return;
         }
         token.ThrowIfCancellationRequested();
+        var previousParty = Context?.Party;
         var context = await _scope.SelectAsync(decision);
         _acceptedDecision = decision;
         _tabOwnerName = null;
         TabTitleChanged?.Invoke(this);
         ShowCall();
+        if (previousParty != context?.Party) CloseMasterEditor();
         ResetBusinessNavigation();
         if (tabs.SelectedTabPage != notesTab) tabs.SelectedTabPage = masterTab;
         if (context is null)
@@ -189,17 +193,13 @@ public partial class CallDetailsPage : XtraUserControl
             if (!await operation.PublishAsync(workspace.Dispatcher, () =>
             {
                 var contact = context.Party.OwnerExternalId is not null;
-                _tabOwnerName = contact ? owner?.DisplayName : null;
+                _tabOwnerName = owner?.DisplayName;
                 if (contact)
                     selectionLabel.Text = context.CompanyName + " · " + (owner is null ? "" : owner.DisplayName + " · ") + context.PartyName;
                 else if (owner is not null)
                     selectionLabel.Text = context.CompanyName + " · " + owner.DisplayName;
                 TabTitleChanged?.Invoke(this);
-                detailsLabel.Text = owner is null
-                    ? "Der zugeordnete Kunden- oder Lieferantendatensatz ist in diesem Mandanten nicht verfügbar."
-                    : "Nummer: " + (owner.Number ?? "–") + " · E-Mail: " + (owner.Email ?? "–")
-                        + "\n" + string.Join("\n", owner.Phones.Select(phone => phone.OriginalValue))
-                        + "\n" + string.Join("\n", owner.Addresses.Select(address => string.Join(" ", new[] { address.Street, address.HouseNumber, address.PostalCode, address.City }.Where(value => !string.IsNullOrEmpty(value)))));
+                ShowMasterPreview(owner);
                 if (owner is null)
                 {
                     ResetBusinessNavigation();
@@ -222,7 +222,12 @@ public partial class CallDetailsPage : XtraUserControl
             }
             if (owner is null) return;
             var plugin = await workspace.GetPluginAsync(operation.CancellationToken);
-            if (!await operation.PublishAsync(workspace.Dispatcher, () => ShowBusinessNavigation(owner.Key, plugin.Views))) return;
+            if (!await operation.PublishAsync(workspace.Dispatcher, () =>
+            {
+                ShowBusinessNavigation(owner.Key, plugin.Views);
+                _supportsMasterDataEditing = plugin.SupportsMasterDataEditing && workspace.PartyMasterData is not null;
+                UpdateMasterEditAction();
+            })) return;
             await operation.PublishAsync(workspace.Dispatcher, () => statusLabel.Text = _acceptedDecision?.Selection?.IsProvisional == true
                 ? "Vorläufige Zuordnung" : "Stammdaten geladen.");
         }

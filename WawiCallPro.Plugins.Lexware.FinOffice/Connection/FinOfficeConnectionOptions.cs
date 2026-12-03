@@ -14,7 +14,8 @@ public enum FinOfficeFailure
     InvalidCatalog,
     ForeignCompany,
     CompanyUnavailable,
-    ReadFailed
+    ReadFailed,
+    WriteFailed
 }
 
 /// <summary>Exposes a fixed failure code without source paths, database contents or native error text.</summary>

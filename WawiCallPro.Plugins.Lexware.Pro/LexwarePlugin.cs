@@ -12,7 +12,7 @@ namespace WawiCallPro.Plugins.Lexware.Pro;
 public sealed class LexwarePlugin(
     IWawiCallHostServices services,
     IBusinessDirectory directory,
-    IProDirectoryFactory directories) : IWawiCallPlugin, IWawiCallPluginWorkspaces, IWawiCallPluginSettings, IWawiCallPluginShell, IBusinessDirectoryConnectionState, IWawiCallPluginViews, IAsyncWawiCallPluginViews
+    IProDirectoryFactory directories) : IWawiCallPluginMasterData, IWawiCallPluginWorkspaces, IWawiCallPluginSettings, IWawiCallPluginShell, IBusinessDirectoryConnectionState, IWawiCallPluginViews, IAsyncWawiCallPluginViews
 {
     private bool _initialized;
     private bool _configured;
@@ -22,6 +22,7 @@ public sealed class LexwarePlugin(
     public long ConnectionRevision => (directory as IBusinessDirectoryConnectionState)?.ConnectionRevision ?? 0;
     public bool IsConnectionConfigured => directory is not IBusinessDirectoryConnectionState connection || connection.IsConnectionConfigured;
     public IBusinessDirectory Directory => _configured ? directory : throw new InvalidOperationException("Plugin is not configured.");
+    public IPartyMasterDataDirectory MasterData => (IPartyMasterDataDirectory)Directory;
 
     public void Initialize(IPluginHost host) { ArgumentNullException.ThrowIfNull(host); _initialized = true; }
 

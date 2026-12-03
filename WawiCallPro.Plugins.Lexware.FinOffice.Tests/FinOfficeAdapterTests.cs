@@ -62,6 +62,8 @@ public sealed class FinOfficeAdapterTests
         Assert.AreEqual(FeatureAvailability.Partial, report.Context.Suppliers.GetAvailability(BusinessFeature.ContactPersons));
         Assert.AreEqual(FeatureAvailability.Unsupported, report.GetAvailability(BusinessFeature.AdditionalAddresses));
         Assert.AreEqual(FeatureAvailability.Unsupported, report.GetAvailability(BusinessFeature.CreateParties));
+        Assert.AreEqual(FeatureAvailability.Partial, report.GetAvailability(BusinessFeature.UpdateAddresses));
+        Assert.AreEqual(FeatureAvailability.Partial, report.GetAvailability(BusinessFeature.UpdateMasterData));
         Assert.AreEqual(FeatureAvailability.Unsupported, report.GetAvailability(BusinessFeature.CustomerPriceLists));
         Assert.AreEqual(Enum.GetValues<BusinessFeature>().Length, report.Entries.Count);
         Assert.IsTrue(report.Entries.Values.All(support => !string.IsNullOrWhiteSpace(support.Details)));
@@ -651,6 +653,41 @@ public sealed class FinOfficeAdapterTests
                 INSERT INTO fk_kontaktperson2zuordnung VALUES (1, 99, 11);
                 """, new { number = PcfkDbString.Ansi("00042", 20), name = PcfkDbString.Ansi("Kunde Ä", 60), modified = PcfkDateTimeConverter.ToLxDate(new DateOnly(2026, 11, 6)) });
         }
+    }
+
+    [TestMethod]
+    [DataRow(PartyKind.Customer, "11")]
+    [DataRow(PartyKind.Supplier, "12")]
+    public async Task MasterDataWriteUsesTheCompanyViewAndRejectsAnOutdatedSnapshot(PartyKind kind, string id)
+    {
+        await SeedPartiesAsync();
+        using (var connection = await Open(_manager.CompanyPath(1), false))
+        {
+            await connection.ExecuteAsync("""
+                ALTER TABLE fk_kd_view RENAME TO party_fixture;
+                CREATE VIEW fk_kd_view AS SELECT * FROM party_fixture;
+                CREATE TRIGGER update_fk_kd_view INSTEAD OF UPDATE ON fk_kd_view BEGIN
+                    UPDATE party_fixture SET szTel1 = new.szTel1, szOrt = new.szOrt, datGeaendert = new.datGeaendert
+                    WHERE lNr = old.lNr AND iKennung = old.iKennung;
+                END;
+                """);
+        }
+        await using var provider = Build();
+        var directory = (IPartyMasterDataDirectory)provider.GetRequiredService<IBusinessDirectory>();
+        var key = new PartyKey(new(LexwareProductLine.FinOffice, "isolated-fin", "1"), kind, id);
+        var original = (await directory.GetMasterDataAsync(key, default))!;
+        var changed = original.Fields with { Telephone = "030123", City = "Köln" };
+        var saved = await directory.SaveMasterDataAsync(original, changed, default);
+        Assert.AreEqual(key, saved.Party.Key);
+        Assert.AreEqual(changed, saved.Fields);
+        await Assert.ThrowsExactlyAsync<PartyMasterDataConflictException>(() =>
+            directory.SaveMasterDataAsync(original, original.Fields with { City = "Berlin" }, default));
+        var wrongCompany = new PartyMasterData(original.Party with
+        { Key = new PartyKey(new(LexwareProductLine.FinOffice, "isolated-fin", "2"), kind, id) }, original.Address);
+        await Assert.ThrowsExactlyAsync<PartyMasterDataConflictException>(() =>
+            directory.SaveMasterDataAsync(wrongCompany, changed, default));
+        Assert.AreEqual(changed, (await directory.GetMasterDataAsync(key, default))!.Fields);
+        AssertConnectionsDisposed();
     }
 
     [TestMethod]

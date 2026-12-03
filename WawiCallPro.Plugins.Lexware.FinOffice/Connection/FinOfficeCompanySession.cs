@@ -10,8 +10,14 @@ public interface IFinOfficeCompanySession
         CancellationToken cancellationToken = default);
 }
 
-/// <summary>Each operation owns a fresh read-only connection for the explicitly selected company.</summary>
-public sealed class FinOfficeCompanySession(IFinOfficeInstallationSource source, IPcfkInstallationManager manager) : IFinOfficeCompanySession
+public interface IFinOfficeCompanyWriter : IFinOfficeCompanySession
+{
+    Task<T> WriteAsync<T>(CompanyKey company, Func<IDbConnection, IDbTransaction, CancellationToken, Task<T>> operation,
+        CancellationToken cancellationToken);
+}
+
+/// <summary>Owns separate connections for read and transactional write operations on the explicit company.</summary>
+public sealed class FinOfficeCompanySession(IFinOfficeInstallationSource source, IPcfkInstallationManager manager) : IFinOfficeCompanyWriter
 {
     private static readonly TimeSpan CatalogLifetime = TimeSpan.FromSeconds(5);
     private readonly SemaphoreSlim _catalogGate = new(1);
@@ -58,6 +64,34 @@ public sealed class FinOfficeCompanySession(IFinOfficeInstallationSource source,
                 throw new FinOfficeAdapterException(File.Exists(mandant.DatabasePath)
                     ? FinOfficeFailure.ReadFailed : FinOfficeFailure.CompanyUnavailable);
             }
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<T> WriteAsync<T>(CompanyKey company,
+        Func<IDbConnection, IDbTransaction, CancellationToken, Task<T>> operation, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (company.ProductLine != LexwareProductLine.FinOffice) throw new FinOfficeAdapterException(FinOfficeFailure.ForeignCompany);
+        var installation = await source.DetectAsync(cancellationToken).ConfigureAwait(false);
+        if (installation.Id != company.InstallationId) throw new FinOfficeAdapterException(FinOfficeFailure.ForeignCompany);
+        if (!installation.Mandants.TryGetValue(company.ExternalId, out var mandant) || !File.Exists(mandant.DatabasePath))
+            throw new FinOfficeAdapterException(FinOfficeFailure.CompanyUnavailable);
+        return await Task.Run(async () =>
+        {
+            try
+            {
+                using var connection = await manager.CreateMandantConnectionAsync(mandant, readOnly: false).ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
+                using var transaction = connection.BeginTransaction();
+                var result = await operation(connection, transaction, cancellationToken).ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
+                transaction.Commit();
+                return result;
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+            catch (WawiCallPro.Interfaces.Directory.PartyMasterDataConflictException) { throw; }
+            catch (FinOfficeAdapterException) { throw; }
+            catch { throw new FinOfficeAdapterException(FinOfficeFailure.WriteFailed); }
         }, cancellationToken).ConfigureAwait(false);
     }
 

@@ -10,7 +10,7 @@ namespace WawiCallPro.Plugins.Lexware.FinOffice;
 
 [PluginServices(typeof(FinOfficePluginServices))]
 public sealed class LexwarePlugin(IWawiCallHostServices services, IBusinessDirectory directory)
-    : IWawiCallPlugin, IWawiCallPluginWorkspaces, IWawiCallPluginSettings, IWawiCallPluginShell, IWawiCallPluginViews, IAsyncWawiCallPluginViews
+    : IWawiCallPluginMasterData, IWawiCallPluginWorkspaces, IWawiCallPluginSettings, IWawiCallPluginShell, IWawiCallPluginViews, IAsyncWawiCallPluginViews
 {
     private bool _initialized;
     private bool _configured;
@@ -21,6 +21,7 @@ public sealed class LexwarePlugin(IWawiCallHostServices services, IBusinessDirec
     public IPluginSettingsView CreateConnectionSettings(IPluginConnectionEditContext context) => _configured
         ? new PluginCompanySettingsView(directory, ProductLine, context) : throw new InvalidOperationException("Plugin is not configured.");
     public IBusinessDirectory Directory => _configured ? directory : throw new InvalidOperationException("Plugin is not configured.");
+    public IPartyMasterDataDirectory MasterData => (IPartyMasterDataDirectory)Directory;
     public void Initialize(IPluginHost host) { ArgumentNullException.ThrowIfNull(host); _initialized = true; }
     public void Configure(IWawiCallHostServices hostServices)
     {

@@ -2426,6 +2426,127 @@ public sealed partial class AppShellTests
     });
 
     [TestMethod]
+    [DataRow(900, 10F, "The Bezier")]
+    [DataRow(520, 16F, "Office 2019 Black")]
+    public Task MasterDataEditUsesPluginOwnerAndRetainsDraftAcrossBusinessAreas(int width, float fontSize, string skin) =>
+        WithWorkspace(async (workspace, services, plugin) =>
+    {
+        await SeedCallerCachesAsync(workspace, services);
+        var decision = await BuildWorkspaceDecisionAsync(workspace);
+        var contact = decision.Groups[1].Candidates.Single(candidate => candidate.Party.Kind == PartyKind.SupplierContact).Party;
+        var owner = new PartyKey(contact.Company, PartyKind.Supplier, contact.OwnerExternalId!);
+        var source = new MasterDataDirectoryFixture(workspace.Directory, owner);
+        plugin.ProductLine = contact.Company.ProductLine;
+        plugin.MasterData = source;
+        plugin.ViewDescriptors = PartyBusinessViews.Descriptors;
+        using var font = new Font("Segoe UI", fontSize);
+        var oldFont = WindowsFormsSettings.DefaultFont;
+        var oldAppearance = AppearanceObject.DefaultFont;
+        var oldSkin = DevExpress.LookAndFeel.UserLookAndFeel.Default.ActiveSkinName;
+        WindowsFormsSettings.DefaultFont = AppearanceObject.DefaultFont = font;
+        try
+        {
+            DevExpress.LookAndFeel.UserLookAndFeel.Default.SetSkinStyle(skin);
+            using var host = new FrmCallerLookup { Font = font };
+            host.PrepareForBackgroundRun();
+            foreach (Control child in host.Controls.Cast<Control>().ToArray()) child.Dispose();
+            host.Controls.Clear();
+            using var page = new CallDetailsPage { Dock = DockStyle.Fill };
+            page.Bind(workspace, await CreateWorkspaceCallAsync(services));
+            host.Controls.Add(page);
+            host.Show();
+            host.MinimumSize = Size.Empty;
+            host.ClientSize = new Size(width, 720);
+            await page.AcceptAsync(workspace.CallerDecisions.Choose(decision, contact), default);
+            await page.PendingLoads;
+            Field<SimpleButton>(page, "editMasterButton").PerformClick();
+            await page.PendingLoads;
+            var editor = Field<PartyMasterDataEditor>(page, "masterEditor");
+            Assert.IsTrue(editor.Visible);
+            Assert.AreEqual("00017", Field<LabelControl>(editor, "numberValue").Text);
+            Assert.AreEqual(owner, source.Opened);
+            var phone = Field<TextEdit>(editor, "telephoneEdit");
+            phone.Text = "030555200";
+            Assert.IsTrue(page.HasUnsavedChanges);
+            SelectCallBusinessArea(page, "orders");
+            await page.PendingLoads;
+            SelectCallBusinessArea(page, "master-data");
+            Assert.AreEqual("030555200", phone.Text);
+            host.PerformLayout();
+            Application.DoEvents();
+            page.AutoScrollPosition = new Point(0, page.AutoScrollMinSize.Height);
+            var save = Field<SimpleButton>(editor, "saveButton");
+            Application.DoEvents();
+            var saveBounds = page.RectangleToClient(save.RectangleToScreen(save.ClientRectangle));
+            Assert.IsTrue(page.ClientRectangle.Contains(saveBounds),
+                $"Save is outside the viewport: {saveBounds} in {page.ClientRectangle}.");
+            var inputScroll = Field<XtraScrollableControl>(editor, "fieldScroll");
+            var email = Field<TextEdit>(editor, "emailEdit");
+            var emailBounds = inputScroll.RectangleToClient(email.RectangleToScreen(email.ClientRectangle));
+            Assert.IsTrue(inputScroll.ClientRectangle.Contains(emailBounds),
+                $"E-mail is outside the input area: {emailBounds} in {inputScroll.ClientRectangle}.");
+            var output = Path.Combine(RenderOutput(), "call-master-data");
+            Directory.CreateDirectory(output);
+            using (var shot = UiAudit.Capture(host))
+                shot.Save(Path.Combine(output, $"master-data-{width}-{fontSize:0}.png"), ImageFormat.Png);
+
+            save.PerformClick();
+            await page.PendingLoads;
+            Assert.AreEqual(owner, source.Written);
+            Assert.AreEqual("030555200", source.Current.Fields.Telephone);
+            Assert.IsFalse(editor.Visible);
+            Assert.IsFalse(page.HasUnsavedChanges);
+            Assert.AreEqual(contact, page.Context!.Party);
+            await page.StopAsync();
+        }
+        finally
+        {
+            DevExpress.LookAndFeel.UserLookAndFeel.Default.SetSkinStyle(oldSkin);
+            WindowsFormsSettings.DefaultFont = oldFont;
+            AppearanceObject.DefaultFont = oldAppearance;
+        }
+    }, configure: services => services.AddSingleton<IPartyMasterDataAccess, PartyMasterDataAccess>());
+
+    private sealed class MasterDataDirectoryFixture(IBusinessDirectory source, PartyKey owner) : IPartyMasterDataDirectory
+    {
+        private static readonly PartyAddress Address = new()
+        {
+            ExternalId = "test-address", Kind = AddressKind.Billing, CompanyName = "Testlieferant",
+            Street = "Testweg", PostalCode = "12345", City = "Berlin", Email = "test@example.invalid"
+        };
+        public PartyMasterData Current { get; private set; } = new(new Party
+            { Key = owner, DisplayName = "Testlieferant", Number = "00017", Email = Address.Email, Addresses = [Address] }, Address);
+        public PartyKey? Opened { get; private set; }
+        public PartyKey? Written { get; private set; }
+
+        public Task<PartyMasterData?> GetMasterDataAsync(PartyKey key, CancellationToken cancellationToken)
+        {
+            Opened = key;
+            return Task.FromResult<PartyMasterData?>(key == Current.Party.Key ? Current : null);
+        }
+
+        public Task<PartyMasterData> SaveMasterDataAsync(PartyMasterData original, PartyMasterFields changes, CancellationToken cancellationToken)
+        {
+            Written = original.Party.Key;
+            var address = original.Address with
+            {
+                Phones = [new(changes.Telephone, PhoneKind.Telephone, new("fixture", "1", "szTel1"))]
+            };
+            Current = new PartyMasterData(original.Party with { Addresses = [address] }, address);
+            return Task.FromResult(Current);
+        }
+
+        public Task<ImmutableArray<Company>> GetCompaniesAsync(CancellationToken cancellationToken = default) =>
+            source.GetCompaniesAsync(cancellationToken);
+        public Task<CapabilitySet> GetCapabilitiesAsync(CompanyKey company, CancellationToken cancellationToken = default) =>
+            source.GetCapabilitiesAsync(company, cancellationToken);
+        public Task<PartyPage> GetPartiesAsync(PartyQuery query, CancellationToken cancellationToken = default) =>
+            source.GetPartiesAsync(query, cancellationToken);
+        public Task<Party?> GetPartyAsync(PartyKey key, CancellationToken cancellationToken = default) =>
+            source.GetPartyAsync(key, cancellationToken);
+    }
+
+    [TestMethod]
     public Task SipStatePersistenceKeepsAssignedCompanyAndManualEvidenceAfterFurtherTransitions() => WithWorkspace(async (workspace, services, plugin) =>
     {
         await SeedCallerCachesAsync(workspace, services);
@@ -4280,7 +4401,7 @@ public sealed partial class AppShellTests
         public Task SwitchAsync(string id, CancellationToken cancellationToken = default) { cancellationToken.ThrowIfCancellationRequested(); ActivePluginId = id; return Task.CompletedTask; }
         public Task<T> UseAsync<T>(Func<IWawiCallPlugin, CancellationToken, Task<T>> operation, CancellationToken cancellationToken = default) => operation(plugin, cancellationToken);
     }
-    private sealed class TestPlugin : IWawiCallPlugin, IWawiCallPluginViews, IAsyncWawiCallPluginViews, IWawiCallPluginWorkspaces, IWawiCallPluginSettings, IWawiCallPluginShell, IBusinessDirectoryConnectionState
+    private sealed class TestPlugin : IWawiCallPluginMasterData, IWawiCallPluginViews, IAsyncWawiCallPluginViews, IWawiCallPluginWorkspaces, IWawiCallPluginSettings, IWawiCallPluginShell, IBusinessDirectoryConnectionState
     {
         internal Action<IPluginShellUi>? ShellRegistration;
         public void RegisterShell(IPluginShellUi host) => ShellRegistration?.Invoke(host);
@@ -4302,6 +4423,7 @@ public sealed partial class AppShellTests
         public Version Version { get; } = new(1, 0);
         public LexwareProductLine ProductLine { get; set; } = LexwareProductLine.Pro;
         public IBusinessDirectory Directory => throw new NotSupportedException();
+        public IPartyMasterDataDirectory MasterData { get; set; } = null!;
         public void Initialize(Quantarix.Plugin.Abstractions.IPluginHost host) { }
         public void Configure(IWawiCallHostServices services) { }
         public void Execute() => throw new NotSupportedException();

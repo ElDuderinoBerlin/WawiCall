@@ -60,10 +60,12 @@ public sealed class AppWorkspace(
     WawiCallPro.Audio.IAnnouncementSpeech? announcementSpeech = null,
     ILogWindowService? logWindow = null,
     ICompanyRepository? callCompanies = null,
-    WawiCallPro.Audio.IAudioSelfTest? audioSelfTest = null)
+    WawiCallPro.Audio.IAudioSelfTest? audioSelfTest = null,
+    IPartyMasterDataAccess? partyMasterData = null)
 {
     internal ILogWindowService? LogWindow => logWindow;
     internal WawiCallPro.Audio.IAudioSelfTest? AudioSelfTest => audioSelfTest;
+    internal IPartyMasterDataAccess? PartyMasterData => partyMasterData;
     internal ICompanyRepository? CallCompanies => callCompanies;
 
     public void ReportSettings(OperationEvent notice)
@@ -115,8 +117,14 @@ public sealed class AppWorkspace(
             var descriptors = ImmutableArray<PluginViewDescriptor>.Empty;
             if (plugin is IWawiCallPluginViews windows)
                 await Dispatcher.InvokeAsync(() => descriptors = windows.GetViews().ToImmutableArray(), token);
-            return new PluginSummary(plugin.Name, plugin.Version.ToString(), plugin.ProductLine.ToString(), descriptors);
+            return new PluginSummary(plugin.Name, plugin.Version.ToString(), plugin.ProductLine.ToString(), descriptors)
+            {
+                SupportsMasterDataEditing = plugin is IWawiCallPluginMasterData
+            };
         }, cancellationToken);
 }
 
-public sealed record PluginSummary(string Name, string Version, string ProductLine, ImmutableArray<PluginViewDescriptor> Views);
+public sealed record PluginSummary(string Name, string Version, string ProductLine, ImmutableArray<PluginViewDescriptor> Views)
+{
+    public bool SupportsMasterDataEditing { get; init; }
+}
