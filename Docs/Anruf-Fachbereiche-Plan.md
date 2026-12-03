@@ -114,7 +114,8 @@ Grundlage sind die [Trefferentscheidung](../WawiCallPro.Core/PhoneNumbers/Caller
 
 - [x] ✅ Die Leiste mit Kunden-, Lieferanten- und Kontaktzuordnung prüfen. Einen Datensatz ohne optionale Fachbereiche sowie den Zustand ohne Zuordnung einschließen.
   Der isolierte Desktop-Test prüft Kunde, Lieferant, Lieferantenkontakt, einen Datensatz nur mit Stammdaten und die offene Zuordnung. Stammdaten sind nach Zuordnung aktiv. Die Reihenfolge und die rollenabhängigen Bezeichnungen stimmen.
-- [ ] Den Wechsel zwischen Fachbereichen und zurück prüfen. Filter, Zeilenauswahl und ungespeicherte Eingaben bleiben beim Wechsel erhalten.
+- [x] ✅ Den Wechsel zwischen Fachbereichen und zurück prüfen. Filter, Zeilenauswahl und ungespeicherte Eingaben bleiben beim Wechsel erhalten.
+  Der Desktop-Test wechselt von Aufträgen über Top-Artikel und Stammdaten zurück. Derselbe Auftrags-Grid behält Filter, fokussierten Beleg und Artikelposition. Der bestehende Stammdaten-Test bestätigt, dass ein ungespeicherter Entwurf nach dem Wechsel erhalten bleibt.
 - [ ] Das Layout bei kleinem Fenster, größerer Schrift, höherer DPI und aktivem Skin prüfen. Trefferliste, Leiste, Anrufsteuerung und Notiz müssen bedienbar bleiben.
 - [ ] Den gemeinsamen G1-Fall mit derselben Rufnummer in zwei Testmandanten durchführen. Den zweiten Treffer wählen, eine Notiz speichern, die App neu starten und Mandant, Besitzer, Kontakt und Notiz in der Historie kontrollieren.
 - [ ] Die betroffenen Projekte und Anwendungshosts in der vorgesehenen Debug-Konfiguration bauen. Nachweise im Neuaufbau-Plan verlinken und abgeschlossene Phasen abhaken.
