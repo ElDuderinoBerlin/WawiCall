@@ -17,7 +17,7 @@ Stammdaten ist die Startansicht. Die Leiste zeigt nur Funktionen, die das aktive
 - [x] ✅ Die vorhandenen Plugin-Fachansichten je Rolle erfassen. Dazu gehören Stamm- und Kontaktdaten, Aufträge beziehungsweise Bestellungen, Artikelbezug, Top-Artikel, offene Posten, Zahlungsverhalten, Umsatzentwicklung und Projekte, soweit die jeweilige Produktlinie sie anbietet.
 - [x] ✅ Pro Fachbereich die sichtbare Bezeichnung, Reihenfolge und die bestehende technische Kennung festlegen. Bereichskennungen für Navigation und Wiederherstellung verwenden.
 - [x] ✅ Bei einer Kontaktperson den zugehörigen Kunden oder Lieferanten für dessen Fachansichten verwenden. Den Kontakt separat im Kopf anzeigen. Für jeden Datenabruf den tatsächlich zugeordneten Lexware-Mandanten verwenden.
-- [ ] Die bestehende Entscheidung für automatische, manuelle und vorläufige Zuordnung als Grundlage übernehmen. Annehmen und Notizen sind auch bei offener Zuordnung möglich.
+- [x] ✅ Die bestehende Entscheidung für automatische, manuelle und vorläufige Zuordnung als Grundlage übernehmen. Annehmen und Notizen sind auch bei offener Zuordnung möglich.
 
 ### Vorhandene Ansichten je Rolle
 
@@ -67,6 +67,20 @@ Die Gesprächszuordnung speichert weiterhin den ausgewählten Treffer einschlie�
 Wenn der Besitzer fehlt oder sein Schlüssel von der Antwort abweicht, zeigt der Kopf den zugeordneten Mandanten, die Kontaktperson und einen Hinweis. Die Fachansichten warten auf einen gültigen Besitzer. Bei erneuter Zuordnung verwenden neue Ansichten den neuen Schlüssel. Ladeergebnisse aus der vorherigen Zuordnung dürfen die neue Ansicht nicht befüllen.
 
 Der Gesprächs-Tab löst den Besitzer heute bereits für den Titel auf. In Phase 2 werden die Fachabrufe an denselben Besitzerschlüssel gebunden. [Identität von Stamm- und Kontaktdatensätzen](../WawiCallPro.Interfaces/Parties/PartyKey.cs), [heutiger Ladepfad](../WawiCallPro.App/Views/Calls/CallDetailsPage.cs).
+
+### Automatische, manuelle und vorläufige Zuordnung
+
+| Suchstand | Verhalten im Gesprächs-Tab |
+| --- | --- |
+| Genau ein positiver Treffer bei vollständigem, aktuellem Suchumfang | Automatische Zuordnung nach der bestehenden Prüfung des Indexstands. Bei ausgehenden Anrufen gilt zusätzlich die vorhandene Prüfung des beim Wählen gesetzten Mandanten. |
+| Mehrere positive Treffer | Die Zuordnung bleibt offen. Treffer nach Mandant gruppieren und sowohl Rolle als auch Trefferart anzeigen. Ein genauer Treffer kann vor einem positiven Blocktreffer stehen. In diesem Fall ist weiterhin eine ausdrückliche Auswahl erforderlich. |
+| Unvollständige Suche | Den unvollständigen Suchstand anzeigen. Manuelle Auswahl aus verfügbaren Treffern erlauben und als vorläufig anzeigen. |
+| Ausdrückliche Auswahl | Die Auswahl als manuell speichern. Auch ein nicht positiver Treffer oder ein Treffer aus einem nicht bereiten Mandanten gilt als vorläufig. Fachansichten verwenden den gewählten Mandanten und Besitzer, sobald der Besitzer aufgelöst ist. |
+| Kein Treffer oder Quelle fehlt | Rufnummer und verfügbaren Suchstatus anzeigen. Ohne einen gewählten Datensatz bleiben Kunden- und Lieferantenansichten ausgeblendet. |
+
+Der aktive Mandant beeinflusst die Sortierung der Treffergruppen. Die Gruppe trennt unterschiedliche Mandanten auch bei derselben Rufnummer. Mehrere Fundstellen für denselben Datensatz erscheinen zusammen beim Treffer. Eine spätere automatische Suche überschreibt eine gespeicherte manuelle Wahl nicht. Annehmen und Gesprächsnotizen bleiben bei offener Zuordnung erreichbar und verwenden die Gesprächs-ID.
+
+Grundlage sind die [Trefferentscheidung](../WawiCallPro.Core/PhoneNumbers/CallerMatchDecisionService.cs), der [automatische Zuordnungspfad](../WawiCallPro.App/Hosting/AppCallAssociation.cs), die [Trefferliste mit Notizen](../WawiCallPro.App/Views/Calls/CallerLookupPage.cs), die [Anrufsteuerung](../WawiCallPro.App/Views/Calls/CallControlPanel.cs) und die [Persistenz der Zuordnung](../WawiCallPro.Utilities/Persistence/Database/DatabaseCallAssociation.cs).
 
 ## Phase 2 · Fachbereichsleiste im Gesprächs-Tab aufbauen
 
