@@ -30,13 +30,17 @@ public sealed partial class AppShellTests
             "FrmAudioMix", "FrmAudioSelfTest", "FrmCallerLookup", "FrmDatabaseSetup", "FrmDial", "FrmRecordingInventory", "FrmSettings", "FrmUeber", "FunctionPluginsPage",
             "FrmStartupSplashScreen", "FrmToast", "HistoryPage", "HomeDashboard", "LogPanel", "MailPage", "MailSettingsPage",
             "PhoneNumberDiagnosticsPage", "PluginPage", "SettingsPage", "StartPage", "UcDbStep1DbType", "UcDbStep2Connection",
-            "UcDbStep3Migration", "UcConMyPg", "UcConSqlite", "UcConSqlServer", "PartySearchPage", "PluginCompanySettingsPage", "PartyBusinessPage" }, surfaces.Select(type => type.Name).ToArray(),
+            "UcDbStep3Migration", "UcConMyPg", "UcConSqlite", "UcConSqlServer", "PartySearchPage", "PluginCompanySettingsPage",
+            "PartyBusinessPage", "PartyBusinessListPage", "PartyOrderPage" }, surfaces.Select(type => type.Name).ToArray(),
             "Neue direkte oder indirekte Oberflächen auch in die Nachweismatrix aufnehmen.");
-        var searchableLookups = new HashSet<string>
+        var inlineSearchLookups = new HashSet<string>
+        {
+            "PartySearchPage.companyEdit", "PluginCompanySettingsPage.companyEdit"
+        };
+        var popupSearchLookups = new HashSet<string>
         {
             "CompanySelector.companyEdit", "FrmDial.companyEdit", "MailSettingsPage.companyEdit",
-            "MailSettingsPage.storeEdit", "PhoneNumberDiagnosticsPage.companyEdit",
-            "SettingsPage.matchingCompaniesEdit", "PartySearchPage.companyEdit", "PluginCompanySettingsPage.companyEdit"
+            "MailSettingsPage.storeEdit", "PhoneNumberDiagnosticsPage.companyEdit", "SettingsPage.matchingCompaniesEdit"
         };
         foreach (var type in surfaces.OrderBy(type => type.Name))
         {
@@ -55,7 +59,12 @@ public sealed partial class AppShellTests
                     Assert.IsFalse(popupOptions.ShowHeader, name);
                     Assert.IsFalse(popupOptions.ShowFooter, name);
                 }
-                if (properties is RepositoryItemLookUpEdit lookup && searchableLookups.Remove(name))
+                if (properties is RepositoryItemLookUpEdit popupSearch && popupSearchLookups.Remove(name))
+                {
+                    Assert.AreEqual(SearchMode.OnlyInPopup, popupSearch.SearchMode, name);
+                    Assert.AreEqual(TextEditStyles.DisableTextEditor, popupSearch.TextEditStyle, name);
+                }
+                else if (properties is RepositoryItemLookUpEdit lookup && inlineSearchLookups.Remove(name))
                 {
                     Assert.AreEqual(SearchMode.AutoSearch, lookup.SearchMode, name);
                     Assert.AreEqual(TextEditStyles.Standard, lookup.TextEditStyle, name);
@@ -78,7 +87,8 @@ public sealed partial class AppShellTests
             }
             finally { manager.ReleaseAllResources(); }
         }
-        Assert.IsEmpty(searchableLookups);
+        Assert.IsEmpty(inlineSearchLookups);
+        Assert.IsEmpty(popupSearchLookups);
         return Task.CompletedTask;
     });
 

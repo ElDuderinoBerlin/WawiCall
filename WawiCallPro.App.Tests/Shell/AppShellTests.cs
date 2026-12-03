@@ -1741,7 +1741,8 @@ public sealed partial class AppShellTests
         await dialog.DialAsync();
         Assert.AreEqual(0, telephony.Attempts);
         lookup.EditValue = companies[1].Key;
-        Assert.AreEqual(DevExpress.XtraEditors.Controls.SearchMode.AutoSearch, lookup.Properties.SearchMode);
+        Assert.AreEqual(DevExpress.XtraEditors.Controls.SearchMode.OnlyInPopup, lookup.Properties.SearchMode);
+        Assert.AreEqual(DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor, lookup.Properties.TextEditStyle);
         Assert.IsFalse(lookup.Properties.ShowHeader || lookup.Properties.ShowFooter);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         telephony.BeforeDial = _ => release.Task;

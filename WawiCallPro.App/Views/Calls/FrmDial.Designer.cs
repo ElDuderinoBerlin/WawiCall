@@ -280,7 +280,8 @@ partial class FrmDial
         companyEdit.Properties.Columns.AddRange(new DevExpress.XtraEditors.Controls.LookUpColumnInfo[] { new DevExpress.XtraEditors.Controls.LookUpColumnInfo("DisplayName", "Mandant", 26, DevExpress.Utils.FormatType.None, "", true, DevExpress.Utils.HorzAlignment.Default, DevExpress.Data.ColumnSortOrder.None, DevExpress.Utils.DefaultBoolean.Default) });
         companyEdit.Properties.DisplayMember = "DisplayName";
         companyEdit.Properties.NullText = "Mandant auswählen";
-        companyEdit.Properties.SearchMode = DevExpress.XtraEditors.Controls.SearchMode.AutoSearch;
+        companyEdit.Properties.SearchMode = DevExpress.XtraEditors.Controls.SearchMode.OnlyInPopup;
+        companyEdit.Properties.TextEditStyle = DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor;
         companyEdit.Properties.ShowFooter = false;
         companyEdit.Properties.ShowHeader = false;
         companyEdit.Properties.UseDropDownRowsAsMaxCount = true;

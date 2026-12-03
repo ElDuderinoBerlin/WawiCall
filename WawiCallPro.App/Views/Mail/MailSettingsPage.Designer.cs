@@ -80,10 +80,14 @@ partial class MailSettingsPage
         secretEdit.ToolTip = "Den geheimen Clientschlüssel für die App-Anmeldung eingeben.";
         storeEdit = new DevExpress.XtraEditors.LookUpEdit();
         storeEdit.Name = "storeEdit";
+        storeEdit.Properties.SearchMode = DevExpress.XtraEditors.Controls.SearchMode.OnlyInPopup;
+        storeEdit.Properties.TextEditStyle = DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor;
         storeEdit.ToolTip = "Das Outlook-Postfach für den Import auswählen.";
         storeEdit.Properties.UseDropDownRowsAsMaxCount = true;
         companyEdit = new DevExpress.XtraEditors.LookUpEdit();
         companyEdit.Name = "companyEdit";
+        companyEdit.Properties.SearchMode = DevExpress.XtraEditors.Controls.SearchMode.OnlyInPopup;
+        companyEdit.Properties.TextEditStyle = DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor;
         companyEdit.ToolTip = "Die importierten Nachrichten einem Lexware-Mandanten zuordnen.";
         companyEdit.Properties.UseDropDownRowsAsMaxCount = true;
         daysEdit = new DevExpress.XtraEditors.SpinEdit();

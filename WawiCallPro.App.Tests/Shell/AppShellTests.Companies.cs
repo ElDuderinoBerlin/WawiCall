@@ -22,7 +22,8 @@ public sealed partial class AppShellTests
         selector.Bind(workspace.Directory, workspace.Companies, workspace.Plugins, Enum.Parse<LexwareProductLine>(workspace.Application.ProductLine));
         await selector.ReloadAsync();
         var edit = Field<LookUpEdit>(selector, "companyEdit");
-        Assert.AreEqual(SearchMode.AutoSearch, edit.Properties.SearchMode);
+        Assert.AreEqual(SearchMode.OnlyInPopup, edit.Properties.SearchMode);
+        Assert.AreEqual(TextEditStyles.DisableTextEditor, edit.Properties.TextEditStyle);
         Assert.AreEqual("DisplayName", edit.Properties.DisplayMember);
         Assert.AreEqual(1, edit.Properties.Columns.Count);
         Assert.IsFalse(edit.Properties.ShowHeader); Assert.IsFalse(edit.Properties.ShowFooter);

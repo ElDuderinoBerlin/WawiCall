@@ -2089,7 +2089,8 @@ partial class SettingsPage
         matchingCompaniesEdit.Properties.ShowHeader = false;
         matchingCompaniesEdit.Properties.ShowFooter = false;
         matchingCompaniesEdit.Properties.UseDropDownRowsAsMaxCount = true;
-        matchingCompaniesEdit.Properties.SearchMode = DevExpress.XtraEditors.Controls.SearchMode.AutoSearch;
+        matchingCompaniesEdit.Properties.SearchMode = DevExpress.XtraEditors.Controls.SearchMode.OnlyInPopup;
+        matchingCompaniesEdit.Properties.TextEditStyle = DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor;
         matchingCompaniesEdit.Properties.NullText = "Mandant auswählen";
         matchingCompaniesEdit.Properties.Columns.Add(new DevExpress.XtraEditors.Controls.LookUpColumnInfo("Mandant", "Mandant"));
         matchingCompaniesEdit.EditValueChanged += MatchingCompany_Changed;

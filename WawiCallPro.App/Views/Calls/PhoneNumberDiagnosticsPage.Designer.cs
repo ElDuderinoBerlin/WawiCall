@@ -63,7 +63,8 @@ partial class PhoneNumberDiagnosticsPage
         companyEdit.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
         companyEdit.Properties.DisplayMember = "DisplayName";
         companyEdit.Properties.ValueMember = "Key";
-        companyEdit.Properties.SearchMode = DevExpress.XtraEditors.Controls.SearchMode.AutoSearch;
+        companyEdit.Properties.SearchMode = DevExpress.XtraEditors.Controls.SearchMode.OnlyInPopup;
+        companyEdit.Properties.TextEditStyle = DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor;
         companyEdit.Properties.UseDropDownRowsAsMaxCount = true;
         companyEdit.Properties.ShowHeader = false;
         companyEdit.Properties.ShowFooter = false;

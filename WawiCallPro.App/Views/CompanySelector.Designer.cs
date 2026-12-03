@@ -52,7 +52,8 @@ partial class CompanySelector
         companyEdit.Properties.Columns.Add(new DevExpress.XtraEditors.Controls.LookUpColumnInfo("DisplayName", "Mandant"));
         companyEdit.Properties.ShowHeader = false;
         companyEdit.Properties.ShowFooter = false;
-        companyEdit.Properties.SearchMode = DevExpress.XtraEditors.Controls.SearchMode.AutoSearch;
+        companyEdit.Properties.SearchMode = DevExpress.XtraEditors.Controls.SearchMode.OnlyInPopup;
+        companyEdit.Properties.TextEditStyle = DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor;
         companyEdit.Properties.UseDropDownRowsAsMaxCount = true;
         companyEdit.Properties.NullText = "Mandant auswählen";
         companyEdit.Properties.Buttons.Add(new DevExpress.XtraEditors.Controls.EditorButton(DevExpress.XtraEditors.Controls.ButtonPredefines.Combo));

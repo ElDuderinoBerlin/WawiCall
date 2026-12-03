@@ -31,7 +31,6 @@ public partial class MailSettingsPage : XtraUserControl
         companyEdit.Properties.DisplayMember = "Name"; companyEdit.Properties.ValueMember = "Key";
         storeEdit.Properties.Columns.Add(new LookUpColumnInfo("Name"));
         storeEdit.Properties.DisplayMember = "Name"; storeEdit.Properties.ValueMember = "Id";
-        companyEdit.Properties.SearchMode = storeEdit.Properties.SearchMode = SearchMode.AutoSearch;
         FontChanged += Appearance_Changed; SizeChanged += Appearance_Changed;
         connectionLayout.Layout += ConnectionLayout_Changed;
         Appearance_Changed(this, EventArgs.Empty);
