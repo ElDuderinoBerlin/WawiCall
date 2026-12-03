@@ -111,6 +111,55 @@ public sealed partial class AppShellTests
         await lookup.StopAsync();
     });
 
+    [TestMethod]
+    [DataRow(PhoneNumberMatchKind.StemPrefix, "Stammnummer")]
+    [DataRow(PhoneNumberMatchKind.ConfirmedBlock, "Bestätigter Block")]
+    public Task CallerLookupRequiresExplicitChoiceBetweenExactAndPositivePattern(PhoneNumberMatchKind kind, string label) =>
+        WithWorkspace(async (workspace, services, _) =>
+        {
+            await SeedCallerCachesAsync(workspace, services);
+            var companies = await workspace.Directory.GetCompaniesAsync();
+            var exact = MatchCustomer(companies[0].Key) with { DisplayName = "Exakter Treffer" };
+            var pattern = MatchCustomer(companies[1].Key) with { DisplayName = "Positiver Nummernbereich" };
+            var phone = pattern.Phones.Single() with { OriginalValue = "+49301234000", E164 = "+49301234000" };
+            await ReplaceMatchCacheAsync(services, exact.Key.Company, [exact]);
+            await ReplaceMatchCacheAsync(services, pattern.Key.Company,
+                [pattern with { Phones = kind == PhoneNumberMatchKind.StemPrefix ? [phone] : [] }]);
+            if (kind == PhoneNumberMatchKind.StemPrefix)
+                await workspace.PhoneMatching.SaveProfileAsync(new(pattern.Key.Company, true, 4), null);
+            else
+                await services.GetRequiredService<IPhoneMatchingRepository>().WriteRuleAsync(new(new PhoneNumberBlockRule
+                {
+                    Id = Guid.NewGuid(), Organisation = pattern.Key, Kind = PhoneNumberBlockKind.Confirmed,
+                    CountryCallingCode = 49, DestinationCode = "30", Stem = "1234", MinimumSuffixDigits = 3,
+                    MaximumSuffixDigits = 3, Evidence = "Isolierter Block für die Anrufprüfung"
+                }, null, DateTimeOffset.UtcNow));
+
+            using var lookup = new FrmCallerLookup(workspace, services.GetRequiredService<AppUiState>());
+            lookup.PrepareForBackgroundRun();
+            lookup.Show();
+            Field<TextEdit>(lookup.Page, "numberEdit").Text = "+49301234567";
+            await lookup.Page.SearchAsync();
+            var decision = lookup.Page.Decision!;
+            var candidates = decision.Groups.SelectMany(group => group.Candidates).ToArray();
+            Assert.AreEqual(CallerMatchDecisionKind.Ambiguous, decision.Kind);
+            Assert.IsNull(decision.Selection);
+            Assert.HasCount(2, candidates);
+            Assert.IsTrue(candidates.All(candidate => candidate.IsPositive));
+            Assert.AreEqual(kind, candidates.Single(candidate => candidate.Party == pattern.Key).Evidence.Single().Match.Kind);
+
+            var view = Field<GridView>(lookup.Page, "view");
+            var exactRow = view.LocateByValue("Name", exact.DisplayName);
+            var patternRow = view.LocateByValue("Name", pattern.DisplayName);
+            Assert.AreEqual("Vollnummer", view.GetRowCellValue(exactRow, "Trefferart"));
+            Assert.AreEqual(label, view.GetRowCellValue(patternRow, "Trefferart"));
+            view.FocusedRowHandle = patternRow;
+            Field<SimpleButton>(lookup.Page, "chooseButton").PerformClick();
+            Assert.AreEqual(pattern.Key, lookup.Page.Decision!.Selection!.Party);
+            Assert.AreEqual(CallerMatchSelectionKind.Manual, lookup.Page.Decision!.Selection!.Kind);
+            await lookup.StopAsync();
+        });
+
     private static Party MatchCustomer(CompanyKey company) => new()
     {
         Key = new(company, PartyKind.Customer, "01"),

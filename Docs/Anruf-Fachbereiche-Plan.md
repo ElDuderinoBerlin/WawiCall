@@ -103,7 +103,8 @@ Grundlage sind die [Trefferentscheidung](../WawiCallPro.Core/PhoneNumbers/Caller
   Nachweis im Test: Zwei Treffer mit identischem Namen und identischer Rufnummer erscheinen getrennt nach Mandant. Der Telefonie-Testadapter erhält den Annahmebefehl für dieselbe Gesprächs-ID, während die Historie keine Auswahl enthält.
 - [x] ✅ Zwei Fundstellen desselben Datensatzes ergeben eine Trefferzeile mit beiden Fundstellen. Gleichnamige Kontakte mit unterschiedlichen Besitzern bleiben getrennt.
   Nachweis im Test: Eine Trefferzeile zeigt beide Telefonfelder in der Detailansicht. Zwei gleichnamige Kontakte mit identischer Kontakt-ID bleiben über ihre unterschiedlichen Besitzer getrennt.
-- [ ] Einen exakten Treffer neben einem positiven Stammnummern- oder Blocktreffer anzeigen. Die Trefferart ist erkennbar, und die Auswahl erfolgt ausdrücklich.
+- [x] ✅ Einen exakten Treffer neben einem positiven Stammnummern- oder Blocktreffer anzeigen. Die Trefferart ist erkennbar, und die Auswahl erfolgt ausdrücklich.
+  Nachweis im Test: Die Trefferliste benennt Vollnummer, Stammnummer und bestätigten Block. Beide positiven Treffer bleiben sichtbar und die Auswahl erfolgt erst nach dem Übernehmen.
 - [ ] Bei fehlendem oder veraltetem Cache für einen Suchmandanten den unvollständigen Suchstand anzeigen. Eine manuelle Auswahl aus einem verfügbaren Treffer bleibt als vorläufig erkennbar.
 - [ ] Nach der Auswahl die Fachansichten ausschließlich für den gewählten Mandanten und Datensatz prüfen. Eine spätere Cache-Aktualisierung überschreibt die manuelle Wahl nicht.
 
