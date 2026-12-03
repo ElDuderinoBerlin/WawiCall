@@ -1,5 +1,6 @@
 using DevExpress.XtraEditors;
 using DevExpress.XtraTab;
+using DevExpress.XtraBars.Navigation;
 using WawiCallPro.App.Hosting;
 using WawiCallPro.Interfaces.PhoneNumbers;
 using WawiCallPro.Interfaces.Telephony;
@@ -9,7 +10,7 @@ using WawiCallPro.Utilities.Configuration;
 
 namespace WawiCallPro.App.Views;
 
-/// <summary>One call owns its selection and loads. Existing plugin tabs retain their original party and edits.</summary>
+/// <summary>One call owns its selection and loads. Plugin views retain their original party and edits.</summary>
 public partial class CallDetailsPage : XtraUserControl
 {
     private AppWorkspace? _workspace;
@@ -19,7 +20,9 @@ public partial class CallDetailsPage : XtraUserControl
     private readonly CancellationTokenSource _stopping = new();
     private readonly List<Task> _loads = [];
     private Task _pendingLoads = Task.CompletedTask;
-    private readonly Dictionary<XtraTabPage, IPluginViewHandle> _views = [];
+    private CallViewContext? _loadingContext;
+    private Task? _currentLoad;
+    private readonly Dictionary<NavigationPage, IPluginViewHandle> _views = [];
     private readonly Dictionary<Interfaces.Parties.PartyKey, MailPage> _mailViews = [];
     private Task? _stopTask;
     private CallerMatchDecision? _acceptedDecision;
@@ -118,85 +121,121 @@ public partial class CallDetailsPage : XtraUserControl
         _tabOwnerName = null;
         TabTitleChanged?.Invoke(this);
         ShowCall();
-        selectionLabel.Text = context is null ? "Keine Zuordnung für diesen Anruf." : "Auswahl für diesen Anruf: " + context.CompanyName + " · " + context.PartyName;
+        ResetBusinessNavigation();
+        tabs.SelectedTabPage = masterTab;
+        selectionLabel.Text = context is null ? "Keine Zuordnung für diesen Anruf." : context.CompanyName + " · " + Role(context) + " " + context.PartyName;
         detailsLabel.Text = context is null ? "Keine Stammdaten zugeordnet." : "Details für diese Auswahl werden geladen …";
         if (context is not null) QueueLoad();
     }
     private void QueueLoad()
     {
-        if (_scope?.Current is null || _scope.IsEnded || _stopTask is not null) return;
+        if (_scope?.Current is not { } context || _scope.IsEnded || _stopTask is not null) return;
+        if (_loadingContext == context && _currentLoad is { IsCompleted: false }) return;
         _loads.RemoveAll(task => task.IsCompleted);
-        _loads.Add(LoadAsync());
+        _loadingContext = context;
+        _currentLoad = LoadAsync();
+        _loads.Add(_currentLoad);
         _pendingLoads = Task.WhenAll(_loads.ToArray());
     }
     private async Task LoadAsync()
     {
+        var workspace = _workspace!;
         using var loading = LoadingIndicator.Show(detailsLabel);
         using var operation = _scope!.BeginOperation(_stopping.Token);
         var context = operation.Context;
         try
         {
             statusLabel.Text = "Details werden für " + context.CompanyName + " · " + context.PartyName + " geladen …";
-            var party = await Task.Run(() => _workspace!.Directory.GetPartyAsync(context.Party, operation.CancellationToken), operation.CancellationToken);
+            var party = await Task.Run(() => workspace.Directory.GetPartyAsync(context.Party, operation.CancellationToken), operation.CancellationToken);
             if (party is not null && party.Key != context.Party) throw new InvalidOperationException("Unexpected source identity.");
-            if (!await operation.PublishAsync(_workspace!.Dispatcher, () =>
-            {
-                detailsLabel.Text = party is null ? "Der gewählte Datensatz ist in dieser Firma nicht mehr verfügbar." :
-                    context.CompanyName + " · " + party.DisplayName + "\nNummer: " + (party.Number ?? "–") + " · E-Mail: " + (party.Email ?? "–")
-                    + "\n" + string.Join("\n", party.Phones.Select(phone => phone.OriginalValue))
-                    + "\n" + string.Join("\n", party.Addresses.Select(address => string.Join(" ", new[] { address.Street, address.HouseNumber, address.PostalCode, address.City }.Where(value => !string.IsNullOrEmpty(value)))));
-            })) return;
-            if (context.Party.OwnerExternalId is { } ownerId)
+            var owner = party;
+            if (party is not null && context.Party.OwnerExternalId is { } ownerId)
             {
                 var kind = context.Party.Kind == PartyKind.CustomerContact ? PartyKind.Customer : PartyKind.Supplier;
                 var ownerKey = new PartyKey(context.Party.Company, kind, ownerId);
-                Party? owner;
-                try { owner = await _workspace!.Directory.GetPartyAsync(ownerKey, operation.CancellationToken); }
+                try { owner = await workspace.Directory.GetPartyAsync(ownerKey, operation.CancellationToken); }
                 catch (Exception error) when (error is not OperationCanceledException) { owner = null; }
-                if (!await operation.PublishAsync(_workspace!.Dispatcher, () =>
-                {
-                    _tabOwnerName = owner?.Key == ownerKey ? owner.DisplayName : null;
-                    TabTitleChanged?.Invoke(this);
-                })) return;
+                if (owner?.Key != ownerKey) owner = null;
             }
-            if (party is null) return;
-            if (_workspace.Mail is not null)
+            if (!await operation.PublishAsync(workspace.Dispatcher, () =>
+            {
+                var contact = context.Party.OwnerExternalId is not null;
+                _tabOwnerName = contact ? owner?.DisplayName : null;
+                if (contact)
+                    selectionLabel.Text = context.CompanyName + " · " + (owner is null ? "" : owner.DisplayName + " · ") + context.PartyName;
+                TabTitleChanged?.Invoke(this);
+                detailsLabel.Text = owner is null
+                    ? "Der zugeordnete Kunden- oder Lieferantendatensatz ist in diesem Mandanten nicht verfügbar."
+                    : "Nummer: " + (owner.Number ?? "–") + " · E-Mail: " + (owner.Email ?? "–")
+                        + "\n" + string.Join("\n", owner.Phones.Select(phone => phone.OriginalValue))
+                        + "\n" + string.Join("\n", owner.Addresses.Select(address => string.Join(" ", new[] { address.Street, address.HouseNumber, address.PostalCode, address.City }.Where(value => !string.IsNullOrEmpty(value)))));
+                if (owner is null)
+                {
+                    ResetBusinessNavigation();
+                    statusLabel.Text = "Stammdaten konnten nicht geladen werden.";
+                }
+            }) || owner is null || party is null) return;
+
+            var plugin = await workspace.GetPluginAsync(operation.CancellationToken);
+            if (!await operation.PublishAsync(workspace.Dispatcher, () => ShowBusinessNavigation(owner.Key, plugin.Views))) return;
+            foreach (var button in businessButtons.Buttons.OfType<DevExpress.XtraBars.Docking2010.WindowsUIButton>().Skip(1).ToArray())
+            {
+                operation.CancellationToken.ThrowIfCancellationRequested();
+                var id = (string)button.Tag;
+                var page = _businessPages[(owner.Key, id)];
+                if (_views.ContainsKey(page)) continue;
+                await LoadBusinessViewAsync(operation, page, owner.Key, id);
+            }
+            if (workspace.Mail is not null)
             {
                 MailPage? mail = null;
-                if (await operation.PublishAsync(_workspace.Dispatcher, () =>
+                if (await operation.PublishAsync(workspace.Dispatcher, () =>
                 {
                     if (_mailViews.ContainsKey(party.Key)) return;
                     mail = new MailPage { Dock = DockStyle.Fill };
-                    mail.Bind(_workspace.Mail.ForParty(party), null); mail.ConfigureMailActions(_workspace.Mail, false);
+                    mail.Bind(workspace.Mail.ForParty(party), null); mail.ConfigureMailActions(workspace.Mail, false);
                     mail.ConfigureFilterTabPersistence(_tabState, "CallDetails.MailFilter");
                     var mailTab = new XtraTabPage { Name = "partyMail", Text = context.CompanyName + " · " + context.PartyName + " · E-Mails", Tag = context };
                     mailTab.Controls.Add(mail); AddContextTab(mailTab); _mailViews.Add(party.Key, mail);
                 }) && mail is not null) await mail.ReloadAsync();
             }
-            // The generic master-data tab works with every product adapter, even without optional Windows views.
-            var plugin = await _workspace.GetPluginAsync(operation.CancellationToken);
-            foreach (var descriptor in plugin.Views)
-            {
-                IPluginViewHandle? handle = await _workspace.Views.OpenAsync(descriptor.Id, context.Party, operation.CancellationToken);
-                try
-                {
-                    if (await operation.PublishAsync(_workspace.Dispatcher, () =>
-                    {
-                        var tab = new XtraTabPage { Name = "plugin_" + descriptor.Id, Text = context.CompanyName + " · " + Role(context) + " " + context.PartyName + " · " + descriptor.DisplayName, Tag = context };
-                        handle.View.Dock = DockStyle.Fill; tab.Controls.Add(handle.View);
-                        _views.Add(tab, handle); AddContextTab(tab);
-                    })) handle = null;
-                }
-                finally { if (handle is not null) await handle.DisposeAsync(); }
-            }
-            await operation.PublishAsync(_workspace.Dispatcher, () => statusLabel.Text = "Details für diese Anrufauswahl geladen. Bestehende Fach-Tabs behalten ihren Kontext.");
+            await operation.PublishAsync(workspace.Dispatcher, () => statusLabel.Text = "Details für diese Anrufzuordnung geladen.");
         }
         catch (OperationCanceledException) when (operation.CancellationToken.IsCancellationRequested) { }
         catch (Exception exception)
         {
-            try { await operation.PublishAsync(_workspace!.Dispatcher, () => { statusLabel.Text = PageOperation.Describe(exception); detailsLabel.Text = "Aktuelle Details sind für diese Auswahl nicht verfügbar."; }); }
+            try { await operation.PublishAsync(workspace.Dispatcher, () => { statusLabel.Text = PageOperation.Describe(exception); detailsLabel.Text = "Aktuelle Details sind für diese Auswahl nicht verfügbar."; }); }
             catch (OperationCanceledException) when (operation.CancellationToken.IsCancellationRequested) { }
         }
+    }
+
+    private async Task LoadBusinessViewAsync(ICallViewOperation operation, NavigationPage page, PartyKey owner, string id)
+    {
+        var workspace = _workspace!;
+        IPluginViewHandle? handle = null;
+        try
+        {
+            if (!await operation.PublishAsync(workspace.Dispatcher, () => ShowBusinessMessage(page, "Fachansicht wird geladen …"))) return;
+            handle = await workspace.Views.OpenAsync(id, owner, operation.CancellationToken);
+            var transferred = false;
+            if (await operation.PublishAsync(workspace.Dispatcher, () =>
+            {
+                if (_views.ContainsKey(page)) return;
+                foreach (var message in page.Controls.Cast<Control>().ToArray()) message.Dispose();
+                handle.View.Dock = DockStyle.Fill;
+                page.Controls.Add(handle.View);
+                _views.Add(page, handle);
+                transferred = true;
+            }) && transferred) handle = null;
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            await operation.PublishAsync(workspace.Dispatcher, () =>
+            {
+                if (!_views.ContainsKey(page)) ShowBusinessMessage(page, PageOperation.Describe(error));
+            });
+        }
+        finally { if (handle is not null) await handle.DisposeAsync(); }
     }
     internal Task StopAsync() => _stopTask ??= StopCoreAsync();
     private async Task StopCoreAsync()

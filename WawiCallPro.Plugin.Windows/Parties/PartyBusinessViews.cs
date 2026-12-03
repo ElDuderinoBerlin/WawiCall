@@ -16,9 +16,9 @@ public static class PartyBusinessViews
         new("master-data", "Stammdaten") { OpensPartyRecord = true },
         new(TopItems, "Top-Artikel"),
         new("projects", "Projekte"),
-        new("open-items", "Offene Posten"),
-        new("payment-behavior", "Zahlungsverhalten"),
-        new("revenue-trend", "Umsatzentwicklung")
+        new("open-items", "Offene Posten") { IsPlaceholder = true },
+        new("payment-behavior", "Zahlungsverhalten") { IsPlaceholder = true },
+        new("revenue-trend", "Umsatzentwicklung") { IsPlaceholder = true }
     ]);
 
     public static IPluginViewLease CreatePlaceholder(string id, PartyKey party)

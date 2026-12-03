@@ -26,6 +26,8 @@ partial class CallDetailsPage
         businessLayout = new System.Windows.Forms.TableLayoutPanel();
         businessButtons = new DevExpress.XtraBars.Docking2010.WindowsUIButtonPanel();
         masterButton = new DevExpress.XtraBars.Docking2010.WindowsUIButton();
+        businessFrame = new DevExpress.XtraBars.Navigation.NavigationFrame();
+        masterPage = new DevExpress.XtraBars.Navigation.NavigationPage();
         notesTab = new DevExpress.XtraTab.XtraTabPage();
         notesTab.Name = "notesTab";
         notesPanel = new WawiCallPro.App.Views.CallNotesPanel();
@@ -77,9 +79,17 @@ partial class CallDetailsPage
         businessButtons.UseButtonBackgroundImages = false;
         businessButtons.Dock = System.Windows.Forms.DockStyle.Top;
         businessButtons.Buttons.Add(masterButton);
+        businessButtons.ButtonChecked += BusinessButton_Checked;
+        masterButton.Tag = "master-data";
+        masterPage.Name = "master-data";
+        masterPage.Controls.Add(detailsScroll);
+        businessFrame.AllowTransitionAnimation = DevExpress.Utils.DefaultBoolean.False;
+        businessFrame.Dock = System.Windows.Forms.DockStyle.Fill;
+        businessFrame.Pages.Add(masterPage);
+        businessFrame.SelectedPage = masterPage;
         businessLayout.Controls.Add(selectionLabel, 0, 0);
         businessLayout.Controls.Add(businessButtons, 0, 1);
-        businessLayout.Controls.Add(detailsScroll, 0, 2);
+        businessLayout.Controls.Add(businessFrame, 0, 2);
         masterTab.Text = "Fachbereiche";
         masterTab.Controls.Add(businessLayout);
         tabs.Dock = System.Windows.Forms.DockStyle.Fill;
@@ -134,6 +144,8 @@ partial class CallDetailsPage
     private System.Windows.Forms.TableLayoutPanel businessLayout;
     private DevExpress.XtraBars.Docking2010.WindowsUIButtonPanel businessButtons;
     private DevExpress.XtraBars.Docking2010.WindowsUIButton masterButton;
+    private DevExpress.XtraBars.Navigation.NavigationFrame businessFrame;
+    private DevExpress.XtraBars.Navigation.NavigationPage masterPage;
     private DevExpress.XtraTab.XtraTabPage notesTab;
     private WawiCallPro.App.Views.CallNotesPanel notesPanel;
     private DevExpress.XtraEditors.XtraScrollableControl detailsScroll;

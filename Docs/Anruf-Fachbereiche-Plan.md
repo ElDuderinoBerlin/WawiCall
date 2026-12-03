@@ -85,7 +85,7 @@ Grundlage sind die [Trefferentscheidung](../WawiCallPro.Core/PhoneNumbers/Caller
 ## Phase 2 · Fachbereichsleiste im Gesprächs-Tab aufbauen
 
 - [x] ✅ Im Designer ein `TableLayoutPanel` für Kontextzeile, Leiste und Fachinhalt anlegen. Ein `WindowsUIButtonPanel` horizontal ausrichten und die aktive Auswahl sichtbar hervorheben.
-- [ ] Den Inhalt mit `NavigationFrame` und `NavigationPage` einbinden. Pro angebotenem Fachbereich eine Auswahl vorsehen. Nach der Zuordnung zunächst Stammdaten aktivieren.
+- [x] ✅ Den Inhalt mit `NavigationFrame` und `NavigationPage` einbinden. Pro angebotenem Fachbereich eine Auswahl vorsehen. Nach der Zuordnung zunächst Stammdaten aktivieren.
 - [ ] Bei schmaler Fläche die Buttons umbrechen lassen und die Leistenhöhe entsprechend anpassen. Tastaturbedienung, Fokus, Beschriftungen und aktiven Skin berücksichtigen.
 - [ ] Bei offenem Suchergebnis den Zuordnungsstatus und den Einstieg zur vorhandenen Trefferliste anzeigen. Nach Auswahl den Kopf aktualisieren und die passenden Fachbereiche einblenden.
 
