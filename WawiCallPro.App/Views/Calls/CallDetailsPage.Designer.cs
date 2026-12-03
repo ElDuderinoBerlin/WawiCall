@@ -51,7 +51,9 @@ partial class CallDetailsPage
         callLabel.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
         callLabel.Appearance.FontStyleDelta = System.Drawing.FontStyle.Bold;
         callLabel.Text = "Anruf";
+        callLabel.Visible = false;
         callControls.Dock = System.Windows.Forms.DockStyle.Fill;
+        callControls.Visible = false;
         callControls.SizeChanged += DetailsContent_SizeChanged;
         selectionLabel.AutoSizeMode = DevExpress.XtraEditors.LabelAutoSizeMode.Vertical;
         selectionLabel.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
