@@ -8,19 +8,23 @@ internal sealed class ProPartyBusinessCache(TimeProvider clock)
 {
     private const int Capacity = 256;
     private readonly Dictionary<(PartyKey Party, Type Type, DateOnly From, DateOnly Before), Entry> _entries = [];
-    private PartyBusinessCachePolicy? _policy;
+    private long _resetVersion;
     private long _connectionRevision;
 
     internal async Task<T> ReadAsync<T>(PartyKey party, DateOnly from, DateOnly before, long revision,
         PartyBusinessCachePolicy policy, Func<Task<T>> read, Func<bool> isCurrent, CancellationToken token, Func<T, bool>? canCache)
     {
-        if (!ReferenceEquals(policy, _policy) || revision != _connectionRevision)
+        if (policy.ResetVersion != _resetVersion || revision != _connectionRevision)
         {
             _entries.Clear();
-            _policy = policy;
+            _resetVersion = policy.ResetVersion;
             _connectionRevision = revision;
         }
-        if (policy.Minutes <= 0) return await read().ConfigureAwait(false);
+        if (policy.Minutes <= 0)
+        {
+            _entries.Clear();
+            return await read().ConfigureAwait(false);
+        }
 
         var key = (party, typeof(T), from, before);
         var ageLimit = TimeSpan.FromMinutes(policy.Minutes);
@@ -39,6 +43,12 @@ internal sealed class ProPartyBusinessCache(TimeProvider clock)
     }
 
     internal void Clear() => _entries.Clear();
+
+    internal void Invalidate(PartyKey party)
+    {
+        foreach (var key in _entries.Keys.Where(key => key.Party == party).ToArray())
+            _entries.Remove(key);
+    }
 
     private sealed record Entry(long SavedAt, object Value);
 }

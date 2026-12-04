@@ -29,7 +29,12 @@ public sealed class ReloadingProBusinessDirectory(IPluginConnectionConfiguration
         Read(directory => ((IPartyMasterDataDirectory)directory).GetMasterDataAsync(key, cancellationToken), cancellationToken);
 
     public Task<PartyMasterData> SaveMasterDataAsync(PartyMasterData original, PartyMasterFields changes, CancellationToken cancellationToken) =>
-        Read(directory => ((IPartyMasterDataDirectory)directory).SaveMasterDataAsync(original, changes, cancellationToken), cancellationToken);
+        Read(directory =>
+        {
+            // The source may commit a write even when reading back the confirmation fails.
+            if (original.Fields != changes) _businessCache.Invalidate(original.Party.Key);
+            return ((IPartyMasterDataDirectory)directory).SaveMasterDataAsync(original, changes, cancellationToken);
+        }, cancellationToken);
     public async Task<PartyBusinessList<PartyPurchase>> ReadPurchasesAsync(PartyKey party, DateOnly from, DateOnly before, CancellationToken token)
     {
         try

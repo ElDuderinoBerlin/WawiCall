@@ -62,8 +62,13 @@ public sealed class ApplicationConfigurationService : IHostedService
     private void ApplySipAccountConfigured(bool configured) => Volatile.Write(ref _hasSipAccount, configured);
     private void ApplyUserSettings(UserSettings settings)
     {
-        if (BusinessCache.Minutes != settings.PartyBusinessCacheMinutes)
-            Volatile.Write(ref _businessCache, new(settings.PartyBusinessCacheMinutes));
+        var current = BusinessCache;
+        var minutes = settings.PartyBusinessCacheMinutes;
+        if (current.Minutes != minutes)
+            Volatile.Write(ref _businessCache, new(minutes)
+            {
+                ResetVersion = minutes == 0 ? current.ResetVersion + 1 : current.ResetVersion
+            });
         Volatile.Write(ref _userSettings, settings);
     }
     private void ApplyIncomingPhoneRegion(string region) => Volatile.Write(ref _incomingPhoneRegion, region);

@@ -16,6 +16,8 @@ public sealed record PartyBusinessCachePolicy(int Minutes)
 {
     public static PartyBusinessCachePolicy Disabled { get; } = new(0);
     public const int SuggestedMinutes = 15;
+    /// <summary>Changes when caching is switched off, including when it is re-enabled before the next request.</summary>
+    public long ResetVersion { get; init; }
 }
 
 /// <summary>Transient API inputs; plaintext is only supplied at the plugin composition boundary.</summary>

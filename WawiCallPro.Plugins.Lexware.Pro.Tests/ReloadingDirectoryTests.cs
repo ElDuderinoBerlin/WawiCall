@@ -25,14 +25,18 @@ public sealed class ReloadingDirectoryTests
         var first = factory.Created.Single();
         Assert.AreEqual(2, first.OrderReads);
 
-        configuration.BusinessCache = new(15);
+        configuration.SetBusinessCache(15);
         await directory.ReadOrdersAsync(party, day, day.AddDays(1), default);
         await directory.ReadOrdersAsync(party, day, day.AddDays(1), default);
         Assert.AreEqual(3, first.OrderReads);
+        configuration.SetBusinessCache(20);
+        await directory.ReadOrdersAsync(party, day, day.AddDays(1), default);
+        Assert.AreEqual(3, first.OrderReads, "A still-fresh snapshot survives a positive TTL change.");
         await directory.ReadOrdersAsync(new(new(LexwareProductLine.Pro, "A", "2"), PartyKind.Customer, "1"), day, day.AddDays(1), default);
         await directory.ReadOrdersAsync(party, day, day.AddDays(2), default);
         Assert.AreEqual(5, first.OrderReads);
         clock.Advance(TimeSpan.FromMinutes(15));
+        configuration.SetBusinessCache(15);
         await directory.ReadOrdersAsync(party, day, day.AddDays(1), default);
         Assert.AreEqual(6, first.OrderReads);
 
@@ -43,14 +47,44 @@ public sealed class ReloadingDirectoryTests
         await directory.ReadProjectsAsync(party, day, default);
         Assert.AreEqual(2, first.ProjectReads, "Eine Fehlermeldung darf einen späteren Abruf nicht verhindern.");
 
-        configuration.BusinessCache = PartyBusinessCachePolicy.Disabled;
-        configuration.BusinessCache = new(15);
+        configuration.SetBusinessCache(0);
+        configuration.SetBusinessCache(15);
         await directory.ReadOrdersAsync(party, day, day.AddDays(1), default);
         Assert.AreEqual(7, first.OrderReads);
         configuration.Set("A");
         await directory.ReadOrdersAsync(party, day, day.AddDays(1), default);
         Assert.IsTrue(first.Disposed);
         Assert.AreEqual(1, factory.Created[1].OrderReads);
+    }
+
+    [TestMethod]
+    public async Task MasterDataWriteInvalidatesOnlyTheAffectedParty()
+    {
+        var configuration = new Configuration();
+        configuration.Set("A");
+        configuration.SetBusinessCache(15);
+        var factory = new Factory();
+        await using var directory = new ReloadingProBusinessDirectory(configuration, factory, new(null!, null!, null!));
+        var company = new CompanyKey(LexwareProductLine.Pro, "A", "1");
+        var original = new PartyMasterData(new Party { Key = new(company, PartyKind.Customer, "1"), DisplayName = "Ada" },
+            new PartyAddress { ExternalId = "1", Kind = AddressKind.Billing });
+        var other = new PartyKey(company, PartyKind.Customer, "2");
+        var day = new DateOnly(2026, 12, 4);
+        await directory.ReadOrdersAsync(original.Party.Key, day, day.AddDays(1), default);
+        var session = factory.Created.Single();
+        session.ProjectsAvailable = true;
+        await directory.ReadProjectsAsync(original.Party.Key, day, default);
+        await directory.ReadOrdersAsync(other, day, day.AddDays(1), default);
+        await directory.ReadProjectsAsync(original.Party.Key, day, default);
+        Assert.AreEqual(1, session.ProjectReads);
+
+        await directory.SaveMasterDataAsync(original, original.Fields with { City = "Berlin" }, default);
+        await directory.ReadOrdersAsync(other, day, day.AddDays(1), default);
+        Assert.AreEqual(2, session.OrderReads);
+        await directory.ReadOrdersAsync(original.Party.Key, day, day.AddDays(1), default);
+        await directory.ReadProjectsAsync(original.Party.Key, day, default);
+        Assert.AreEqual(3, session.OrderReads);
+        Assert.AreEqual(2, session.ProjectReads);
     }
 
     [TestMethod]
@@ -95,7 +129,9 @@ public sealed class ReloadingDirectoryTests
     private sealed class Configuration : IPluginConnectionConfiguration
     {
         public long Revision { get; private set; }
-        public PartyBusinessCachePolicy BusinessCache { get; set; } = PartyBusinessCachePolicy.Disabled;
+        public PartyBusinessCachePolicy BusinessCache { get; private set; } = PartyBusinessCachePolicy.Disabled;
+        internal void SetBusinessCache(int minutes) =>
+            BusinessCache = new(minutes) { ResetVersion = BusinessCache.ResetVersion + (minutes == 0 ? 1 : 0) };
         private ProConnectionConfiguration? _current;
         internal void Set(string? installation) { _current = installation is null ? null : new() { InstallationId = installation }; Revision++; }
         public ProConnectionConfiguration? ReadPro() => _current;
@@ -119,13 +155,14 @@ public sealed class ReloadingDirectoryTests
         }
         IPluginConnectionDirectory IPluginConnectionDirectoryFactory.Create(ProConnectionConfiguration settings) => Create(settings);
     }
-    private sealed class Lease(string installation, Func<CancellationToken, Task>? wait) : IProDirectoryLease, IBusinessDirectory,
+    private sealed class Lease(string installation, Func<CancellationToken, Task>? wait) : IProDirectoryLease, IPartyMasterDataDirectory,
         IPartyOrderSource, IPartyPurchaseSource, IPartyProjectSource
     {
         internal bool Disposed;
         internal int OrderReads;
         internal int PurchaseReads;
         internal int ProjectReads;
+        internal bool ProjectsAvailable;
         public IBusinessDirectory Directory => this;
         public ValueTask DisposeAsync() { Disposed = true; return ValueTask.CompletedTask; }
         public async Task<ImmutableArray<Company>> GetCompaniesAsync(CancellationToken cancellationToken = default)
@@ -136,6 +173,9 @@ public sealed class ReloadingDirectoryTests
         public Task<CapabilitySet> GetCapabilitiesAsync(CompanyKey company, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<PartyPage> GetPartiesAsync(PartyQuery query, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<Party?> GetPartyAsync(PartyKey key, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<PartyMasterData?> GetMasterDataAsync(PartyKey key, CancellationToken token) => throw new NotSupportedException();
+        public Task<PartyMasterData> SaveMasterDataAsync(PartyMasterData original, PartyMasterFields changes, CancellationToken token) =>
+            Task.FromResult(original with { Address = original.Address with { City = changes.City } });
         public Task<ImmutableArray<PartyOrder>> ReadOrdersAsync(PartyKey party, DateOnly from, DateOnly before, CancellationToken token)
         {
             OrderReads++;
@@ -149,7 +189,8 @@ public sealed class ReloadingDirectoryTests
         public Task<PartyBusinessList<PartyProject>> ReadProjectsAsync(PartyKey party, DateOnly today, CancellationToken token)
         {
             ProjectReads++;
-            return Task.FromResult(new PartyBusinessList<PartyProject>([], "Quelle aktuell nicht erreichbar.") { IsComplete = false });
+            return Task.FromResult(ProjectsAvailable ? new PartyBusinessList<PartyProject>([], "Keine Projekte gefunden.")
+                : new PartyBusinessList<PartyProject>([], "Quelle aktuell nicht erreichbar.") { IsComplete = false });
         }
     }
 }

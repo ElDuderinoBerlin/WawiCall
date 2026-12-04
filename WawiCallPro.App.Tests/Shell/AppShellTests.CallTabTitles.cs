@@ -33,13 +33,20 @@ public sealed partial class AppShellTests
         if (workspace.Application.ProductLine == "Pro")
         {
             var cache = Field<SpinEdit>(page, "partyBusinessCacheEdit");
+            var policy = new PluginConnectionConfiguration(workspace.Configuration, workspace.Secrets);
             Assert.AreEqual(0m, cache.Value);
             Field<SimpleButton>(page, "partyBusinessCachePreset").PerformClick();
             await page.SaveAsync(default);
             Assert.AreEqual(15, (await workspace.Settings.LoadAsync()).Options.User.PartyBusinessCacheMinutes);
+            var resetVersion = policy.BusinessCache.ResetVersion;
+            cache.Value = 20;
+            await page.SaveAsync(default);
+            Assert.AreEqual(20, policy.BusinessCache.Minutes);
+            Assert.AreEqual(resetVersion, policy.BusinessCache.ResetVersion);
             cache.Value = 0;
             await page.SaveAsync(default);
             Assert.AreEqual(0, (await workspace.Settings.LoadAsync()).Options.User.PartyBusinessCacheMinutes);
+            Assert.AreEqual(resetVersion + 1, policy.BusinessCache.ResetVersion);
         }
         await settings.StopAsync();
     });
