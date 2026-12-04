@@ -11,6 +11,7 @@ public partial class CallDetailsPage
             statusLabel.Visible = actions.Visible = showAssociation;
         }
         finally { layout.ResumeLayout(); }
+        if (showAssociation) RestoreBusinessSelection();
     }
 
     protected override void OnLayout(LayoutEventArgs e)

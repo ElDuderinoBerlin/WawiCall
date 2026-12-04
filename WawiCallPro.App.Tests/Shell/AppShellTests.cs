@@ -2256,6 +2256,59 @@ public sealed partial class AppShellTests
     });
 
     [TestMethod]
+    public Task UniqueIncomingMatchActivatesTheCallAndRestoresGlobalBusinessSelection() => WithWorkspace(async (workspace, services, plugin) =>
+    {
+        await SeedCallerCachesAsync(workspace, services);
+        plugin.ViewDescriptors = PartyBusinessViews.Descriptors;
+        var companies = await workspace.Directory.GetCompaniesAsync();
+        var company = companies[1];
+        var customer = new Party
+        {
+            Key = new(company.Key, PartyKind.Customer, "01"), DisplayName = "Einziger Kunde", Number = "100",
+            Phones = [new("+49301234567", PhoneKind.Telephone, new("fixture", "01", "phone"), "+49301234567")]
+        };
+        var cache = services.GetRequiredService<IPartyCacheRepository>();
+        var savedCache = await cache.GetStateAsync(company.Key);
+        await cache.ReplaceAsync(new(company.Key, savedCache.Revision, [customer], DateTimeOffset.UtcNow,
+            savedCache.ParserVersion, savedCache.ContextVersion));
+        var config = await workspace.Settings.LoadAsync();
+        await workspace.Settings.SaveAsync(config.Options with { Companies = config.Options.Companies
+            .Select(item => item with { IncludeInPhoneCache = item.Company == company.Key }).ToImmutableArray() }, config);
+        var state = new AppUiState(workspace.Application, new(false), @"Software\WawiCallPro.Tests\CallTabs\" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            using var form = new MainForm(workspace.Application, workspace.Configuration, workspace, state);
+            form.PrepareForBackgroundRun();
+            form.Show();
+            form.Navigate("history");
+            var first = await CreateWorkspaceCallAsync(services);
+            await form.ObserveCallAsync(first);
+            var firstPage = (CallDetailsPage)form.GetActiveDocumentView()!;
+            Assert.AreEqual(first.Id, firstPage.Call.Id);
+            await firstPage.PendingLoads;
+            Assert.AreEqual(customer.Key, firstPage.Context?.Party);
+            Assert.Contains("100", Field<LabelControl>(firstPage, "detailsLabel").Text);
+            SelectCallBusinessArea(firstPage, "orders");
+            await firstPage.PendingLoads;
+            Assert.AreEqual("orders", state.ReadTab("CallDetails.Business"));
+
+            form.Navigate("history");
+            var second = await CreateWorkspaceCallAsync(services);
+            await form.ObserveCallAsync(second);
+            var secondPage = (CallDetailsPage)form.GetActiveDocumentView()!;
+            Assert.AreEqual(second.Id, secondPage.Call.Id);
+            await secondPage.PendingLoads;
+            Assert.AreEqual("orders", Field<DevExpress.XtraBars.Navigation.NavigationFrame>(secondPage, "businessFrame").SelectedPage.Name);
+            Assert.AreEqual("unique", (await workspace.History.GetCallAsync(second.Id))!.Lookup?.SelectionReason);
+            form.Navigate("history");
+            await form.ObserveCallAsync(second with { Revision = 1, State = CallState.Ringing });
+            Assert.IsInstanceOfType<HistoryPage>(form.GetActiveDocumentView());
+            await form.PrepareToCloseAsync();
+        }
+        finally { state.Reset(); }
+    });
+
+    [TestMethod]
     public Task EndedConversationAllowsExplicitInlineSelectionAndKeepsNoteAndContactInHistory() => WithWorkspace(async (workspace, services, plugin) =>
     {
         await SeedCallerCachesAsync(workspace, services);

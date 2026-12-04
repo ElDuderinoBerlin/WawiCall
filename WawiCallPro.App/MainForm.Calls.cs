@@ -61,9 +61,16 @@ public partial class MainForm
         var document = tabbedView.AddDocument(host);
         _callPages.Add(call.Id, (document, page));
         page.TabTitleChanged += RefreshCallTabTitle;
+        page.UniqueMatchAccepted += Call_UniqueMatchAccepted;
         RefreshCallTabTitle(page);
         if (previous is not null) ActivateDocument(previous);
         await OpenCallLookupAsync(page, true);
+    }
+
+    private void Call_UniqueMatchAccepted(CallDetailsPage page)
+    {
+        if (!_closing && _callPages.TryGetValue(page.Call.Id, out var item))
+            ActivateDocument(item.Document);
     }
     private void RefreshCallTabTitles()
     {

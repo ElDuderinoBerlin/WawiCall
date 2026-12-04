@@ -16,6 +16,9 @@ public partial class CallDetailsPage
     private PartyKey? _businessOwner;
     private CallViewContext? _businessContext;
     private WindowsUIButton? _activeBusinessButton;
+    private bool _businessSelectionPending;
+    private bool _restoringBusinessSelection;
+    private bool _checkingBusinessButton;
 
     private void ResetBusinessNavigation()
     {
@@ -23,6 +26,7 @@ public partial class CallDetailsPage
         businessButtons.Visible = false;
         _businessOwner = null;
         _businessContext = null;
+        _businessSelectionPending = true;
         _supportsMasterDataEditing = false;
         UpdateMasterEditAction();
         while (businessButtons.Buttons.Count > 1)
@@ -46,7 +50,11 @@ public partial class CallDetailsPage
         _businessContext = Context;
         businessButtons.Visible = true;
         var existingIds = businessButtons.Buttons.OfType<WindowsUIButton>().Skip(1).Select(button => button.Tag);
-        if (existingIds.SequenceEqual(available.Select(view => (object)view.Id))) return;
+        if (existingIds.SequenceEqual(available.Select(view => (object)view.Id)))
+        {
+            RestoreBusinessSelection();
+            return;
+        }
 
         ResetBusinessNavigation();
         _businessOwner = owner;
@@ -75,11 +83,13 @@ public partial class CallDetailsPage
             });
         }
         UpdateBusinessButtonHeight();
+        RestoreBusinessSelection();
     }
 
     private void BusinessButton_Checked(object? sender, ButtonEventArgs e)
     {
-        if (e.Button is not WindowsUIButton button || button.Tag is not string id) return;
+        if (_checkingBusinessButton || e.Button is not WindowsUIButton button || button.Tag is not string id) return;
+        if (!_restoringBusinessSelection && businessButtons.Visible) _tabState?.SaveTab("CallDetails.Business", id);
         if (button == masterButton)
             SelectBusinessButton(button, masterPage);
         else if (_businessOwner is { } owner && _businessPages.TryGetValue((owner, id), out var page))
@@ -97,6 +107,18 @@ public partial class CallDetailsPage
         }
     }
 
+    private void RestoreBusinessSelection()
+    {
+        if (!_businessSelectionPending || _businessOwner is null || tabs.SelectedTabPage != masterTab) return;
+        _businessSelectionPending = false;
+        var saved = _tabState?.ReadTab("CallDetails.Business");
+        var button = businessButtons.Buttons.OfType<WindowsUIButton>().FirstOrDefault(candidate => Equals(candidate.Tag, saved));
+        if (button is null || button.Checked) return;
+        _restoringBusinessSelection = true;
+        try { button.Checked = true; }
+        finally { _restoringBusinessSelection = false; }
+    }
+
     private async Task OpenBusinessViewAsync(NavigationPage page, PartyKey owner, string id)
     {
         using var operation = _scope!.BeginOperation(_stopping.Token);
@@ -111,7 +133,12 @@ public partial class CallDetailsPage
         _activeBusinessButton = button;
         button.Appearance.FontStyleDelta = FontStyle.Bold;
         businessFrame.SelectedPage = page;
-        if (!button.Checked) button.Checked = true;
+        if (!button.Checked)
+        {
+            _checkingBusinessButton = true;
+            try { button.Checked = true; }
+            finally { _checkingBusinessButton = false; }
+        }
         UpdateBusinessButtonHeight();
         UpdateContentExtent();
     }

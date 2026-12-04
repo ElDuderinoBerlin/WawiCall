@@ -16,6 +16,7 @@ public partial class CallDetailsPage : XtraUserControl
     private AppWorkspace? _workspace;
     private AppUiState? _tabState;
     private string? _pendingTab;
+    private bool _restoringCallTab;
     private ICallViewScope? _scope;
     private readonly CancellationTokenSource _stopping = new();
     private readonly List<Task> _loads = [];
@@ -31,6 +32,8 @@ public partial class CallDetailsPage : XtraUserControl
     private string _lookupStatus = "";
     internal event Action<CallDetailsPage>? ChooseRequested;
     internal event Action<CallDetailsPage>? TabTitleChanged;
+    internal event Action<CallDetailsPage>? UniqueMatchAccepted;
+    private bool _presentedUniqueMatch;
     private string? _tabOwnerName;
 
     internal string FormatTabTitle(string pattern)
@@ -81,16 +84,26 @@ public partial class CallDetailsPage : XtraUserControl
     internal void ConfigureTabPersistence(AppUiState? state)
     {
         _tabState = state;
-        if (state is null || state.AttachTabs(tabs, "CallDetails")) return;
+        if (state is null || state.AttachTabs(tabs, "CallDetails", () => !_restoringCallTab)) return;
         _pendingTab = state.ReadTab("CallDetails");
-        tabs.SelectedPageChanged += (_, _) => _pendingTab = null;
+        tabs.SelectedPageChanged += (_, _) => { if (!_restoringCallTab) _pendingTab = null; };
     }
 
     private void AddContextTab(XtraTabPage page)
     {
-        var restore = page.Name == _pendingTab;
         tabs.TabPages.Add(page);
-        if (restore) tabs.SelectedTabPage = page;
+        if (page.Name == _pendingTab)
+        {
+            _pendingTab = null;
+            SelectCallTab(page);
+        }
+    }
+
+    private void SelectCallTab(XtraTabPage page)
+    {
+        _restoringCallTab = true;
+        try { tabs.SelectedTabPage = page; }
+        finally { _restoringCallTab = false; }
     }
     internal async Task ObserveAsync(CallSnapshot call)
     { if (_scope is not null && _stopTask is null) { await _scope.ObserveAsync(call); callControls.Observe(Call); ShowCall(); } }
@@ -152,7 +165,13 @@ public partial class CallDetailsPage : XtraUserControl
         ShowCall();
         if (previousParty != context?.Party) CloseMasterEditor();
         ResetBusinessNavigation();
-        if (tabs.SelectedTabPage != notesTab) tabs.SelectedTabPage = masterTab;
+        if (tabs.SelectedTabPage != notesTab)
+        {
+            if (tabs.SelectedTabPage?.Name == "partyMail") _pendingTab = "partyMail";
+            var mail = context is null ? null : tabs.TabPages.Cast<XtraTabPage>()
+                .FirstOrDefault(tab => tab.Tag is CallViewContext saved && saved.Party == context.Party);
+            SelectCallTab(_pendingTab == "partyMail" && mail is not null ? mail : masterTab);
+        }
         if (context is null)
         {
             UpdateOpenAssociation(_lookupStatus);
@@ -163,6 +182,11 @@ public partial class CallDetailsPage : XtraUserControl
         }
         selectionLabel.Text = context.CompanyName + " · " + Role(context) + " " + context.PartyName;
         detailsLabel.Text = "Stammdaten werden geladen …";
+        if (!_presentedUniqueMatch && decision.Kind == CallerMatchDecisionKind.Unique)
+        {
+            _presentedUniqueMatch = true;
+            UniqueMatchAccepted?.Invoke(this);
+        }
         QueueLoad();
     }
     private void QueueLoad()
@@ -217,6 +241,17 @@ public partial class CallDetailsPage : XtraUserControl
                 }
             }) || party is null) return;
 
+            if (owner is not null)
+            {
+                var plugin = await workspace.GetPluginAsync(operation.CancellationToken);
+                if (!await operation.PublishAsync(workspace.Dispatcher, () =>
+                {
+                    ShowBusinessNavigation(owner.Key, plugin.Views);
+                    _supportsMasterDataEditing = plugin.SupportsMasterDataEditing && workspace.PartyMasterData is not null;
+                    UpdateMasterEditAction();
+                    statusLabel.Text = _acceptedDecision?.Selection?.IsProvisional == true ? "Vorläufige Zuordnung" : "";
+                })) return;
+            }
             if (workspace.Mail is not null)
             {
                 MailPage? mail = null;
@@ -230,16 +265,6 @@ public partial class CallDetailsPage : XtraUserControl
                     mailTab.Controls.Add(mail); AddContextTab(mailTab); _mailViews.Add(party.Key, mail);
                 }) && mail is not null) await mail.ReloadAsync();
             }
-            if (owner is null) return;
-            var plugin = await workspace.GetPluginAsync(operation.CancellationToken);
-            if (!await operation.PublishAsync(workspace.Dispatcher, () =>
-            {
-                ShowBusinessNavigation(owner.Key, plugin.Views);
-                _supportsMasterDataEditing = plugin.SupportsMasterDataEditing && workspace.PartyMasterData is not null;
-                UpdateMasterEditAction();
-            })) return;
-            await operation.PublishAsync(workspace.Dispatcher, () => statusLabel.Text = _acceptedDecision?.Selection?.IsProvisional == true
-                ? "Vorläufige Zuordnung" : "");
         }
         catch (OperationCanceledException) when (operation.CancellationToken.IsCancellationRequested) { }
         catch (Exception exception)
