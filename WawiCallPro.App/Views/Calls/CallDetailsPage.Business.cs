@@ -1,6 +1,5 @@
-using DevExpress.XtraBars.Docking2010;
-using DevExpress.XtraBars.Navigation;
 using DevExpress.XtraEditors;
+using DevExpress.XtraTab;
 using WawiCallPro.Interfaces.Parties;
 using WawiCallPro.Interfaces.PhoneNumbers;
 using WawiCallPro.Plugin.Windows;
@@ -11,34 +10,30 @@ public partial class CallDetailsPage
 {
     private static readonly string[] BusinessOrder =
         ["orders", "purchases", "top-items", "open-items", "payment-behavior", "revenue-trend", "projects"];
-    private readonly Dictionary<(PartyKey Owner, string Id), NavigationPage> _businessPages = [];
-    private readonly Dictionary<(NavigationPage Page, long Revision), Task> _businessLoads = [];
-    private readonly Dictionary<NavigationPage, GroupControl> _overviewSections = [];
+    private readonly Dictionary<(PartyKey Owner, string Id), XtraTabPage> _businessPages = [];
+    private readonly Dictionary<(XtraTabPage Page, long Revision), Task> _businessLoads = [];
     private PartyKey? _businessOwner;
     private CallViewContext? _businessContext;
-    private WindowsUIButton? _activeBusinessButton;
-    private bool _businessSelectionPending;
-    private bool _restoringBusinessSelection;
-    private bool _checkingBusinessButton;
 
     private void ResetBusinessNavigation()
     {
-        SetBusinessOverview(false);
-        SelectBusinessButton(masterButton, masterPage);
-        businessButtons.Visible = false;
         _businessOwner = null;
         _businessContext = null;
-        _businessSelectionPending = true;
         _supportsMasterDataEditing = false;
         UpdateMasterEditAction();
-        while (businessButtons.Buttons.Count > 1)
-            businessButtons.Buttons.RemoveAt(businessButtons.Buttons.Count - 1);
-        UpdateBusinessButtonHeight();
+        _restoringCallTab = true;
+        try
+        {
+            foreach (var page in _businessPages.Values) page.PageVisible = false;
+        }
+        finally { _restoringCallTab = false; }
     }
 
     private void ShowBusinessNavigation(PartyKey owner, IEnumerable<PluginViewDescriptor> descriptors)
     {
-        var wasSameOwner = _businessOwner == owner;
+        if (_businessOwner != owner) ResetBusinessNavigation();
+        _businessOwner = owner;
+        _businessContext = Context;
         var available = descriptors.Where(view => view.Id != "master-data" && !view.IsPlaceholder
             && (view.Id != "purchases" || owner.Kind == PartyKind.Supplier))
             .OrderBy(view =>
@@ -47,70 +42,53 @@ public partial class CallDetailsPage
                 return index < 0 ? BusinessOrder.Length : index;
             }).ToArray();
 
-        if (!wasSameOwner) ResetBusinessNavigation();
-        _businessOwner = owner;
-        _businessContext = Context;
-        businessButtons.Visible = true;
-        var existingIds = businessButtons.Buttons.OfType<WindowsUIButton>().Skip(1).Select(button => button.Tag);
-        if (existingIds.SequenceEqual(available.Select(view => (object)view.Id)))
+        _restoringCallTab = true;
+        tabs.BeginUpdate();
+        try
         {
-            if (_overviewSections.Count > 0)
-                foreach (var descriptor in available)
-                    QueueBusinessView(_businessPages[(owner, descriptor.Id)], owner, descriptor.Id);
-            RestoreBusinessSelection();
-            return;
-        }
-
-        ResetBusinessNavigation();
-        _businessOwner = owner;
-        _businessContext = Context;
-        businessButtons.Visible = true;
-        foreach (var descriptor in available)
-        {
-            var key = (owner, descriptor.Id);
-            if (!_businessPages.ContainsKey(key))
+            foreach (var (key, page) in _businessPages)
+                if (key.Owner == owner && !available.Any(view => view.Id == key.Id)) page.PageVisible = false;
+            foreach (var descriptor in available)
             {
-                var page = new NavigationPage { Name = descriptor.Id };
-                businessFrame.Pages.Add(page);
-                _businessPages.Add(key, page);
+                var key = (owner, descriptor.Id);
+                if (!_businessPages.TryGetValue(key, out var page))
+                {
+                    var caption = descriptor.Id == "orders"
+                        ? owner.Kind == PartyKind.Supplier ? "Bestellungen" : "Aufträge"
+                        : descriptor.DisplayName;
+                    page = new XtraTabPage { Name = descriptor.Id, Text = caption };
+                    _businessPages.Add(key, page);
+                    tabs.TabPages.Insert(tabs.TabPages.IndexOf(notesTab), page);
+                }
+                page.PageVisible = true;
             }
-
-            var caption = descriptor.Id == "orders"
-                ? owner.Kind == PartyKind.Supplier ? "Bestellungen" : "Aufträge"
-                : descriptor.DisplayName;
-            businessButtons.Buttons.Add(new WindowsUIButton
-            {
-                Caption = caption,
-                UseImage = false,
-                Style = ButtonStyle.CheckButton,
-                GroupIndex = masterButton.GroupIndex,
-                Tag = descriptor.Id
-            });
         }
-        UpdateBusinessButtonHeight();
-        if (ShowsBusinessOverview && available.Length > 0)
+        finally
         {
-            SetBusinessOverview(true);
+            tabs.EndUpdate();
+            _restoringCallTab = false;
+        }
+        if (_pendingTab is { } saved && _businessPages.TryGetValue((owner, saved), out var restored) && restored.PageVisible)
+        {
+            _pendingTab = null;
+            SelectCallTab(restored);
+        }
+
+        if (PreloadsBusinessViews)
             foreach (var descriptor in available)
                 QueueBusinessView(_businessPages[(owner, descriptor.Id)], owner, descriptor.Id);
-        }
-        RestoreBusinessSelection();
+        else
+            LoadSelectedBusinessTab();
     }
 
-    private void BusinessButton_Checked(object? sender, ButtonEventArgs e)
+    private void LoadSelectedBusinessTab()
     {
-        if (_checkingBusinessButton || e.Button is not WindowsUIButton button || button.Tag is not string id) return;
-        if (!_restoringBusinessSelection && businessButtons.Visible) _tabState?.SaveTab("CallDetails.Business", id);
-        if (button == masterButton)
-            SelectBusinessButton(button, masterPage);
-        else if (_businessOwner is { } owner && _businessPages.TryGetValue((owner, id), out var page))
-        {
-            SelectBusinessButton(button, page);
-            QueueBusinessView(page, owner, id);
-        }
+        if (tabs.SelectedTabPage is not { } page || _businessOwner is not { } owner
+            || !_businessPages.TryGetValue((owner, page.Name), out var active) || active != page) return;
+        QueueBusinessView(page, owner, page.Name);
     }
 
-    private void QueueBusinessView(NavigationPage page, PartyKey owner, string id)
+    private void QueueBusinessView(XtraTabPage page, PartyKey owner, string id)
     {
         if (_scope?.Current is not { } context || context != _businessContext
             || _stopping.IsCancellationRequested || _views.ContainsKey(page)) return;
@@ -123,54 +101,22 @@ public partial class CallDetailsPage
         TrackLoad(task);
     }
 
-    private void RestoreBusinessSelection()
-    {
-        if (!_businessSelectionPending || _businessOwner is null || tabs.SelectedTabPage != masterTab) return;
-        _businessSelectionPending = false;
-        if (ShowsBusinessOverview) return;
-        var saved = _tabState?.ReadTab("CallDetails.Business");
-        var button = businessButtons.Buttons.OfType<WindowsUIButton>().FirstOrDefault(candidate => Equals(candidate.Tag, saved));
-        if (button is null || button.Checked) return;
-        _restoringBusinessSelection = true;
-        try { button.Checked = true; }
-        finally { _restoringBusinessSelection = false; }
-    }
-
-    private async Task OpenBusinessViewAsync(NavigationPage page, PartyKey owner, string id)
+    private async Task OpenBusinessViewAsync(XtraTabPage page, PartyKey owner, string id)
     {
         using var operation = _scope!.BeginOperation(_stopping.Token);
         try { await LoadBusinessViewAsync(operation, page, owner, id); }
         catch (OperationCanceledException) when (operation.CancellationToken.IsCancellationRequested) { }
     }
 
-    private void SelectBusinessButton(WindowsUIButton button, NavigationPage page)
+    private static void ShowBusinessMessage(XtraTabPage page, string message)
     {
-        if (_activeBusinessButton is { } previous && previous != button)
-            previous.Appearance.FontStyleDelta = FontStyle.Regular;
-        _activeBusinessButton = button;
-        button.Appearance.FontStyleDelta = FontStyle.Bold;
-        if (_overviewSections.Count > 0) MoveBusinessContent(page);
-        businessFrame.SelectedPage = page;
-        if (!button.Checked)
-        {
-            _checkingBusinessButton = true;
-            try { button.Checked = true; }
-            finally { _checkingBusinessButton = false; }
-        }
-        UpdateBusinessButtonHeight();
-        UpdateContentExtent();
-    }
-
-    private void ShowBusinessMessage(NavigationPage page, string message)
-    {
-        var host = BusinessContent(page);
-        if (host.Controls.Count == 0)
-            host.Controls.Add(new LabelControl
+        if (page.Controls.Count == 0)
+            page.Controls.Add(new LabelControl
             {
                 Dock = DockStyle.Top,
                 AutoSizeMode = LabelAutoSizeMode.Vertical,
                 AccessibleRole = AccessibleRole.StaticText
             });
-        if (host.Controls[0] is LabelControl label) label.Text = message;
+        if (page.Controls[0] is LabelControl label) label.Text = message;
     }
 }

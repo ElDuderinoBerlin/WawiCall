@@ -563,7 +563,7 @@ public sealed partial class AppShellTests
         Assert.IsTrue(dialog.Visible);
         Assert.AreEqual(FormWindowState.Normal, dialog.WindowState);
         form.ExecuteHotkey(AppHotkeyAction.OpenCallerLookup, dialog.Handle);
-        Assert.IsFalse(dialog.Visible);
+        Assert.AreEqual(FormWindowState.Minimized, dialog.WindowState);
         form.ExecuteHotkey(AppHotkeyAction.OpenCallerLookup, IntPtr.Zero);
         Assert.IsTrue(dialog.Visible);
         Assert.AreEqual(call.Id, dialog.CallId);
@@ -2245,11 +2245,7 @@ public sealed partial class AppShellTests
                 var choiceEdit = Field<LookUpEdit>(page, "choiceEdit");
                 Assert.AreEqual(state != "empty", choiceEdit.Visible);
                 if (choiceEdit.Visible) Assert.IsTrue(choiceEdit.Width > 100 && choiceEdit.Right <= page.Width);
-                var sections = Field<CallBusinessButtonPanel>(page, "businessButtons");
-                Assert.AreEqual(loaded, sections.Visible);
-                if (loaded)
-                    CollectionAssert.AreEqual(new[] { "master-data", "orders", "purchases", "top-items", "projects" },
-                        sections.Buttons.OfType<DevExpress.XtraBars.Docking2010.WindowsUIButton>().Select(button => (string)button.Tag).ToArray());
+                Assert.AreEqual(loaded, callTabs.TabPages.Cast<XtraTabPage>().Any(tab => tab.Name == "orders" && tab.PageVisible));
                 using var shot = UiAudit.Capture(host); shot.Save(Path.Combine(output, $"call-{width}-{fontSize:0}-{scale:0.0}-{skin}-{state}.png"), ImageFormat.Png);
                 var tabsTop = callTabs.Top;
                 var selectedTab = callTabs.SelectedTabPage;
@@ -2313,42 +2309,33 @@ public sealed partial class AppShellTests
             await firstPage.PendingLoads;
             Assert.AreEqual(customer.Key, firstPage.Context?.Party);
             Assert.Contains("100", Field<LabelControl>(firstPage, "detailsLabel").Text);
-            var overview = Field<TableLayoutPanel>(firstPage, "overviewLayout");
-            var sections = overview.Controls.OfType<GroupControl>().ToArray();
-            CollectionAssert.AreEqual(new[] { "Aufträge", "Top-Artikel", "Projekte" }, sections.Select(section => section.Text).ToArray());
+            var frame = Field<XtraTabControl>(firstPage, "tabs");
+            var sections = frame.TabPages.Cast<XtraTabPage>().Where(tab => tab.Name is "orders" or "top-items" or "projects").ToArray();
+            CollectionAssert.AreEqual(new[] { "Aufträge", "Top-Artikel", "Projekte" }, sections.Select(section => section.Text).ToArray(),
+                string.Join(", ", frame.TabPages.Cast<XtraTabPage>().Select(tab => tab.Name)) + " · "
+                + Field<LabelControl>(firstPage, "statusLabel").Text);
             Assert.AreEqual(2, source.ReadCount);
             var orders = sections[0].Controls.OfType<PartyOrderPage>().Single();
             Assert.AreEqual(3, Field<DevExpress.XtraGrid.Views.Grid.GridView>(orders, "masterView").DataRowCount);
-            Assert.IsTrue(sections.All(section => section.Visible && section.Controls.Count == 1));
+            Assert.IsTrue(sections.All(section => section.PageVisible && section.Controls.Count == 1));
             Assert.AreEqual(1, sections[2].Controls.OfType<PartyBusinessListPage>().Count());
-            var scroll = Field<XtraScrollableControl>(firstPage, "overviewScroll");
-            form.PerformLayout();
-            Assert.IsTrue(overview.Height > scroll.ClientSize.Height);
-            var captureDirectory = Path.GetFullPath(".artifacts/phone-window-taskbar/overview");
+            SelectCallBusinessArea(firstPage, "orders");
+            Assert.AreSame(orders, frame.SelectedTabPage.Controls[0]);
+            var captureDirectory = Path.GetFullPath(".artifacts/call-business-tabs");
             Directory.CreateDirectory(captureDirectory);
             using (var picture = UiAudit.Capture(form))
-                picture.Save(Path.Combine(captureDirectory, "incoming-overview.png"), ImageFormat.Png);
-            scroll.AutoScrollPosition = new Point(0, sections[2].Top);
-            Assert.IsTrue(scroll.AutoScrollPosition.Y < 0);
-            using (var picture = UiAudit.Capture(form))
-                picture.Save(Path.Combine(captureDirectory, "incoming-overview-projects.png"), ImageFormat.Png);
-            scroll.AutoScrollPosition = Point.Empty;
-            SelectCallBusinessArea(firstPage, "orders");
-            await firstPage.PendingLoads;
-            var frame = Field<DevExpress.XtraBars.Navigation.NavigationFrame>(firstPage, "businessFrame");
-            Assert.AreSame(orders, frame.SelectedPage.Controls[0]);
+                picture.Save(Path.Combine(captureDirectory, "incoming-orders.png"), ImageFormat.Png);
             SelectCallBusinessArea(firstPage, "master-data");
             Assert.AreSame(orders, sections[0].Controls[0]);
             SelectCallBusinessArea(firstPage, "orders");
-            Assert.AreEqual("orders", state.ReadTab("CallDetails.Business"));
-
+            Assert.AreEqual("orders", state.ReadTab("CallDetails.View"));
             form.Navigate("history");
             var second = await CreateWorkspaceCallAsync(services);
             await form.ObserveCallAsync(second);
             var secondPage = (CallDetailsPage)form.GetActiveDocumentView()!;
             Assert.AreEqual(second.Id, secondPage.Call.Id);
             await secondPage.PendingLoads;
-            Assert.AreEqual("master-data", Field<DevExpress.XtraBars.Navigation.NavigationFrame>(secondPage, "businessFrame").SelectedPage.Name);
+            Assert.AreEqual("orders", Field<XtraTabControl>(secondPage, "tabs").SelectedTabPage.Name);
             Assert.AreEqual(4, source.ReadCount);
             Assert.AreEqual("unique", (await workspace.History.GetCallAsync(second.Id))!.Lookup?.SelectionReason);
             using var provider = new System.Diagnostics.Tracing.EventSource("WawiCallPro-LexwarePro-BusinessCache");
@@ -2377,6 +2364,7 @@ public sealed partial class AppShellTests
             form.Navigate("history");
             await form.ObserveCallAsync(second with { Revision = 1, State = CallState.Ringing });
             Assert.IsInstanceOfType<HistoryPage>(form.GetActiveDocumentView());
+            Assert.IsTrue(form.PhoneWindows<FrmCallerLookup>().Single(window => window.CallId == second.Id).Visible);
             await form.PrepareToCloseAsync();
         }
         finally { workspace.BusinessCacheTrace = null; state.Reset(); }
@@ -2411,7 +2399,7 @@ public sealed partial class AppShellTests
         Assert.AreEqual(contact.Party, page.Context?.Party);
         Assert.AreEqual(contact.Party, edit.EditValue);
         await page.PendingLoads;
-        Assert.IsTrue(Field<CallBusinessButtonPanel>(page, "businessButtons").Visible);
+        Assert.IsTrue(Field<XtraTabControl>(page, "tabs").TabPages.Cast<XtraTabPage>().Any(tab => tab.Name == "orders" && tab.PageVisible));
         page.Notes.SetDraft("G1 Testnotiz");
         await page.Notes.SaveAsync();
         await page.StopAsync();
@@ -2521,7 +2509,7 @@ public sealed partial class AppShellTests
         await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
         await page.AcceptAsync(workspace.CallerDecisions.Choose(decision, next), CancellationToken.None);
         Assert.IsTrue(firstRequest.IsCancellationRequested);
-        await WaitForDialStateAsync(() => Field<CallBusinessButtonPanel>(page, "businessButtons").Buttons.Count > 1);
+        await WaitForDialStateAsync(() => Field<XtraTabControl>(page, "tabs").TabPages.Cast<XtraTabPage>().Any(tab => tab.Name == "orders" && tab.PageVisible));
         SelectCallBusinessArea(page, "orders");
         SelectCallBusinessArea(page, "master");
         SelectCallBusinessArea(page, "master-data");
@@ -2532,13 +2520,13 @@ public sealed partial class AppShellTests
         var mailTabs = contextualTabs.Where(tab => tab.Controls.OfType<MailPage>().Any()).ToArray();
         CollectionAssert.AreEquivalent(new[] { first, next }, mailTabs.Select(tab => ((CallViewContext)tab.Tag!).Party).ToArray());
         Assert.HasCount(contextualTabs.Length, mailTabs);
-        var frame = Field<DevExpress.XtraBars.Navigation.NavigationFrame>(page, "businessFrame");
-        Assert.AreEqual("master-data", frame.SelectedPage.Name);
+        var frame = Field<XtraTabControl>(page, "tabs");
+        Assert.AreEqual("masterTab", frame.SelectedTabPage.Name);
         var livePluginControls = plugin.CreatedControls.Where(control => !control.IsDisposed).ToArray();
         Assert.HasCount(2, livePluginControls);
         Assert.IsTrue(plugin.CreatedControls.Zip(plugin.CreatedParties).All(pair => pair.Second ==
             (pair.First.IsDisposed ? firstOwner : nextOwner)));
-        Assert.IsTrue(livePluginControls.All(control => frame.Pages.Cast<DevExpress.XtraBars.Navigation.NavigationPage>().Contains(control.Parent)));
+        Assert.IsTrue(livePluginControls.All(control => frame.TabPages.Cast<XtraTabPage>().Contains(control.Parent)));
         plugin.CreatedControls.First(control => !control.IsDisposed).Tag = true;
         Assert.IsTrue(page.HasUnsavedChanges);
         await Assert.ThrowsExactlyAsync<UnsavedPluginChangesException>(() =>
@@ -2547,20 +2535,22 @@ public sealed partial class AppShellTests
         Assert.AreEqual(next, (await workspace.History.GetCallAsync(call.Id))!.Parties.Single(party => party.IsSelected).Party);
         foreach (var control in plugin.CreatedControls.Where(control => !control.IsDisposed)) control.Tag = false;
         SelectCallBusinessArea(page, "orders");
-        var savedOrders = frame.SelectedPage.Controls[0];
+        var savedOrders = frame.SelectedTabPage.Controls[0];
         await page.AcceptAsync(workspace.CallerDecisions.Choose(decision, first), default);
         await page.PendingLoads;
         await page.AcceptAsync(workspace.CallerDecisions.Choose(decision, next), default);
         await page.PendingLoads;
         SelectCallBusinessArea(page, "orders");
-        Assert.AreSame(savedOrders, frame.SelectedPage.Controls[0]);
+        Assert.AreSame(savedOrders, frame.SelectedTabPage.Controls[0]);
         await page.StopAsync(); Assert.AreEqual(plugin.Created, plugin.Disposed);
     });
 
-    private static void SelectCallBusinessArea(CallDetailsPage page, string id) =>
-        Field<CallBusinessButtonPanel>(page, "businessButtons").Buttons
-            .OfType<DevExpress.XtraBars.Docking2010.WindowsUIButton>()
-            .Single(button => Equals(button.Tag, id)).Checked = true;
+    private static void SelectCallBusinessArea(CallDetailsPage page, string id)
+    {
+        var tabs = Field<XtraTabControl>(page, "tabs");
+        tabs.SelectedTabPage = tabs.TabPages.Cast<XtraTabPage>()
+            .Single(tab => tab.PageVisible && tab.Name == (id == "master-data" ? "masterTab" : id));
+    }
 
     [TestMethod]
     public Task SelectedBusinessAreaShowsLoadAndErrorAndCanRetry() => WithWorkspace(async (workspace, services, plugin) =>
@@ -2579,10 +2569,10 @@ public sealed partial class AppShellTests
             throw new InvalidOperationException("Internal test detail");
         };
         SelectCallBusinessArea(page, "orders");
-        var frame = Field<DevExpress.XtraBars.Navigation.NavigationFrame>(page, "businessFrame");
-        Assert.AreEqual("orders", frame.SelectedPage.Name);
-        await WaitForDialStateAsync(() => frame.SelectedPage.Controls.OfType<LabelControl>().Any());
-        var message = frame.SelectedPage.Controls.OfType<LabelControl>().Single();
+        var frame = Field<XtraTabControl>(page, "tabs");
+        Assert.AreEqual("orders", frame.SelectedTabPage.Name);
+        await WaitForDialStateAsync(() => frame.SelectedTabPage.Controls.OfType<LabelControl>().Any());
+        var message = frame.SelectedTabPage.Controls.OfType<LabelControl>().Single();
         Assert.Contains("wird geladen", message.Text);
         release.SetResult();
         await page.PendingLoads;
@@ -2593,7 +2583,7 @@ public sealed partial class AppShellTests
         SelectCallBusinessArea(page, "master-data");
         SelectCallBusinessArea(page, "orders");
         await page.PendingLoads;
-        Assert.AreSame(plugin.CreatedControls.Single(), frame.SelectedPage.Controls[0]);
+        Assert.AreSame(plugin.CreatedControls.Single(), frame.SelectedTabPage.Controls[0]);
         Assert.IsTrue(message.IsDisposed);
         await page.StopAsync();
     });

@@ -1,6 +1,6 @@
 using DevExpress.XtraEditors;
 using DevExpress.XtraTab;
-using DevExpress.XtraBars.Navigation;
+
 using WawiCallPro.App.Hosting;
 using WawiCallPro.Interfaces.PhoneNumbers;
 using WawiCallPro.Interfaces.Telephony;
@@ -23,7 +23,7 @@ public partial class CallDetailsPage : XtraUserControl
     private Task _pendingLoads = Task.CompletedTask;
     private CallViewContext? _loadingContext;
     private Task? _currentLoad;
-    private readonly Dictionary<NavigationPage, IPluginViewHandle> _views = [];
+    private readonly Dictionary<XtraTabPage, IPluginViewHandle> _views = [];
     private readonly Dictionary<Interfaces.Parties.PartyKey, MailPage> _mailViews = [];
     private Task? _stopTask;
     private CallerMatchDecision? _acceptedDecision;
@@ -46,7 +46,7 @@ public partial class CallDetailsPage : XtraUserControl
     }
     internal CallSnapshot Call => _scope!.Call;
     internal CallViewContext? Context => _scope?.Current;
-    internal bool ShowsBusinessOverview => _scope is not null && Call.Direction == CallDirection.Incoming
+    internal bool PreloadsBusinessViews => _scope is not null && Call.Direction == CallDirection.Incoming
         && Context is not null && _acceptedDecision?.Kind == CallerMatchDecisionKind.Unique;
     internal Task PendingLoads => _pendingLoads;
     internal CallNotesSession Notes => _notes!;
@@ -70,7 +70,6 @@ public partial class CallDetailsPage : XtraUserControl
         try
         {
             UiButtonSizing.Apply(chooseButton, reloadButton);
-            UpdateBusinessButtonHeight();
             UpdateContentExtent();
         }
         finally { _arranging = false; }
@@ -87,8 +86,17 @@ public partial class CallDetailsPage : XtraUserControl
     internal void ConfigureTabPersistence(AppUiState? state)
     {
         _tabState = state;
-        if (state is null || state.AttachTabs(tabs, "CallDetails", () => !_restoringCallTab)) return;
-        _pendingTab = state.ReadTab("CallDetails");
+        if (state is null) return;
+        var saved = state.ReadTab("CallDetails.View");
+        var restored = state.AttachTabs(tabs, "CallDetails.View", () => !_restoringCallTab);
+        var legacyTab = saved is null ? state.ReadTab("CallDetails") : null;
+        _pendingTab = saved is not null ? restored ? null : saved
+            : legacyTab is null or "masterTab" ? state.ReadTab("CallDetails.Business") : legacyTab;
+        if (_pendingTab == "notesTab")
+        {
+            _pendingTab = null;
+            SelectCallTab(notesTab);
+        }
         tabs.SelectedPageChanged += (_, _) => { if (!_restoringCallTab) _pendingTab = null; };
     }
 
@@ -168,12 +176,7 @@ public partial class CallDetailsPage : XtraUserControl
         ShowCall();
         if (previousParty != context?.Party) CloseMasterEditor();
         ResetBusinessNavigation();
-        if (ShowsBusinessOverview)
-        {
-            _pendingTab = null;
-            SelectCallTab(masterTab);
-        }
-        else if (tabs.SelectedTabPage != notesTab)
+        if (tabs.SelectedTabPage != notesTab)
         {
             if (tabs.SelectedTabPage?.Name == "partyMail") _pendingTab = "partyMail";
             var mail = context is null ? null : tabs.TabPages.Cast<XtraTabPage>()
@@ -256,7 +259,7 @@ public partial class CallDetailsPage : XtraUserControl
                 if (!await operation.PublishAsync(workspace.Dispatcher, () =>
                 {
                     ShowBusinessNavigation(owner.Key, plugin.Views);
-                    if (ShowsBusinessOverview)
+                    if (PreloadsBusinessViews)
                         overviewLoads = Task.WhenAll(_businessLoads.Where(load => load.Key.Revision == context.Revision)
                             .Select(load => load.Value));
                     _supportsMasterDataEditing = plugin.SupportsMasterDataEditing && workspace.PartyMasterData is not null;
@@ -287,7 +290,7 @@ public partial class CallDetailsPage : XtraUserControl
         }
     }
 
-    private async Task LoadBusinessViewAsync(ICallViewOperation operation, NavigationPage page, PartyKey owner, string id)
+    private async Task LoadBusinessViewAsync(ICallViewOperation operation, XtraTabPage page, PartyKey owner, string id)
     {
         var workspace = _workspace!;
         var trace = workspace.BusinessCacheTrace;
@@ -304,7 +307,7 @@ public partial class CallDetailsPage : XtraUserControl
             if (await operation.PublishAsync(workspace.Dispatcher, () =>
             {
                 if (_views.ContainsKey(page)) return;
-                var host = BusinessContent(page);
+                var host = page;
                 foreach (var message in host.Controls.Cast<Control>().ToArray()) message.Dispose();
                 handle.View.Dock = DockStyle.Fill;
                 host.Controls.Add(handle.View);
@@ -323,7 +326,7 @@ public partial class CallDetailsPage : XtraUserControl
             {
                 if (!_views.ContainsKey(page))
                     ShowBusinessMessage(page, "Fachansicht konnte nicht geladen werden. " + PageOperation.Describe(error)
-                        + (ShowsBusinessOverview ? " Zum Wiederholen „Neu laden“ wählen."
+                        + (PreloadsBusinessViews ? " Zum Wiederholen „Neu laden“ wählen."
                             : " Zum Wiederholen den Bereich erneut auswählen."));
             });
         }

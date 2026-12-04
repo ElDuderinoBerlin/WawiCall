@@ -2,7 +2,7 @@ namespace WawiCallPro.App.Views;
 
 public partial class CallDetailsPage
 {
-    private void NotesTab_Changed(object? sender, EventArgs e)
+    private void CallTab_Changed(object? sender, EventArgs e)
     {
         var showAssociation = tabs.SelectedTabPage != notesTab;
         layout.SuspendLayout();
@@ -11,33 +11,23 @@ public partial class CallDetailsPage
             statusLabel.Visible = actions.Visible = showAssociation;
         }
         finally { layout.ResumeLayout(); }
-        if (showAssociation) RestoreBusinessSelection();
+        LoadSelectedBusinessTab();
     }
 
     protected override void OnLayout(LayoutEventArgs e)
     {
-        UpdateBusinessButtonHeight();
         UpdateContentExtent();
         base.OnLayout(e);
     }
 
     private void DetailsContent_SizeChanged(object? sender, EventArgs e)
     {
-        UpdateBusinessButtonHeight();
         UpdateContentExtent();
-    }
-
-    private void UpdateBusinessButtonHeight()
-    {
-        if (businessButtons is null || !businessButtons.IsHandleCreated || IsDisposed) return;
-        var height = businessButtons.GetRequiredHeight();
-        if (businessButtons.Height != height) businessButtons.Height = height;
     }
 
     private void UpdateContentExtent()
     {
         if (layout is null || tabs is null || IsDisposed) return;
-        UpdateOverviewSizes();
 
         var width = Math.Max(1, layout.ClientSize.Width - layout.Padding.Horizontal);
         var height = layout.Padding.Vertical + tabs.Margin.Vertical + tabs.Font.Height * 6;
@@ -46,8 +36,7 @@ public partial class CallDetailsPage
             var businessWidth = Math.Max(1, width - businessLayout.Padding.Horizontal);
             height += businessLayout.Padding.Vertical + selectionLabel.GetPreferredSize(new Size(businessWidth, 0)).Height
                 + selectionLabel.Margin.Vertical;
-            if (businessButtons.Visible) height += businessButtons.Height + businessButtons.Margin.Vertical;
-            if (businessFrame.SelectedPage == masterPage && _overviewSections.Count == 0)
+            if (editMasterButton.Visible || _editingMasterData)
             {
                 if (editMasterButton.Visible) height += editMasterButton.Height + editMasterButton.Margin.Vertical;
                 if (_editingMasterData)

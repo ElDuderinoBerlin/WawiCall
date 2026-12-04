@@ -88,7 +88,7 @@ public partial class MainForm
             if (caller?.CallId is { } callId && _callPages.TryGetValue(callId, out var call) &&
                 call.Page.Call.State is CallState.Ringing or CallState.Connected or CallState.Held)
             {
-                caller.Hide();
+                caller.WindowState = FormWindowState.Minimized;
                 return;
             }
             OpenActiveCallerLookup();

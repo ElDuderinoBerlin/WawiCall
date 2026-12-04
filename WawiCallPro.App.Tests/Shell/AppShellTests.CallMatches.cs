@@ -262,8 +262,8 @@ public sealed partial class AppShellTests
         SelectCallBusinessArea(page, "orders");
         await page.PendingLoads;
         Assert.AreEqual(owner.Key, plugin.CreatedParties.Single());
-        var frame = Field<NavigationFrame>(page, "businessFrame");
-        var opened = frame.SelectedPage;
+        var frame = Field<DevExpress.XtraTab.XtraTabControl>(page, "tabs");
+        var opened = frame.SelectedTabPage;
         var committed = (await workspace.History.GetCallAsync(call.Id))!;
         Assert.AreEqual("manual", committed.Lookup!.SelectionReason);
 
@@ -276,7 +276,7 @@ public sealed partial class AppShellTests
         Assert.IsGreaterThan(before, (await cache.GetStateAsync(owner.Key.Company)).Revision);
         await lookup.Page.SearchAsync();
         Assert.AreEqual(contact.Key, lookup.Page.Decision!.Selection!.Party);
-        Assert.AreSame(opened, frame.SelectedPage);
+        Assert.AreSame(opened, frame.SelectedTabPage);
 
         contact = contact with { Phones = [contact.Phones[0] with { OriginalValue = "+49307654321", E164 = "+49307654321" }] };
         refresh = await workspace.PhoneCache.RefreshAsync();
@@ -305,7 +305,7 @@ public sealed partial class AppShellTests
         using (var image = UiAudit.Capture(reopened))
             image.Save(Path.Combine(renderDirectory, "manual-choice-after-cache-refresh.png"), System.Drawing.Imaging.ImageFormat.Png);
         Assert.AreEqual(contact.Key, page.Context!.Party);
-        Assert.AreSame(opened, frame.SelectedPage);
+        Assert.AreSame(opened, frame.SelectedTabPage);
         Assert.AreEqual(owner.Key, plugin.CreatedParties.Single());
         Assert.AreEqual(first.Key.Company, workspace.Companies.Current.Company!.Key);
         var after = (await workspace.History.GetCallAsync(call.Id))!;

@@ -71,13 +71,6 @@ public partial class MainForm
     {
         if (_closing || !_callPages.TryGetValue(page.Call.Id, out var item)) return;
         ActivateDocument(item.Document);
-        if (!page.ShowsBusinessOverview || _workspace is null) return;
-
-        FindCallLookup(page.Call.Id)?.Hide();
-        var preferences = _workspace.Configuration.UserSettings;
-        if (page.Call.State == CallState.Ringing && preferences.ShowCallNotifications
-            && preferences.MainWindowAttention == IncomingWindowAttention.None)
-            PresentMainWindowForIncomingCall(page.Call.Id, GetCallerWindowAttention(preferences));
     }
     private void RefreshCallTabTitles()
     {
@@ -185,9 +178,7 @@ public partial class MainForm
             if (preferences.ShowCallNotifications && lookup is not null)
             {
                 var attention = GetCallerWindowAttention(preferences);
-                if (!page.ShowsBusinessOverview) lookup.ShowForIncoming(attention);
-                else if (preferences.MainWindowAttention == IncomingWindowAttention.None)
-                    PresentMainWindowForIncomingCall(page.Call.Id, attention);
+                lookup.ShowForIncoming(attention);
             }
         }
         catch (Exception exception) { if (!_closing && !IsDisposed) connectionLabel.Text = PageOperation.Describe(exception); }
