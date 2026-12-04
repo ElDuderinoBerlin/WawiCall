@@ -12,9 +12,13 @@ public sealed class ReloadingProBusinessDirectory(IPluginConnectionConfiguration
     ProBusinessDirectory fallback) : IPartyMasterDataDirectory, IBusinessDirectoryConnectionState, IPartyOrderSource, IPartyPurchaseSource, IPartyProjectSource, IAsyncDisposable
 {
     private readonly SemaphoreSlim _gate = new(1);
+    private readonly ProPartyBusinessCache _businessCache = new(TimeProvider.System);
     private IProDirectoryLease? _session;
     private long _revision = -1;
     private bool _disposed;
+    public ReloadingProBusinessDirectory(IPluginConnectionConfiguration? configuration, IProDirectoryFactory factory,
+        ProBusinessDirectory fallback, TimeProvider clock) : this(configuration, factory, fallback)
+        => _businessCache = new(clock);
     public long ConnectionRevision => configuration?.Revision ?? 0;
     public bool IsConnectionConfigured => configuration is null ? fallback.IsConnectionConfigured : configuration.ReadPro() is not null;
     public Task<ImmutableArray<Company>> GetCompaniesAsync(CancellationToken cancellationToken = default) => Read(directory => directory.GetCompaniesAsync(cancellationToken), cancellationToken);
@@ -30,31 +34,41 @@ public sealed class ReloadingProBusinessDirectory(IPluginConnectionConfiguration
     {
         try
         {
-            return await Read(directory => directory is IPartyPurchaseSource purchases ? purchases.ReadPurchasesAsync(party, from, before, token)
-                : Task.FromResult(new PartyBusinessList<PartyPurchase>([], "Diese Lexware-Pro-Datenquelle stellt keine Einkaufsbelege bereit.")), token)
+            return await ReadBusiness(party, from, before, directory => directory is IPartyPurchaseSource purchases ? purchases.ReadPurchasesAsync(party, from, before, token)
+                : Task.FromResult(new PartyBusinessList<PartyPurchase>([], "Diese Lexware-Pro-Datenquelle stellt keine Einkaufsbelege bereit.") { IsComplete = false }), token, result => result.IsComplete)
                 .ConfigureAwait(false);
         }
         catch (ProAdapterException error) when (error.Failure is ProFailure.InvalidResponse or ProFailure.ApiUnavailable or ProFailure.PermissionDenied)
         {
-            return new([], "Lexware Pro konnte die Einkaufsbelege nicht bereitstellen. API-Verbindung und Freigabe prüfen.");
+            return new([], "Lexware Pro konnte die Einkaufsbelege nicht bereitstellen. API-Verbindung und Freigabe prüfen.") { IsComplete = false };
         }
     }
     public Task<ImmutableArray<PartyOrder>> ReadOrdersAsync(PartyKey party, DateOnly from, DateOnly before, CancellationToken cancellationToken) =>
-        Read(directory => directory is IPartyOrderSource orders ? orders.ReadOrdersAsync(party, from, before, cancellationToken)
+        ReadBusiness(party, from, before, directory => directory is IPartyOrderSource orders ? orders.ReadOrdersAsync(party, from, before, cancellationToken)
             : throw new NotSupportedException("Die Datenquelle bietet keine Aufträge."), cancellationToken);
     public async Task<PartyBusinessList<PartyProject>> ReadProjectsAsync(PartyKey party, DateOnly today, CancellationToken token)
     {
         try
         {
-            return await Read(directory => directory is IPartyProjectSource projects ? projects.ReadProjectsAsync(party, today, token)
-                : Task.FromResult(new PartyBusinessList<PartyProject>([], "Diese Lexware-Pro-Datenquelle stellt keine Projekte bereit.")), token)
+            return await ReadBusiness(party, today, today, directory => directory is IPartyProjectSource projects ? projects.ReadProjectsAsync(party, today, token)
+                : Task.FromResult(new PartyBusinessList<PartyProject>([], "Diese Lexware-Pro-Datenquelle stellt keine Projekte bereit.") { IsComplete = false }), token, result => result.IsComplete)
                 .ConfigureAwait(false);
         }
         catch (ProAdapterException error) when (error.Failure is ProFailure.InvalidResponse or ProFailure.ApiUnavailable or ProFailure.PermissionDenied)
         {
-            return new([], "Lexware Pro konnte die Projektdaten nicht bereitstellen. API-Verbindung und Freigabe prüfen.");
+            return new([], "Lexware Pro konnte die Projektdaten nicht bereitstellen. API-Verbindung und Freigabe prüfen.") { IsComplete = false };
         }
     }
+    private Task<T> ReadBusiness<T>(PartyKey party, DateOnly from, DateOnly before, Func<IBusinessDirectory, Task<T>> read,
+        CancellationToken token, Func<T, bool>? canCache = null) =>
+        Read(directory =>
+        {
+            var policy = configuration?.BusinessCache ?? PartyBusinessCachePolicy.Disabled;
+            var revision = _revision;
+            return _businessCache.ReadAsync(party, from, before, revision, policy, () => read(directory),
+                () => configuration?.Revision == revision && ReferenceEquals(configuration.BusinessCache, policy), token, canCache);
+        }, token);
+
     private async Task<T> Read<T>(Func<IBusinessDirectory, Task<T>> read, CancellationToken token)
     {
         await _gate.WaitAsync(token).ConfigureAwait(false);
@@ -65,6 +79,7 @@ public sealed class ReloadingProBusinessDirectory(IPluginConnectionConfiguration
             var revision = configuration.Revision;
             if (_session is null || _revision != revision)
             {
+                _businessCache.Clear();
                 if (_session is not null) { await _session.DisposeAsync().ConfigureAwait(false); _session = null; }
                 var settings = configuration.ReadPro() ?? throw new ProAdapterException(ProFailure.ConfigurationRequired);
                 _session = factory.Create(settings);
@@ -80,7 +95,7 @@ public sealed class ReloadingProBusinessDirectory(IPluginConnectionConfiguration
     public async ValueTask DisposeAsync()
     {
         await _gate.WaitAsync().ConfigureAwait(false);
-        try { if (_disposed) return; _disposed = true; if (_session is not null) await _session.DisposeAsync().ConfigureAwait(false); _session = null; }
+        try { if (_disposed) return; _disposed = true; _businessCache.Clear(); if (_session is not null) await _session.DisposeAsync().ConfigureAwait(false); _session = null; }
         finally { _gate.Release(); }
     }
 }

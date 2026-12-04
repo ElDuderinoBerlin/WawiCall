@@ -15,7 +15,7 @@ internal sealed class ProPartyProjects(IProApiSession session, ProPartyDirectory
         {
             var customer = await parties.GetPartyAsync(party, token).ConfigureAwait(false);
             if (customer?.Key != party || string.IsNullOrWhiteSpace(customer.Number))
-                return new([], "Für diesen Kunden fehlt eine eindeutige Kundennummer zur Projektzuordnung.");
+                return new([], "Für diesen Kunden fehlt eine eindeutige Kundennummer zur Projektzuordnung.") { IsComplete = false };
             var rows = await ReadAsync(party, "customerNumber: { eq: " + JsonSerializer.Serialize(customer.Number) + " }", token)
                 .ConfigureAwait(false);
             if (rows.Any(row => row.CustomerNumber != customer.Number)) throw new ProAdapterException(ProFailure.InvalidResponse);
@@ -24,7 +24,7 @@ internal sealed class ProPartyProjects(IProApiSession session, ProPartyDirectory
         if (party.Kind != PartyKind.Supplier) throw new ProAdapterException(ProFailure.ForeignCompany);
         var documents = await purchases.ReadPurchasesAsync(party, today.AddMonths(-12), today.AddDays(1), token).ConfigureAwait(false);
         if (documents.Message is not null)
-            return new([], "Die Einkaufsbelege für die Projektzuordnung konnten nicht gelesen werden.");
+            return new([], "Die Einkaufsbelege für die Projektzuordnung konnten nicht gelesen werden.") { IsComplete = false };
         var references = documents.Items.Select(item => item.ProjectReference).OfType<string>()
             .Where(reference => !string.IsNullOrWhiteSpace(reference)).ToHashSet(StringComparer.Ordinal);
         if (references.Count == 0) return new([], "Einkaufsbelege der letzten zwölf Monate enthalten keine Projektzuordnung für diesen Lieferanten.");
@@ -40,7 +40,7 @@ internal sealed class ProPartyProjects(IProApiSession session, ProPartyDirectory
         var message = resolved.Count != references.Count
             ? "Einige Projektreferenzen aus Einkaufsbelegen fehlen in Lexware Pro oder sind mehrdeutig."
             : "Zuordnung über Einkaufsbelege der letzten zwölf Monate.";
-        return new(Map(resolved), message);
+        return new(Map(resolved), message) { IsComplete = resolved.Count == references.Count };
     }
 
     private async Task<Project[]> ReadAsync(PartyKey party, string filter, CancellationToken token)

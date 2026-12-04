@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Microsoft.Extensions.Hosting;
 using WawiCallPro.Interfaces.Audio;
+using WawiCallPro.Interfaces.Plugins;
 
 namespace WawiCallPro.Utilities.Configuration;
 
@@ -28,6 +29,7 @@ public sealed class ApplicationConfigurationService : IHostedService
     private bool _allowComTelephony;
     private bool _hasSipAccount;
     private UserSettings _userSettings = new();
+    private PartyBusinessCachePolicy _businessCache = PartyBusinessCachePolicy.Disabled;
     private string _incomingPhoneRegion = new IncomingCallSettings().DefaultRegion;
     private ConversationDeviceSelection _conversationDevices = new(null, null);
 
@@ -38,6 +40,7 @@ public sealed class ApplicationConfigurationService : IHostedService
     public bool AllowComTelephony => Volatile.Read(ref _allowComTelephony);
     public bool HasSipAccount => Volatile.Read(ref _hasSipAccount);
     public UserSettings UserSettings => Volatile.Read(ref _userSettings);
+    internal PartyBusinessCachePolicy BusinessCache => Volatile.Read(ref _businessCache);
     public string IncomingPhoneRegion => Volatile.Read(ref _incomingPhoneRegion);
 
     public async Task StartAsync(CancellationToken cancellationToken)
@@ -57,7 +60,12 @@ public sealed class ApplicationConfigurationService : IHostedService
 
     private void ApplyComTelephonyPermission(bool allowed) => Volatile.Write(ref _allowComTelephony, allowed);
     private void ApplySipAccountConfigured(bool configured) => Volatile.Write(ref _hasSipAccount, configured);
-    private void ApplyUserSettings(UserSettings settings) => Volatile.Write(ref _userSettings, settings);
+    private void ApplyUserSettings(UserSettings settings)
+    {
+        if (BusinessCache.Minutes != settings.PartyBusinessCacheMinutes)
+            Volatile.Write(ref _businessCache, new(settings.PartyBusinessCacheMinutes));
+        Volatile.Write(ref _userSettings, settings);
+    }
     private void ApplyIncomingPhoneRegion(string region) => Volatile.Write(ref _incomingPhoneRegion, region);
 
     private void ApplyErp(ErpConnectionSettings settings, bool keyChanged)

@@ -1,0 +1,44 @@
+using WawiCallPro.Interfaces.Parties;
+using WawiCallPro.Interfaces.Plugins;
+
+namespace WawiCallPro.Plugins.Lexware.Pro;
+
+/// <summary>Bounded cache owned by the directory session. Access is serialized by the directory.</summary>
+internal sealed class ProPartyBusinessCache(TimeProvider clock)
+{
+    private const int Capacity = 256;
+    private readonly Dictionary<(PartyKey Party, Type Type, DateOnly From, DateOnly Before), Entry> _entries = [];
+    private PartyBusinessCachePolicy? _policy;
+    private long _connectionRevision;
+
+    internal async Task<T> ReadAsync<T>(PartyKey party, DateOnly from, DateOnly before, long revision,
+        PartyBusinessCachePolicy policy, Func<Task<T>> read, Func<bool> isCurrent, CancellationToken token, Func<T, bool>? canCache)
+    {
+        if (!ReferenceEquals(policy, _policy) || revision != _connectionRevision)
+        {
+            _entries.Clear();
+            _policy = policy;
+            _connectionRevision = revision;
+        }
+        if (policy.Minutes <= 0) return await read().ConfigureAwait(false);
+
+        var key = (party, typeof(T), from, before);
+        var ageLimit = TimeSpan.FromMinutes(policy.Minutes);
+        if (_entries.TryGetValue(key, out var existing) && clock.GetElapsedTime(existing.SavedAt) < ageLimit)
+            return (T)existing.Value;
+
+        _entries.Remove(key);
+        var value = await read().ConfigureAwait(false);
+        token.ThrowIfCancellationRequested();
+        if (value is not null && isCurrent() && canCache?.Invoke(value) != false)
+        {
+            if (_entries.Count == Capacity) _entries.Remove(_entries.MinBy(entry => entry.Value.SavedAt).Key);
+            _entries.Add(key, new(clock.GetTimestamp(), value));
+        }
+        return value!;
+    }
+
+    internal void Clear() => _entries.Clear();
+
+    private sealed record Entry(long SavedAt, object Value);
+}

@@ -6,8 +6,16 @@ namespace WawiCallPro.Interfaces.Plugins;
 public interface IPluginConnectionConfiguration
 {
     long Revision => 0;
+    PartyBusinessCachePolicy BusinessCache => PartyBusinessCachePolicy.Disabled;
     ProConnectionConfiguration? ReadPro();
     string? ReadFinOfficeInstallationId();
+}
+
+/// <summary>One committed lifetime for business data retained in memory by the plugin.</summary>
+public sealed record PartyBusinessCachePolicy(int Minutes)
+{
+    public static PartyBusinessCachePolicy Disabled { get; } = new(0);
+    public const int SuggestedMinutes = 15;
 }
 
 /// <summary>Transient API inputs; plaintext is only supplied at the plugin composition boundary.</summary>

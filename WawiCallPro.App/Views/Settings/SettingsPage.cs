@@ -365,6 +365,9 @@ public partial class SettingsPage : XtraUserControl
         incomingCallToastEdit.Checked = options.User.ShowIncomingCallToasts;
         showToolTipsEdit.Checked = options.User.ShowToolTips;
         callTabTitleEdit.Text = options.User.CallTabTitle;
+        partyBusinessCacheEdit.Value = options.User.PartyBusinessCacheMinutes;
+        partyBusinessCacheLabel.Visible = partyBusinessCacheEdit.Visible = partyBusinessCachePreset.Visible =
+            _workspace?.Application.ProductLine == "Pro";
         CallTabTitle_Changed(this, EventArgs.Empty);
         minimizedEdit.Checked = options.User.StartMinimized;
         comTelephonyEdit.Checked = options.User.AllowComTelephony;
@@ -423,6 +426,7 @@ public partial class SettingsPage : XtraUserControl
                 MainWindowAttention = (IncomingWindowAttention)mainWindowAttentionEdit.SelectedIndex,
                 ShowToolTips = showToolTipsEdit.Checked,
                 CallTabTitle = callTabTitleEdit.Text.Trim(),
+                PartyBusinessCacheMinutes = decimal.ToInt32(partyBusinessCacheEdit.Value),
                 AllowComTelephony = comTelephonyEdit.Checked,
                 AllowComIncomingCalls = comIncomingCallsEdit.Checked,
                 ReuseCallDialog = reuseCallDialogEdit.Checked,
@@ -756,6 +760,9 @@ public partial class SettingsPage : XtraUserControl
     }
 
     private void CallTabTitleReset_Click(object? sender, EventArgs e) => callTabTitleEdit.Text = CallTabTitlePattern.Default;
+
+    private void PartyBusinessCachePreset_Click(object? sender, EventArgs e) =>
+        partyBusinessCacheEdit.Value = WawiCallPro.Interfaces.Plugins.PartyBusinessCachePolicy.SuggestedMinutes;
 
     private async void RefreshCache_Click(object? sender, EventArgs e)
     {

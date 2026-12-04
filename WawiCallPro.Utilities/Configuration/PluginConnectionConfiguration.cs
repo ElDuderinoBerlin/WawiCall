@@ -8,6 +8,7 @@ public sealed class PluginConnectionConfiguration(ApplicationConfigurationServic
     : IPluginConnectionConfiguration
 {
     public long Revision => configuration.ErpRevision;
+    public PartyBusinessCachePolicy BusinessCache => configuration.BusinessCache;
     public ProConnectionConfiguration? ReadPro()
     {
         var settings = configuration.Current.Options.Erp.Pro;

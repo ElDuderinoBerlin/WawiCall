@@ -1,4 +1,6 @@
 using System.Collections.Immutable;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using WawiCallPro.Interfaces.Directory;
 
 namespace WawiCallPro.Plugin.Windows;
@@ -10,6 +12,17 @@ internal sealed record PartyArticleOrder(string Number, DateOnly EntryDate, deci
 
 internal static class PartyTopArticles
 {
+    private static readonly ConditionalWeakTable<PartyOrder[], Ranking> Rankings = new();
+
+    internal static ImmutableArray<PartyTopArticle> RankForSnapshot(ImmutableArray<PartyOrder> orders, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (orders.IsDefaultOrEmpty) return [];
+        // A refresh supplies a new order snapshot. The old ranking can be collected with its orders.
+        return Rankings.GetValue(ImmutableCollectionsMarshal.AsArray(orders)!,
+            _ => new Ranking(Rank(orders, token))).Articles;
+    }
+
     internal static ImmutableArray<PartyTopArticle> Rank(ImmutableArray<PartyOrder> orders, CancellationToken token)
     {
         var lines = from order in orders
@@ -41,4 +54,6 @@ internal static class PartyTopArticles
             .ThenBy(article => article.ArticleNumber, StringComparer.Ordinal)
             .ToImmutableArray();
     }
+
+    private sealed record Ranking(ImmutableArray<PartyTopArticle> Articles);
 }

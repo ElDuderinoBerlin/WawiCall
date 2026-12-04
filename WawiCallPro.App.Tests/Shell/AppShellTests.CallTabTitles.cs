@@ -30,6 +30,17 @@ public sealed partial class AppShellTests
 
         Field<SimpleButton>(page, "callTabTitleReset").PerformClick();
         Assert.AreEqual(CallTabTitlePattern.Default, edit.Text);
+        if (workspace.Application.ProductLine == "Pro")
+        {
+            var cache = Field<SpinEdit>(page, "partyBusinessCacheEdit");
+            Assert.AreEqual(0m, cache.Value);
+            Field<SimpleButton>(page, "partyBusinessCachePreset").PerformClick();
+            await page.SaveAsync(default);
+            Assert.AreEqual(15, (await workspace.Settings.LoadAsync()).Options.User.PartyBusinessCacheMinutes);
+            cache.Value = 0;
+            await page.SaveAsync(default);
+            Assert.AreEqual(0, (await workspace.Settings.LoadAsync()).Options.User.PartyBusinessCacheMinutes);
+        }
         await settings.StopAsync();
     });
 }

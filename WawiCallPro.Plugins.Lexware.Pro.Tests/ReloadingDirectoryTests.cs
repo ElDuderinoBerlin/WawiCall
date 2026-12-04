@@ -11,6 +11,49 @@ namespace WawiCallPro.Plugins.Lexware.Pro.Tests;
 public sealed class ReloadingDirectoryTests
 {
     [TestMethod]
+    public async Task BusinessDataCacheHonorsLifetimeCompanyRangeAndConnection()
+    {
+        var clock = new TestClock();
+        var configuration = new Configuration();
+        configuration.Set("A");
+        var factory = new Factory();
+        await using var directory = new ReloadingProBusinessDirectory(configuration, factory, new(null!, null!, null!), clock);
+        var party = new PartyKey(new(LexwareProductLine.Pro, "A", "1"), PartyKind.Customer, "1");
+        var day = new DateOnly(2026, 12, 4);
+        await directory.ReadOrdersAsync(party, day, day.AddDays(1), default);
+        await directory.ReadOrdersAsync(party, day, day.AddDays(1), default);
+        var first = factory.Created.Single();
+        Assert.AreEqual(2, first.OrderReads);
+
+        configuration.BusinessCache = new(15);
+        await directory.ReadOrdersAsync(party, day, day.AddDays(1), default);
+        await directory.ReadOrdersAsync(party, day, day.AddDays(1), default);
+        Assert.AreEqual(3, first.OrderReads);
+        await directory.ReadOrdersAsync(new(new(LexwareProductLine.Pro, "A", "2"), PartyKind.Customer, "1"), day, day.AddDays(1), default);
+        await directory.ReadOrdersAsync(party, day, day.AddDays(2), default);
+        Assert.AreEqual(5, first.OrderReads);
+        clock.Advance(TimeSpan.FromMinutes(15));
+        await directory.ReadOrdersAsync(party, day, day.AddDays(1), default);
+        Assert.AreEqual(6, first.OrderReads);
+
+        await directory.ReadPurchasesAsync(party, day, day.AddDays(1), default);
+        await directory.ReadPurchasesAsync(party, day, day.AddDays(1), default);
+        Assert.AreEqual(1, first.PurchaseReads);
+        await directory.ReadProjectsAsync(party, day, default);
+        await directory.ReadProjectsAsync(party, day, default);
+        Assert.AreEqual(2, first.ProjectReads, "Eine Fehlermeldung darf einen späteren Abruf nicht verhindern.");
+
+        configuration.BusinessCache = PartyBusinessCachePolicy.Disabled;
+        configuration.BusinessCache = new(15);
+        await directory.ReadOrdersAsync(party, day, day.AddDays(1), default);
+        Assert.AreEqual(7, first.OrderReads);
+        configuration.Set("A");
+        await directory.ReadOrdersAsync(party, day, day.AddDays(1), default);
+        Assert.IsTrue(first.Disposed);
+        Assert.AreEqual(1, factory.Created[1].OrderReads);
+    }
+
+    [TestMethod]
     public async Task CommittedAccountChangesReplaceTheSessionAndRemovalFailsClosed()
     {
         var configuration = new Configuration(); var factory = new Factory();
@@ -52,10 +95,19 @@ public sealed class ReloadingDirectoryTests
     private sealed class Configuration : IPluginConnectionConfiguration
     {
         public long Revision { get; private set; }
+        public PartyBusinessCachePolicy BusinessCache { get; set; } = PartyBusinessCachePolicy.Disabled;
         private ProConnectionConfiguration? _current;
         internal void Set(string? installation) { _current = installation is null ? null : new() { InstallationId = installation }; Revision++; }
         public ProConnectionConfiguration? ReadPro() => _current;
         public string? ReadFinOfficeInstallationId() => null;
+    }
+
+    private sealed class TestClock : TimeProvider
+    {
+        private long _timestamp;
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+        public override long GetTimestamp() => _timestamp;
+        internal void Advance(TimeSpan interval) => _timestamp += interval.Ticks;
     }
     private sealed class Factory : IProDirectoryFactory
     {
@@ -67,9 +119,13 @@ public sealed class ReloadingDirectoryTests
         }
         IPluginConnectionDirectory IPluginConnectionDirectoryFactory.Create(ProConnectionConfiguration settings) => Create(settings);
     }
-    private sealed class Lease(string installation, Func<CancellationToken, Task>? wait) : IProDirectoryLease, IBusinessDirectory
+    private sealed class Lease(string installation, Func<CancellationToken, Task>? wait) : IProDirectoryLease, IBusinessDirectory,
+        IPartyOrderSource, IPartyPurchaseSource, IPartyProjectSource
     {
         internal bool Disposed;
+        internal int OrderReads;
+        internal int PurchaseReads;
+        internal int ProjectReads;
         public IBusinessDirectory Directory => this;
         public ValueTask DisposeAsync() { Disposed = true; return ValueTask.CompletedTask; }
         public async Task<ImmutableArray<Company>> GetCompaniesAsync(CancellationToken cancellationToken = default)
@@ -80,5 +136,20 @@ public sealed class ReloadingDirectoryTests
         public Task<CapabilitySet> GetCapabilitiesAsync(CompanyKey company, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<PartyPage> GetPartiesAsync(PartyQuery query, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<Party?> GetPartyAsync(PartyKey key, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<ImmutableArray<PartyOrder>> ReadOrdersAsync(PartyKey party, DateOnly from, DateOnly before, CancellationToken token)
+        {
+            OrderReads++;
+            return Task.FromResult(ImmutableArray<PartyOrder>.Empty);
+        }
+        public Task<PartyBusinessList<PartyPurchase>> ReadPurchasesAsync(PartyKey party, DateOnly from, DateOnly before, CancellationToken token)
+        {
+            PurchaseReads++;
+            return Task.FromResult(new PartyBusinessList<PartyPurchase>([]));
+        }
+        public Task<PartyBusinessList<PartyProject>> ReadProjectsAsync(PartyKey party, DateOnly today, CancellationToken token)
+        {
+            ProjectReads++;
+            return Task.FromResult(new PartyBusinessList<PartyProject>([], "Quelle aktuell nicht erreichbar.") { IsComplete = false });
+        }
     }
 }

@@ -328,6 +328,11 @@ public sealed partial class AppShellTests
                 CreateHandles(form);
                 if (scale != 1F) form.Scale(new SizeF(scale, scale));
                 form.PerformLayout(); Application.DoEvents(); CheckTableBounds(form);
+                if (workspace.Application.ProductLine == "Pro")
+                {
+                    var cache = Field<SpinEdit>(page, "partyBusinessCacheEdit");
+                    Assert.IsTrue(cache.Width >= 90 && cache.Right <= cache.Parent!.ClientSize.Width);
+                }
                 var save = Field<SimpleButton>(page, "saveButton"); var cancel = Field<SimpleButton>(page, "cancelButton");
                 Assert.AreEqual(save.Size, cancel.Size); Assert.AreEqual(save.Top, cancel.Top);
                 Assert.AreEqual(Field<TextEdit>(page, "logDirectoryEdit").Left, Field<ComboBoxEdit>(page, "logLevelEdit").Left);

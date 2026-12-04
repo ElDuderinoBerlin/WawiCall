@@ -23,6 +23,8 @@ public sealed class ApplicationOptionsValidator(ISecretProtector secrets)
             if (!Enum.IsDefined(user.LogLevel)) issues.Add(new("user.logLevel", "Ein gültiges Log-Level auswählen."));
             if (!CallTabTitlePattern.IsValid(user.CallTabTitle))
                 issues.Add(new("user.callTabTitle", CallTabTitlePattern.ValidationMessage));
+            if (user.PartyBusinessCacheMinutes < 0)
+                issues.Add(new("user.partyBusinessCacheMinutes", "Die Cache-Dauer für Fachbereiche muss mindestens 0 Minuten betragen."));
             if (!Enum.IsDefined(user.CallerWindowAttention) || !Enum.IsDefined(user.MainWindowAttention))
                 issues.Add(new("user.incomingWindowAttention", "Die Hervorhebung für Anruffenster und Hauptfenster prüfen."));
             if (user.LogDirectory is { } directory && !IsValidLogDirectory(directory))

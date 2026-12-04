@@ -46,7 +46,7 @@ public static class PartyBusinessViews
         var from = today.AddMonths(-12);
         var before = today.AddDays(1);
         var orders = await source.ReadOrdersAsync(party, from, before, token);
-        var articles = await Task.Run(() => PartyTopArticles.Rank(orders, token), token);
+        var articles = await Task.Run(() => PartyTopArticles.RankForSnapshot(orders, token), token);
         token.ThrowIfCancellationRequested();
         var page = new PartyOrderPage();
         try { page.BindTopArticles(articles, from, before); return new Lease(page); }

@@ -28,6 +28,7 @@ public sealed class ProPluginServices : IPluginServiceModule
         services.AddSingleton<ProBusinessDirectory>();
         services.AddSingleton<IProDirectoryFactory, ProDirectoryFactory>();
         services.AddSingleton<IBusinessDirectory>(provider => new ReloadingProBusinessDirectory(provider.GetService<IPluginConnectionConfiguration>(),
-            provider.GetRequiredService<IProDirectoryFactory>(), provider.GetRequiredService<ProBusinessDirectory>()));
+            provider.GetRequiredService<IProDirectoryFactory>(), provider.GetRequiredService<ProBusinessDirectory>(),
+            provider.GetService<TimeProvider>() ?? TimeProvider.System));
     }
 }

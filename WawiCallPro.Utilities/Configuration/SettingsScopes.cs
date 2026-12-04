@@ -20,6 +20,7 @@ public sealed record UserSettings
     public CompanyKey? PreferredCompany { get; init; }
     public bool ShowCallNotifications { get; init; } = true;
     public string CallTabTitle { get; init; } = CallTabTitlePattern.Default;
+    public int PartyBusinessCacheMinutes { get; init; }
     public IncomingWindowAttention CallerWindowAttention { get; init; } = IncomingWindowAttention.Foreground;
     public IncomingWindowAttention MainWindowAttention { get; init; }
     public bool ShowIncomingCallToasts { get; init; }
