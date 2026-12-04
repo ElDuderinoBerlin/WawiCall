@@ -6,6 +6,7 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Docs", "Docs", "{74B66E10-C
 		AGENTS.md = AGENTS.md
 		Docs\Neuaufbau-Plan.md = Docs\Neuaufbau-Plan.md
 		Docs\Anruf-Fachbereiche-Plan.md = Docs\Anruf-Fachbereiche-Plan.md
+		Docs\Lexware-Stammdaten-und-Dokumente.md = Docs\Lexware-Stammdaten-und-Dokumente.md
 		Docs\Plugin-UI-Registrierung-und-Lexware-Tab-Plan.md = Docs\Plugin-UI-Registrierung-und-Lexware-Tab-Plan.md
 		Docs\Funktionsplugins.md = Docs\Funktionsplugins.md
 		Docs\DTMF-Portierung.md = Docs\DTMF-Portierung.md

@@ -10,7 +10,7 @@ namespace WawiCallPro.Plugins.Lexware.FinOffice;
 
 [PluginServices(typeof(FinOfficePluginServices))]
 public sealed class LexwarePlugin(IWawiCallHostServices services, IBusinessDirectory directory)
-    : IWawiCallPluginMasterData, IWawiCallPluginWorkspaces, IWawiCallPluginSettings, IWawiCallPluginShell, IWawiCallPluginViews, IAsyncWawiCallPluginViews
+    : IWawiCallPluginMasterData, IWawiCallPluginWorkspaces, IWawiCallPluginSettings, IWawiCallPluginShell, ICachedPartyRecordViews, IAsyncWawiCallPluginViews
 {
     private bool _initialized;
     private bool _configured;
@@ -41,13 +41,26 @@ public sealed class LexwarePlugin(IWawiCallHostServices services, IBusinessDirec
     }
     public IPluginLifetimeResource CreatePartySearch(IPartySearchWorkspaceFactory factory) => _configured
         ? factory.Create() : throw new InvalidOperationException("Plugin is not configured.");
-    public IReadOnlyList<PluginViewDescriptor> GetViews() => PartyBusinessViews.Descriptors;
+    public IReadOnlyList<PluginViewDescriptor> GetViews() => PartyBusinessViews.RecordViews;
     public IPluginViewLease CreateView(string id, PartyKey party) => _configured && party.Company.ProductLine == ProductLine
         ? PartyBusinessViews.CreatePlaceholder(id, party) : throw new InvalidOperationException("Plugin context is not available.");
+
+    public IPluginViewLease CreateCachedPartyRecord(PartyKey selected, System.Collections.Immutable.ImmutableArray<Party> parties) =>
+        _configured && selected.Company.ProductLine == ProductLine
+            ? PartyBusinessViews.CreatePartyRecord(selected, parties)
+            : throw new InvalidOperationException("Plugin context is not available.");
 
     public Task<IPluginViewLease> CreateViewAsync(string id, PartyKey party, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        if (id is "master-data" or "documents")
+        {
+            if (!_configured || party.Company.ProductLine != ProductLine)
+                throw new InvalidOperationException("Plugin context is not available.");
+            return id == "master-data"
+                ? PartyBusinessViews.CreatePartyRecordAsync((IPartyRecordDirectory)directory, party, cancellationToken)
+                : PartyBusinessViews.CreateDocumentsAsync(directory, party, cancellationToken);
+        }
         if (id is "purchases" or "projects")
         {
             if (!_configured || party.Company.ProductLine != ProductLine)

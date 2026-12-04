@@ -35,6 +35,18 @@ public sealed partial class PartyBusinessListPage : XtraUserControl
         grid.ForceInitialize();
     }
 
+    internal void BindDocuments(PartyBusinessList<PartyDocument> result)
+    {
+        AddColumn(nameof(PartyDocument.Name), "Dokument", 240);
+        AddColumn(nameof(PartyDocument.Description), "Beschreibung", 220);
+        AddColumn(nameof(PartyDocument.Reference), "Vorgang", 125);
+        AddColumn(nameof(PartyDocument.Date), "Datum", 125);
+        var message = result.IsComplete && result.Items.IsEmpty
+            ? string.Join(" · ", new[] { "Keine Dokumente gefunden.", result.Message }.OfType<string>())
+            : result.Message ?? "";
+        Bind(result.Items.ToArray(), "PartyDocuments-v1", message);
+    }
+
     internal void BindProjects(PartyBusinessList<PartyProject> result)
     {
         AddColumn(nameof(ProjectRow.Number), "Projekt-Nr.", 115);

@@ -72,6 +72,7 @@ public sealed class CompanyPhoneMatchIndexFactory(IPhoneNumberParser parser) : I
     private sealed class Index : ICompanyPhoneMatchIndex
     {
         private readonly FrozenDictionary<PartyKey, Party> _parties;
+        private readonly FrozenDictionary<PartyKey, ImmutableArray<Party>> _records;
         private readonly FrozenDictionary<string, ImmutableArray<IndexedPhone>> _exact;
         private readonly FrozenDictionary<Prefix, ImmutableArray<IndexedPhone>> _stems;
         private readonly FrozenDictionary<Prefix, ImmutableArray<PhoneNumberBlockRule>> _blocks;
@@ -85,6 +86,8 @@ public sealed class CompanyPhoneMatchIndexFactory(IPhoneNumberParser parser) : I
             List<PhoneNumberBlockRule> blocks, string parserVersion, bool complete)
         {
             Profile = source.Profile; CacheRevision = source.CacheRevision; _parties = parties;
+            _records = parties.Values.GroupBy(party => Organisation(party.Key))
+                .ToFrozenDictionary(group => group.Key, group => group.ToImmutableArray());
             _parserVersion = parserVersion; Version = parserVersion + ";matching/1"; IsComplete = complete;
             _exact = phones.GroupBy(phone => phone.Parsed.E164!).ToFrozenDictionary(group => group.Key, group => group.ToImmutableArray(), StringComparer.Ordinal);
             var width = Profile.Settings.StartWidth;
@@ -95,6 +98,9 @@ public sealed class CompanyPhoneMatchIndexFactory(IPhoneNumberParser parser) : I
             _blocks = blocks.GroupBy(block => new Prefix(block.CountryCallingCode, block.DestinationCode, block.Stem))
                 .ToFrozenDictionary(group => group.Key, group => group.ToImmutableArray());
         }
+
+        public ImmutableArray<Party> GetRelatedParties(PartyKey party) =>
+            _records.TryGetValue(Organisation(party), out var record) ? record : [];
 
         public ImmutableArray<PhoneMatchCandidate> Find(PhoneNumberInterpretation incoming, CancellationToken cancellationToken = default)
         {

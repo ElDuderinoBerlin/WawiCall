@@ -47,7 +47,10 @@ public sealed class ProPartyDirectory(IProApiSession session)
         return new PartyPage(query.Company, new Page<Party>(filtered.Take(query.Page.Limit).ToImmutableArray(), filtered.Length > query.Page.Limit));
     }
 
-    public async Task<Party?> GetPartyAsync(PartyKey key, CancellationToken cancellationToken)
+    public async Task<Party?> GetPartyAsync(PartyKey key, CancellationToken cancellationToken) =>
+        (await GetRelatedPartiesAsync(key, cancellationToken).ConfigureAwait(false)).SingleOrDefault(candidate => candidate.Key == key);
+
+    public async Task<ImmutableArray<Party>> GetRelatedPartiesAsync(PartyKey key, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(key);
         cancellationToken.ThrowIfCancellationRequested();
@@ -62,11 +65,11 @@ public sealed class ProPartyDirectory(IProApiSession session)
             fields => "query { party: " + root + "(id: " + ownerId + ") { " + fields + " } }", cancellationToken).ConfigureAwait(false);
         var data = response.Data ?? throw InvalidResponse();
         cancellationToken.ThrowIfCancellationRequested();
-        if (data.Party is null) return null;
+        if (data.Party is null) return [];
         if (data.Party.Id != id) throw InvalidResponse();
-        var party = Map(key.Company, ownerKind, data.Party).SingleOrDefault(candidate => candidate.Key == key);
+        var parties = Map(key.Company, ownerKind, data.Party).ToImmutableArray();
         cancellationToken.ThrowIfCancellationRequested();
-        return party;
+        return parties;
     }
 
     private async Task<T> ReadPartyAsync<T>(CompanyKey company, PartyKind role, Func<string, string> query,

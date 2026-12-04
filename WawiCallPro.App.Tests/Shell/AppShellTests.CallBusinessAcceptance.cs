@@ -13,6 +13,55 @@ namespace WawiCallPro.App.Tests;
 public sealed partial class AppShellTests
 {
     [TestMethod]
+    public Task PluginRecordShowsAddressesAndContactsWithReadOnlyLabels() => RunStaAsync(() =>
+    {
+        var company = new WawiCallPro.Interfaces.Companies.CompanyKey(
+            WawiCallPro.Interfaces.Companies.LexwareProductLine.Pro, "fixture", "1");
+        var key = new PartyKey(company, PartyKind.Customer, "1");
+        var owner = new Party
+        {
+            Key = key, DisplayName = "Musterkunde", Number = "10001",
+            Addresses =
+            [
+                new() { ExternalId = "billing", Kind = AddressKind.Billing, Street = "Musterstraße", HouseNumber = "1" },
+                new() { ExternalId = "shipping", Kind = AddressKind.Shipping, Street = "Lieferweg", HouseNumber = "2" },
+                new() { ExternalId = "additional", Kind = AddressKind.Additional, Street = "Nebenweg", HouseNumber = "3" }
+            ]
+        };
+        var person = new Party
+        {
+            Key = new(company, PartyKind.CustomerContact, "34", "1"), DisplayName = "Musterkontakt",
+            Email = "kontakt@example.invalid"
+        };
+        using var lease = PartyBusinessViews.CreatePartyRecord(person.Key, [owner, person]);
+        var view = (PartyRecordPage)lease.View;
+        var table = Field<TableLayoutPanel>(view, "details");
+        CollectionAssert.AreEquivalent(new[] { "Geschäftspartner", "Rechnungsadresse", "Lieferadresse", "Zusatzanschrift", "Kontakt im Gespräch" },
+            table.Controls.OfType<LabelControl>().Where(label => table.GetColumn(label) == 0).Select(label => label.Text).ToArray());
+        Assert.AreEqual(person.Key, view.SelectedParty?.Key);
+        Assert.HasCount(10, table.Controls.OfType<LabelControl>().ToArray());
+        foreach (var width in new[] { 650, 930 })
+        {
+            using var host = new FrmCallerLookup { ClientSize = new Size(width, 630) };
+            host.PrepareForBackgroundRun();
+            host.Controls.Clear();
+            view.Dock = DockStyle.Fill;
+            host.Controls.Add(view);
+            view.BringToFront();
+            host.Show();
+            host.PerformLayout();
+            Assert.AreEqual(host.ClientSize.Width, view.Width);
+            Assert.IsGreaterThan(500, view.Height);
+            Application.DoEvents();
+            var folder = Path.GetFullPath(".artifacts/party-record"); Directory.CreateDirectory(folder);
+            using var capture = WawiCallPro.App.Diagnostics.UiAudit.Capture(host);
+            capture.Save(Path.Combine(folder, $"record-{width}.png"), System.Drawing.Imaging.ImageFormat.Png);
+            host.Controls.Remove(view);
+        }
+        return Task.CompletedTask;
+    });
+
+    [TestMethod]
     [DataRow(PartyKind.Customer, true)]
     [DataRow(PartyKind.Supplier, true)]
     [DataRow(PartyKind.SupplierContact, true)]

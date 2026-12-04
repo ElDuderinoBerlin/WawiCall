@@ -21,6 +21,46 @@ public static class PartyBusinessViews
         new("revenue-trend", "Umsatzentwicklung") { IsPlaceholder = true }
     ]);
 
+    public static IReadOnlyList<PluginViewDescriptor> RecordViews { get; } = Array.AsReadOnly(
+        Descriptors.Select(view => view.Id == "master-data" ? view with { ProvidesPartyRecordView = true } : view)
+            .Append(new PluginViewDescriptor("documents", "Dokumente")).ToArray());
+
+    public static async Task<IPluginViewLease> CreatePartyRecordAsync(IPartyRecordDirectory source, PartyKey selected, CancellationToken token)
+    {
+        var ownerKey = selected.OwnerExternalId is not { } ownerId ? selected
+            : new PartyKey(selected.Company, selected.Kind == PartyKind.CustomerContact ? PartyKind.Customer : PartyKind.Supplier, ownerId);
+        var parties = await source.GetRelatedPartiesAsync(ownerKey, token);
+        token.ThrowIfCancellationRequested();
+        return CreatePartyRecord(selected, parties);
+    }
+
+    public static IPluginViewLease CreatePartyRecord(PartyKey selected, System.Collections.Immutable.ImmutableArray<Party> parties)
+    {
+        var ownerKey = selected.OwnerExternalId is not { } ownerId ? selected
+            : new PartyKey(selected.Company, selected.Kind == PartyKind.CustomerContact ? PartyKind.Customer : PartyKind.Supplier, ownerId);
+        var owner = parties.SingleOrDefault(party => party.Key == ownerKey);
+        var party = parties.SingleOrDefault(party => party.Key == selected);
+        if (owner is null || party is null) throw new InvalidOperationException("Der Geschäftspartner ist nicht mehr verfügbar.");
+        var contactKind = ownerKey.Kind == PartyKind.Customer ? PartyKind.CustomerContact : PartyKind.SupplierContact;
+        var contacts = parties.Where(contact => contact.Key.Company == ownerKey.Company
+            && contact.Key.Kind == contactKind && contact.Key.OwnerExternalId == ownerKey.ExternalId);
+        var page = new PartyRecordPage();
+        try { page.Bind(owner, party, contacts); return new Lease(page); }
+        catch { page.Dispose(); throw; }
+    }
+
+    public static async Task<IPluginViewLease> CreateDocumentsAsync(IBusinessDirectory directory, PartyKey owner, CancellationToken token)
+    {
+        if (directory is not IPartyDocumentSource documents) throw new NotSupportedException("Diese Warenwirtschaft stellt keine Dokumente bereit.");
+        var party = await directory.GetPartyAsync(owner, token);
+        if (party?.Key != owner) throw new InvalidOperationException("Der Geschäftspartner ist nicht mehr verfügbar.");
+        var result = await documents.GetDocumentsAsync(owner, party.Number, token);
+        token.ThrowIfCancellationRequested();
+        var page = new PartyBusinessListPage();
+        try { page.BindDocuments(result); return new Lease(page); }
+        catch { page.Dispose(); throw; }
+    }
+
     public static IPluginViewLease CreatePlaceholder(string id, PartyKey party)
     {
         var descriptor = Descriptors.FirstOrDefault(view => view.Id == id)

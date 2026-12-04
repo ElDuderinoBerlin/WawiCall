@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using WawiCallPro.Interfaces.Companies;
+using WawiCallPro.Interfaces.Parties;
 
 namespace WawiCallPro.Interfaces.PhoneNumbers;
 
@@ -31,5 +32,6 @@ public interface IPhoneSearchIndexService
 {
     Task<PhoneSearchIndexStatus> RefreshAsync(CancellationToken cancellationToken = default);
     PhoneSearchIndexStatus GetStatus();
+    ImmutableArray<Party> GetCachedRecord(PartyKey party, long generation) => [];
     PhoneSearchResult Find(PhoneNumberInterpretation incoming, CancellationToken cancellationToken = default);
 }

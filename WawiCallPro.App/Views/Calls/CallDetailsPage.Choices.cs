@@ -26,9 +26,9 @@ public partial class CallDetailsPage
                 PartyKind.CustomerContact => "Kundenkontakt",
                 _ => "Lieferantenkontakt"
             };
-            var owner = candidate.OwnerDisplayName is { Length: > 0 } name ? name + " · " : "";
-            var number = (candidate.Number ?? candidate.OwnerNumber) is { Length: > 0 } id ? " (" + id + ")" : "";
-            return new ChoiceRow(candidate.Party, $"{group.Company.DisplayName} · {role} · {owner}{candidate.DisplayName}{number}");
+            var name = candidate.OwnerDisplayName is { Length: > 0 } owner
+                ? $"{candidate.DisplayName} ({owner})" : candidate.DisplayName;
+            return new ChoiceRow(candidate.Party, name, group.Company.DisplayName, role, candidate.Number ?? candidate.OwnerNumber);
         })).ToArray();
         var selected = decision.Selection?.Party ?? choiceEdit.EditValue as PartyKey;
         _bindingChoices = true;
@@ -107,5 +107,8 @@ public partial class CallDetailsPage
         }
     }
 
-    private sealed record ChoiceRow(PartyKey Party, string Text);
+    private sealed record ChoiceRow(PartyKey Party, string Name, string Company, string Role, string? Number)
+    {
+        public string Text => $"{Name} · {Company}";
+    }
 }

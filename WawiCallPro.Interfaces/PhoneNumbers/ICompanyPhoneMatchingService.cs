@@ -30,6 +30,7 @@ public interface ICompanyPhoneMatchIndex
     long CacheRevision { get; }
     string Version { get; }
     bool IsComplete { get; }
+    ImmutableArray<Party> GetRelatedParties(PartyKey party) => [];
     ImmutableArray<PhoneMatchCandidate> Find(PhoneNumberInterpretation incoming, CancellationToken cancellationToken = default);
 }
 

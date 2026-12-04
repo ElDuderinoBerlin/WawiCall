@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using WawiCallPro.Interfaces.Hosting;
 using WawiCallPro.Interfaces.Parties;
 using WawiCallPro.Interfaces.Plugins;
@@ -12,12 +13,33 @@ public interface IPluginViewHandle : IPluginLifetimeResource
 public interface IPluginViewAccess
 {
     Task<IPluginViewHandle> OpenAsync(string viewId, PartyKey party, CancellationToken cancellationToken = default);
+    Task<IPluginViewHandle?> OpenCachedPartyRecordAsync(PartyKey selected, ImmutableArray<Party> data, CancellationToken token) =>
+        Task.FromResult<IPluginViewHandle?>(null);
     Task<IPluginSettingsHandle?> OpenSettingsAsync(WawiCallPro.Interfaces.Plugins.IPluginConnectionEditContext context,
         CancellationToken cancellationToken = default) => Task.FromResult<IPluginSettingsHandle?>(null);
 }
 /// <summary>Creation and lease disposal run on the host UI dispatcher. Runtime owns outstanding handles until stop.</summary>
 public sealed class PluginViewAccess(IProductPluginRuntime runtime, IUiDispatcher dispatcher) : IPluginViewAccess
 {
+    public async Task<IPluginViewHandle?> OpenCachedPartyRecordAsync(PartyKey selected, ImmutableArray<Party> data, CancellationToken token)
+    {
+        Handle? created = null;
+        try
+        {
+            return await runtime.UseAsync<IPluginViewHandle?>(async (plugin, ct) =>
+            {
+                if (plugin is not ICachedPartyRecordViews records || plugin.ProductLine != selected.Company.ProductLine) return null;
+                await dispatcher.InvokeAsync(() => created = new Handle(records.CreateCachedPartyRecord(selected, data), dispatcher), ct);
+                return created;
+            }, token);
+        }
+        catch
+        {
+            if (created is not null) await created.DisposeAsync();
+            throw;
+        }
+    }
+
     public async Task<IPluginSettingsHandle?> OpenSettingsAsync(IPluginConnectionEditContext context, CancellationToken cancellationToken = default)
     {
         SettingsHandle? created = null;

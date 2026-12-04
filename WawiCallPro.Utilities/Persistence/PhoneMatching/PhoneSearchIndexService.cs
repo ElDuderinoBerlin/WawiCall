@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using WawiCallPro.Database.Contracts;
 using WawiCallPro.Interfaces.Companies;
 using WawiCallPro.Interfaces.Directory;
+using WawiCallPro.Interfaces.Parties;
 using WawiCallPro.Interfaces.PhoneNumbers;
 using WawiCallPro.Utilities.Configuration;
 using WawiCallPro.Utilities.Hosting;
@@ -210,6 +211,18 @@ public sealed class PhoneSearchIndexService : IPhoneSearchIndexService, IAsyncDi
     }
 
     public PhoneSearchIndexStatus GetStatus() => Describe(Volatile.Read(ref _published), _clock.GetUtcNow());
+
+    public ImmutableArray<Party> GetCachedRecord(PartyKey party, long generation)
+    {
+        var snapshot = Volatile.Read(ref _published);
+        var status = Describe(snapshot, _clock.GetUtcNow());
+        if (_disposed || status.Generation != generation || status.State is not (PhoneSearchScopeState.Ready or PhoneSearchScopeState.Partial)
+            || !status.Companies.Any(company => company.Company == party.Company && company.State == PhoneSearchCompanyState.Ready))
+            return [];
+        var index = snapshot.Entries.FirstOrDefault(entry => entry.Selection.Company == party.Company)?.Index;
+        var record = index?.GetRelatedParties(party) ?? [];
+        return ReferenceEquals(snapshot, Volatile.Read(ref _published)) ? record : [];
+    }
     /// <summary>Background probe for cross-process writes and runtime metadata. Never used by Find/GetStatus.</summary>
     public async Task<bool> NeedsRefreshAsync(CancellationToken token)
     {

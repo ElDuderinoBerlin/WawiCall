@@ -9,7 +9,8 @@ namespace WawiCallPro.Plugins.Lexware.Pro;
 
 /// <summary>Serializes credential replacement, drains old requests and discards results from an obsolete account.</summary>
 public sealed class ReloadingProBusinessDirectory(IPluginConnectionConfiguration? configuration, IProDirectoryFactory factory,
-    ProBusinessDirectory fallback) : IPartyMasterDataDirectory, IBusinessDirectoryConnectionState, IPartyOrderSource, IPartyPurchaseSource, IPartyProjectSource, IAsyncDisposable
+    ProBusinessDirectory fallback) : IPartyMasterDataDirectory, IPartyRecordDirectory, IPartyDocumentSource,
+        IBusinessDirectoryConnectionState, IPartyOrderSource, IPartyPurchaseSource, IPartyProjectSource, IAsyncDisposable
 {
     private readonly SemaphoreSlim _gate = new(1);
     private readonly ProPartyBusinessCache _businessCache = new(TimeProvider.System);
@@ -25,6 +26,11 @@ public sealed class ReloadingProBusinessDirectory(IPluginConnectionConfiguration
     public Task<CapabilitySet> GetCapabilitiesAsync(CompanyKey company, CancellationToken cancellationToken = default) => Read(directory => directory.GetCapabilitiesAsync(company, cancellationToken), cancellationToken);
     public Task<PartyPage> GetPartiesAsync(PartyQuery query, CancellationToken cancellationToken = default) => Read(directory => directory.GetPartiesAsync(query, cancellationToken), cancellationToken);
     public Task<Party?> GetPartyAsync(PartyKey key, CancellationToken cancellationToken = default) => Read(directory => directory.GetPartyAsync(key, cancellationToken), cancellationToken);
+    public Task<ImmutableArray<Party>> GetRelatedPartiesAsync(PartyKey owner, CancellationToken cancellationToken) =>
+        Read(directory => ((IPartyRecordDirectory)directory).GetRelatedPartiesAsync(owner, cancellationToken), cancellationToken);
+
+    public Task<PartyBusinessList<PartyDocument>> GetDocumentsAsync(PartyKey owner, string? partyNumber, CancellationToken cancellationToken) =>
+        Read(directory => ((IPartyDocumentSource)directory).GetDocumentsAsync(owner, partyNumber, cancellationToken), cancellationToken);
     public Task<PartyMasterData?> GetMasterDataAsync(PartyKey key, CancellationToken cancellationToken) =>
         Read(directory => ((IPartyMasterDataDirectory)directory).GetMasterDataAsync(key, cancellationToken), cancellationToken);
 

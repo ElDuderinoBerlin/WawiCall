@@ -24,6 +24,8 @@ public partial class CallDetailsPage : XtraUserControl
     private CallViewContext? _loadingContext;
     private Task? _currentLoad;
     private readonly Dictionary<XtraTabPage, IPluginViewHandle> _views = [];
+    private IPluginViewHandle? _recordView;
+    private PartyKey? _recordViewSelection;
     private readonly Dictionary<Interfaces.Parties.PartyKey, MailPage> _mailViews = [];
     private Task? _stopTask;
     private CallerMatchDecision? _acceptedDecision;
@@ -187,12 +189,16 @@ public partial class CallDetailsPage : XtraUserControl
         {
             UpdateOpenAssociation(_lookupStatus);
             detailsLabel.Text = "";
+            ClearPartyRecord();
             statusLabel.Text = choiceEdit.Properties.DataSource is ChoiceRow[] { Length: > 0 }
                 ? "Einen Treffer auswählen." : "";
             return;
         }
         selectionLabel.Text = context.CompanyName + " · " + Role(context) + " " + context.PartyName;
-        detailsLabel.Text = "Stammdaten werden geladen …";
+        if (_recordViewSelection != context.Party) ClearPartyRecord();
+        var candidate = decision.Groups.SelectMany(group => group.Candidates).FirstOrDefault(hit => hit.Party == context.Party);
+        var number = candidate?.OwnerNumber ?? candidate?.Number;
+        if (_recordView is null) detailsLabel.Text = string.IsNullOrWhiteSpace(number) ? "" : "Nummer " + number;
         if (!_presentedUniqueMatch && decision.Kind == CallerMatchDecisionKind.Unique)
         {
             _presentedUniqueMatch = true;
@@ -218,17 +224,29 @@ public partial class CallDetailsPage : XtraUserControl
     private async Task LoadAsync()
     {
         var workspace = _workspace!;
-        using var loading = LoadingIndicator.Show(detailsLabel);
         using var operation = _scope!.BeginOperation(_stopping.Token);
         var context = operation.Context;
         var overviewLoads = Task.CompletedTask;
         try
         {
             statusLabel.Text = "Details werden für " + context.CompanyName + " · " + context.PartyName + " geladen …";
-            var party = await Task.Run(() => workspace.Directory.GetPartyAsync(context.Party, operation.CancellationToken), operation.CancellationToken);
+            if (_recordView is null && _acceptedDecision is { } decision)
+            {
+                var cached = workspace.PhoneSearch.GetCachedRecord(context.Party, decision.IndexGeneration);
+                if (cached.Any(party => party.Key == context.Party))
+                {
+                    var initial = await workspace.Views.OpenCachedPartyRecordAsync(context.Party, cached, operation.CancellationToken);
+                    if (initial is not null) await PublishPartyRecordAsync(operation, initial);
+                }
+            }
+            var plugin = await workspace.GetPluginAsync(operation.CancellationToken);
+            var hasRecordView = plugin.Views.Any(view => view.ProvidesPartyRecordView);
+            var record = hasRecordView ? await LoadPartyRecordAsync(operation) : null;
+            if (hasRecordView && record is null) return;
+            var party = record?.SelectedParty ?? await Task.Run(() => workspace.Directory.GetPartyAsync(context.Party, operation.CancellationToken), operation.CancellationToken);
             if (party is not null && party.Key != context.Party) throw new InvalidOperationException("Unexpected source identity.");
-            var owner = party;
-            if (party is not null && context.Party.OwnerExternalId is { } ownerId)
+            var owner = record?.Owner ?? party;
+            if (record is null && party is not null && context.Party.OwnerExternalId is { } ownerId)
             {
                 var kind = context.Party.Kind == PartyKind.CustomerContact ? PartyKind.Customer : PartyKind.Supplier;
                 var ownerKey = new PartyKey(context.Party.Company, kind, ownerId);
@@ -245,7 +263,7 @@ public partial class CallDetailsPage : XtraUserControl
                 else if (owner is not null)
                     selectionLabel.Text = context.CompanyName + " · " + owner.DisplayName;
                 TabTitleChanged?.Invoke(this);
-                ShowMasterPreview(owner);
+                if (!hasRecordView) ShowMasterPreview(owner);
                 if (owner is null)
                 {
                     ResetBusinessNavigation();
@@ -255,7 +273,6 @@ public partial class CallDetailsPage : XtraUserControl
 
             if (owner is not null)
             {
-                var plugin = await workspace.GetPluginAsync(operation.CancellationToken);
                 if (!await operation.PublishAsync(workspace.Dispatcher, () =>
                 {
                     ShowBusinessNavigation(owner.Key, plugin.Views);
@@ -285,7 +302,7 @@ public partial class CallDetailsPage : XtraUserControl
         catch (OperationCanceledException) when (operation.CancellationToken.IsCancellationRequested) { }
         catch (Exception exception)
         {
-            try { await operation.PublishAsync(workspace.Dispatcher, () => { statusLabel.Text = PageOperation.Describe(exception); detailsLabel.Text = "Aktuelle Details sind für diese Auswahl nicht verfügbar."; }); }
+            try { await operation.PublishAsync(workspace.Dispatcher, () => statusLabel.Text = PageOperation.Describe(exception)); }
             catch (OperationCanceledException) when (operation.CancellationToken.IsCancellationRequested) { }
         }
     }
@@ -345,6 +362,8 @@ public partial class CallDetailsPage : XtraUserControl
         if (_scope is not null) await _scope.DisposeAsync();
         await Task.WhenAll(_mailViews.Values.Select(page => page.StopAsync()));
         await Task.WhenAll(_loads.ToArray());
+        if (_recordView is { } recordView) await recordView.DisposeAsync();
+        _recordView = null;
         _businessLoads.Clear();
         _mailViews.Clear();
         foreach (var handle in _views.Values) await handle.DisposeAsync();

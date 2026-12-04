@@ -9,7 +9,7 @@ namespace WawiCallPro.App.Views;
 public partial class CallDetailsPage
 {
     private static readonly string[] BusinessOrder =
-        ["orders", "purchases", "top-items", "open-items", "payment-behavior", "revenue-trend", "projects"];
+        ["orders", "purchases", "top-items", "open-items", "payment-behavior", "revenue-trend", "projects", "documents"];
     private readonly Dictionary<(PartyKey Owner, string Id), XtraTabPage> _businessPages = [];
     private readonly Dictionary<(XtraTabPage Page, long Revision), Task> _businessLoads = [];
     private PartyKey? _businessOwner;
@@ -75,10 +75,9 @@ public partial class CallDetailsPage
         }
 
         if (PreloadsBusinessViews)
-            foreach (var descriptor in available)
+            foreach (var descriptor in available.Where(view => view.Id != "documents"))
                 QueueBusinessView(_businessPages[(owner, descriptor.Id)], owner, descriptor.Id);
-        else
-            LoadSelectedBusinessTab();
+        LoadSelectedBusinessTab();
     }
 
     private void LoadSelectedBusinessTab()

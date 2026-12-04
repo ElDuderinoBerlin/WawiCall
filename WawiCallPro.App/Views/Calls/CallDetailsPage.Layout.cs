@@ -30,6 +30,8 @@ public partial class CallDetailsPage
         if (layout is null || tabs is null || IsDisposed) return;
 
         var width = Math.Max(1, layout.ClientSize.Width - layout.Padding.Horizontal);
+        var choiceWidth = Math.Min(31 * Font.Height, Math.Max(1, actions.GetColumnWidths().FirstOrDefault() - choiceEdit.Margin.Horizontal));
+        if (actions.ClientSize.Width > 0 && choiceEdit.Width != choiceWidth) choiceEdit.Width = choiceWidth;
         var height = layout.Padding.Vertical + tabs.Margin.Vertical + tabs.Font.Height * 6;
         if (tabs.SelectedTabPage == masterTab)
         {

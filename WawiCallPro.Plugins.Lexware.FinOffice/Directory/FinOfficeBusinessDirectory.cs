@@ -7,7 +7,7 @@ using WawiCallPro.Interfaces.Parties;
 namespace WawiCallPro.Plugins.Lexware.FinOffice;
 
 public sealed partial class FinOfficeBusinessDirectory(IFinOfficeInstallationSource source, FinOfficePartyDirectory parties, IFinOfficeCompanySession sessions)
-    : IPartyMasterDataDirectory, IPartyOrderSource, IPartyPurchaseSource, IPartyProjectSource
+    : IPartyMasterDataDirectory, IPartyRecordDirectory, IPartyDocumentSource, IPartyOrderSource, IPartyPurchaseSource, IPartyProjectSource
 {
     private readonly FinOfficePartyOrders _orders = new(sessions);
     private readonly FinOfficePartyPurchases _purchases = new(sessions);
@@ -53,4 +53,17 @@ public sealed partial class FinOfficeBusinessDirectory(IFinOfficeInstallationSou
 
     public Task<Party?> GetPartyAsync(PartyKey key, CancellationToken cancellationToken = default)
         => parties.GetPartyAsync(key, cancellationToken);
+
+    public Task<ImmutableArray<Party>> GetRelatedPartiesAsync(PartyKey owner, CancellationToken cancellationToken) =>
+        parties.GetRelatedPartiesAsync(owner, cancellationToken);
+
+    public Task<PartyBusinessList<PartyDocument>> GetDocumentsAsync(PartyKey owner, string? partyNumber, CancellationToken cancellationToken) =>
+        sessions.ReadAsync(owner.Company, async (connection, token) =>
+        {
+            var repository = new Quantarix.Pcfk.DataAccess.Repositories.PcfkDokumentRepository(connection);
+            var rows = await repository.GetByKundeAsync(int.Parse(owner.ExternalId, System.Globalization.CultureInfo.InvariantCulture)).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            return new PartyBusinessList<PartyDocument>(rows.Select(row => new PartyDocument(
+                row.Beschreibung?.TrimEnd('\0', ' '), null, null, null)).ToImmutableArray());
+        }, cancellationToken);
 }

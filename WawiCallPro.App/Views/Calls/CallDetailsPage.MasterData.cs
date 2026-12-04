@@ -1,5 +1,7 @@
 using WawiCallPro.App.Hosting;
 using WawiCallPro.Interfaces.Parties;
+using WawiCallPro.Interfaces.PhoneNumbers;
+using WawiCallPro.Plugin.Windows;
 
 namespace WawiCallPro.App.Views;
 
@@ -8,6 +10,58 @@ public partial class CallDetailsPage
     private bool _supportsMasterDataEditing;
     private bool _editingMasterData;
     private bool _openingMasterEditor;
+
+    private async Task<IPartyRecordView?> LoadPartyRecordAsync(ICallViewOperation operation)
+    {
+        var handle = await _workspace!.Views.OpenAsync("master-data", operation.Context.Party, operation.CancellationToken);
+        return await PublishPartyRecordAsync(operation, handle);
+    }
+
+    private async Task<IPartyRecordView?> PublishPartyRecordAsync(ICallViewOperation operation, IPluginViewHandle handle)
+    {
+        var workspace = _workspace!;
+        IPluginViewHandle? unpublished = handle;
+        IPluginViewHandle? previous = null;
+        try
+        {
+            var control = handle.View;
+            if (control is not IPartyRecordView page || page.SelectedParty?.Key != operation.Context.Party)
+                throw new InvalidOperationException("Die Stammdatenansicht passt nicht zum ausgewählten Geschäftspartner.");
+            if (!await operation.PublishAsync(workspace.Dispatcher, () =>
+            {
+                if (_recordViewSelection != operation.Context.Party)
+                {
+                    _pendingTab = null;
+                    SelectCallTab(masterTab);
+                }
+                previous = _recordView;
+                previous?.View.Hide();
+                _recordView = handle;
+                _recordViewSelection = operation.Context.Party;
+                unpublished = null;
+                detailsLabel.Visible = false;
+                control.Dock = DockStyle.Fill;
+                detailsScroll.Controls.Add(control);
+                control.BringToFront();
+            })) return null;
+            return page;
+        }
+        finally
+        {
+            if (previous is not null) await previous.DisposeAsync();
+            if (unpublished is not null) await unpublished.DisposeAsync();
+        }
+    }
+
+    private void ClearPartyRecord()
+    {
+        if (_recordView is not { } active) return;
+        active.View.Hide();
+        _recordView = null;
+        _recordViewSelection = null;
+        detailsLabel.Visible = true;
+        TrackLoad(active.DisposeAsync().AsTask());
+    }
 
     private void UpdateMasterEditAction()
     {
@@ -82,7 +136,8 @@ public partial class CallDetailsPage
                 throw new InvalidOperationException("Unexpected source identity.");
             masterEditor.Bind(saved);
             CloseMasterEditor();
-            ShowMasterPreview(saved.Party);
+            if (_recordView is null) ShowMasterPreview(saved.Party);
+            else QueueLoad();
             if (Context is { } context)
             {
                 var contact = context.Party.OwnerExternalId is not null;

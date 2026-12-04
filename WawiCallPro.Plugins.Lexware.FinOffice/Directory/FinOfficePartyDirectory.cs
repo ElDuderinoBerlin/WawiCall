@@ -41,6 +41,15 @@ public sealed class FinOfficePartyDirectory(IFinOfficeCompanySession sessions)
             (await ReadSnapshotAsync(connection, key.Company, token).ConfigureAwait(false)).SingleOrDefault(party => party.Key == key), cancellationToken);
     }
 
+    public Task<ImmutableArray<Party>> GetRelatedPartiesAsync(PartyKey owner, CancellationToken cancellationToken) =>
+        sessions.ReadAsync(owner.Company, async (connection, token) =>
+        {
+            var snapshot = await ReadSnapshotAsync(connection, owner.Company, token).ConfigureAwait(false);
+            var contactKind = owner.Kind == PartyKind.Customer ? PartyKind.CustomerContact : PartyKind.SupplierContact;
+            return snapshot.Where(party => party.Key == owner
+                || party.Key.Kind == contactKind && party.Key.OwnerExternalId == owner.ExternalId).ToImmutableArray();
+        }, cancellationToken);
+
     private static async Task<ImmutableArray<Party>> ReadSnapshotAsync(IDbConnection connection, CompanyKey company, CancellationToken token)
     {
         var parties = new List<Party>();

@@ -59,6 +59,9 @@ public sealed class PhoneSearchIndexTests
         var indexTime = stopwatch.Elapsed;
         var original = test.Find();
         CollectionAssert.AreEquivalent(new[] { test.A.Key, test.B.Key }, original.Candidates.Select(hit => hit.Party.Company).ToArray());
+        var keyA = original.Candidates.Single(hit => hit.Party.Company == test.A.Key).Party;
+        var keyB = original.Candidates.Single(hit => hit.Party.Company == test.B.Key).Party;
+        Assert.AreEqual(keyA, test.Search.GetCachedRecord(keyA, original.Index.Generation).Single().Key);
         var catalogReads = test.Source.Reads;
         var profileReads = test.Matching.ProfileReads;
         stopwatch.Restart();
@@ -91,6 +94,10 @@ public sealed class PhoneSearchIndexTests
         finally { release.TrySetResult(); }
         Assert.AreEqual(PhoneSearchScopeState.Partial, (await refresh).State);
         Assert.AreEqual(test.B.Key, test.Find().Candidates.Single().Party.Company);
+        var latest = test.Search.GetStatus();
+        Assert.IsEmpty(test.Search.GetCachedRecord(keyA, latest.Generation));
+        Assert.IsEmpty(test.Search.GetCachedRecord(keyB, original.Index.Generation));
+        Assert.AreEqual(keyB, test.Search.GetCachedRecord(keyB, latest.Generation).Single().Key);
         Assert.HasCount(2, original.Candidates);
         TestContext.WriteLine(FormattableString.Invariant(
             $"{2 * rowsPerCompany} SQLite rows, seed {seedTime.TotalMilliseconds:F0} ms, publish {indexTime.TotalMilliseconds:F0} ms, {lookups} lookups {lookupTime.TotalMilliseconds:F0} ms."));
