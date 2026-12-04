@@ -23,15 +23,20 @@ internal sealed class ProPartyBusinessCache(TimeProvider clock)
         if (policy.Minutes <= 0)
         {
             _entries.Clear();
+            ProBusinessCacheDiagnostics.Log.Load<T>();
             return await read().ConfigureAwait(false);
         }
 
         var key = (party, typeof(T), from, before);
         var ageLimit = TimeSpan.FromMinutes(policy.Minutes);
         if (_entries.TryGetValue(key, out var existing) && clock.GetElapsedTime(existing.SavedAt) < ageLimit)
+        {
+            ProBusinessCacheDiagnostics.Log.Hit<T>();
             return (T)existing.Value;
+        }
 
         _entries.Remove(key);
+        ProBusinessCacheDiagnostics.Log.Load<T>();
         var value = await read().ConfigureAwait(false);
         token.ThrowIfCancellationRequested();
         if (value is not null && isCurrent() && canCache?.Invoke(value) != false)

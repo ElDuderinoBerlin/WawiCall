@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Diagnostics.Tracing;
 using WawiCallPro.Interfaces.Capabilities;
 using WawiCallPro.Interfaces.Companies;
 using WawiCallPro.Interfaces.Directory;
@@ -13,6 +14,7 @@ public sealed class ReloadingDirectoryTests
     [TestMethod]
     public async Task BusinessDataCacheHonorsLifetimeCompanyRangeAndConnection()
     {
+        using var trace = new BusinessCacheListener();
         var clock = new TestClock();
         var configuration = new Configuration();
         configuration.Set("A");
@@ -55,6 +57,8 @@ public sealed class ReloadingDirectoryTests
         await directory.ReadOrdersAsync(party, day, day.AddDays(1), default);
         Assert.IsTrue(first.Disposed);
         Assert.AreEqual(1, factory.Created[1].OrderReads);
+        Assert.Contains("SourceLoad", trace.Events);
+        Assert.Contains("CacheHit", trace.Events);
     }
 
     [TestMethod]
@@ -144,6 +148,22 @@ public sealed class ReloadingDirectoryTests
         public override long TimestampFrequency => TimeSpan.TicksPerSecond;
         public override long GetTimestamp() => _timestamp;
         internal void Advance(TimeSpan interval) => _timestamp += interval.Ticks;
+    }
+
+    private sealed class BusinessCacheListener : EventListener
+    {
+        internal System.Collections.Concurrent.ConcurrentQueue<string> Events { get; } = new();
+
+        protected override void OnEventSourceCreated(EventSource source)
+        {
+            if (source.Name == "WawiCallPro-LexwarePro-BusinessCache")
+                EnableEvents(source, EventLevel.Informational);
+        }
+
+        protected override void OnEventWritten(EventWrittenEventArgs args)
+        {
+            if (args.EventName is "SourceLoad" or "CacheHit") Events.Enqueue(args.EventName);
+        }
     }
     private sealed class Factory : IProDirectoryFactory
     {
