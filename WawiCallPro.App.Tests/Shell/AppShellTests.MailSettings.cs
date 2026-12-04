@@ -1,3 +1,4 @@
+using DevExpress.XtraBars.Navigation;
 using System.Collections.Immutable;
 using System.Drawing.Imaging;
 using System.IO;
@@ -40,10 +41,10 @@ public sealed partial class AppShellTests
         using var page = new CallDetailsPage { Dock = DockStyle.Fill }; page.Bind(workspace, await CreateWorkspaceCallAsync(services)); host.Controls.Add(page); host.Show(); CreateHandles(page);
         var selected = decision.Groups[1].Candidates.First().Party;
         await page.AcceptAsync(workspace.CallerDecisions.Choose(decision, selected), CancellationToken.None); await page.PendingLoads;
-        var tabs = Field<XtraTabControl>(page, "tabs"); var mailTab = tabs.TabPages.Cast<XtraTabPage>().Single(tab => tab.Controls.OfType<MailPage>().Any());
+        var tabs = Field<NavigationFrame>(page, "tabs"); var mailTab = tabs.Pages.Cast<NavigationPage>().Single(tab => tab.Controls.OfType<MailPage>().Any());
         var context = (WawiCallPro.Interfaces.PhoneNumbers.CallViewContext)mailTab.Tag!;
         Assert.AreEqual(selected, context.Party); Assert.Contains(context.CompanyName, mailTab.Text);
-        tabs.SelectedTabPage = mailTab; host.PerformLayout();
+        tabs.SelectedPage = mailTab; host.PerformLayout();
         var output = Path.Combine(RenderOutput(), "mail-settings"); Directory.CreateDirectory(output);
         using var image = WawiCallPro.App.Diagnostics.UiAudit.Capture(host); image.Save(Path.Combine(output, "mail-call-context.png"), ImageFormat.Png);
         await page.StopAsync();

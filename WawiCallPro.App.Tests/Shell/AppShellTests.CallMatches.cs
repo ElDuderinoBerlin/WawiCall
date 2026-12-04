@@ -261,14 +261,14 @@ public sealed partial class AppShellTests
         await page.PendingLoads;
         Assert.AreEqual(contact.Key, page.Context!.Party);
         Assert.AreSame(page, form.GetActiveDocumentView());
-        Assert.AreEqual("masterTab", Field<DevExpress.XtraTab.XtraTabControl>(page, "tabs").SelectedTabPage.Name);
+        Assert.AreEqual("masterTab", Field<NavigationFrame>(page, "tabs").SelectedPage.Name);
         Assert.IsFalse(Field<LookUpEdit>(page, "choiceEdit").Visible);
         CollectionAssert.AreEquivalent(new[] { owner.Key, contact.Key }, loadedKeys.ToArray());
         SelectCallBusinessArea(page, "orders");
         await page.PendingLoads;
         Assert.AreEqual(owner.Key, plugin.CreatedParties.Single());
-        var frame = Field<DevExpress.XtraTab.XtraTabControl>(page, "tabs");
-        var opened = frame.SelectedTabPage;
+        var frame = Field<NavigationFrame>(page, "tabs");
+        var opened = frame.SelectedPage;
         var committed = (await workspace.History.GetCallAsync(call.Id))!;
         Assert.AreEqual("manual", committed.Lookup!.SelectionReason);
 
@@ -281,7 +281,7 @@ public sealed partial class AppShellTests
         Assert.IsGreaterThan(before, (await cache.GetStateAsync(owner.Key.Company)).Revision);
         await lookup.Page.SearchAsync();
         Assert.AreEqual(contact.Key, lookup.Page.Decision!.Selection!.Party);
-        Assert.AreSame(opened, frame.SelectedTabPage);
+        Assert.AreSame(opened, frame.SelectedPage);
 
         contact = contact with { Phones = [contact.Phones[0] with { OriginalValue = "+49307654321", E164 = "+49307654321" }] };
         refresh = await workspace.PhoneCache.RefreshAsync();
@@ -310,7 +310,7 @@ public sealed partial class AppShellTests
         using (var image = UiAudit.Capture(reopened))
             image.Save(Path.Combine(renderDirectory, "manual-choice-after-cache-refresh.png"), System.Drawing.Imaging.ImageFormat.Png);
         Assert.AreEqual(contact.Key, page.Context!.Party);
-        Assert.AreSame(opened, frame.SelectedTabPage);
+        Assert.AreSame(opened, frame.SelectedPage);
         Assert.AreEqual(owner.Key, plugin.CreatedParties.Single());
         Assert.AreEqual(first.Key.Company, workspace.Companies.Current.Company!.Key);
         var after = (await workspace.History.GetCallAsync(call.Id))!;
@@ -347,7 +347,7 @@ public sealed partial class AppShellTests
         await WaitForOperationAsync(lookup.Page);
         await WaitForDialStateAsync(() => form.GetActiveDocumentView() is CallDetailsPage { Context.Party: { } key } && key == match.Party);
         var details = (CallDetailsPage)form.GetActiveDocumentView()!;
-        Assert.AreEqual("masterTab", Field<DevExpress.XtraTab.XtraTabControl>(details, "tabs").SelectedTabPage.Name);
+        Assert.AreEqual("masterTab", Field<NavigationFrame>(details, "tabs").SelectedPage.Name);
         Assert.IsFalse(Field<LookUpEdit>(details, "choiceEdit").Visible);
         Assert.IsTrue(lookup.Visible);
         await form.PrepareToCloseAsync();

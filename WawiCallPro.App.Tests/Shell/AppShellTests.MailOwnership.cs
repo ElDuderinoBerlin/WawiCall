@@ -1,3 +1,4 @@
+using DevExpress.XtraBars.Navigation;
 using System.Collections.Immutable;
 using System.Drawing.Imaging;
 using System.IO;
@@ -64,7 +65,7 @@ public sealed partial class AppShellTests
             if (scale != 1F) host.Scale(new SizeF(scale, scale));
             await page.AcceptAsync(decision, CancellationToken.None); await page.PendingLoads;
             var view = Field<Dictionary<PartyKey, MailPage>>(page, "_mailViews")[contact.Key];
-            var tab = (DevExpress.XtraTab.XtraTabPage)view.Parent!; Field<DevExpress.XtraTab.XtraTabControl>(page, "tabs").SelectedTabPage = tab;
+            var tab = (NavigationPage)view.Parent!; Field<NavigationFrame>(page, "tabs").SelectedPage = tab;
             host.PerformLayout(); CreateHandles(view); await view.ReloadAsync(); CheckVisibleMailBounds(view);
             Assert.AreEqual(1, Field<TileView>(view, "messagesView").DataRowCount, Field<LabelControl>(view, "statusLabel").Text);
             Assert.AreEqual("Synthetic second-contact mail", Field<LabelControl>(view, "subjectLabel").Text);

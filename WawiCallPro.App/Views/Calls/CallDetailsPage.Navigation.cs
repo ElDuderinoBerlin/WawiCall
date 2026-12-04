@@ -1,0 +1,155 @@
+using DevExpress.XtraBars.Navigation;
+using DevExpress.XtraEditors;
+using WawiCallPro.App.Hosting;
+using WawiCallPro.Interfaces.PhoneNumbers;
+
+namespace WawiCallPro.App.Views;
+
+public partial class CallDetailsPage
+{
+    private readonly Dictionary<NavigationPage, CheckButton> _viewButtons = [];
+    private readonly List<TableLayoutPanel> _viewButtonRows = [];
+    private readonly List<TableLayoutPanel> _conversationButtonRows = [];
+    private NavigationPage[] _visibleViews = [];
+    private NavigationPage[] _visibleConversationViews = [];
+    private bool _placingViewButtons;
+
+    private void RefreshViewButtons()
+    {
+        var available = tabs.Pages.OfType<NavigationPage>().Where(page => page.PageVisible).ToArray();
+        _visibleViews = available.Where(page => page != notesTab && page.Tag is not CallViewContext).ToArray();
+        _visibleConversationViews = available.Except(_visibleViews).ToArray();
+        foreach (var page in available)
+        {
+            if (_viewButtons.ContainsKey(page)) continue;
+            var button = new CheckButton
+            {
+                Text = page.Tag is CallViewContext ? "E-Mails" : page.Caption,
+                AccessibleName = page.Caption,
+                Tag = page,
+                GroupIndex = 1
+            };
+            button.Click += ViewButton_Click;
+            button.PreviewKeyDown += ViewButton_PreviewKeyDown;
+            button.KeyDown += ViewButton_KeyDown;
+            UiButtonSizing.UseNativeHeight(button);
+            UiButtonSizing.Apply(button);
+            _viewButtons.Add(page, button);
+        }
+        foreach (var (page, button) in _viewButtons)
+            button.Visible = available.Contains(page);
+        UpdateViewSelection();
+        LayoutViewButtons();
+    }
+
+    private void UpdateViewSelection()
+    {
+        foreach (var (page, button) in _viewButtons)
+            button.Checked = page == tabs.SelectedPage;
+    }
+
+    private void LayoutViewButtons()
+    {
+        if (_placingViewButtons || IsDisposed || viewButtons is null) return;
+        _placingViewButtons = true;
+        try
+        {
+            var width = Math.Max(1, layout.ClientSize.Width - layout.Padding.Horizontal
+                - viewNavigation.Margin.Horizontal);
+            var inset = viewNavigation.ClientSize.Width - viewNavigation.DisplayRectangle.Width;
+            width = Math.Max(1, width - inset);
+            PlaceViewButtons(viewButtons, _viewButtonRows, _visibleViews, width);
+            PlaceViewButtons(conversationButtons, _conversationButtonRows, _visibleConversationViews, width);
+        }
+        finally { _placingViewButtons = false; }
+    }
+
+    private void PlaceViewButtons(TableLayoutPanel panel, List<TableLayoutPanel> rows, NavigationPage[] pages, int width)
+    {
+        panel.SuspendLayout();
+        try
+        {
+            var rowIndex = 0;
+            var column = 0;
+            var usedWidth = 0;
+            foreach (var page in pages)
+            {
+                var button = _viewButtons[page];
+                var margin = new Padding(panel.LogicalToDeviceUnits(3));
+                if (button.Margin != margin) button.Margin = margin;
+                var buttonWidth = ToolbarButtonLayoutHelper.GetPreferredSize(button).Width + button.Margin.Horizontal;
+                if (column > 0 && usedWidth + buttonWidth > width)
+                {
+                    rowIndex++;
+                    column = 0;
+                    usedWidth = 0;
+                }
+                if (rowIndex == rows.Count)
+                {
+                    var newRow = new TableLayoutPanel
+                    {
+                        AutoSize = true,
+                        AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                        Anchor = AnchorStyles.Left,
+                        Margin = Padding.Empty,
+                        RowCount = 1
+                    };
+                    ToolbarButtonLayoutHelper.UseIndependentWidths(newRow);
+                    rows.Add(newRow);
+                    panel.Controls.Add(newRow, 0, rowIndex);
+                }
+                var row = rows[rowIndex];
+                row.Visible = true;
+                if (button.Parent != row || row.GetColumn(button) != column)
+                    row.Controls.Add(button, column, 0);
+                column++;
+                usedWidth += buttonWidth;
+            }
+            var usedRows = pages.Length == 0 ? 0 : rowIndex + 1;
+            for (var index = usedRows; index < rows.Count; index++) rows[index].Visible = false;
+        }
+        finally { panel.ResumeLayout(); }
+    }
+
+    private void ViewButton_Click(object? sender, EventArgs e)
+    {
+        if (sender is CheckButton { Tag: NavigationPage { PageVisible: true } page })
+            ChooseCallView(page);
+    }
+
+    internal void ChooseCallView(NavigationPage page)
+    {
+        _lastCallTab = page.Name;
+        _pendingTab = null;
+        _restoreTabOnReturn = false;
+        _tabState?.SaveTab("CallDetails.View", page.Name);
+        SelectCallTab(page);
+        UpdateViewSelection();
+    }
+
+    private static void ViewButton_PreviewKeyDown(object? sender, PreviewKeyDownEventArgs e)
+    {
+        if (e.KeyCode is Keys.Left or Keys.Right or Keys.Up or Keys.Down or Keys.Home or Keys.End)
+            e.IsInputKey = true;
+    }
+
+    private void ViewButton_KeyDown(object? sender, KeyEventArgs e)
+    {
+        if (sender is not CheckButton { Tag: NavigationPage page } || e.Modifiers != Keys.None) return;
+        var group = Array.IndexOf(_visibleViews, page) >= 0 ? _visibleViews : _visibleConversationViews;
+        var current = Array.IndexOf(group, page);
+        if (current < 0) return;
+        var next = e.KeyCode switch
+        {
+            Keys.Home => 0,
+            Keys.End => group.Length - 1,
+            Keys.Left or Keys.Up => (current + group.Length - 1) % group.Length,
+            Keys.Right or Keys.Down => (current + 1) % group.Length,
+            _ => -1
+        };
+        if (next < 0) return;
+        e.Handled = true;
+        ChooseCallView(group[next]);
+        _viewButtons[group[next]].Focus();
+    }
+}

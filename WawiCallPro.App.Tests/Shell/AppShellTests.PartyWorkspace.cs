@@ -1,3 +1,4 @@
+using DevExpress.XtraBars.Navigation;
 using System.Collections.Immutable;
 using System.Drawing.Imaging;
 using DevExpress.Utils;
@@ -42,7 +43,7 @@ public sealed partial class AppShellTests
         Assert.Contains("Firma A", Field<LabelControl>(page, "detailTitle").Text);
         Assert.Contains("10115 Berlin", Field<MemoEdit>(page, "detailText").Text);
         Assert.IsTrue(Field<MemoEdit>(page, "detailText").Properties.ReadOnly);
-        Assert.AreEqual("Stammdaten", Field<XtraTabControl>(page, "tabs").SelectedTabPage.Text);
+        Assert.AreEqual("Stammdaten", Field<NavigationFrame>(page, "tabs").SelectedPage.Caption);
         await page.StopAsync();
     });
 
@@ -57,7 +58,7 @@ public sealed partial class AppShellTests
         Assert.IsFalse(Field<SimpleButton>(page, "openButton").Enabled);
         source.Search = null; await page.SearchAsync();
         source.Detail = (_, _) => Task.FromResult<Party?>(source.Row() with { Key = new(source.Other, PartyKind.Customer, "1") });
-        await page.OpenFocusedAsync(); Assert.IsFalse(Field<XtraTabPage>(page, "detailsTab").PageEnabled);
+        await page.OpenFocusedAsync(); Assert.IsFalse(Field<NavigationPage>(page, "detailsTab").PageEnabled);
         source.Search = (_, _) => throw new InvalidOperationException("private-secret"); await page.SearchAsync();
         Assert.DoesNotContain("private-secret", Field<LabelControl>(page, "statusLabel").Text);
         source.Search = null; await page.SearchAsync(); Assert.AreEqual(1, Field<GridView>(page, "view").DataRowCount);

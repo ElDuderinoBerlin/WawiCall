@@ -1,5 +1,5 @@
 using DevExpress.XtraEditors;
-using DevExpress.XtraTab;
+using DevExpress.XtraBars.Navigation;
 
 using WawiCallPro.App.Hosting;
 using WawiCallPro.Interfaces.PhoneNumbers;
@@ -25,7 +25,7 @@ public partial class CallDetailsPage : XtraUserControl
     private Task _pendingLoads = Task.CompletedTask;
     private CallViewContext? _loadingContext;
     private Task? _currentLoad;
-    private readonly Dictionary<XtraTabPage, IPluginViewHandle> _views = [];
+    private readonly Dictionary<NavigationPage, IPluginViewHandle> _views = [];
     private IPluginViewHandle? _recordView;
     private PartyKey? _recordViewSelection;
     private readonly Dictionary<Interfaces.Parties.PartyKey, MailPage> _mailViews = [];
@@ -61,9 +61,12 @@ public partial class CallDetailsPage : XtraUserControl
     {
         InitializeComponent();
         UiButtonSizing.Attach(this);
+        DpiChangedAfterParent += Layout_Changed;
         FontChanged += Layout_Changed; SizeChanged += Layout_Changed;
+        layout.SizeChanged += Layout_Changed;
         var appearance = LookAndFeel; appearance.StyleChanged += Layout_Changed;
         Disposed += (_, _) => appearance.StyleChanged -= Layout_Changed;
+        RefreshViewButtons();
     }
     private bool _arranging;
     private void Layout_Changed(object? sender, EventArgs e)
@@ -73,6 +76,7 @@ public partial class CallDetailsPage : XtraUserControl
         try
         {
             UiButtonSizing.Apply(chooseButton, reloadButton);
+            LayoutViewButtons();
             UpdateContentExtent();
         }
         finally { _arranging = false; }
@@ -91,9 +95,8 @@ public partial class CallDetailsPage : XtraUserControl
         _tabState = state;
         if (state is null) return;
         var saved = state.ReadTab("CallDetails.View");
-        var restored = state.AttachTabs(tabs, "CallDetails.View", () => !_restoringCallTab);
         var legacyTab = saved is null ? state.ReadTab("CallDetails") : null;
-        _pendingTab = saved is not null ? restored ? null : saved
+        _pendingTab = saved is not null ? saved
             : legacyTab is null or "masterTab" ? state.ReadTab("CallDetails.Business") : legacyTab;
         _lastCallTab = saved ?? _pendingTab;
         if (_pendingTab == "notesTab")
@@ -101,13 +104,6 @@ public partial class CallDetailsPage : XtraUserControl
             _pendingTab = null;
             SelectCallTab(notesTab);
         }
-        tabs.SelectedPageChanged += (_, e) =>
-        {
-            if (_restoringCallTab) return;
-            _lastCallTab = e.Page?.Name;
-            _pendingTab = null;
-            _restoreTabOnReturn = false;
-        };
     }
 
     internal void RestoreLastCallTab()
@@ -115,17 +111,18 @@ public partial class CallDetailsPage : XtraUserControl
         if (!_restoreTabOnReturn || _lastCallTab is not { Length: > 0 } previousTab) return;
         _restoreTabOnReturn = false;
         _pendingTab = previousTab;
-        var page = tabs.TabPages.Cast<XtraTabPage>().FirstOrDefault(candidate =>
-            candidate.Name == previousTab && candidate.PageVisible && candidate.PageEnabled
+        var page = tabs.Pages.Cast<NavigationPage>().FirstOrDefault(candidate =>
+            candidate.Name == previousTab && candidate.PageVisible && candidate.Enabled
             && (candidate.Tag is not CallViewContext saved || saved.Party == Context?.Party));
         if (page is null) return;
         _pendingTab = null;
         SelectCallTab(page);
     }
 
-    private void AddContextTab(XtraTabPage page)
+    private void AddContextTab(NavigationPage page)
     {
-        tabs.TabPages.Add(page);
+        tabs.Pages.Add(page);
+        RefreshViewButtons();
         if (page.Name == _pendingTab)
         {
             _pendingTab = null;
@@ -133,11 +130,12 @@ public partial class CallDetailsPage : XtraUserControl
         }
     }
 
-    private void SelectCallTab(XtraTabPage page)
+    private void SelectCallTab(NavigationPage page)
     {
         _restoringCallTab = true;
-        try { tabs.SelectedTabPage = page; }
+        try { tabs.SelectedPage = page; }
         finally { _restoringCallTab = false; }
+        LoadSelectedBusinessTab();
     }
     internal async Task ObserveAsync(CallSnapshot call)
     { if (_scope is not null && _stopTask is null) { await _scope.ObserveAsync(call); callControls.Observe(Call); ShowCall(); } }
@@ -197,6 +195,8 @@ public partial class CallDetailsPage : XtraUserControl
         TabTitleChanged?.Invoke(this);
         ShowCall();
         if (previousParty != context?.Party) CloseMasterEditor();
+        foreach (var mail in tabs.Pages.OfType<NavigationPage>().Where(page => page.Tag is CallViewContext))
+            mail.PageVisible = mail.Tag is CallViewContext saved && saved.Party == context?.Party;
         ResetBusinessNavigation();
         if (context is null)
         {
@@ -309,7 +309,7 @@ public partial class CallDetailsPage : XtraUserControl
                     mail = new MailPage { Dock = DockStyle.Fill };
                     mail.Bind(workspace.Mail.ForParty(party), null); mail.ConfigureMailActions(workspace.Mail, false);
                     mail.ConfigureFilterTabPersistence(_tabState, "CallDetails.MailFilter");
-                    var mailTab = new XtraTabPage { Name = "partyMail", Text = context.CompanyName + " · " + context.PartyName + " · E-Mails", Tag = context };
+                    var mailTab = new NavigationPage { Name = "partyMail", Caption = context.CompanyName + " · " + context.PartyName + " · E-Mails", Tag = context };
                     mailTab.Controls.Add(mail); AddContextTab(mailTab); _mailViews.Add(party.Key, mail);
                 }) && mail is not null) await mail.ReloadAsync();
             }
@@ -330,7 +330,7 @@ public partial class CallDetailsPage : XtraUserControl
         trace.ReportView(_businessTraceConversation.Value, id, BusinessViewTraceState.Displayed);
     }
 
-    private async Task LoadBusinessViewAsync(ICallViewOperation operation, XtraTabPage page, PartyKey owner, string id)
+    private async Task LoadBusinessViewAsync(ICallViewOperation operation, NavigationPage page, PartyKey owner, string id)
     {
         var workspace = _workspace!;
         var trace = workspace.BusinessCacheTrace;

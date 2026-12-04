@@ -4,14 +4,15 @@ public partial class CallDetailsPage
 {
     private void CallTab_Changed(object? sender, EventArgs e)
     {
-        var showAssociation = tabs.SelectedTabPage != notesTab;
+        var showAssociation = tabs.SelectedPage != notesTab;
         layout.SuspendLayout();
         try
         {
             statusLabel.Visible = actions.Visible = showAssociation;
         }
         finally { layout.ResumeLayout(); }
-        LoadSelectedBusinessTab();
+        UpdateViewSelection();
+        if (!_restoringCallTab) LoadSelectedBusinessTab();
     }
 
     protected override void OnLayout(LayoutEventArgs e)
@@ -32,8 +33,9 @@ public partial class CallDetailsPage
         var width = Math.Max(1, layout.ClientSize.Width - layout.Padding.Horizontal);
         var choiceWidth = Math.Min(31 * Font.Height, Math.Max(1, actions.GetColumnWidths().FirstOrDefault() - choiceEdit.Margin.Horizontal));
         if (actions.ClientSize.Width > 0 && choiceEdit.Width != choiceWidth) choiceEdit.Width = choiceWidth;
-        var height = layout.Padding.Vertical + tabs.Margin.Vertical + tabs.Font.Height * 6;
-        if (tabs.SelectedTabPage == masterTab)
+        var height = layout.Padding.Vertical + tabs.Margin.Vertical
+            + WawiCallPro.App.Hosting.DpiLayoutMetrics.FontThreshold(88, tabs.Font.SizeInPoints, DeviceDpi);
+        if (tabs.SelectedPage == masterTab)
         {
             var businessWidth = Math.Max(1, width - businessLayout.Padding.Horizontal);
             height += businessLayout.Padding.Vertical + selectionLabel.GetPreferredSize(new Size(businessWidth, 0)).Height

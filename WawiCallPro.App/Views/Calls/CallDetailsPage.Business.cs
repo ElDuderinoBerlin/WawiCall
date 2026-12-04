@@ -1,5 +1,5 @@
 using DevExpress.XtraEditors;
-using DevExpress.XtraTab;
+using DevExpress.XtraBars.Navigation;
 using WawiCallPro.Interfaces.Parties;
 using WawiCallPro.Interfaces.PhoneNumbers;
 using WawiCallPro.Plugin.Windows;
@@ -10,8 +10,8 @@ public partial class CallDetailsPage
 {
     private static readonly string[] BusinessOrder =
         ["orders", "purchases", "top-items", "open-items", "payment-behavior", "revenue-trend", "projects", "documents"];
-    private readonly Dictionary<(PartyKey Owner, string Id), XtraTabPage> _businessPages = [];
-    private readonly Dictionary<(XtraTabPage Page, long Revision), Task> _businessLoads = [];
+    private readonly Dictionary<(PartyKey Owner, string Id), NavigationPage> _businessPages = [];
+    private readonly Dictionary<(NavigationPage Page, long Revision), Task> _businessLoads = [];
     private PartyKey? _businessOwner;
     private CallViewContext? _businessContext;
 
@@ -25,6 +25,7 @@ public partial class CallDetailsPage
             foreach (var page in _businessPages.Values) page.PageVisible = false;
         }
         finally { _restoringCallTab = false; }
+        RefreshViewButtons();
     }
 
     private void ShowBusinessNavigation(PartyKey owner, IEnumerable<PluginViewDescriptor> descriptors)
@@ -41,7 +42,7 @@ public partial class CallDetailsPage
             }).ToArray();
 
         _restoringCallTab = true;
-        tabs.BeginUpdate();
+        tabs.SuspendLayout();
         try
         {
             foreach (var (key, page) in _businessPages)
@@ -54,18 +55,19 @@ public partial class CallDetailsPage
                     var caption = descriptor.Id == "orders"
                         ? owner.Kind == PartyKind.Supplier ? "Bestellungen" : "Aufträge"
                         : descriptor.DisplayName;
-                    page = new XtraTabPage { Name = descriptor.Id, Text = caption };
+                    page = new NavigationPage { Name = descriptor.Id, Caption = caption };
                     _businessPages.Add(key, page);
-                    tabs.TabPages.Insert(tabs.TabPages.IndexOf(notesTab), page);
+                    tabs.Pages.Add(page);
                 }
                 page.PageVisible = true;
             }
         }
         finally
         {
-            tabs.EndUpdate();
+            tabs.ResumeLayout();
             _restoringCallTab = false;
         }
+        RefreshViewButtons();
         if (_pendingTab is { } saved && _businessPages.TryGetValue((owner, saved), out var restored) && restored.PageVisible)
         {
             _pendingTab = null;
@@ -80,12 +82,12 @@ public partial class CallDetailsPage
 
     private void LoadSelectedBusinessTab()
     {
-        if (tabs.SelectedTabPage is not { } page || _businessOwner is not { } owner
+        if (tabs.SelectedPage is not NavigationPage page || _businessOwner is not { } owner
             || !_businessPages.TryGetValue((owner, page.Name), out var active) || active != page) return;
         QueueBusinessView(page, owner, page.Name);
     }
 
-    private void QueueBusinessView(XtraTabPage page, PartyKey owner, string id)
+    private void QueueBusinessView(NavigationPage page, PartyKey owner, string id)
     {
         if (_scope?.Current is not { } context || context != _businessContext
             || _stopping.IsCancellationRequested || _views.ContainsKey(page)) return;
@@ -98,14 +100,14 @@ public partial class CallDetailsPage
         TrackLoad(task);
     }
 
-    private async Task OpenBusinessViewAsync(XtraTabPage page, PartyKey owner, string id)
+    private async Task OpenBusinessViewAsync(NavigationPage page, PartyKey owner, string id)
     {
         using var operation = _scope!.BeginOperation(_stopping.Token);
         try { await LoadBusinessViewAsync(operation, page, owner, id); }
         catch (OperationCanceledException) when (operation.CancellationToken.IsCancellationRequested) { }
     }
 
-    private static void ShowBusinessMessage(XtraTabPage page, string message)
+    private static void ShowBusinessMessage(NavigationPage page, string message)
     {
         if (page.Controls.Count == 0)
             page.Controls.Add(new LabelControl
