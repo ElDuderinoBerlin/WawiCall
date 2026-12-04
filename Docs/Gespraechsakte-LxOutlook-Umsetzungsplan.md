@@ -2,7 +2,7 @@
 
 Der Gesprächs-Tab im Hauptfenster erhält die Leiste aus der Vorlage unmittelbar unter seinem Titel. Jede Schaltfläche zeigt genau eine View des aktiven Wawi-Plugins. Für Kunden lautet die Reihenfolge **Stammdaten · Aufträge · Top-Artikel · Offene Posten · Zahlungsverhalten · Umsatzentwicklung · Projekte**. Es gibt keinen Sammeltab „Fachbereiche“. Notizen und E-Mails bleiben daneben als Gesprächsfunktionen erreichbar, außerhalb der sieben Segmente der Kundenleiste.
 
-Die SVGs zeigen das Zielbild mit fiktiven Daten. Für Maße, Reihenfolge und Hervorhebung der Leiste ist die gelieferte Referenz vom 04.12.2026 um 20:27:11 maßgeblich. Karten und Diagramme greifen die übrigen LxOutlook-Impressionen auf. Der Plan ergänzt die bisherige Abnahmehistorie und ersetzt die dort beschriebenen älteren Layoutentscheidungen für diese Oberfläche. [Bisheriger Umsetzungsplan](Anruf-Fachbereiche-Plan.md)
+Die SVGs sind schematische Skizzen mit fiktiven Daten. Sie zeigen Anordnung, Blickführung und Bedienabläufe. Die Darstellung in WawiCallPro entsteht mit nativen WinForms- und DevExpress-Controls im aktiven Skin. Die LxOutlook-Referenz vom 04.12.2026 um 20:27:11 gibt Reihenfolge und Hervorhebung der Leiste vor. [Bisheriger Umsetzungsplan](Anruf-Fachbereiche-Plan.md)
 
 ## Entwürfe
 
@@ -16,24 +16,40 @@ Die SVGs zeigen das Zielbild mit fiktiven Daten. Für Maße, Reihenfolge und Her
 
 ![Entwurf der Einstellungen für Darstellung und Diagramme](Bilder/Gespraechsakte/einstellungen.svg)
 
+## DevExpress-Control-Schema
+
+![Schematische Zuordnung nativer Controls zu Leiste, Stammdaten, Aufträgen, Statistik und Einstellungen](Bilder/Gespraechsakte/devexpress-controls.svg)
+
+| Bereich | Ausgewählte Controls und Einbau | DevExpress-Dokumentation |
+| --- | --- | --- |
+| Leiste und View-Wechsel | `PanelControl` als skinfähiger Träger. Darin platziert ein WinForms-`TableLayoutPanel` je View einen `CheckButton`. Gleiches `GroupIndex` gruppiert die Schaltflächen. Die Shell hält den aktiven Button und `NavigationFrame.SelectedPage` synchron. Der Frame bringt keine eigene sichtbare Navigation mit. Pfeiltasten und Umbruch in der Leiste behandeln. | [CheckButton](https://docs.devexpress.com/WindowsForms/DevExpress.XtraEditors.CheckButton._members), [NavigationFrame](https://docs.devexpress.com/WindowsForms/DevExpress.XtraBars.Navigation.NavigationFrame._members) |
+| Mehrfachtreffer | Durchsuchbares `LookUpEdit` mit schlanken Anzeigespalten für Mandant, Rolle, Name und Nummer. `SearchMode.AutoSearch` gezielt für die Suche aktivieren. Wenn im Gespräch nur eine knappe Auswahlliste benötigt wird, Editor ohne Eingabe-Caret konfigurieren. Gewählte Zuordnung direkt speichern. | [LookUpEdit-Eigenschaften](https://docs.devexpress.com/WindowsForms/DevExpress.XtraEditors.Repository.RepositoryItemLookUpEdit._properties) |
+| Stammdaten | `XtraScrollableControl` für die vertikal wachsende View. Je Abschnitt ein `PanelControl` mit `SimpleButton` als Kopf für Auf-/Zuklappen und einem `TableLayoutPanel` als Inhalt. In der Anzeige `LabelControl` mit Ausrichtung und Zeilenumbruch verwenden. Die Feldmatrix bestimmt im Bearbeitungsmodus `TextEdit`, `MemoEdit`, `LookUpEdit`, `DateEdit` oder `SpinEdit`. `ToggleSwitch` schaltet „Weitere Daten“. | [XtraScrollableControl](https://docs.devexpress.com/WindowsForms/DevExpress.XtraEditors.XtraScrollableControl._members), [Editoren und Controls](https://docs.devexpress.com/WindowsForms/401381) |
+| Aufträge und Bestellungen | `GridControl` mit `GridView` für Köpfe und je expandierter Zeile eine Detail-`GridView` für Positionen. Master-Detail-Beziehung über die Positionsliste des Auftrags. Native Expand-Schaltfläche und natives Find Panel nutzen. Der Suchpfad über nachgeladene Bestände ist Teil der Abnahme. | [GridControl](https://docs.devexpress.com/WindowsForms/DevExpress.XtraGrid.GridControl), [GridView](https://docs.devexpress.com/WindowsForms/DevExpress.XtraGrid.Views.Grid.GridView._members), [Find Panel](https://docs.devexpress.com/WindowsForms/8869) |
+| Dokumente, offene Posten und Projekte | Jeweils `GridControl` mit schlanker `GridView` und eingebauter Suche. Beleg oder Projekt per Doppelklick bzw. Enter in die passende Detailansicht öffnen. Das Statusfeld zeigt Text und kann zusätzlich eine fachliche Farbe erhalten. | [GridView](https://docs.devexpress.com/WindowsForms/DevExpress.XtraGrid.Views.Grid.GridView._members), [Find Panel](https://docs.devexpress.com/WindowsForms/8869) |
+| Statistik und Top-Artikel | `ChartControl` mit Ring für Anteile, Linie für Umsatz und Balken für Zahlungsverhalten. Diagrammauswahl per `CalcHitInfo` auflösen und die zugehörigen Belege im Grid filtern. Für Artikelanteile `RepositoryItemProgressBar` in der Grid-Spalte nutzen und `TreeMapControl` als optionale Darstellungsform vorsehen. | [Chart Control](https://docs.devexpress.com/WindowsForms/8117), [ChartControl-Methoden](https://docs.devexpress.com/WindowsForms/DevExpress.XtraCharts.ChartControl._methods), [TreeMapControl](https://docs.devexpress.com/WindowsForms/DevExpress.XtraTreeMap.TreeMapControl._members), [Editoren und RepositoryItems](https://docs.devexpress.com/WindowsForms/401381) |
+| Einstellungen und Statistikfilter | `DateEdit` für Von/Bis, `LookUpEdit` für längere datenbasierte Listen und gruppierte `CheckButton` für wenige feste Optionen. `ToggleSwitch` für Legende, Animationen und Tooltips, `TrackBarControl` für die Schriftgröße. Je Einstellungsgruppe ein `TableLayoutPanel`. | [DevExpress-Editoren](https://docs.devexpress.com/WindowsForms/401381), [CheckButton](https://docs.devexpress.com/WindowsForms/DevExpress.XtraEditors.CheckButton._members) |
+
+`RoundedSkinPanel` rundet laut DevExpress im WXI-Skin. Der Standardentwurf verwendet daher `PanelControl` mit Skin-Darstellung und verzichtet auf eine skinübergreifende Sonderzeichnung. `NavigationFrame` bleibt ein Container für genau eine sichtbare Plugin-View. Das Layout der Leiste, Karten und Footer wird mit `TableLayoutPanel` aufgebaut. [RoundedSkinPanel](https://docs.devexpress.com/WindowsForms/DevExpress.XtraEditors.RoundedSkinPanel)
+
 ## Phase 0 · Referenz und Iststand
 
 - [x] ✅ Screenshots mit `OutlookBlazorAddin.Web/Pages/Home.razor`, `wwwroot/css/app.css` sowie den Einstellungen und Statistikbereichen im Referenzrepo `D:\Application-Development\OutlookBlazorAddin` verglichen. Datenbereiche und Cache-Schnittstellen im LxOutlook-Connector in `DataServiceContracts.cs` und `LexwareApiDataServiceClient.cs` gesichtet.
 - [x] ✅ WawiCallPro-Ausgangspunkt festgehalten. `CallDetailsPage` verwendet heute DevExpress-Untertabs. Stammdaten und Dokumente kommen bereits aus dem Plugin. Pro liefert Aufträge, Top-Artikel nach Menge und Projekte. Offene Posten, Zahlungsverhalten und Umsatzentwicklung sind im Plugin-Katalog als Platzhalter reserviert. [Lexware-Datenquellen](Lexware-Stammdaten-und-Dokumente.md)
 - [x] ✅ DevExpress-Optionen für Leiste, Karten und Diagramme geprüft und Bildentwürfe erstellt. Die folgenden Punkte dokumentieren ausstehende Implementierung und Abnahme.
+- [x] ✅ Die Control-Auswahl mit dxdocs abgeglichen und das Control-Schema bebildert. Darstellung und Bedienung der nativen Controls bleiben im Prototyp zu prüfen.
 
 ## Phase 1 · Leiste und Gesprächswechsel
 
-- [ ] Die Leiste nach der folgenden Maßtabelle bauen und den Screenshot-Vergleich aus Phase 7 durchführen.
-- [ ] Ein `TableLayoutPanel` für die horizontale Leiste und einen `NavigationFrame` für genau eine sichtbare Plugin-View verwenden. Einen Prototyp mit DevExpress-`CheckButton` je Segment prüfen. Rundung und Farben über die passende Skin-Darstellung lösen. `RoundedSkinPanel` unterstützt Rundungen im WXI-Skin; bei einem anderen Skin den Träger gezielt skinabhängig zeichnen, sofern der native Prototyp die Vorlage verfehlt. Keine weitere Rahmen- oder Tablage unter der Leiste. [DevExpress NavigationFrame](https://docs.devexpress.com/WindowsForms/DevExpress.XtraBars.Navigation.NavigationFrame), [RoundedSkinPanel](https://docs.devexpress.com/WindowsForms/DevExpress.XtraEditors.RoundedSkinPanel), [CheckButton](https://docs.devexpress.com/WindowsForms/DevExpress.XtraEditors.CheckButton)
+- [ ] Die Leiste mit den ausgewählten Controls prototypisch bauen. Die Maßtabelle zeigt das Referenzraster für den Vergleich in Phase 7. Auswahl, Abstände und beschriftete Segmente im aktiven Skin prüfen.
 - [ ] Bei knappem Platz ganze Segmente in eine zweite Zeile umbrechen und Höhe aus der bevorzugten Größe ableiten. Reihenfolge von links nach rechts beibehalten, Pfeiltasten und Tab-Reihenfolge prüfen. Bei Lieferanten „Bestellungen“ beziehungsweise „Einkäufe“ verwenden, wenn das zuständige Plugin die jeweilige View liefert. Sobald alle sieben Kunden-Views implementiert und für den Mandanten freigegeben sind, entspricht die Ansicht vollständig der Vorlage.
 - [ ] Tab-Wechsel und Zuordnung nach der folgenden Übergangstabelle umsetzen. Filter, Zeilenauswahl und Entwürfe am jeweiligen Gespräch und Treffer halten. Bei asynchronen Ergebnissen Gesprächs-ID, vollständigen Partnerschlüssel und aktuelle Zuordnung prüfen.
 
-### Sollmaße der Leiste
+### Referenzraster der Leiste
 
-Messaufbau bei 96 DPI und Referenzschrift (Segoe UI, 20 logische Pixel, fett). Die Koordinaten beginnen am Rand der Leiste. Die Segmentgrenzen sind Sollwerte für den Desktop-Nachbau, aus dem Bild in logische Maße übertragen.
+Das Raster beschreibt die Skizze bei 96 DPI und Referenzschrift. Die Koordinaten beginnen am Rand der Leiste. Die Implementierung leitet die bevorzugte Größe aus Text, Skin und DPI ab.
 
-| Merkmal | Sollwert |
+| Merkmal | Schemamaß |
 | --- | --- |
 | Träger | 1.110 × 76 px, Eckenradius 12 px, Kontur 1 px, Grundfarbe im hellen Referenzdesign `#D9E6F0` |
 | Innenfläche | x = 5 bis 1.105, y = 5 bis 71. Einreihig 1.100 × 66 px, ohne Fuge zwischen Segmenten |
@@ -42,7 +58,7 @@ Messaufbau bei 96 DPI und Referenzschrift (Segoe UI, 20 logische Pixel, fett). D
 | Segmentbeginn relativ zum Träger | 5 · 152 · 271 · 401 · 566 · 774 · 984 px |
 | Inhalt unter der Leiste | 16 px Abstand im Referenzlayout. Der Inhaltsbereich folgt der tatsächlichen Höhe der Leiste |
 
-Im hellen Referenzdesign mit 1.110 px verfügbarer Breite gilt für Kontur, Kachel und Segmentgrenzen eine Toleranz von ±2 px. Mehr Platz lässt die sieben Referenzsegmente zusammen. Unter 1.110 px bei Referenzschrift oder bei größerem Textbedarf ganze Segmente von links nach rechts umbrechen. Bei anderen DPI proportional skalieren und bei größerer Schrift aus der bevorzugten Größe messen. Dunkle Skins behalten Kontrast und Fokusindikator mit passenden Skinfarben. Die Abnahme verwendet je einen Vergleichsausschnitt mit aktiven Stammdaten und aktiven Aufträgen.
+Bei ausreichender Breite stehen alle sieben Segmente in einer Zeile. Wenn die gemessene Breite für die native Schrift und Skin-Innenabstände nicht reicht, brechen ganze Segmente von links nach rechts um. Dunkle Skins behalten Kontrast und Fokusindikator mit passenden Skinfarben. Die Abnahme verwendet je einen Vergleichsausschnitt mit aktiven Stammdaten und aktiven Aufträgen.
 
 ### Tab-Wechsel und gespeicherter Bereich
 
@@ -66,7 +82,7 @@ Nur ein ausdrücklicher Klick oder eine Tastaturauswahl auf der Leiste speichert
 ## Phase 3 · Editierbare Stammdaten
 
 - [ ] Eine Kopfkarte mit Name, Rolle, Nummer, Gruppe, E-Mail, Tags und Bemerkung gestalten. Anschriften und Kontaktpersonen in aufklappbaren Karten mit Anzahl, klarer Typbeschriftung und eigenen Bearbeiten-Aktionen anordnen. Weitere Daten zeigt Zahlungsdaten, Kundenpreisliste, Rechnungsstellung, Zahlungskonditionen, Dokumente und Freifelder. Den Dokument-Tab über diese Karte öffnen, damit der Abschnitt erreichbar ist, ohne die sieben Segmente zu erweitern.
-- [ ] Statische Oberflächen als designerfähige WinForms-`UserControl`-Teilklassen mit `.cs`, `.Designer.cs` und `.resx` anlegen. Innerhalb der Karten `TableLayoutPanel` mit gemeinsam ausgerichteten Label- und Wertspalten verwenden. Für die Anzeige `LabelControl` und eindeutige SVG-Aktionen, für die Bearbeitung je Feld `TextEdit`, `MemoEdit`, `LookUpEdit`, `DateEdit` oder `SpinEdit`. Karten mit skinfähigem DevExpress-Panel, aufklappbare Kopfzeile mit `CheckButton` oder `SimpleButton`. `ToggleSwitch` für „Weitere Daten“. Schrift, Umbruch und Abstände an die Referenz angleichen. [DevExpress-Editoren](https://docs.devexpress.com/WindowsForms/401381)
+- [ ] Statische Oberflächen als designerfähige WinForms-`UserControl`-Teilklassen mit `.cs`, `.Designer.cs` und `.resx` anlegen. Innerhalb der Karten `TableLayoutPanel` mit gemeinsam ausgerichteten Label- und Wertspalten verwenden. Für die Anzeige `LabelControl` und eindeutige SVG-Aktionen, für die Bearbeitung je Feld `TextEdit`, `MemoEdit`, `LookUpEdit`, `DateEdit` oder `SpinEdit`. Karten mit `PanelControl` und aufklappbarer Kopfzeile als `SimpleButton`. `ToggleSwitch` für „Weitere Daten“. Schrift, Umbruch und Abstände an die Referenz angleichen. [DevExpress-Editoren](https://docs.devexpress.com/WindowsForms/401381)
 - [ ] Stammdaten grundsätzlich bearbeitbar machen. Pro Abschnitt direkt in den Bearbeitungsmodus wechseln und dort **Speichern** und **Abbrechen** anbieten. Nummer, technische Kennungen und rein lesbare Kennzahlen bleiben Labels. Für Firma, Person, Notiz, Anschriften und Kontakte den Schreibpfad je Produkt prüfen. Weitere editierbare Felder wie Tags, Freifelder und Konditionen mit geeigneten Plugin-Fähigkeiten freigeben. Konflikte mit einer zwischenzeitlichen Änderung melden und den Entwurf erhalten. Schreib- und Berechtigungsfälle mit Testmandanten nachweisen.
 - [ ] Suche „Aktuelle Ansicht durchsuchen“ auf den tatsächlich sichtbaren Bereich beziehen. Für Beleg-, Projekt- und Dokument-Grids das eingebaute Find Panel verwenden. Für Stammdaten über ein Suchfeld nur durch zugängliche Karten filtern und passende Abschnitte öffnen. Trefferzustand, Auswahl und Benutzereingaben beim Bereichswechsel erhalten.
 - [ ] Die Feldmatrix je Edition, Rolle und Abschnitt abnehmen. Jede schreibbare Feldgruppe mit gültigem Wert, ungültigem Wert, Abbruch, Konflikt und erneutem Abruf prüfen. Nach erfolgreicher Änderung ausschließlich betroffene Cache-Einträge invalidieren.
@@ -142,6 +158,6 @@ Die EUR-Gesamtsumme offener Posten beträgt **376,00 €**. Das Zahlungsbeispiel
 
 ## Phase 7 · Abnahme und Nachweise
 
-- [ ] Leiste neben Quelle bei 96 DPI vergleichen. Maßtabelle mit ±2 px Toleranz, Selektion und Segmentreihenfolge abnehmen. Kleinere Fenster, größere Schrift, 125/150/200 % DPI, hellen und dunklen Skin, Fokus, Tastaturbedienung und Umbruch gezielt prüfen. Bearbeitung, Beleglisten und Charts mit leeren, typischen und umfangreichen Daten rendern.
+- [ ] Leiste bei 96 DPI mit dem Schema vergleichen. Segmentreihenfolge, gut erkennbare Auswahl und gleichmäßige Abstände abnehmen. Kleinere Fenster, größere Schrift, 125/150/200 % DPI, hellen und dunklen Skin, Fokus, Tastaturbedienung und Umbruch gezielt prüfen. Bearbeitung, Beleglisten und Charts mit leeren, typischen und umfangreichen Daten rendern.
 - [ ] Live-G1 getrennt für eindeutige Zuordnung und Mehrfachtreffer durchführen. Doppelklick aus dem Anrufdialog bei im Hintergrund liegendem Hauptfenster, genau einen aktiven Gesprächs-Tab und Wegfall der erneuten Auswahl prüfen. Stammdaten beim Erstöffnen, die View beim Zurückwechseln und die globale Wahl nach einem Neustart kontrollieren. Typ und Anzahl der Anschriften und Kontakte sowie den Dokumentabruf prüfen. Einen Stammdatenwert in einem freigegebenen Testdatensatz speichern, neu abrufen und Konfliktfall prüfen.
 - [ ] Offene Beträge, Pünktlichkeitsquote, Artikelumsatz und Umsatzzeitreihe mit einem festgelegten Satz von Lexware-Belegen abgleichen. Testfälle für Gutschrift, Storno, Teilzahlung, fehlendes Zahlungsziel, Monat/Quartal sowie Netto/Brutto festhalten. Pro regulär in Debug bauen; FinOffice auf ausdrücklichen Auftrag separat bauen und prüfen. Pro abgeschlossenem und validiertem Punkt einen eigenen Commit anlegen und erst dann `[x] ✅` mit Nachweis setzen.

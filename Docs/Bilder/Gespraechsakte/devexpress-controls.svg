@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="760" viewBox="0 0 1120 760" role="img" aria-labelledby="title description">
+  <title id="title">DevExpress-Controls der Gesprächsakte</title>
+  <desc id="description">Oben die gemeinsame Leiste und der NavigationFrame. Darunter Beispiele für Stammdaten, Aufträge, Statistik und Einstellungen mit den zugeordneten WinForms- und DevExpress-Controls.</desc>
+  <style>
+    text { font-family: "Segoe UI", Arial, sans-serif; fill: #172f43; font-size: 15px; }
+    .title { font-size: 26px; font-weight: 700; }
+    .heading { font-size: 19px; font-weight: 700; }
+    .control { font-size: 14px; fill: #23536c; font-weight: 600; }
+    .sample { font-size: 15px; font-weight: 600; }
+    .frame { fill: #fff; stroke: #b7c8d6; }
+    .sample-bg { fill: #e9f2f8; }
+    .selected { fill: #fff; stroke: #9eb9cb; }
+    .line { stroke: #a7c0d0; fill: none; }
+  </style>
+  <rect width="1120" height="760" fill="#edf3f7"/>
+  <text x="24" y="40" class="title">DevExpress-Controls der Gesprächsakte</text>
+  <rect x="24" y="61" width="1072" height="103" rx="8" class="frame"/>
+  <text x="42" y="87" class="control">PanelControl · TableLayoutPanel · gruppierte CheckButton</text>
+  <rect x="42" y="103" width="1036" height="42" rx="6" class="sample-bg"/>
+  <rect x="47" y="108" width="140" height="32" rx="5" class="selected"/>
+  <g class="sample" text-anchor="middle">
+    <text x="117" y="129">Stammdaten</text><text x="248" y="129">Aufträge</text>
+    <text x="367" y="129">Top-Artikel</text><text x="496" y="129">Offene Posten</text>
+    <text x="652" y="129">Zahlungsverhalten</text><text x="829" y="129">Umsatzentwicklung</text>
+    <text x="1008" y="129">Projekte</text>
+  </g>
+  <path d="M560 164v19" class="line"/>
+  <rect x="24" y="183" width="1072" height="44" rx="6" class="frame"/>
+  <text x="560" y="210" class="sample" text-anchor="middle">NavigationFrame · zeigt jeweils eine Plugin-View</text>
+  <path d="M560 227v18" class="line"/>
+  <g transform="translate(24 246)">
+    <rect width="526" height="224" rx="8" class="frame"/>
+    <text x="18" y="31" class="heading">Stammdaten</text>
+    <text x="18" y="54" class="control">XtraScrollableControl · PanelControl · TableLayoutPanel</text>
+    <rect x="18" y="70" width="490" height="72" rx="5" class="sample-bg"/>
+    <text x="30" y="97" class="sample">Firma</text><text x="211" y="97">Musterkunde Nord GmbH</text>
+    <text x="30" y="123" class="control">LabelControl</text><text x="211" y="123" class="control">LabelControl / TextEdit bei Bearbeitung</text>
+    <rect x="18" y="155" width="490" height="34" rx="5" class="sample-bg"/>
+    <path d="M30 170l5 5 5-5" stroke="#23536c" stroke-width="2" fill="none"/>
+    <text x="49" y="177">Kontaktpersonen</text><text x="273" y="177" class="control">SimpleButton als Abschnittskopf</text>
+    <text x="18" y="208" class="control">ToggleSwitch für „Weitere Daten“</text>
+  </g>
+  <g transform="translate(570 246)">
+    <rect width="526" height="224" rx="8" class="frame"/>
+    <text x="18" y="31" class="heading">Aufträge</text>
+    <text x="18" y="54" class="control">GridControl · GridView · Master-Detail</text>
+    <rect x="18" y="70" width="490" height="31" rx="5" class="sample-bg"/>
+    <text x="30" y="91">Aufträge durchsuchen</text><text x="354" y="91" class="control">GridView Find Panel</text>
+    <rect x="18" y="112" width="490" height="35" rx="5" class="sample-bg"/>
+    <path d="M30 127l5 5 5-5" stroke="#23536c" stroke-width="2" fill="none"/>
+    <text x="49" y="135">AB-2026-0142</text><text x="355" y="135" class="control">Master-GridView</text>
+    <rect x="46" y="155" width="462" height="48" rx="5" class="frame"/>
+    <text x="58" y="176">Position · Artikel · Menge</text>
+    <text x="58" y="194" class="control">Detail-GridView</text>
+  </g>
+  <g transform="translate(24 490)">
+    <rect width="526" height="244" rx="8" class="frame"/>
+    <text x="18" y="31" class="heading">Statistik und zugehörige Belege</text>
+    <text x="18" y="54" class="control">ChartControl · Ring, Linie oder Balken</text>
+    <circle cx="92" cy="114" r="36" fill="none" stroke="#d7e5ed" stroke-width="13"/>
+    <circle cx="92" cy="114" r="36" fill="none" stroke="#137d90" stroke-width="13" stroke-dasharray="144 226" transform="rotate(-90 92 114)"/>
+    <path d="M145 113h83" class="line"/>
+    <text x="244" y="109" class="sample">Auswahl eines Datenpunkts</text>
+    <text x="244" y="132" class="control">ChartControl.CalcHitInfo</text>
+    <path d="M263 146v25" class="line"/>
+    <rect x="18" y="170" width="490" height="54" rx="5" class="sample-bg"/>
+    <text x="30" y="195">Beleg · Datum · Betrag</text>
+    <text x="30" y="215" class="control">GridView mit den Belegen zur Auswahl</text>
+  </g>
+  <g transform="translate(570 490)">
+    <rect width="526" height="244" rx="8" class="frame"/>
+    <text x="18" y="31" class="heading">Einstellungen und Filter</text>
+    <text x="18" y="54" class="control">TableLayoutPanel mit nativen Editoren</text>
+    <g class="sample-bg">
+      <rect x="18" y="72" width="490" height="35" rx="5"/>
+      <rect x="18" y="113" width="490" height="35" rx="5"/>
+      <rect x="18" y="154" width="490" height="35" rx="5"/>
+      <rect x="18" y="195" width="490" height="35" rx="5"/>
+    </g>
+    <text x="30" y="94">Von / Bis</text><text x="250" y="94" class="control">DateEdit</text>
+    <text x="30" y="135">Monat / Quartal</text><text x="250" y="135" class="control">gruppierte CheckButton</text>
+    <text x="30" y="176">Legende anzeigen</text><text x="250" y="176" class="control">ToggleSwitch</text>
+    <text x="30" y="217">Schriftgröße</text><text x="250" y="217" class="control">TrackBarControl</text>
+  </g>
+</svg>
