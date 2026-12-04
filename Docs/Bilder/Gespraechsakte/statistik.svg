@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1122" height="803" viewBox="0 0 1122 803" role="img">
+<title>Vorschläge für offene Posten, Umsatz, Zahlungsverhalten und Projekte</title>
+<rect width="100%" height="100%" fill="#eaf2f8"/>
+<g font-family="Segoe UI, Arial, sans-serif">
+<rect x="5" y="17" width="1110" height="76" rx="12" fill="#d9e6f0" stroke="#bdcfe0"/>
+<text x="83.5" y="63" font-size="20" font-weight="700" fill="#152b41" text-anchor="middle">Stammdaten</text>
+<text x="216.5" y="63" font-size="20" font-weight="700" fill="#152b41" text-anchor="middle">Aufträge</text>
+<text x="341" y="63" font-size="20" font-weight="700" fill="#152b41" text-anchor="middle">Top-Artikel</text>
+<rect x="406" y="22" width="165" height="66" rx="10" fill="#fff" stroke="none"/>
+<text x="488.5" y="63" font-size="20" font-weight="700" fill="#152b41" text-anchor="middle">Offene Posten</text>
+<text x="675" y="63" font-size="20" font-weight="700" fill="#152b41" text-anchor="middle">Zahlungsverhalten</text>
+<text x="884" y="63" font-size="20" font-weight="700" fill="#152b41" text-anchor="middle">Umsatzentwicklung</text>
+<text x="1049.5" y="63" font-size="20" font-weight="700" fill="#152b41" text-anchor="middle">Projekte</text>
+<rect x="5" y="111" width="545" height="345" rx="12" fill="#fff" stroke="#bdcfe0"/>
+<text x="23" y="139" font-size="19" font-weight="700" fill="#152b41" text-anchor="start">Offene Posten</text>
+<rect x="425" y="122" width="105" height="32" rx="16" fill="#e8f4ee" stroke="none"/>
+<text x="477.5" y="144" font-size="15" font-weight="700" fill="#205f43" text-anchor="middle">5.950 €</text>
+<circle cx="257" cy="265" r="76" fill="none" stroke="#179e52" stroke-width="24" pathLength="100" stroke-dasharray="16.4 83.6" stroke-dashoffset="0" transform="rotate(-90 257 265)"/>
+<circle cx="257" cy="265" r="76" fill="none" stroke="#e99a00" stroke-width="24" pathLength="100" stroke-dasharray="51.4 48.599999999999994" stroke-dashoffset="-18" transform="rotate(-90 257 265)"/>
+<circle cx="257" cy="265" r="76" fill="none" stroke="#e02c30" stroke-width="24" pathLength="100" stroke-dasharray="27.4 72.6" stroke-dashoffset="-71" transform="rotate(-90 257 265)"/>
+<text x="354" y="233" font-size="15" font-weight="400" fill="#152b41" text-anchor="start">Noch nicht fällig</text>
+<text x="354" y="269" font-size="15" font-weight="400" fill="#152b41" text-anchor="start">Überfällig</text>
+<text x="26" y="398" font-size="15" font-weight="700" fill="#152b41" text-anchor="start">Beleg</text>
+<text x="189" y="398" font-size="15" font-weight="700" fill="#152b41" text-anchor="start">Fällig am</text>
+<text x="360" y="398" font-size="15" font-weight="700" fill="#152b41" text-anchor="start">Restbetrag</text>
+<path d="M25 407H525" fill="none" stroke="#bdcfe0"/>
+<text x="26" y="432" font-size="16" font-weight="400" fill="#152b41" text-anchor="start">RE-10041</text>
+<text x="189" y="432" font-size="16" font-weight="400" fill="#152b41" text-anchor="start">12.12.2026</text>
+<text x="360" y="432" font-size="16" font-weight="400" fill="#152b41" text-anchor="start">350,00 €</text>
+<rect x="564" y="111" width="551" height="345" rx="12" fill="#fff" stroke="#bdcfe0"/>
+<text x="582" y="139" font-size="19" font-weight="700" fill="#152b41" text-anchor="start">Umsatzentwicklung</text>
+<rect x="587" y="155" width="204" height="37" rx="7" fill="#fff" stroke="#bdcfe0"/>
+<text x="599" y="180" font-size="16" font-weight="400" fill="#152b41" text-anchor="start">2026  ·  Quartale</text>
+<rect x="818" y="155" width="106" height="37" rx="7" fill="#fff" stroke="#bdcfe0"/>
+<text x="830" y="180" font-size="16" font-weight="400" fill="#152b41" text-anchor="start">Netto</text>
+<path d="M612 238H1087" fill="none" stroke="#bdcfe0"/>
+<path d="M612 280H1087" fill="none" stroke="#bdcfe0"/>
+<path d="M612 322H1087" fill="none" stroke="#bdcfe0"/>
+<path d="M612 364H1087" fill="none" stroke="#bdcfe0"/>
+<path d="M612 347L732 293 850 316 970 236 1087 254" fill="none" stroke="#179e52" stroke-width="4"/>
+<path d="M612 359L732 325 850 338 970 300 1087 289" fill="none" stroke="#fa7818" stroke-width="4"/>
+<text x="610" y="392" font-size="15" font-weight="400" fill="#152b41" text-anchor="start">Q1</text>
+<text x="727" y="392" font-size="15" font-weight="400" fill="#152b41" text-anchor="start">Q2</text>
+<text x="847" y="392" font-size="15" font-weight="400" fill="#152b41" text-anchor="start">Q3</text>
+<text x="969" y="392" font-size="15" font-weight="400" fill="#152b41" text-anchor="start">Q4</text>
+<text x="613" y="432" font-size="16" font-weight="400" fill="#179e52" text-anchor="start">● Umsatz</text>
+<text x="720" y="432" font-size="16" font-weight="400" fill="#fa7818" text-anchor="start">● Auftragswert</text>
+<rect x="5" y="473" width="545" height="310" rx="12" fill="#fff" stroke="#bdcfe0"/>
+<text x="23" y="501" font-size="19" font-weight="700" fill="#152b41" text-anchor="start">Zahlungsverhalten</text>
+<rect x="409" y="486" width="121" height="32" rx="16" fill="#e8f4ee" stroke="none"/>
+<text x="469.5" y="508" font-size="15" font-weight="700" fill="#205f43" text-anchor="middle">24 Zahlungen</text>
+<text x="25" y="543" font-size="15" font-weight="700" fill="#152b41" text-anchor="start">Ø +8 Tage             Median +3 Tage             72 % pünktlich</text>
+<rect x="64" y="626" width="37" height="80" rx="3" fill="#e02c30" stroke="none"/>
+<rect x="170" y="591" width="37" height="115" rx="3" fill="#007d91" stroke="none"/>
+<rect x="276" y="653" width="37" height="53" rx="3" fill="#e02c30" stroke="none"/>
+<rect x="382" y="610" width="37" height="96" rx="3" fill="#007d91" stroke="none"/>
+<path d="M35 706H516" fill="none" stroke="#bdcfe0"/>
+<text x="26" y="752" font-size="16" font-weight="400" fill="#506679" text-anchor="start">Abweichung vom Zahlungsziel nach Quartal</text>
+<rect x="564" y="473" width="551" height="310" rx="12" fill="#fff" stroke="#bdcfe0"/>
+<text x="582" y="501" font-size="19" font-weight="700" fill="#152b41" text-anchor="start">Projekte</text>
+<rect x="1020" y="486" width="68" height="32" rx="16" fill="#e8f4ee" stroke="none"/>
+<text x="1054" y="508" font-size="15" font-weight="700" fill="#205f43" text-anchor="middle">4</text>
+<circle cx="713" cy="626" r="67" fill="none" stroke="#179e52" stroke-width="24" pathLength="100" stroke-dasharray="48.4 51.599999999999994" stroke-dashoffset="0" transform="rotate(-90 713 626)"/>
+<circle cx="713" cy="626" r="67" fill="none" stroke="#fa7818" stroke-width="24" pathLength="100" stroke-dasharray="23.4 76.6" stroke-dashoffset="-50" transform="rotate(-90 713 626)"/>
+<circle cx="713" cy="626" r="67" fill="none" stroke="#64748b" stroke-width="24" pathLength="100" stroke-dasharray="23.4 76.6" stroke-dashoffset="-75" transform="rotate(-90 713 626)"/>
+<text x="816" y="590" font-size="16" font-weight="700" fill="#179e52" text-anchor="start">2  Abgeschlossen</text>
+<text x="816" y="628" font-size="16" font-weight="700" fill="#fa7818" text-anchor="start">1  In Bearbeitung</text>
+<text x="816" y="666" font-size="16" font-weight="700" fill="#64748b" text-anchor="start">1  Status unbekannt</text>
+<text x="584" y="752" font-size="17" font-weight="400" fill="#152b41" text-anchor="start">Projektliste  ·  Nr. · Name · Status  →</text>
+</g>
+</svg>

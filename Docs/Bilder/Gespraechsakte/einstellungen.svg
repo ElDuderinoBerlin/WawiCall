@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1122" height="647" viewBox="0 0 1122 647" role="img">
+<title>Darstellungs- und Diagrammeinstellungen</title>
+<rect width="100%" height="100%" fill="#eaf2f8"/>
+<g font-family="Segoe UI, Arial, sans-serif">
+<rect x="20" y="18" width="490" height="320" rx="12" fill="#fff" stroke="#bdcfe0"/>
+<text x="38" y="46" font-size="19" font-weight="700" fill="#152b41" text-anchor="start">Darstellung</text>
+<text x="40" y="84" font-size="16" font-weight="700" fill="#152b41" text-anchor="start">Mandant</text>
+<rect x="40" y="101" width="449" height="37" rx="7" fill="#fff" stroke="#bdcfe0"/>
+<text x="52" y="126" font-size="16" font-weight="400" fill="#152b41" text-anchor="start">Musterfirma  ▾</text>
+<text x="40" y="176" font-size="16" font-weight="700" fill="#152b41" text-anchor="start">Theme</text>
+<rect x="40" y="192" width="449" height="37" rx="7" fill="#fff" stroke="#bdcfe0"/>
+<text x="52" y="217" font-size="16" font-weight="400" fill="#152b41" text-anchor="start">Business Blue  ▾</text>
+<text x="40" y="260" font-size="16" font-weight="700" fill="#152b41" text-anchor="start">Schriftgröße</text>
+<text x="469" y="260" font-size="16" font-weight="700" fill="#152b41" text-anchor="end">115 %</text>
+<rect x="40" y="279" width="449" height="7" rx="4" fill="#d9e6f0" stroke="none"/>
+<circle cx="266" cy="282" r="10" fill="#007d91"/>
+<rect x="20" y="352" width="490" height="275" rx="12" fill="#fff" stroke="#bdcfe0"/>
+<text x="38" y="380" font-size="19" font-weight="700" fill="#152b41" text-anchor="start">Ansicht</text>
+<rect x="40" y="409" width="449" height="37" rx="7" fill="#fff" stroke="#bdcfe0"/>
+<text x="52" y="434" font-size="16" font-weight="400" fill="#152b41" text-anchor="start">Startansicht   ·   Stammdaten  ▾</text>
+<rect x="41" y="472" width="48" height="32" rx="16" fill="#e8f4ee" stroke="none"/>
+<text x="65" y="494" font-size="15" font-weight="700" fill="#205f43" text-anchor="middle">●</text>
+<text x="109" y="494" font-size="16" font-weight="400" fill="#152b41" text-anchor="start">Nettopreise anzeigen</text>
+<rect x="41" y="514" width="48" height="32" rx="16" fill="#e8f4ee" stroke="none"/>
+<text x="65" y="536" font-size="15" font-weight="700" fill="#205f43" text-anchor="middle">●</text>
+<text x="109" y="536" font-size="16" font-weight="400" fill="#152b41" text-anchor="start">Suchfeld immer anzeigen</text>
+<rect x="41" y="556" width="48" height="32" rx="16" fill="#e8f4ee" stroke="none"/>
+<text x="65" y="578" font-size="15" font-weight="700" fill="#205f43" text-anchor="middle">●</text>
+<text x="109" y="578" font-size="16" font-weight="400" fill="#152b41" text-anchor="start">Tags anzeigen</text>
+<rect x="530" y="18" width="575" height="609" rx="12" fill="#fff" stroke="#bdcfe0"/>
+<text x="548" y="46" font-size="19" font-weight="700" fill="#152b41" text-anchor="start">Diagramme</text>
+<text x="550" y="82" font-size="15" font-weight="700" fill="#152b41" text-anchor="start">Farben</text>
+<rect x="550" y="89" width="531" height="30" rx="7" fill="#d9e6f0" stroke="#bdcfe0"/>
+<text x="565" y="110" font-size="15" font-weight="700" fill="#152b41" text-anchor="start">Fachlich  ·  Theme  ·  Pastell  ·  Kontrast</text>
+<text x="550" y="148" font-size="15" font-weight="700" fill="#152b41" text-anchor="start">Offene Posten</text>
+<rect x="550" y="155" width="531" height="30" rx="7" fill="#d9e6f0" stroke="#bdcfe0"/>
+<text x="565" y="176" font-size="15" font-weight="700" fill="#152b41" text-anchor="start">Balken  ·  Linie  ·  Fläche  ·  Ring  ·  Blase</text>
+<text x="550" y="214" font-size="15" font-weight="700" fill="#152b41" text-anchor="start">Umsatzentwicklung</text>
+<rect x="550" y="221" width="531" height="30" rx="7" fill="#d9e6f0" stroke="#bdcfe0"/>
+<text x="565" y="242" font-size="15" font-weight="700" fill="#152b41" text-anchor="start">Balken  ·  Linie  ·  Fläche  ·  Ring  ·  Blase</text>
+<text x="550" y="280" font-size="15" font-weight="700" fill="#152b41" text-anchor="start">Top-Artikel</text>
+<rect x="550" y="287" width="531" height="30" rx="7" fill="#d9e6f0" stroke="#bdcfe0"/>
+<text x="565" y="308" font-size="15" font-weight="700" fill="#152b41" text-anchor="start">Balken  ·  Ring  ·  Treemap</text>
+<text x="550" y="346" font-size="15" font-weight="700" fill="#152b41" text-anchor="start">Zahlungsverhalten</text>
+<rect x="550" y="353" width="531" height="30" rx="7" fill="#d9e6f0" stroke="#bdcfe0"/>
+<text x="565" y="374" font-size="15" font-weight="700" fill="#152b41" text-anchor="start">Balken  ·  Linie  ·  Ring</text>
+<text x="550" y="412" font-size="15" font-weight="700" fill="#152b41" text-anchor="start">Projektstatus</text>
+<rect x="550" y="419" width="531" height="30" rx="7" fill="#d9e6f0" stroke="#bdcfe0"/>
+<text x="565" y="440" font-size="15" font-weight="700" fill="#152b41" text-anchor="start">Balken  ·  Ring</text>
+<text x="550" y="478" font-size="15" font-weight="700" fill="#152b41" text-anchor="start">Standardzeitraum</text>
+<rect x="550" y="485" width="531" height="30" rx="7" fill="#d9e6f0" stroke="#bdcfe0"/>
+<text x="565" y="506" font-size="15" font-weight="700" fill="#152b41" text-anchor="start">Monate  ·  Quartale</text>
+<text x="550" y="568" font-size="16" font-weight="400" fill="#152b41" text-anchor="start">●  Legende anzeigen       ●  Animationen</text>
+<text x="550" y="599" font-size="16" font-weight="400" fill="#152b41" text-anchor="start">●  Tooltips anzeigen</text>
+</g>
+</svg>

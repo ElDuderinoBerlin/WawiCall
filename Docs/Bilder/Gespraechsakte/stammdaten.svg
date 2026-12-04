@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1122" height="1100" viewBox="0 0 1122 1100" role="img">
+<title>Stammdaten mit Anschriften und Kontaktpersonen</title>
+<rect width="100%" height="100%" fill="#eaf2f8"/>
+<g font-family="Segoe UI, Arial, sans-serif">
+<rect x="5" y="17" width="1110" height="76" rx="12" fill="#d9e6f0" stroke="#bdcfe0"/>
+<rect x="10" y="22" width="147" height="66" rx="10" fill="#fff" stroke="none"/>
+<text x="83.5" y="63" font-size="20" font-weight="700" fill="#152b41" text-anchor="middle">Stammdaten</text>
+<text x="216.5" y="63" font-size="20" font-weight="700" fill="#152b41" text-anchor="middle">Aufträge</text>
+<text x="341" y="63" font-size="20" font-weight="700" fill="#152b41" text-anchor="middle">Top-Artikel</text>
+<text x="488.5" y="63" font-size="20" font-weight="700" fill="#152b41" text-anchor="middle">Offene Posten</text>
+<text x="675" y="63" font-size="20" font-weight="700" fill="#152b41" text-anchor="middle">Zahlungsverhalten</text>
+<text x="884" y="63" font-size="20" font-weight="700" fill="#152b41" text-anchor="middle">Umsatzentwicklung</text>
+<text x="1049.5" y="63" font-size="20" font-weight="700" fill="#152b41" text-anchor="middle">Projekte</text>
+<rect x="5" y="107" width="1110" height="53" rx="12" fill="#fff" stroke="#bdcfe0"/>
+<text x="24" y="141" font-size="19" font-weight="400" fill="#506679" text-anchor="start">⌕  Aktuelle Ansicht durchsuchen</text>
+<rect x="5" y="174" width="1110" height="190" rx="12" fill="#fff" stroke="#bdcfe0"/>
+<text x="23" y="202" font-size="19" font-weight="700" fill="#152b41" text-anchor="start">Kunde</text>
+<text x="24" y="242" font-size="27" font-weight="700" fill="#152b41" text-anchor="start">Musterkunde Nord GmbH</text>
+<text x="25" y="275" font-size="18" font-weight="400" fill="#506679" text-anchor="start">Kundennr. 10001  ·  Musterfirma</text>
+<text x="25" y="306" font-size="17" font-weight="400" fill="#152b41" text-anchor="start">Kundengruppe  Geschäftskunden</text>
+<text x="25" y="334" font-size="17" font-weight="400" fill="#007d91" text-anchor="start">office@example.invalid</text>
+<rect x="865" y="196" width="217" height="37" rx="7" fill="#fff" stroke="#bdcfe0"/>
+<text x="877" y="221" font-size="16" font-weight="400" fill="#152b41" text-anchor="start">Weitere Daten  ●</text>
+<rect x="865" y="253" width="217" height="37" rx="7" fill="#fff" stroke="#bdcfe0"/>
+<text x="877" y="278" font-size="16" font-weight="400" fill="#152b41" text-anchor="start">✎  Stammdaten bearbeiten</text>
+<rect x="926" y="316" width="156" height="32" rx="16" fill="#e8f4ee" stroke="none"/>
+<text x="1004" y="338" font-size="15" font-weight="700" fill="#205f43" text-anchor="middle">Geschäftskunde</text>
+<rect x="5" y="379" width="1110" height="181" rx="12" fill="#fff" stroke="#bdcfe0"/>
+<text x="23" y="407" font-size="19" font-weight="700" fill="#152b41" text-anchor="start">⌄  Anschriften</text>
+<rect x="1061" y="394" width="35" height="32" rx="16" fill="#e8f4ee" stroke="none"/>
+<text x="1078.5" y="416" font-size="15" font-weight="700" fill="#205f43" text-anchor="middle">3</text>
+<text x="25" y="455" font-size="18" font-weight="700" fill="#152b41" text-anchor="start">Rechnungsanschrift</text>
+<text x="25" y="487" font-size="17" font-weight="400" fill="#152b41" text-anchor="start">Musterweg 12  ·  12345 Berlin</text>
+<text x="421" y="455" font-size="18" font-weight="700" fill="#152b41" text-anchor="start">Lieferanschrift</text>
+<text x="421" y="487" font-size="17" font-weight="400" fill="#152b41" text-anchor="start">Lagerstraße 4  ·  12345 Berlin</text>
+<text x="746" y="455" font-size="18" font-weight="700" fill="#152b41" text-anchor="start">Zusatzanschrift</text>
+<text x="746" y="487" font-size="17" font-weight="400" fill="#152b41" text-anchor="start">Werkstraße 2  ·  12345 Berlin</text>
+<rect x="5" y="575" width="1110" height="188" rx="12" fill="#fff" stroke="#bdcfe0"/>
+<text x="23" y="603" font-size="19" font-weight="700" fill="#152b41" text-anchor="start">⌄  Kontaktpersonen</text>
+<rect x="1061" y="590" width="35" height="32" rx="16" fill="#e8f4ee" stroke="none"/>
+<text x="1078.5" y="612" font-size="15" font-weight="700" fill="#205f43" text-anchor="middle">2</text>
+<text x="25" y="644" font-size="19" font-weight="700" fill="#152b41" text-anchor="start">Mara Beispiel  ✎</text>
+<text x="25" y="673" font-size="17" font-weight="400" fill="#506679" text-anchor="start">Vertrieb · Innendienst</text>
+<text x="440" y="644" font-size="17" font-weight="400" fill="#007d91" text-anchor="start">E-Mail  mara@example.invalid</text>
+<text x="440" y="676" font-size="17" font-weight="400" fill="#007d91" text-anchor="start">Telefon  +49 30 000 00 01</text>
+<path d="M25 708H1092" fill="none" stroke="#bdcfe0"/>
+<text x="25" y="742" font-size="18" font-weight="700" fill="#152b41" text-anchor="start">Robin Beispiel  ✎</text>
+<text x="440" y="742" font-size="17" font-weight="400" fill="#007d91" text-anchor="start">E-Mail  robin@example.invalid</text>
+<rect x="5" y="778" width="1110" height="44" rx="12" fill="#fff" stroke="#bdcfe0"/>
+<text x="23" y="806" font-size="19" font-weight="700" fill="#152b41" text-anchor="start">›  Zahlungsdaten</text>
+<rect x="5" y="831" width="1110" height="44" rx="12" fill="#fff" stroke="#bdcfe0"/>
+<text x="23" y="859" font-size="19" font-weight="700" fill="#152b41" text-anchor="start">›  Kundenpreisliste</text>
+<rect x="5" y="884" width="1110" height="44" rx="12" fill="#fff" stroke="#bdcfe0"/>
+<text x="23" y="912" font-size="19" font-weight="700" fill="#152b41" text-anchor="start">›  Rechnungsstellung</text>
+<rect x="5" y="937" width="1110" height="44" rx="12" fill="#fff" stroke="#bdcfe0"/>
+<text x="23" y="965" font-size="19" font-weight="700" fill="#152b41" text-anchor="start">›  Zahlungskonditionen</text>
+<rect x="5" y="990" width="1110" height="44" rx="12" fill="#fff" stroke="#bdcfe0"/>
+<text x="23" y="1018" font-size="19" font-weight="700" fill="#152b41" text-anchor="start">›  Dokumente</text>
+<rect x="5" y="1043" width="1110" height="44" rx="12" fill="#fff" stroke="#bdcfe0"/>
+<text x="23" y="1071" font-size="19" font-weight="700" fill="#152b41" text-anchor="start">›  Freifelder</text>
+</g>
+</svg>
