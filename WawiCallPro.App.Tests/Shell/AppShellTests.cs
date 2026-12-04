@@ -2359,7 +2359,7 @@ public sealed partial class AppShellTests
             typeof(MainForm).GetMethod("NavigateBack_Click", BindingFlags.Instance | BindingFlags.NonPublic)!
                 .Invoke(form, [form, null]);
             Assert.AreSame(secondPage, form.GetActiveDocumentView());
-            Assert.AreEqual("orders", Field<NavigationFrame>(secondPage, "tabs").SelectedPage.Name);
+            Assert.AreEqual("masterTab", Field<NavigationFrame>(secondPage, "tabs").SelectedPage.Name);
             Assert.AreEqual(4, source.ReadCount);
             Assert.AreEqual("unique", (await workspace.History.GetCallAsync(second.Id))!.Lookup?.SelectionReason);
             using var provider = new System.Diagnostics.Tracing.EventSource("WawiCallPro-LexwarePro-BusinessCache");
@@ -2440,6 +2440,34 @@ public sealed partial class AppShellTests
         Assert.AreEqual(contact.Party.Company, stored.Call.Company);
         Assert.AreEqual(contact.Party, stored.Parties.Single(candidate => candidate.IsSelected).Party);
         Assert.AreEqual("G1 Testnotiz", stored.Notes.Single().Text);
+
+        var state = new AppUiState(workspace.Application, new(false),
+            @"Software\WawiCallPro.Tests\CallTabs\" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            state.SaveTab("CallDetails.View", "orders");
+            using var form = new MainForm(workspace.Application, workspace.Configuration, workspace, state);
+            form.PrepareForBackgroundRun();
+            form.Show();
+            form.Navigate("history");
+            var history = (HistoryPage)form.GetActiveDocumentView()!;
+            await history.ShowCallAsync(call.Id, default);
+            Assert.IsTrue(history.OpenSelectedDetails());
+            Field<SimpleButton>(history, "openConversationButton").PerformClick();
+            await WaitForDialStateAsync(() => form.GetActiveDocumentView() is CallDetailsPage);
+            var reopened = (CallDetailsPage)form.GetActiveDocumentView()!;
+            await reopened.PendingLoads;
+            Assert.AreEqual(contact.Party, reopened.Context?.Party);
+            Assert.AreEqual("orders", Field<NavigationFrame>(reopened, "tabs").SelectedPage.Name);
+            await reopened.Notes.LoadAsync();
+            Assert.AreEqual("G1 Testnotiz", reopened.Notes.Notes.Single().Text);
+            form.Navigate("history");
+            await form.OpenHistoricalConversationAsync(call.Id);
+            Assert.AreSame(reopened, form.GetActiveDocumentView());
+            Assert.AreEqual(stored.Storage, (await workspace.History.GetCallAsync(call.Id))?.Storage);
+            await reopened.StopAsync();
+        }
+        finally { state.Reset(); }
     });
     [TestMethod]
     public Task CallWorkspacesKeepMainEditsAndHaveIndependentPartyContextsAndHistory() => WithWorkspace(async (workspace, services, plugin) =>

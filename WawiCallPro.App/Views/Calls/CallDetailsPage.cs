@@ -2,6 +2,7 @@ using DevExpress.XtraEditors;
 using DevExpress.XtraBars.Navigation;
 
 using WawiCallPro.App.Hosting;
+using WawiCallPro.Interfaces.History;
 using WawiCallPro.Interfaces.PhoneNumbers;
 using WawiCallPro.Interfaces.Telephony;
 using WawiCallPro.Plugin.Windows;
@@ -16,8 +17,6 @@ public partial class CallDetailsPage : XtraUserControl
     private AppWorkspace? _workspace;
     private AppUiState? _tabState;
     private string? _pendingTab;
-    private string? _lastCallTab;
-    private bool _restoreTabOnReturn;
     private bool _restoringCallTab;
     private ICallViewScope? _scope;
     private readonly CancellationTokenSource _stopping = new();
@@ -90,33 +89,32 @@ public partial class CallDetailsPage : XtraUserControl
         notesPanel.Bind(_notes);
         ShowCall();
     }
-    internal void ConfigureTabPersistence(AppUiState? state)
+
+    internal async Task RestoreFromHistoryAsync(CallHistory history)
+    {
+        if (_scope is null || _stopTask is not null) return;
+        var context = await _scope.RestoreAsync(history);
+        if (IsDisposed || _stopping.IsCancellationRequested || context is null) return;
+        var selected = history.Parties.Single(party => party.IsSelected);
+        selectionLabel.Text = context.CompanyName + " · " + Role(context) + " " + context.PartyName;
+        detailsLabel.Text = string.IsNullOrWhiteSpace(selected.Number) ? "" : "Nummer " + selected.Number;
+        ShowCall();
+        TabTitleChanged?.Invoke(this);
+        if (_workspace?.CanUseBusinessDirectory == true) QueueLoad();
+    }
+    internal void ConfigureTabPersistence(AppUiState? state, bool restoreSaved)
     {
         _tabState = state;
-        if (state is null) return;
+        if (state is null || !restoreSaved) return;
         var saved = state.ReadTab("CallDetails.View");
         var legacyTab = saved is null ? state.ReadTab("CallDetails") : null;
         _pendingTab = saved is not null ? saved
             : legacyTab is null or "masterTab" ? state.ReadTab("CallDetails.Business") : legacyTab;
-        _lastCallTab = saved ?? _pendingTab;
         if (_pendingTab == "notesTab")
         {
             _pendingTab = null;
             SelectCallTab(notesTab);
         }
-    }
-
-    internal void RestoreLastCallTab()
-    {
-        if (!_restoreTabOnReturn || _lastCallTab is not { Length: > 0 } previousTab) return;
-        _restoreTabOnReturn = false;
-        _pendingTab = previousTab;
-        var page = tabs.Pages.Cast<NavigationPage>().FirstOrDefault(candidate =>
-            candidate.Name == previousTab && candidate.PageVisible && candidate.Enabled
-            && (candidate.Tag is not CallViewContext saved || saved.Party == Context?.Party));
-        if (page is null) return;
-        _pendingTab = null;
-        SelectCallTab(page);
     }
 
     private void AddContextTab(NavigationPage page)
@@ -213,10 +211,8 @@ public partial class CallDetailsPage : XtraUserControl
         var number = candidate?.OwnerNumber ?? candidate?.Number;
         if (_recordView is null) detailsLabel.Text = string.IsNullOrWhiteSpace(number) ? "" : "Nummer " + number;
         _pendingTab = null;
-        _restoreTabOnReturn = false;
         SelectCallTab(masterTab);
         AssignmentAccepted?.Invoke(this);
-        _restoreTabOnReturn = _lastCallTab is { Length: > 0 };
         QueueLoad();
     }
     private void QueueLoad()

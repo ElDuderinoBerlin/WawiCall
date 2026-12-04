@@ -43,6 +43,20 @@ public partial class HistoryPage : XtraUserControl
     private ImmutableArray<CallPartySnapshot> _renderedParties;
     internal bool HasUnsavedNotes => _notes.Values.Any(notes => notes.HasUnsavedChanges);
     internal event Action<string>? CallbackRequested;
+    internal event Action<Guid>? ConversationRequested
+    {
+        add
+        {
+            _conversationRequested += value;
+            openConversationButton.Visible = _conversationRequested is not null;
+        }
+        remove
+        {
+            _conversationRequested -= value;
+            openConversationButton.Visible = _conversationRequested is not null;
+        }
+    }
+    private Action<Guid>? _conversationRequested;
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
@@ -77,6 +91,12 @@ public partial class HistoryPage : XtraUserControl
     {
         if (!_stopping && view.GetFocusedRow() is HistoryRow { CallbackNumber: { } number })
             CallbackRequested?.Invoke(number);
+    }
+
+    private void OpenConversation_Click(object? sender, EventArgs e)
+    {
+        if (!_stopping && _selected is { } id && view.GetFocusedRow() is HistoryRow row && row.Id == id)
+            _conversationRequested?.Invoke(id);
     }
 
     internal async Task ShowCallAsync(Guid id, CancellationToken token)
@@ -121,6 +141,8 @@ public partial class HistoryPage : XtraUserControl
         FitColumns();
         UiButtonSizing.Attach(this);
         UiButtonSizing.UseNativeHeight(refreshButton);
+        UiButtonSizing.UseNativeHeight(openConversationButton);
+        UiButtonSizing.UseNativeHeight(saveNoteButton);
         fromEdit.DateTime = DateTime.Today.AddDays(-30);
         toEdit.DateTime = DateTime.Today;
         saveNoteButton.Enabled = false;
@@ -389,6 +411,7 @@ public partial class HistoryPage : XtraUserControl
         var row = view.GetFocusedRow() as HistoryRow;
         var current = notes is not null && row?.Id == notes.CallId;
         _selected = current ? notes!.StoredCall?.Id : null;
+        openConversationButton.Enabled = !_stopping && _selected.HasValue;
         noteEdit.Properties.ReadOnly = _stopping || !current || notes!.IsBusy || notes.IsStopping;
         saveNoteButton.Enabled = !noteEdit.Properties.ReadOnly && _selected.HasValue && !string.IsNullOrWhiteSpace(notes!.Draft);
         statusLabel.Text = current ? notes!.Status : "Wählen Sie ein Gespräch aus.";

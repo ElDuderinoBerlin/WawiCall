@@ -119,9 +119,7 @@ public partial class CallDetailsPage
 
     internal void ChooseCallView(NavigationPage page)
     {
-        _lastCallTab = page.Name;
         _pendingTab = null;
-        _restoreTabOnReturn = false;
         _tabState?.SaveTab("CallDetails.View", page.Name);
         SelectCallTab(page);
         UpdateViewSelection();

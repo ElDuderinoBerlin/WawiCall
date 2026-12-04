@@ -1,4 +1,5 @@
 using WawiCallPro.Interfaces.Hosting;
+using WawiCallPro.Interfaces.History;
 using WawiCallPro.Interfaces.Parties;
 using WawiCallPro.Interfaces.Telephony;
 
@@ -21,6 +22,8 @@ public interface ICallViewScope : IAsyncDisposable
     bool IsEnded { get; }
     Task<bool> ObserveAsync(CallSnapshot call);
     Task<CallViewContext?> SelectAsync(CallerMatchDecision decision);
+    /// <summary>Restores the selected participant of this call from its persisted history.</summary>
+    Task<CallViewContext?> RestoreAsync(CallHistory history);
     ICallViewOperation BeginOperation(CancellationToken cancellationToken = default);
 }
 public interface ICallViewOperation : IDisposable

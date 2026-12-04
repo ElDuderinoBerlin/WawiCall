@@ -32,6 +32,7 @@ partial class HistoryPage
         exportRecordingButton = new DevExpress.XtraEditors.SimpleButton();
         convertRecordingButton = new DevExpress.XtraEditors.SimpleButton();
         notesLayout = new System.Windows.Forms.TableLayoutPanel();
+        noteActionsLayout = new System.Windows.Forms.TableLayoutPanel();
         layout = new System.Windows.Forms.TableLayoutPanel();
         filters = new System.Windows.Forms.TableLayoutPanel();
         fromGroup = new System.Windows.Forms.TableLayoutPanel();
@@ -75,6 +76,7 @@ partial class HistoryPage
         detailsEdit = new DevExpress.XtraEditors.MemoEdit();
         noteEdit = new DevExpress.XtraEditors.MemoEdit();
         saveNoteButton = new DevExpress.XtraEditors.SimpleButton();
+        openConversationButton = new DevExpress.XtraEditors.SimpleButton();
         SuspendLayout();
         layout.Dock = System.Windows.Forms.DockStyle.Fill;
         layout.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
@@ -158,6 +160,13 @@ partial class HistoryPage
         saveNoteButton.Padding = new System.Windows.Forms.Padding(12, 6, 12, 6);
         saveNoteButton.Margin = new System.Windows.Forms.Padding(4, 6, 4, 6);
         saveNoteButton.Click += SaveNote_Click;
+        openConversationButton.Name = "openConversationButton";
+        openConversationButton.Text = "Gespräch öffnen";
+        openConversationButton.ToolTip = "Das gespeicherte Gespräch im Hauptarbeitsbereich öffnen.";
+        openConversationButton.AutoSize = true;
+        openConversationButton.Enabled = false;
+        openConversationButton.Visible = false;
+        openConversationButton.Click += OpenConversation_Click;
         noteEdit.EditValueChanged += Note_EditValueChanged;
         noteEdit.Properties.ReadOnly = true;
         fromGroup.Controls.Add(fromLabel, 0, 0);
@@ -220,7 +229,17 @@ partial class HistoryPage
         notesLayout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
         notesLayout.Controls.Add(detailsEdit, 0, 0);
         notesLayout.Controls.Add(noteEdit, 0, 1);
-        notesLayout.Controls.Add(saveNoteButton, 0, 2);
+        noteActionsLayout.AutoSize = true;
+        noteActionsLayout.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
+        noteActionsLayout.Anchor = System.Windows.Forms.AnchorStyles.Right;
+        noteActionsLayout.ColumnCount = 2;
+        noteActionsLayout.RowCount = 1;
+        noteActionsLayout.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.AutoSize));
+        noteActionsLayout.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.AutoSize));
+        noteActionsLayout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
+        noteActionsLayout.Controls.Add(openConversationButton, 0, 0);
+        noteActionsLayout.Controls.Add(saveNoteButton, 1, 0);
+        notesLayout.Controls.Add(noteActionsLayout, 0, 2);
         notesLayout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
         notesLayout.Controls.Add(statusLabel, 0, 3);
         grid.Dock = System.Windows.Forms.DockStyle.Fill;
@@ -468,6 +487,8 @@ partial class HistoryPage
     private DevExpress.XtraEditors.MemoEdit detailsEdit;
     private DevExpress.XtraEditors.MemoEdit noteEdit;
     private DevExpress.XtraEditors.SimpleButton saveNoteButton;
+    private DevExpress.XtraEditors.SimpleButton openConversationButton;
+    private System.Windows.Forms.TableLayoutPanel noteActionsLayout;
     private DevExpress.XtraTab.XtraTabControl historyTabs;
     private DevExpress.XtraTab.XtraTabPage callsTab;
     private DevExpress.XtraTab.XtraTabPage notesTab;

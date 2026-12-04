@@ -1,4 +1,6 @@
 using WawiCallPro.Interfaces.Hosting;
+using WawiCallPro.Interfaces.History;
+using WawiCallPro.Interfaces.Parties;
 using WawiCallPro.Interfaces.PhoneNumbers;
 using WawiCallPro.Interfaces.Telephony;
 
@@ -50,21 +52,32 @@ internal sealed class CallViewScope : ICallViewScope
         if (old is not null) await CancelAsync(old).ConfigureAwait(false);
         return true;
     }
-    public async Task<CallViewContext?> SelectAsync(CallerMatchDecision decision)
+    public Task<CallViewContext?> SelectAsync(CallerMatchDecision decision)
     {
         ArgumentNullException.ThrowIfNull(decision);
+        if (decision.Selection is not { } selected) return ApplySelectionAsync(null, "", "");
+        var group = decision.Groups.Single(group => group.Company.Company == selected.Party.Company);
+        var candidate = group.Candidates.Single(candidate => candidate.Party == selected.Party);
+        return ApplySelectionAsync(selected.Party, group.Company.DisplayName, candidate.DisplayName);
+    }
+
+    public Task<CallViewContext?> RestoreAsync(CallHistory history)
+    {
+        ArgumentNullException.ThrowIfNull(history);
+        if (history.Call.Id != CallId) throw new ArgumentException("Wrong call identity.", nameof(history));
+        var selected = history.Parties.SingleOrDefault(party => party.IsSelected);
+        return ApplySelectionAsync(selected?.Party, selected?.CompanyDisplayName ?? "Mandant", selected?.DisplayName ?? "");
+    }
+
+    private async Task<CallViewContext?> ApplySelectionAsync(PartyKey? selected, string companyName, string partyName)
+    {
         CancellationTokenSource old;
         CallViewContext? context = null;
         lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             if (Ended(_call) && !_keepConversationOpen) throw new InvalidOperationException("Call has ended.");
-            if (decision.Selection is { } selected)
-            {
-                var group = decision.Groups.Single(group => group.Company.Company == selected.Party.Company);
-                var candidate = group.Candidates.Single(candidate => candidate.Party == selected.Party);
-                context = new(CallId, checked(_revision + 1), selected.Party, group.Company.DisplayName, candidate.DisplayName);
-            }
+            if (selected is not null) context = new(CallId, checked(_revision + 1), selected, companyName, partyName);
             _revision = checked(_revision + 1); _current = context;
             old = _selection; _selection = new();
         }

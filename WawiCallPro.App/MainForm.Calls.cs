@@ -53,18 +53,53 @@ public partial class MainForm
             return;
         }
         if (call.State is CallState.Ended or CallState.Failed) return;
-        var page = new CallDetailsPage(); page.Bind(_workspace, call);
-        page.ConfigureTabPersistence(_state);
-        page.ChooseRequested += Call_ChooseRequested;
         var previous = tabbedView.ActiveDocument ?? _lastDocument;
+        var (_, page) = AddCallDocument(call);
+        if (previous is not null) ActivateDocument(previous);
+        await OpenCallLookupAsync(page, true);
+    }
+
+    private (BaseDocument Document, CallDetailsPage Page) AddCallDocument(CallSnapshot call, bool restoreSavedView = false)
+    {
+        var page = new CallDetailsPage();
+        page.Bind(_workspace!, call);
+        page.ConfigureTabPersistence(_state, restoreSavedView);
+        page.ChooseRequested += Call_ChooseRequested;
         var host = new Panel { Dock = DockStyle.Fill }; page.Dock = DockStyle.Fill; host.Controls.Add(page);
         var document = tabbedView.AddDocument(host);
         _callPages.Add(call.Id, (document, page));
         page.TabTitleChanged += RefreshCallTabTitle;
         page.AssignmentAccepted += Call_AssignmentAccepted;
         RefreshCallTabTitle(page);
-        if (previous is not null) ActivateDocument(previous);
-        await OpenCallLookupAsync(page, true);
+        return (document, page);
+    }
+
+    private async void History_ConversationRequested(Guid callId)
+    {
+        try { await OpenHistoricalConversationAsync(callId); }
+        catch (OperationCanceledException) when (_closing) { }
+        catch (Exception error) { if (!_closing && !IsDisposed) connectionLabel.Text = PageOperation.Describe(error); }
+    }
+
+    internal async Task OpenHistoricalConversationAsync(Guid callId)
+    {
+        if (_closing || _workspace is null) return;
+        if (_callPages.TryGetValue(callId, out var existing))
+        {
+            ActivateDocument(existing.Document);
+            return;
+        }
+        var history = await _workspace.History.GetCallAsync(callId);
+        if (_closing || IsDisposed || history?.Call.Id != callId) return;
+        if (_callPages.TryGetValue(callId, out existing))
+        {
+            ActivateDocument(existing.Document);
+            return;
+        }
+        var (document, page) = AddCallDocument(history.Call, restoreSavedView: true);
+        await page.RestoreFromHistoryAsync(history);
+        if (!_closing && _callPages.TryGetValue(callId, out var current) && current.Page == page)
+            ActivateDocument(document);
     }
 
     private void Call_AssignmentAccepted(CallDetailsPage page)

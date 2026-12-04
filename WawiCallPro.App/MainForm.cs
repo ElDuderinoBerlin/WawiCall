@@ -223,6 +223,7 @@ public partial class MainForm : RibbonForm
             case "history":
                 var history = new HistoryPage(); if (_workspace is not null) history.Bind(_workspace, _state);
                 history.CallbackRequested += PrepareHistoryCallback;
+                history.ConversationRequested += History_ConversationRequested;
                 content = history; caption = "Gesprächshistorie"; break;
             case "mail":
                 var mail = new MailPage(); if (_mailSource is not null) mail.Bind(_mailSource, _state);
@@ -572,14 +573,12 @@ public partial class MainForm : RibbonForm
     internal Control? GetActiveDocumentView() => (tabbedView.ActiveDocument ?? _lastDocument)?.Control is Panel { Controls.Count: > 0 } host ? host.Controls[0] : null;
     private void ActivateDocument(BaseDocument document)
     {
-        var changing = !ReferenceEquals(_lastDocument, document);
         if (IsWorkspaceDocument(document)) _viewHistory.Record(document);
         tabbedView.Controller.Activate(document);
         if (_backgroundRun && document is DevExpress.XtraBars.Docking2010.Views.Tabbed.Document tab)
             foreach (DevExpress.XtraBars.Docking2010.Views.Tabbed.DocumentGroup group in tabbedView.DocumentGroups)
                 if (group.Items.Contains(tab)) group.SetSelected(tab);
         _lastDocument = document;
-        if (changing && GetActiveDocumentView() is CallDetailsPage call) call.RestoreLastCallTab();
         SaveWorkspaceTab(document);
         if (GetActiveDocumentView() is MailPage) ribbon.SelectedPage = mailRibbon;
         else if (ribbon.SelectedPage == mailRibbon) ribbon.SelectedPage = startRibbon;

@@ -44,7 +44,7 @@ Die SVGs sind schematische Skizzen mit fiktiven Daten. Die LxOutlook-Beispiele v
 - [x] ✅ Native Leiste aus `PanelControl`, `TableLayoutPanel` und `CheckButton` eingebaut. Ein `NavigationFrame` zeigt den aktiven Inhalt. Kleine und große Fenster, Zustände ohne und mit Zuordnung sowie heller und dunkler Skin im Hintergrund gerendert.
 - [x] ✅ Ganze Segmente brechen bei knappem Platz um. Renderprobe mit 420 px Fensterbreite und 16 pt prüft mehrere Zeilen und die vollständige Sichtbarkeit der Buttons. Unpassende Views werden ausgeblendet und die Bestellansicht bei Lieferanten passend benannt.
 - [ ] Pfeiltasten, Tab-Reihenfolge und Fokus beim Monitorwechsel nativ abnehmen. Die drei Statistiksegmente setzen die in Phase 5 beschriebenen Plugin-Fähigkeiten voraus.
-- [ ] Tab-Wechsel und Zuordnung nach der folgenden Übergangstabelle umsetzen. Filter, Zeilenauswahl und Entwürfe am jeweiligen Gespräch und Treffer halten. Bei asynchronen Ergebnissen Gesprächs-ID, vollständigen Partnerschlüssel und aktuelle Zuordnung prüfen.
+- [x] ✅ Tab-Wechsel und Zuordnung nach der folgenden Übergangstabelle umgesetzt. Hintergrundtests prüfen Einzeltreffer, Doppelklick und direkte Auswahl bei Mehrfachtreffern, Cache-Aktualisierung, View-Erhalt und verworfene asynchrone Ergebnisse. „Gespräch öffnen“ stellt aus der Historie die gespeicherte Zuordnung und die globale View wieder her und öffnet dieselbe Gesprächs-ID nur einmal.
 
 ### DPI und zentrale Button-Größen
 

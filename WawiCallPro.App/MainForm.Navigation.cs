@@ -14,9 +14,6 @@ public partial class MainForm
     {
         // Native AddDocument can activate a new, not yet published tab (including a background call).
         if (!IsWorkspaceDocument(e.Document)) return;
-        if (!ReferenceEquals(_lastDocument, e.Document)
-            && e.Document.Control is Panel { Controls.Count: > 0 } host && host.Controls[0] is Views.CallDetailsPage call)
-            call.RestoreLastCallTab();
         _lastDocument = e.Document; _viewHistory.Record(e.Document); UpdateViewNavigation();
         SaveWorkspaceTab(e.Document);
     }
