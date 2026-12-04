@@ -73,11 +73,29 @@ Nur ein ausdrücklicher Klick oder eine Tastaturauswahl auf der Leiste speichert
 
 ## Phase 3 · Editierbare Stammdaten
 
-- [ ] Eine Kopfkarte mit Name, Rolle, Nummer, Gruppe, E-Mail, Tags und Bemerkung gestalten. Anschriften und Kontaktpersonen in aufklappbaren Karten mit Anzahl, klarer Typbeschriftung und eigenen Bearbeiten-Aktionen anordnen. Weitere Daten zeigt Zahlungsdaten, Kundenpreisliste, Rechnungsstellung, Zahlungskonditionen, Dokumente und Freifelder. Den Dokument-Tab über diese Karte öffnen, damit der Abschnitt erreichbar ist, ohne die sieben Segmente zu erweitern.
-- [ ] Statische Oberflächen als designerfähige WinForms-`UserControl`-Teilklassen mit `.cs`, `.Designer.cs` und `.resx` anlegen. Innerhalb der Karten `TableLayoutPanel` mit gemeinsam ausgerichteten Label- und Wertspalten verwenden. Für die Anzeige `LabelControl` und eindeutige SVG-Aktionen, für die Bearbeitung je Feld `TextEdit`, `MemoEdit`, `LookUpEdit`, `DateEdit` oder `SpinEdit`. Karten mit `PanelControl` und aufklappbarer Kopfzeile als `SimpleButton`. `ToggleSwitch` für „Weitere Daten“. Schrift, Umbruch und Abstände an die Referenz angleichen. [DevExpress-Editoren](https://docs.devexpress.com/WindowsForms/401381)
+- [ ] Die Stammdaten-View mit den unten aufgeführten Bereichen umsetzen. „Weitere Daten“ blendet die sechs Zusatzbereiche in derselben View ein. Dokumente innerhalb ihres Abschnitts aufklappen und die Dokumentliste dort anzeigen.
+- [ ] Statische Oberflächen als designerfähige WinForms-`UserControl`-Teilklassen mit `.cs`, `.Designer.cs` und `.resx` anlegen. Innerhalb der Karten `TableLayoutPanel` mit gemeinsam ausgerichteten Label- und Wertspalten verwenden. Für die Anzeige `LabelControl` und eindeutige SVG-Aktionen, für die Bearbeitung je Feld `TextEdit`, `MemoEdit`, `LookUpEdit`, `DateEdit` oder `SpinEdit`. Karten mit `PanelControl` und aufklappbarer Kopfzeile als `SimpleButton`. `ToggleSwitch` für „Weitere Daten“. Schrift, Abstände und Umbruch aus den zentralen Einstellungen, dem aktiven Skin und der Monitor-DPI ableiten. [DevExpress-Editoren](https://docs.devexpress.com/WindowsForms/401381)
 - [ ] Stammdaten grundsätzlich bearbeitbar machen. Pro Abschnitt direkt in den Bearbeitungsmodus wechseln und dort **Speichern** und **Abbrechen** anbieten. Nummer, technische Kennungen und rein lesbare Kennzahlen bleiben Labels. Für Firma, Person, Notiz, Anschriften und Kontakte den Schreibpfad je Produkt prüfen. Weitere editierbare Felder wie Tags, Freifelder und Konditionen mit geeigneten Plugin-Fähigkeiten freigeben. Konflikte mit einer zwischenzeitlichen Änderung melden und den Entwurf erhalten. Schreib- und Berechtigungsfälle mit Testmandanten nachweisen.
 - [ ] Suche „Aktuelle Ansicht durchsuchen“ auf den tatsächlich sichtbaren Bereich beziehen. Für Beleg-, Projekt- und Dokument-Grids das eingebaute Find Panel verwenden. Für Stammdaten über ein Suchfeld nur durch zugängliche Karten filtern und passende Abschnitte öffnen. Trefferzustand, Auswahl und Benutzereingaben beim Bereichswechsel erhalten.
 - [ ] Die Feldmatrix je Edition, Rolle und Abschnitt abnehmen. Jede schreibbare Feldgruppe mit gültigem Wert, ungültigem Wert, Abbruch, Konflikt und erneutem Abruf prüfen. Nach erfolgreicher Änderung ausschließlich betroffene Cache-Einträge invalidieren.
+
+### Sichtbarer Umfang der Stammdaten
+
+Der Screenshot legt nur den fachlichen Umfang und die Reihenfolge der Bereiche fest. Das Aufklappen einzelner Karten und die fiktiven Inhalte in den Skizzen veranschaulichen die Bedienung. Oberhalb der Inhaltskarten bleibt die Suche für die aktuelle View erreichbar.
+
+| Bereich in Anzeigereihenfolge | Sichtbarer Inhalt |
+| --- | --- |
+| Kunde bzw. Lieferant | Name, Kunden- bzw. Lieferantennummer, Gruppe, E-Mail, Tags, Bemerkung und Schalter „Weitere Daten“ |
+| Anschriften | Zugehörige Anschriften nach Typ, mit Anzahl und eigener Bearbeitungsaktion |
+| Kontaktpersonen | Name mit Anrede, Position und Abteilung, E-Mail-Adressen, Telefonnummern einschließlich Mobilnummer und Bemerkung je Kontakt. Bearbeitungsaktion je Kontakt und Anzahl im Abschnittskopf |
+| Zahlungsdaten | Zahlungsart und berechtigungsgesteuerte Zahlungs- und Bankdaten, soweit das Plugin sie liefert |
+| Kundenpreisliste | Kundenspezifische Preise mit Anzahl, soweit das Plugin sie liefert |
+| Rechnungsstellung | Rechnungsbezogene Einstellungen wie Empfänger und Rechnungs-E-Mail |
+| Zahlungskonditionen | Zahlungsziel und Skonto gemäß dem gewählten Datensatz |
+| Dokumente | Dokumentliste mit Anzahl und Zugriff auf den ausgewählten Eintrag |
+| Freifelder | Freifelder nach ihren vom Plugin gelieferten Namen und Typen, mit Anzahl |
+
+Die Feldmatrix dient der Bindung und Bearbeitung innerhalb dieser Bereiche. Technische Kennungen und zusätzliche Adapterfelder erzeugen keine weiteren Bereiche oder Anzeigezeilen. Aufträge, Top-Artikel, Offene Posten, Zahlungsverhalten, Umsatzentwicklung und Projekte behalten jeweils ihre eigene View in der Leiste.
 
 ### Feldmatrix für Pro und Financial Office
 
