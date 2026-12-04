@@ -75,7 +75,7 @@ public partial class CallDetailsPage
         }
 
         if (PreloadsBusinessViews)
-            foreach (var descriptor in available.Where(view => view.Id != "documents"))
+            foreach (var descriptor in available)
                 QueueBusinessView(_businessPages[(owner, descriptor.Id)], owner, descriptor.Id);
         LoadSelectedBusinessTab();
     }

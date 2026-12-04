@@ -25,6 +25,9 @@ internal sealed class AppBusinessCacheTrace : EventListener
             "purchases" => "Einkäufe",
             "top-items" => "Top-Artikel",
             "projects" => "Projekte",
+            "documents" => "Dokumente",
+            "master-data" => "Stammdaten",
+            "master-data-cache" => "Stammdaten aus Telefon-Cache",
             _ => null
         };
         if (view is null) return;

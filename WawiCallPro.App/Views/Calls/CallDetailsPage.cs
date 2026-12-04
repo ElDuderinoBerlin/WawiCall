@@ -16,6 +16,8 @@ public partial class CallDetailsPage : XtraUserControl
     private AppWorkspace? _workspace;
     private AppUiState? _tabState;
     private string? _pendingTab;
+    private string? _lastCallTab;
+    private bool _restoreTabOnReturn;
     private bool _restoringCallTab;
     private ICallViewScope? _scope;
     private readonly CancellationTokenSource _stopping = new();
@@ -35,8 +37,7 @@ public partial class CallDetailsPage : XtraUserControl
     private int? _businessTraceConversation;
     internal event Action<CallDetailsPage>? ChooseRequested;
     internal event Action<CallDetailsPage>? TabTitleChanged;
-    internal event Action<CallDetailsPage>? UniqueMatchAccepted;
-    private bool _presentedUniqueMatch;
+    internal event Action<CallDetailsPage>? AssignmentAccepted;
     private string? _tabOwnerName;
 
     internal string FormatTabTitle(string pattern)
@@ -94,12 +95,32 @@ public partial class CallDetailsPage : XtraUserControl
         var legacyTab = saved is null ? state.ReadTab("CallDetails") : null;
         _pendingTab = saved is not null ? restored ? null : saved
             : legacyTab is null or "masterTab" ? state.ReadTab("CallDetails.Business") : legacyTab;
+        _lastCallTab = saved ?? _pendingTab;
         if (_pendingTab == "notesTab")
         {
             _pendingTab = null;
             SelectCallTab(notesTab);
         }
-        tabs.SelectedPageChanged += (_, _) => { if (!_restoringCallTab) _pendingTab = null; };
+        tabs.SelectedPageChanged += (_, e) =>
+        {
+            if (_restoringCallTab) return;
+            _lastCallTab = e.Page?.Name;
+            _pendingTab = null;
+            _restoreTabOnReturn = false;
+        };
+    }
+
+    internal void RestoreLastCallTab()
+    {
+        if (!_restoreTabOnReturn || _lastCallTab is not { Length: > 0 } previousTab) return;
+        _restoreTabOnReturn = false;
+        _pendingTab = previousTab;
+        var page = tabs.TabPages.Cast<XtraTabPage>().FirstOrDefault(candidate =>
+            candidate.Name == previousTab && candidate.PageVisible && candidate.PageEnabled
+            && (candidate.Tag is not CallViewContext saved || saved.Party == Context?.Party));
+        if (page is null) return;
+        _pendingTab = null;
+        SelectCallTab(page);
     }
 
     private void AddContextTab(XtraTabPage page)
@@ -178,13 +199,6 @@ public partial class CallDetailsPage : XtraUserControl
         ShowCall();
         if (previousParty != context?.Party) CloseMasterEditor();
         ResetBusinessNavigation();
-        if (tabs.SelectedTabPage != notesTab)
-        {
-            if (tabs.SelectedTabPage?.Name == "partyMail") _pendingTab = "partyMail";
-            var mail = context is null ? null : tabs.TabPages.Cast<XtraTabPage>()
-                .FirstOrDefault(tab => tab.Tag is CallViewContext saved && saved.Party == context.Party);
-            SelectCallTab(_pendingTab == "partyMail" && mail is not null ? mail : masterTab);
-        }
         if (context is null)
         {
             UpdateOpenAssociation(_lookupStatus);
@@ -199,11 +213,11 @@ public partial class CallDetailsPage : XtraUserControl
         var candidate = decision.Groups.SelectMany(group => group.Candidates).FirstOrDefault(hit => hit.Party == context.Party);
         var number = candidate?.OwnerNumber ?? candidate?.Number;
         if (_recordView is null) detailsLabel.Text = string.IsNullOrWhiteSpace(number) ? "" : "Nummer " + number;
-        if (!_presentedUniqueMatch && decision.Kind == CallerMatchDecisionKind.Unique)
-        {
-            _presentedUniqueMatch = true;
-            UniqueMatchAccepted?.Invoke(this);
-        }
+        _pendingTab = null;
+        _restoreTabOnReturn = false;
+        SelectCallTab(masterTab);
+        AssignmentAccepted?.Invoke(this);
+        _restoreTabOnReturn = _lastCallTab is { Length: > 0 };
         QueueLoad();
     }
     private void QueueLoad()
@@ -236,13 +250,15 @@ public partial class CallDetailsPage : XtraUserControl
                 if (cached.Any(party => party.Key == context.Party))
                 {
                     var initial = await workspace.Views.OpenCachedPartyRecordAsync(context.Party, cached, operation.CancellationToken);
-                    if (initial is not null) await PublishPartyRecordAsync(operation, initial);
+                    if (initial is not null && await PublishPartyRecordAsync(operation, initial) is not null)
+                        ReportRecordDisplayed("master-data-cache");
                 }
             }
             var plugin = await workspace.GetPluginAsync(operation.CancellationToken);
             var hasRecordView = plugin.Views.Any(view => view.ProvidesPartyRecordView);
             var record = hasRecordView ? await LoadPartyRecordAsync(operation) : null;
             if (hasRecordView && record is null) return;
+            if (record is not null) ReportRecordDisplayed("master-data");
             var party = record?.SelectedParty ?? await Task.Run(() => workspace.Directory.GetPartyAsync(context.Party, operation.CancellationToken), operation.CancellationToken);
             if (party is not null && party.Key != context.Party) throw new InvalidOperationException("Unexpected source identity.");
             var owner = record?.Owner ?? party;
@@ -305,6 +321,13 @@ public partial class CallDetailsPage : XtraUserControl
             try { await operation.PublishAsync(workspace.Dispatcher, () => statusLabel.Text = PageOperation.Describe(exception)); }
             catch (OperationCanceledException) when (operation.CancellationToken.IsCancellationRequested) { }
         }
+    }
+
+    private void ReportRecordDisplayed(string id)
+    {
+        if (_workspace?.BusinessCacheTrace is not { } trace) return;
+        _businessTraceConversation ??= trace.NextConversation();
+        trace.ReportView(_businessTraceConversation.Value, id, BusinessViewTraceState.Displayed);
     }
 
     private async Task LoadBusinessViewAsync(ICallViewOperation operation, XtraTabPage page, PartyKey owner, string id)

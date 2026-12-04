@@ -61,16 +61,19 @@ public partial class MainForm
         var document = tabbedView.AddDocument(host);
         _callPages.Add(call.Id, (document, page));
         page.TabTitleChanged += RefreshCallTabTitle;
-        page.UniqueMatchAccepted += Call_UniqueMatchAccepted;
+        page.AssignmentAccepted += Call_AssignmentAccepted;
         RefreshCallTabTitle(page);
         if (previous is not null) ActivateDocument(previous);
         await OpenCallLookupAsync(page, true);
     }
 
-    private void Call_UniqueMatchAccepted(CallDetailsPage page)
+    private void Call_AssignmentAccepted(CallDetailsPage page)
     {
         if (_closing || !_callPages.TryGetValue(page.Call.Id, out var item)) return;
         ActivateDocument(item.Document);
+        if (!_backgroundRun && FindCallLookup(page.Call.Id) is { IsHandleCreated: true } lookup
+            && Quantarix.Windows.Win32.User32.GetForegroundWindow() == lookup.Handle)
+            RestoreFromTray();
     }
     private void RefreshCallTabTitles()
     {
@@ -178,7 +181,13 @@ public partial class MainForm
             if (preferences.ShowCallNotifications && lookup is not null)
             {
                 var attention = GetCallerWindowAttention(preferences);
-                lookup.ShowForIncoming(attention);
+                if (page.PreloadsBusinessViews && attention == IncomingWindowAttention.Foreground)
+                {
+                    lookup.ShowForIncoming(IncomingWindowAttention.TaskbarFlash);
+                    if (preferences.MainWindowAttention == IncomingWindowAttention.None)
+                        PresentMainWindowForIncomingCall(page.Call.Id, IncomingWindowAttention.Foreground);
+                }
+                else lookup.ShowForIncoming(attention);
             }
         }
         catch (Exception exception) { if (!_closing && !IsDisposed) connectionLabel.Text = PageOperation.Describe(exception); }

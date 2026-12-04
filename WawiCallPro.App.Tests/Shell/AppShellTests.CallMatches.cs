@@ -252,12 +252,16 @@ public sealed partial class AppShellTests
         var lookup = form.PhoneWindows<FrmCallerLookup>().Single(window => window.CallId == call.Id);
         lookup.Show();
         var page = Field<Dictionary<Guid, (BaseDocument Document, CallDetailsPage Page)>>(form, "_callPages")[call.Id].Page;
+        form.Navigate("history");
+        Assert.IsInstanceOfType<HistoryPage>(form.GetActiveDocumentView());
         var grid = Field<GridView>(lookup.Page, "view");
         grid.FocusedRowHandle = grid.LocateByValue("Name", contact.DisplayName);
         Field<SimpleButton>(lookup.Page, "chooseButton").PerformClick();
         await WaitForOperationAsync(lookup.Page);
         await page.PendingLoads;
         Assert.AreEqual(contact.Key, page.Context!.Party);
+        Assert.AreSame(page, form.GetActiveDocumentView());
+        Assert.AreEqual("masterTab", Field<DevExpress.XtraTab.XtraTabControl>(page, "tabs").SelectedTabPage.Name);
         CollectionAssert.AreEquivalent(new[] { owner.Key, contact.Key }, loadedKeys.ToArray());
         SelectCallBusinessArea(page, "orders");
         await page.PendingLoads;

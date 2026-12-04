@@ -29,11 +29,6 @@ public partial class CallDetailsPage
                 throw new InvalidOperationException("Die Stammdatenansicht passt nicht zum ausgewählten Geschäftspartner.");
             if (!await operation.PublishAsync(workspace.Dispatcher, () =>
             {
-                if (_recordViewSelection != operation.Context.Party)
-                {
-                    _pendingTab = null;
-                    SelectCallTab(masterTab);
-                }
                 previous = _recordView;
                 previous?.View.Hide();
                 _recordView = handle;

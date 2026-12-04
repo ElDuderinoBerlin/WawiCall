@@ -2267,7 +2267,7 @@ public sealed partial class AppShellTests
     public Task UniqueIncomingMatchActivatesTheCallAndLoadsAllBusinessAreas() => WithWorkspace(async (workspace, services, plugin) =>
     {
         await SeedCallerCachesAsync(workspace, services);
-        plugin.ViewDescriptors = PartyBusinessViews.Descriptors;
+        plugin.ViewDescriptors = [.. PartyBusinessViews.Descriptors, new("documents", "Dokumente")];
         var companies = await workspace.Directory.GetCompaniesAsync();
         var company = companies[1];
         var customer = new Party
@@ -2283,6 +2283,7 @@ public sealed partial class AppShellTests
             "orders" => PartyBusinessViews.CreateOrdersAsync(source, party, today, token),
             "top-items" => PartyBusinessViews.CreateTopArticlesAsync(source, party, today, token),
             "projects" => PartyBusinessViews.CreateProjectsAsync(projects, party, today, token),
+            "documents" => Task.FromResult(plugin.CreateView(id, party)),
             _ => throw new InvalidOperationException(id)
         };
         var cache = services.GetRequiredService<IPartyCacheRepository>();
@@ -2319,6 +2320,7 @@ public sealed partial class AppShellTests
             Assert.AreEqual(3, Field<DevExpress.XtraGrid.Views.Grid.GridView>(orders, "masterView").DataRowCount);
             Assert.IsTrue(sections.All(section => section.PageVisible && section.Controls.Count == 1));
             Assert.AreEqual(1, sections[2].Controls.OfType<PartyBusinessListPage>().Count());
+            Assert.AreEqual(1, frame.TabPages.Cast<XtraTabPage>().Single(tab => tab.Name == "documents").Controls.Count);
             SelectCallBusinessArea(firstPage, "orders");
             Assert.AreSame(orders, frame.SelectedTabPage.Controls[0]);
             var captureDirectory = Path.GetFullPath(".artifacts/call-business-tabs");
@@ -2335,6 +2337,12 @@ public sealed partial class AppShellTests
             var secondPage = (CallDetailsPage)form.GetActiveDocumentView()!;
             Assert.AreEqual(second.Id, secondPage.Call.Id);
             await secondPage.PendingLoads;
+            Assert.AreEqual("masterTab", Field<XtraTabControl>(secondPage, "tabs").SelectedTabPage.Name);
+            Assert.AreEqual("orders", state.ReadTab("CallDetails.View"));
+            form.Navigate("history");
+            typeof(MainForm).GetMethod("NavigateBack_Click", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .Invoke(form, [form, null]);
+            Assert.AreSame(secondPage, form.GetActiveDocumentView());
             Assert.AreEqual("orders", Field<XtraTabControl>(secondPage, "tabs").SelectedTabPage.Name);
             Assert.AreEqual(4, source.ReadCount);
             Assert.AreEqual("unique", (await workspace.History.GetCallAsync(second.Id))!.Lookup?.SelectionReason);
@@ -2352,19 +2360,25 @@ public sealed partial class AppShellTests
                 "Fachbereiche-Cache · Gespräch 1 · Top-Artikel · angezeigt",
                 "Fachbereiche-Cache · Gespräch 1 · Projekte · angefordert",
                 "Fachbereiche-Cache · Gespräch 1 · Projekte · angezeigt",
+                "Fachbereiche-Cache · Gespräch 1 · Dokumente · angefordert",
+                "Fachbereiche-Cache · Gespräch 1 · Dokumente · angezeigt",
                 "Fachbereiche-Cache · Gespräch 2 · Aufträge · angefordert",
                 "Fachbereiche-Cache · Gespräch 2 · Aufträge · angezeigt",
                 "Fachbereiche-Cache · Gespräch 2 · Top-Artikel · angefordert",
                 "Fachbereiche-Cache · Gespräch 2 · Top-Artikel · angezeigt",
                 "Fachbereiche-Cache · Gespräch 2 · Projekte · angefordert",
                 "Fachbereiche-Cache · Gespräch 2 · Projekte · angezeigt",
+                "Fachbereiche-Cache · Gespräch 2 · Dokumente · angefordert",
+                "Fachbereiche-Cache · Gespräch 2 · Dokumente · angezeigt",
                 "Fachbereiche-Cache · Lexware-Abruf · Aufträge / Top-Artikel",
                 "Fachbereiche-Cache · Cache-Treffer · Projekte"
             }, messages, string.Join(Environment.NewLine, messages));
             form.Navigate("history");
             await form.ObserveCallAsync(second with { Revision = 1, State = CallState.Ringing });
             Assert.IsInstanceOfType<HistoryPage>(form.GetActiveDocumentView());
-            Assert.IsTrue(form.PhoneWindows<FrmCallerLookup>().Single(window => window.CallId == second.Id).Visible);
+            var incomingWindow = form.PhoneWindows<FrmCallerLookup>().Single(window => window.CallId == second.Id);
+            Assert.IsTrue(incomingWindow.Visible);
+            Assert.AreEqual(FormWindowState.Minimized, incomingWindow.WindowState);
             await form.PrepareToCloseAsync();
         }
         finally { workspace.BusinessCacheTrace = null; state.Reset(); }
