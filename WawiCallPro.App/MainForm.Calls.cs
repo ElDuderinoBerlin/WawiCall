@@ -69,8 +69,15 @@ public partial class MainForm
 
     private void Call_UniqueMatchAccepted(CallDetailsPage page)
     {
-        if (!_closing && _callPages.TryGetValue(page.Call.Id, out var item))
-            ActivateDocument(item.Document);
+        if (_closing || !_callPages.TryGetValue(page.Call.Id, out var item)) return;
+        ActivateDocument(item.Document);
+        if (!page.ShowsBusinessOverview || _workspace is null) return;
+
+        FindCallLookup(page.Call.Id)?.Hide();
+        var preferences = _workspace.Configuration.UserSettings;
+        if (page.Call.State == CallState.Ringing && preferences.ShowCallNotifications
+            && preferences.MainWindowAttention == IncomingWindowAttention.None)
+            PresentMainWindowForIncomingCall(page.Call.Id, GetCallerWindowAttention(preferences));
     }
     private void RefreshCallTabTitles()
     {
@@ -177,15 +184,19 @@ public partial class MainForm
             PresentMainWindowForIncomingCall(page.Call.Id, preferences.MainWindowAttention);
             if (preferences.ShowCallNotifications && lookup is not null)
             {
-                var attention = preferences.CallerWindowAttention;
-                if (attention == IncomingWindowAttention.Foreground && FindModalWindow() is not null)
-                    attention = IncomingWindowAttention.TaskbarFlash;
-                lookup.ShowForIncoming(attention);
+                var attention = GetCallerWindowAttention(preferences);
+                if (!page.ShowsBusinessOverview) lookup.ShowForIncoming(attention);
+                else if (preferences.MainWindowAttention == IncomingWindowAttention.None)
+                    PresentMainWindowForIncomingCall(page.Call.Id, attention);
             }
         }
         catch (Exception exception) { if (!_closing && !IsDisposed) connectionLabel.Text = PageOperation.Describe(exception); }
         return Task.CompletedTask;
     }
+
+    private IncomingWindowAttention GetCallerWindowAttention(UserSettings preferences) =>
+        preferences.CallerWindowAttention == IncomingWindowAttention.Foreground && FindModalWindow() is not null
+            ? IncomingWindowAttention.TaskbarFlash : preferences.CallerWindowAttention;
 
     private void PresentMainWindowForIncomingCall(Guid callId, IncomingWindowAttention attention)
     {

@@ -2268,7 +2268,7 @@ public sealed partial class AppShellTests
     });
 
     [TestMethod]
-    public Task UniqueIncomingMatchActivatesTheCallAndRestoresGlobalBusinessSelection() => WithWorkspace(async (workspace, services, plugin) =>
+    public Task UniqueIncomingMatchActivatesTheCallAndLoadsAllBusinessAreas() => WithWorkspace(async (workspace, services, plugin) =>
     {
         await SeedCallerCachesAsync(workspace, services);
         plugin.ViewDescriptors = PartyBusinessViews.Descriptors;
@@ -2278,6 +2278,16 @@ public sealed partial class AppShellTests
         {
             Key = new(company.Key, PartyKind.Customer, "01"), DisplayName = "Einziger Kunde", Number = "100",
             Phones = [new("+49301234567", PhoneKind.Telephone, new("fixture", "01", "phone"), "+49301234567")]
+        };
+        var today = new DateOnly(2026, 12, 4);
+        var source = new AcceptanceOrders(customer.Key, today);
+        var projects = new ProjectsFixture(new([new("P-100", "Testprojekt", today, null, false)]));
+        plugin.CreateAsync = (id, party, token) => id switch
+        {
+            "orders" => PartyBusinessViews.CreateOrdersAsync(source, party, today, token),
+            "top-items" => PartyBusinessViews.CreateTopArticlesAsync(source, party, today, token),
+            "projects" => PartyBusinessViews.CreateProjectsAsync(projects, party, today, token),
+            _ => throw new InvalidOperationException(id)
         };
         var cache = services.GetRequiredService<IPartyCacheRepository>();
         var savedCache = await cache.GetStateAsync(company.Key);
@@ -2303,8 +2313,33 @@ public sealed partial class AppShellTests
             await firstPage.PendingLoads;
             Assert.AreEqual(customer.Key, firstPage.Context?.Party);
             Assert.Contains("100", Field<LabelControl>(firstPage, "detailsLabel").Text);
+            var overview = Field<TableLayoutPanel>(firstPage, "overviewLayout");
+            var sections = overview.Controls.OfType<GroupControl>().ToArray();
+            CollectionAssert.AreEqual(new[] { "Aufträge", "Top-Artikel", "Projekte" }, sections.Select(section => section.Text).ToArray());
+            Assert.AreEqual(2, source.ReadCount);
+            var orders = sections[0].Controls.OfType<PartyOrderPage>().Single();
+            Assert.AreEqual(3, Field<DevExpress.XtraGrid.Views.Grid.GridView>(orders, "masterView").DataRowCount);
+            Assert.IsTrue(sections.All(section => section.Visible && section.Controls.Count == 1));
+            Assert.AreEqual(1, sections[2].Controls.OfType<PartyBusinessListPage>().Count());
+            var scroll = Field<XtraScrollableControl>(firstPage, "overviewScroll");
+            form.PerformLayout();
+            Assert.IsTrue(overview.Height > scroll.ClientSize.Height);
+            var captureDirectory = Path.GetFullPath(".artifacts/phone-window-taskbar/overview");
+            Directory.CreateDirectory(captureDirectory);
+            using (var picture = UiAudit.Capture(form))
+                picture.Save(Path.Combine(captureDirectory, "incoming-overview.png"), ImageFormat.Png);
+            scroll.AutoScrollPosition = new Point(0, sections[2].Top);
+            Assert.IsTrue(scroll.AutoScrollPosition.Y < 0);
+            using (var picture = UiAudit.Capture(form))
+                picture.Save(Path.Combine(captureDirectory, "incoming-overview-projects.png"), ImageFormat.Png);
+            scroll.AutoScrollPosition = Point.Empty;
             SelectCallBusinessArea(firstPage, "orders");
             await firstPage.PendingLoads;
+            var frame = Field<DevExpress.XtraBars.Navigation.NavigationFrame>(firstPage, "businessFrame");
+            Assert.AreSame(orders, frame.SelectedPage.Controls[0]);
+            SelectCallBusinessArea(firstPage, "master-data");
+            Assert.AreSame(orders, sections[0].Controls[0]);
+            SelectCallBusinessArea(firstPage, "orders");
             Assert.AreEqual("orders", state.ReadTab("CallDetails.Business"));
 
             form.Navigate("history");
@@ -2313,20 +2348,29 @@ public sealed partial class AppShellTests
             var secondPage = (CallDetailsPage)form.GetActiveDocumentView()!;
             Assert.AreEqual(second.Id, secondPage.Call.Id);
             await secondPage.PendingLoads;
-            Assert.AreEqual("orders", Field<DevExpress.XtraBars.Navigation.NavigationFrame>(secondPage, "businessFrame").SelectedPage.Name);
+            Assert.AreEqual("master-data", Field<DevExpress.XtraBars.Navigation.NavigationFrame>(secondPage, "businessFrame").SelectedPage.Name);
+            Assert.AreEqual(4, source.ReadCount);
             Assert.AreEqual("unique", (await workspace.History.GetCallAsync(second.Id))!.Lookup?.SelectionReason);
             using var provider = new System.Diagnostics.Tracing.EventSource("WawiCallPro-LexwarePro-BusinessCache");
             var options = new System.Diagnostics.Tracing.EventSourceOptions { Level = System.Diagnostics.Tracing.EventLevel.Informational };
             provider.Write("SourceLoad", options, new { dataType = "PartyOrder" });
             provider.Write("CacheHit", options, new { dataType = "PartyProject" });
             var messages = logs.Drain().Select(entry => entry.Message).ToArray();
-            CollectionAssert.AreEqual(new[]
+            CollectionAssert.AreEquivalent(new[]
             {
                 "Fachbereiche-Cache-Diagnose aktiv.",
                 "Fachbereiche-Cache · Gespräch 1 · Aufträge · angefordert",
                 "Fachbereiche-Cache · Gespräch 1 · Aufträge · angezeigt",
+                "Fachbereiche-Cache · Gespräch 1 · Top-Artikel · angefordert",
+                "Fachbereiche-Cache · Gespräch 1 · Top-Artikel · angezeigt",
+                "Fachbereiche-Cache · Gespräch 1 · Projekte · angefordert",
+                "Fachbereiche-Cache · Gespräch 1 · Projekte · angezeigt",
                 "Fachbereiche-Cache · Gespräch 2 · Aufträge · angefordert",
                 "Fachbereiche-Cache · Gespräch 2 · Aufträge · angezeigt",
+                "Fachbereiche-Cache · Gespräch 2 · Top-Artikel · angefordert",
+                "Fachbereiche-Cache · Gespräch 2 · Top-Artikel · angezeigt",
+                "Fachbereiche-Cache · Gespräch 2 · Projekte · angefordert",
+                "Fachbereiche-Cache · Gespräch 2 · Projekte · angezeigt",
                 "Fachbereiche-Cache · Lexware-Abruf · Aufträge / Top-Artikel",
                 "Fachbereiche-Cache · Cache-Treffer · Projekte"
             }, messages, string.Join(Environment.NewLine, messages));

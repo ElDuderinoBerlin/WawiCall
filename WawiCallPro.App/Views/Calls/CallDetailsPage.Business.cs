@@ -13,6 +13,7 @@ public partial class CallDetailsPage
         ["orders", "purchases", "top-items", "open-items", "payment-behavior", "revenue-trend", "projects"];
     private readonly Dictionary<(PartyKey Owner, string Id), NavigationPage> _businessPages = [];
     private readonly Dictionary<(NavigationPage Page, long Revision), Task> _businessLoads = [];
+    private readonly Dictionary<NavigationPage, GroupControl> _overviewSections = [];
     private PartyKey? _businessOwner;
     private CallViewContext? _businessContext;
     private WindowsUIButton? _activeBusinessButton;
@@ -22,6 +23,7 @@ public partial class CallDetailsPage
 
     private void ResetBusinessNavigation()
     {
+        SetBusinessOverview(false);
         SelectBusinessButton(masterButton, masterPage);
         businessButtons.Visible = false;
         _businessOwner = null;
@@ -52,6 +54,9 @@ public partial class CallDetailsPage
         var existingIds = businessButtons.Buttons.OfType<WindowsUIButton>().Skip(1).Select(button => button.Tag);
         if (existingIds.SequenceEqual(available.Select(view => (object)view.Id)))
         {
+            if (_overviewSections.Count > 0)
+                foreach (var descriptor in available)
+                    QueueBusinessView(_businessPages[(owner, descriptor.Id)], owner, descriptor.Id);
             RestoreBusinessSelection();
             return;
         }
@@ -83,6 +88,12 @@ public partial class CallDetailsPage
             });
         }
         UpdateBusinessButtonHeight();
+        if (ShowsBusinessOverview && available.Length > 0)
+        {
+            SetBusinessOverview(true);
+            foreach (var descriptor in available)
+                QueueBusinessView(_businessPages[(owner, descriptor.Id)], owner, descriptor.Id);
+        }
         RestoreBusinessSelection();
     }
 
@@ -95,22 +106,28 @@ public partial class CallDetailsPage
         else if (_businessOwner is { } owner && _businessPages.TryGetValue((owner, id), out var page))
         {
             SelectBusinessButton(button, page);
-            if (_scope?.Current is not { } context || context != _businessContext
-                || _stopping.IsCancellationRequested || _views.ContainsKey(page)) return;
-            var key = (page, context.Revision);
-            if (_businessLoads.TryGetValue(key, out var pending) && !pending.IsCompleted) return;
-            foreach (var finished in _businessLoads.Where(load => load.Value.IsCompleted).Select(load => load.Key).ToArray())
-                _businessLoads.Remove(finished);
-            var task = OpenBusinessViewAsync(page, owner, id);
-            _businessLoads[key] = task;
-            TrackLoad(task);
+            QueueBusinessView(page, owner, id);
         }
+    }
+
+    private void QueueBusinessView(NavigationPage page, PartyKey owner, string id)
+    {
+        if (_scope?.Current is not { } context || context != _businessContext
+            || _stopping.IsCancellationRequested || _views.ContainsKey(page)) return;
+        var key = (page, context.Revision);
+        if (_businessLoads.TryGetValue(key, out var pending) && !pending.IsCompleted) return;
+        foreach (var finished in _businessLoads.Where(load => load.Value.IsCompleted).Select(load => load.Key).ToArray())
+            _businessLoads.Remove(finished);
+        var task = OpenBusinessViewAsync(page, owner, id);
+        _businessLoads[key] = task;
+        TrackLoad(task);
     }
 
     private void RestoreBusinessSelection()
     {
         if (!_businessSelectionPending || _businessOwner is null || tabs.SelectedTabPage != masterTab) return;
         _businessSelectionPending = false;
+        if (ShowsBusinessOverview) return;
         var saved = _tabState?.ReadTab("CallDetails.Business");
         var button = businessButtons.Buttons.OfType<WindowsUIButton>().FirstOrDefault(candidate => Equals(candidate.Tag, saved));
         if (button is null || button.Checked) return;
@@ -132,6 +149,7 @@ public partial class CallDetailsPage
             previous.Appearance.FontStyleDelta = FontStyle.Regular;
         _activeBusinessButton = button;
         button.Appearance.FontStyleDelta = FontStyle.Bold;
+        if (_overviewSections.Count > 0) MoveBusinessContent(page);
         businessFrame.SelectedPage = page;
         if (!button.Checked)
         {
@@ -143,15 +161,16 @@ public partial class CallDetailsPage
         UpdateContentExtent();
     }
 
-    private static void ShowBusinessMessage(NavigationPage page, string message)
+    private void ShowBusinessMessage(NavigationPage page, string message)
     {
-        if (page.Controls.Count == 0)
-            page.Controls.Add(new LabelControl
+        var host = BusinessContent(page);
+        if (host.Controls.Count == 0)
+            host.Controls.Add(new LabelControl
             {
                 Dock = DockStyle.Top,
                 AutoSizeMode = LabelAutoSizeMode.Vertical,
                 AccessibleRole = AccessibleRole.StaticText
             });
-        if (page.Controls[0] is LabelControl label) label.Text = message;
+        if (host.Controls[0] is LabelControl label) label.Text = message;
     }
 }

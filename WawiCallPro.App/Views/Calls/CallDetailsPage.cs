@@ -46,6 +46,8 @@ public partial class CallDetailsPage : XtraUserControl
     }
     internal CallSnapshot Call => _scope!.Call;
     internal CallViewContext? Context => _scope?.Current;
+    internal bool ShowsBusinessOverview => _scope is not null && Call.Direction == CallDirection.Incoming
+        && Context is not null && _acceptedDecision?.Kind == CallerMatchDecisionKind.Unique;
     internal Task PendingLoads => _pendingLoads;
     internal CallNotesSession Notes => _notes!;
     internal Task ToggleMicrophoneMuteAsync() => callControls.ToggleMicrophoneMuteAsync();
@@ -166,7 +168,12 @@ public partial class CallDetailsPage : XtraUserControl
         ShowCall();
         if (previousParty != context?.Party) CloseMasterEditor();
         ResetBusinessNavigation();
-        if (tabs.SelectedTabPage != notesTab)
+        if (ShowsBusinessOverview)
+        {
+            _pendingTab = null;
+            SelectCallTab(masterTab);
+        }
+        else if (tabs.SelectedTabPage != notesTab)
         {
             if (tabs.SelectedTabPage?.Name == "partyMail") _pendingTab = "partyMail";
             var mail = context is null ? null : tabs.TabPages.Cast<XtraTabPage>()
@@ -211,6 +218,7 @@ public partial class CallDetailsPage : XtraUserControl
         using var loading = LoadingIndicator.Show(detailsLabel);
         using var operation = _scope!.BeginOperation(_stopping.Token);
         var context = operation.Context;
+        var overviewLoads = Task.CompletedTask;
         try
         {
             statusLabel.Text = "Details werden für " + context.CompanyName + " · " + context.PartyName + " geladen …";
@@ -248,6 +256,9 @@ public partial class CallDetailsPage : XtraUserControl
                 if (!await operation.PublishAsync(workspace.Dispatcher, () =>
                 {
                     ShowBusinessNavigation(owner.Key, plugin.Views);
+                    if (ShowsBusinessOverview)
+                        overviewLoads = Task.WhenAll(_businessLoads.Where(load => load.Key.Revision == context.Revision)
+                            .Select(load => load.Value));
                     _supportsMasterDataEditing = plugin.SupportsMasterDataEditing && workspace.PartyMasterData is not null;
                     UpdateMasterEditAction();
                     statusLabel.Text = _acceptedDecision?.Selection?.IsProvisional == true ? "Vorläufige Zuordnung" : "";
@@ -266,6 +277,7 @@ public partial class CallDetailsPage : XtraUserControl
                     mailTab.Controls.Add(mail); AddContextTab(mailTab); _mailViews.Add(party.Key, mail);
                 }) && mail is not null) await mail.ReloadAsync();
             }
+            await overviewLoads;
         }
         catch (OperationCanceledException) when (operation.CancellationToken.IsCancellationRequested) { }
         catch (Exception exception)
@@ -292,9 +304,10 @@ public partial class CallDetailsPage : XtraUserControl
             if (await operation.PublishAsync(workspace.Dispatcher, () =>
             {
                 if (_views.ContainsKey(page)) return;
-                foreach (var message in page.Controls.Cast<Control>().ToArray()) message.Dispose();
+                var host = BusinessContent(page);
+                foreach (var message in host.Controls.Cast<Control>().ToArray()) message.Dispose();
                 handle.View.Dock = DockStyle.Fill;
-                page.Controls.Add(handle.View);
+                host.Controls.Add(handle.View);
                 _views.Add(page, handle);
                 transferred = true;
             }) && transferred)
@@ -310,7 +323,8 @@ public partial class CallDetailsPage : XtraUserControl
             {
                 if (!_views.ContainsKey(page))
                     ShowBusinessMessage(page, "Fachansicht konnte nicht geladen werden. " + PageOperation.Describe(error)
-                        + " Zum Wiederholen den Bereich erneut auswählen.");
+                        + (ShowsBusinessOverview ? " Zum Wiederholen „Neu laden“ wählen."
+                            : " Zum Wiederholen den Bereich erneut auswählen."));
             });
         }
         finally

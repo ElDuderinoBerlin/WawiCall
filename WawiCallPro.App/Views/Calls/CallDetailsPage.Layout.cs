@@ -37,6 +37,7 @@ public partial class CallDetailsPage
     private void UpdateContentExtent()
     {
         if (layout is null || tabs is null || IsDisposed) return;
+        UpdateOverviewSizes();
 
         var width = Math.Max(1, layout.ClientSize.Width - layout.Padding.Horizontal);
         var height = layout.Padding.Vertical + tabs.Margin.Vertical + tabs.Font.Height * 6;
@@ -46,7 +47,7 @@ public partial class CallDetailsPage
             height += businessLayout.Padding.Vertical + selectionLabel.GetPreferredSize(new Size(businessWidth, 0)).Height
                 + selectionLabel.Margin.Vertical;
             if (businessButtons.Visible) height += businessButtons.Height + businessButtons.Margin.Vertical;
-            if (businessFrame.SelectedPage == masterPage)
+            if (businessFrame.SelectedPage == masterPage && _overviewSections.Count == 0)
             {
                 if (editMasterButton.Visible) height += editMasterButton.Height + editMasterButton.Margin.Vertical;
                 if (_editingMasterData)

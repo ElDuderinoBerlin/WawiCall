@@ -29,6 +29,8 @@ partial class CallDetailsPage
         masterButton = new DevExpress.XtraBars.Docking2010.WindowsUIButton();
         businessFrame = new DevExpress.XtraBars.Navigation.NavigationFrame();
         masterPage = new DevExpress.XtraBars.Navigation.NavigationPage();
+        overviewScroll = new DevExpress.XtraEditors.XtraScrollableControl();
+        overviewLayout = new System.Windows.Forms.TableLayoutPanel();
         masterLayout = new System.Windows.Forms.TableLayoutPanel();
         masterContent = new System.Windows.Forms.Panel();
         editMasterButton = new DevExpress.XtraEditors.SimpleButton();
@@ -117,6 +119,18 @@ partial class CallDetailsPage
         masterLayout.Controls.Add(editMasterButton, 0, 0);
         masterLayout.Controls.Add(masterContent, 0, 1);
         masterPage.Controls.Add(masterLayout);
+        overviewScroll.AutoScroll = true;
+        overviewScroll.Dock = System.Windows.Forms.DockStyle.Fill;
+        overviewScroll.Visible = false;
+        overviewScroll.Controls.Add(overviewLayout);
+        overviewLayout.AutoSize = true;
+        overviewLayout.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
+        overviewLayout.Dock = System.Windows.Forms.DockStyle.Top;
+        overviewLayout.ColumnCount = 1;
+        overviewLayout.RowCount = 1;
+        overviewLayout.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F));
+        overviewLayout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
+        masterPage.Controls.Add(overviewScroll);
         businessFrame.AllowTransitionAnimation = DevExpress.Utils.DefaultBoolean.False;
         businessFrame.Dock = System.Windows.Forms.DockStyle.Fill;
         businessFrame.Pages.Add(masterPage);
@@ -198,6 +212,8 @@ partial class CallDetailsPage
     private DevExpress.XtraBars.Docking2010.WindowsUIButton masterButton;
     private DevExpress.XtraBars.Navigation.NavigationFrame businessFrame;
     private DevExpress.XtraBars.Navigation.NavigationPage masterPage;
+    private DevExpress.XtraEditors.XtraScrollableControl overviewScroll;
+    private System.Windows.Forms.TableLayoutPanel overviewLayout;
     private System.Windows.Forms.TableLayoutPanel masterLayout;
     private System.Windows.Forms.Panel masterContent;
     private DevExpress.XtraEditors.SimpleButton editMasterButton;
