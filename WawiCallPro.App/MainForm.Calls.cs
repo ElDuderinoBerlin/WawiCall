@@ -44,7 +44,7 @@ public partial class MainForm
                 if (current.State == CallState.Ringing) UpdateIncomingToast(toast, current, FindCallLookup(current.Id));
                 else toast.Close();
             }
-            foreach (var lookup in OwnedForms.OfType<FrmCallerLookup>().Where(form => form.CallId == call.Id).ToArray())
+            foreach (var lookup in PhoneWindows<FrmCallerLookup>().Where(form => form.CallId == call.Id).ToArray())
             {
                 lookup.ObserveCall(existing.Page.Call);
                 if (existing.Page.Call.State is CallState.Ended or CallState.Failed) await lookup.CompleteCallAsync(call.Id);
@@ -96,7 +96,7 @@ public partial class MainForm
     private async Task OpenCallLookupAsync(CallDetailsPage page, bool incoming)
     {
         if (page.IsDisposed || _closing) return;
-        if (OwnedForms.OfType<FrmCallerLookup>().FirstOrDefault(form => form.CallId == page.Call.Id && !form.IsDisposed) is { } existing)
+        if (FindCallLookup(page.Call.Id) is { } existing)
         {
             if (!incoming)
             {
@@ -117,7 +117,7 @@ public partial class MainForm
         if (incoming && page.Call.Direction == CallDirection.Incoming
             && preferences.ShowCallNotifications)
         {
-            var candidates = OwnedForms.OfType<FrmCallerLookup>().Where(form => form.CanReuse).ToArray();
+            var candidates = PhoneWindows<FrmCallerLookup>().Where(form => form.CanReuse).ToArray();
             reusable = candidates.LastOrDefault(form => form.Page.MatchesIncomingNumber(page.Call));
             if (reusable is null && preferences.ReuseCallDialog)
                 reusable = candidates.LastOrDefault();
@@ -138,13 +138,12 @@ public partial class MainForm
                 if (caller.Decision?.Selection is null) page.UpdateOpenAssociation(caller.CompactStatusText);
             };
             lookup.BindNotes(page.Notes);
-            // Hidden lookup windows still own the search and close with the main form.
-            lookup.Owner = this;
+            if (reusable is null) TrackPhoneWindow(lookup);
             if (incoming) await ShowCallNotificationAsync(page);
             else
             {
                 _callNotificationsHandled.Add(page.Call.Id);
-                lookup.Show(this);
+                lookup.Show();
                 if (!_backgroundRun) lookup.Page.FocusMatches();
             }
         }
@@ -181,7 +180,7 @@ public partial class MainForm
                 var attention = preferences.CallerWindowAttention;
                 if (attention == IncomingWindowAttention.Foreground && FindModalWindow() is not null)
                     attention = IncomingWindowAttention.TaskbarFlash;
-                lookup.ShowForIncoming(this, attention);
+                lookup.ShowForIncoming(attention);
             }
         }
         catch (Exception exception) { if (!_closing && !IsDisposed) connectionLabel.Text = PageOperation.Describe(exception); }
@@ -217,7 +216,7 @@ public partial class MainForm
     }
 
     private FrmCallerLookup? FindCallLookup(Guid id) =>
-        OwnedForms.OfType<FrmCallerLookup>().FirstOrDefault(form => form.CallId == id && !form.IsDisposed);
+        PhoneWindows<FrmCallerLookup>().FirstOrDefault(form => form.CallId == id);
 
     private void ShowIncomingCallToast(CallDetailsPage page, FrmCallerLookup? lookup)
     {

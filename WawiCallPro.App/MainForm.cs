@@ -305,8 +305,8 @@ public partial class MainForm : RibbonForm
         if (_operation is not null) await _operation.StopAsync();
         foreach (var page in _documents.Values.ToArray()) await StopPageAsync(page.Control);
         foreach (var settings in OwnedForms.OfType<FrmSettings>()) await settings.StopAsync();
-        foreach (var lookup in OwnedForms.OfType<FrmCallerLookup>()) await lookup.StopAsync();
-        foreach (var dial in OwnedForms.OfType<FrmDial>()) await dial.StopAsync();
+        foreach (var lookup in PhoneWindows<FrmCallerLookup>().ToArray()) await lookup.StopAsync();
+        foreach (var dial in PhoneWindows<FrmDial>().ToArray()) await dial.StopAsync();
         foreach (var audio in OwnedForms.OfType<FrmAudioConvert>()) await audio.StopAsync();
         foreach (var audio in OwnedForms.OfType<FrmAudioMix>()) await audio.StopAsync();
         foreach (var announcements in OwnedForms.OfType<FrmAnnouncements>()) await announcements.StopAsync();
@@ -335,7 +335,7 @@ public partial class MainForm : RibbonForm
             EnsureCallsAreIdle(call.Key);
             if (call.Value.Page.HasUnsavedChanges) throw new UnsavedPluginChangesException();
             await call.Value.Page.Notes.StopAsync();
-            foreach (var lookup in OwnedForms.OfType<FrmCallerLookup>().Where(form => form.CallId == call.Key).ToArray()) { await lookup.StopAsync(); lookup.Close(); }
+            foreach (var lookup in PhoneWindows<FrmCallerLookup>().Where(form => form.CallId == call.Key).ToArray()) { await lookup.StopAsync(); lookup.Close(); }
             _callPages.Remove(call.Key);
             StopMainWindowAttention(call.Key);
         }
@@ -382,7 +382,7 @@ public partial class MainForm : RibbonForm
     private void OpenCallerLookup()
     {
         if (_workspace?.CanUseBusinessDirectory != true) { UpdateBusinessActions(); return; }
-        if (OwnedForms.OfType<FrmCallerLookup>().FirstOrDefault(form => form.CallId is null && !form.IsDisposed) is { } existing)
+        if (PhoneWindows<FrmCallerLookup>().FirstOrDefault(form => form.CallId is null) is { } existing)
         {
             if (existing.WindowState == FormWindowState.Minimized) existing.WindowState = FormWindowState.Normal;
             existing.Show(); if (!_backgroundRun) existing.Activate(); return;
@@ -390,7 +390,8 @@ public partial class MainForm : RibbonForm
         using var waiting = new UiWaitCursor(this);
         var form = CreateCallerDialog();
         if (_backgroundRun) form.PrepareForBackgroundRun();
-        form.Show(this);
+        TrackPhoneWindow(form);
+        form.Show();
     }
     private void Settings_Click(object sender, ItemClickEventArgs e) => OpenSettings();
     private void Help_Click(object sender, ItemClickEventArgs e) => ToggleHelp();
@@ -463,7 +464,7 @@ public partial class MainForm : RibbonForm
         var resetCompanies = StopCompanyRestoreAsync();
         var stopParties = StopPartyOpeningAsync();
         await Task.WhenAll(resetCompanies, stopParties);
-        foreach (var dial in OwnedForms.OfType<FrmDial>().ToArray()) { await dial.StopAsync(); dial.Close(); }
+        foreach (var dial in PhoneWindows<FrmDial>().ToArray()) { await dial.StopAsync(); dial.Close(); }
         foreach (var host in _documents.Values.Select(document => document.Control).OfType<Panel>())
             foreach (var history in host.Controls.OfType<HistoryPage>())
                 history.SavePendingNotes();
@@ -567,7 +568,7 @@ public partial class MainForm : RibbonForm
         recordingInventoryItem.ImageOptions.SvgImage = RibbonIconHelper.Load("DatabaseCheck");
         sipConnectItem.ImageOptions.SvgImage = RibbonIconHelper.Load("SipConnect");
     }
-    private void DisposePage() { UnbindPhoneCacheActivity(); DisposeCompanyRestore(); DisposePluginShell(); DisposeMailOperation(); DisposePartyOpening(); UnbindTelephony(); tray.Visible = false; tray.Dispose(); _operation?.Dispose(); }
+    private void DisposePage() { UnbindPhoneCacheActivity(); DisposeCompanyRestore(); DisposePluginShell(); DisposeMailOperation(); DisposePartyOpening(); UnbindTelephony(); DisposePhoneWindows(); tray.Visible = false; tray.Dispose(); _operation?.Dispose(); }
     internal Control? GetActiveDocumentView() => (tabbedView.ActiveDocument ?? _lastDocument)?.Control is Panel { Controls.Count: > 0 } host ? host.Controls[0] : null;
     private void ActivateDocument(BaseDocument document)
     {

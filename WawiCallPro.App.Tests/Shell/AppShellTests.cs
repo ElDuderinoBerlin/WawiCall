@@ -520,10 +520,10 @@ public sealed partial class AppShellTests
         Assert.IsTrue(form.Visible); Assert.AreEqual(FormWindowState.Maximized, form.WindowState);
         DispatchHotkey(form, backend.Registered[1].Id, backend.Registered[1].Key);
         DispatchHotkey(form, backend.Registered[1].Id, backend.Registered[1].Key);
-        Assert.AreEqual(1, form.OwnedForms.OfType<FrmDial>().Count());
+        Assert.AreEqual(1, form.PhoneWindows<FrmDial>().Count());
         Assert.AreEqual(0, workspace.Telephony!.GetCalls().Length, "A shortcut opens the editor without starting a call.");
-        foreach (var dial in form.OwnedForms.OfType<FrmDial>().ToArray()) { await dial.StopAsync(); dial.Close(); }
-        await WaitForDialStateAsync(() => !form.OwnedForms.OfType<FrmDial>().Any());
+        foreach (var dial in form.PhoneWindows<FrmDial>().ToArray()) { await dial.StopAsync(); dial.Close(); }
+        await WaitForDialStateAsync(() => !form.PhoneWindows<FrmDial>().Any());
         typeof(Control).GetMethod("RecreateHandle", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(form, null);
         Assert.AreEqual(2, backend.Unregistered.Count); Assert.AreEqual(4, backend.Registered.Count);
         form.MoveToTray(); DispatchHotkey(form, backend.Registered[0].Id, (int)Keys.F6, modifiers: 0);
@@ -531,7 +531,7 @@ public sealed partial class AppShellTests
         DispatchHotkey(form, backend.Registered[2].Id, (int)Keys.F6, modifiers: 0); Assert.IsTrue(form.Visible);
         await form.PrepareToCloseAsync();
         DispatchHotkey(form, backend.Registered[3].Id, backend.Registered[3].Key);
-        Assert.AreEqual(0, form.OwnedForms.OfType<FrmDial>().Count());
+        Assert.AreEqual(0, form.PhoneWindows<FrmDial>().Count());
         form.Dispose(); Assert.AreEqual(4, backend.Unregistered.Count);
     });
 
@@ -555,11 +555,11 @@ public sealed partial class AppShellTests
         Assert.AreSame(history, form.GetActiveDocumentView());
         var call = (await CreateWorkspaceCallAsync(services)) with { Revision = 1, State = CallState.Ringing };
         await form.ObserveCallAsync(call);
-        var dialog = form.OwnedForms.OfType<FrmCallerLookup>().Single();
+        var dialog = form.PhoneWindows<FrmCallerLookup>().Single();
         dialog.WindowState = FormWindowState.Minimized;
         form.MoveToTray();
         form.ExecuteHotkey(AppHotkeyAction.OpenCallerLookup, IntPtr.Zero);
-        Assert.AreSame(dialog, form.OwnedForms.OfType<FrmCallerLookup>().Single());
+        Assert.AreSame(dialog, form.PhoneWindows<FrmCallerLookup>().Single());
         Assert.IsTrue(dialog.Visible);
         Assert.AreEqual(FormWindowState.Normal, dialog.WindowState);
         form.ExecuteHotkey(AppHotkeyAction.OpenCallerLookup, dialog.Handle);
@@ -667,19 +667,19 @@ public sealed partial class AppShellTests
         form.Navigate("history");
         var history = (HistoryPage)form.GetActiveDocumentView()!;
         history.PrepareSelectedCallback();
-        Assert.IsEmpty(form.OwnedForms.OfType<FrmDial>());
+        Assert.IsEmpty(form.PhoneWindows<FrmDial>());
         var call = await CreateWorkspaceCallAsync(services);
         await history.ShowCallAsync(call.Id, CancellationToken.None);
         var grid = Field<DevExpress.XtraGrid.GridControl>(history, "grid");
         grid.Focus();
         Assert.IsTrue(SendShortcut(history, Keys.Control | Keys.R, repeat: true));
-        Assert.IsEmpty(form.OwnedForms.OfType<FrmDial>());
+        Assert.IsEmpty(form.PhoneWindows<FrmDial>());
         Assert.IsTrue(SendShortcut(history, Keys.Control | Keys.R));
-        var dialog = form.OwnedForms.OfType<FrmDial>().Single();
+        var dialog = form.PhoneWindows<FrmDial>().Single();
         Assert.AreEqual(call.RemoteAddress.E164 ?? call.RemoteAddress.OriginalValue,
             Field<TextEdit>(dialog, "destinationEdit").Text);
         history.PrepareSelectedCallback();
-        Assert.AreSame(dialog, form.OwnedForms.OfType<FrmDial>().Single());
+        Assert.AreSame(dialog, form.PhoneWindows<FrmDial>().Single());
         Assert.IsNull(dialog.CallId);
         Assert.IsEmpty(workspace.Telephony!.GetCalls());
         await form.PrepareToCloseAsync();
@@ -698,11 +698,11 @@ public sealed partial class AppShellTests
         Assert.IsTrue(form.Visible);
         Assert.AreEqual(FormWindowState.Minimized, form.WindowState);
         form.ExecuteHotkey(AppHotkeyAction.OpenDial, IntPtr.Zero);
-        var dial = form.OwnedForms.OfType<FrmDial>().Single();
+        var dial = form.PhoneWindows<FrmDial>().Single();
         Assert.IsTrue(form.Visible);
         Assert.IsTrue(dial.Visible);
         form.ExecuteHotkey(AppHotkeyAction.OpenDial, form.Handle);
-        Assert.AreSame(dial, form.OwnedForms.OfType<FrmDial>().Single());
+        Assert.AreSame(dial, form.PhoneWindows<FrmDial>().Single());
         form.ExecuteHotkey(AppHotkeyAction.OpenDial, dial.Handle);
         await WaitForDialStateAsync(() => dial.IsDisposed);
         Assert.IsTrue(form.Visible);
@@ -724,7 +724,7 @@ public sealed partial class AppShellTests
             try
             {
                 DispatchHotkey(form, backend.Registered[1].Id, backend.Registered[1].Key);
-                Assert.AreSame(modal, form.RestoreFromTray()); Assert.AreEqual(0, form.OwnedForms.OfType<FrmDial>().Count());
+                Assert.AreSame(modal, form.RestoreFromTray()); Assert.AreEqual(0, form.PhoneWindows<FrmDial>().Count());
             }
             catch (Exception exception) { failure = exception; }
             finally { modal.Close(); }
@@ -736,7 +736,7 @@ public sealed partial class AppShellTests
         unavailable.ConfigureHotkeys(new AppHotkeyFactory(blockedBackend, new(false), Microsoft.Extensions.Logging.Abstractions.NullLogger<AppHotkeyFactory>.Instance),
             new() { DialHotkey = "Ctrl+Alt+F4" });
         DispatchHotkey(unavailable, blockedBackend.Registered[0].Id, blockedBackend.Registered[0].Key);
-        Assert.AreEqual(0, unavailable.OwnedForms.OfType<FrmDial>().Count());
+        Assert.AreEqual(0, unavailable.PhoneWindows<FrmDial>().Count());
         await unavailable.PrepareToCloseAsync(); await form.PrepareToCloseAsync();
     });
 
@@ -1053,7 +1053,7 @@ public sealed partial class AppShellTests
         using var form = new MainForm(workspace.Application, workspace.Configuration, workspace, services.GetRequiredService<AppUiState>());
         form.PrepareForBackgroundRun(); form.Show(); Application.DoEvents(); var original = form.GetActiveDocumentView();
         var call = await CreateWorkspaceCallAsync(services); await form.ObserveCallAsync(call);
-        var lookup = form.OwnedForms.OfType<FrmCallerLookup>().Single(); Assert.IsFalse(lookup.Visible, "Created is not a ringing notification.");
+        var lookup = form.PhoneWindows<FrmCallerLookup>().Single(); Assert.IsFalse(lookup.Visible, "Created is not a ringing notification.");
         Assert.IsNotNull(lookup.Page.Decision); Assert.IsNotNull((await workspace.History.GetCallAsync(call.Id))!.Lookup);
         var shown = 0; lookup.VisibleChanged += (_, _) => { if (lookup.Visible) shown++; };
         var ringing = call with { Revision = call.Revision + 1, State = CallState.Ringing };
@@ -1071,7 +1071,7 @@ public sealed partial class AppShellTests
         Assert.HasCount(1, (await workspace.History.GetCallAsync(call.Id))!.Notes);
         lookup.Close(); await WaitForDialStateAsync(() => lookup.IsDisposed);
         await form.ObserveCallAsync(ringing with { Revision = ringing.Revision + 2 });
-        Assert.IsEmpty(form.OwnedForms.OfType<FrmCallerLookup>(), "Later ringing events must not reopen a dismissed notification.");
+        Assert.IsEmpty(form.PhoneWindows<FrmCallerLookup>(), "Later ringing events must not reopen a dismissed notification.");
         await form.PrepareToCloseAsync();
     });
 
@@ -1084,18 +1084,18 @@ public sealed partial class AppShellTests
         using var form = new MainForm(workspace.Application, workspace.Configuration, workspace, services.GetRequiredService<AppUiState>());
         form.PrepareForBackgroundRun(); form.Show(); Application.DoEvents();
         var first = (await CreateWorkspaceCallAsync(services)) with { Revision = 1, State = CallState.Ringing }; await form.ObserveCallAsync(first);
-        Assert.IsFalse(form.OwnedForms.OfType<FrmCallerLookup>().Single().Visible);
+        Assert.IsFalse(form.PhoneWindows<FrmCallerLookup>().Single().Visible);
         using var settings = form.CreateSettingsDialog(); settings.PrepareForBackgroundRun(); settings.Show(form);
         var editor = Field<SettingsPage>(settings, "settingsPage"); await editor.ReloadAsync();
         Field<CheckEdit>(editor, "notificationsEdit").Checked = true; await editor.SaveAsync(CancellationToken.None);
         await form.ObserveCallAsync(first with { Revision = 2 });
-        Assert.IsFalse(form.OwnedForms.OfType<FrmCallerLookup>().Single().Visible, "Saving must not retroactively notify the old call.");
+        Assert.IsFalse(form.PhoneWindows<FrmCallerLookup>().Single().Visible, "Saving must not retroactively notify the old call.");
         var second = (await CreateWorkspaceCallAsync(services)) with { Revision = 1, State = CallState.Ringing }; await form.ObserveCallAsync(second);
-        Assert.IsTrue(form.OwnedForms.OfType<FrmCallerLookup>().Single(window => window.CallId == second.Id).Visible);
+        Assert.IsTrue(form.PhoneWindows<FrmCallerLookup>().Single(window => window.CallId == second.Id).Visible);
         Field<CheckEdit>(editor, "notificationsEdit").Checked = false; await editor.SaveAsync(CancellationToken.None);
         Assert.IsTrue(workspace.Configuration.Current.Options.User.ShowCallNotifications, "The startup snapshot must not be replaced to apply this preference.");
         var third = (await CreateWorkspaceCallAsync(services)) with { Revision = 1, State = CallState.Ringing }; await form.ObserveCallAsync(third);
-        Assert.IsFalse(form.OwnedForms.OfType<FrmCallerLookup>().Single(window => window.CallId == third.Id).Visible);
+        Assert.IsFalse(form.PhoneWindows<FrmCallerLookup>().Single(window => window.CallId == third.Id).Visible);
         await settings.StopAsync(); await form.PrepareToCloseAsync();
     });
 
@@ -1110,7 +1110,7 @@ public sealed partial class AppShellTests
         {
             var call = await services.GetRequiredService<ICallJournal>().BeginAsync(CommandCall() with { Direction = direction, State = CallState.Created, Revision = 0 });
             await form.ObserveCallAsync(call with { Revision = 2, State = state });
-            var lookup = form.OwnedForms.OfType<FrmCallerLookup>().Single(window => window.CallId == call.Id);
+            var lookup = form.PhoneWindows<FrmCallerLookup>().Single(window => window.CallId == call.Id);
             Assert.IsFalse(lookup.Visible, direction + "/" + state);
             await form.ObserveCallAsync(call with { Revision = 1, State = CallState.Ringing }); Assert.IsFalse(lookup.Visible);
             await form.ObserveCallAsync(call with { Revision = 3, State = CallState.Ended });
@@ -1132,7 +1132,7 @@ public sealed partial class AppShellTests
         ((TestDirectory)workspace.Directory).ReadCatalog = async _ => { entered.TrySetResult(); await release.Task; return []; };
         var call = await CreateWorkspaceCallAsync(services);
         var pending = form.ObserveCallAsync(call with { Revision = 1, State = CallState.Ringing }); await entered.Task;
-        var hidden = form.OwnedForms.OfType<FrmCallerLookup>().Single(); Assert.IsFalse(hidden.Visible);
+        var hidden = form.PhoneWindows<FrmCallerLookup>().Single(); Assert.IsFalse(hidden.Visible);
         var closing = form.PrepareToCloseAsync(); await Task.Delay(20); Assert.IsFalse(closing.IsCompleted);
         release.SetResult(); await closing; await pending;
         Assert.IsNull(hidden.Page.Decision); Assert.IsFalse(hidden.Visible);
@@ -1154,7 +1154,7 @@ public sealed partial class AppShellTests
             form.PrepareForBackgroundRun(); form.Show(); Application.DoEvents();
             var call = await CreateWorkspaceCallAsync(services); await form.ObserveCallAsync(call);
             var entry = Field<Dictionary<Guid, (DevExpress.XtraBars.Docking2010.Views.BaseDocument Document, CallDetailsPage Page)>>(form, "_callPages")[call.Id];
-            var popup = form.OwnedForms.OfType<FrmCallerLookup>().Single();
+            var popup = form.PhoneWindows<FrmCallerLookup>().Single();
             // Even an already-ended UI snapshot must not override the live service's current state.
             await form.ObserveCallAsync(call with { Revision = call.Revision + 1, State = CallState.Ended });
             telephony.Current = call with { State = state };
@@ -1340,7 +1340,7 @@ public sealed partial class AppShellTests
         form.PrepareForBackgroundRun(); form.Show(); Application.DoEvents();
         var call = await CreateWorkspaceCallAsync(services); await form.ObserveCallAsync(call);
         var page = Field<Dictionary<Guid, (DevExpress.XtraBars.Docking2010.Views.BaseDocument Document, CallDetailsPage Page)>>(form, "_callPages")[call.Id].Page;
-        var popup = form.OwnedForms.OfType<FrmCallerLookup>().Single();
+        var popup = form.PhoneWindows<FrmCallerLookup>().Single();
         var notes = Field<CallNotesPanel>(popup.Page, "notesPanel");
         Field<MemoEdit>(notes, "draftEdit").Text = "Nach Gesprächsende speichern · Ä 电话";
         Assert.AreEqual(page.Notes.Draft, Field<MemoEdit>(Field<CallNotesPanel>(page, "notesPanel"), "draftEdit").Text);
@@ -1538,7 +1538,7 @@ public sealed partial class AppShellTests
         form.PrepareForBackgroundRun(); form.Show(); Application.DoEvents();
         var call = CommandCall();
         await form.ObserveCallAsync(call);
-        var popup = form.OwnedForms.OfType<FrmCallerLookup>().Single();
+        var popup = form.PhoneWindows<FrmCallerLookup>().Single();
         var controls = Field<CallControlPanel>(popup, "callControls");
         Assert.IsTrue(controls.Visible); Assert.IsTrue(Field<SimpleButton>(controls, "answerButton").Enabled);
         Assert.IsFalse(Field<SimpleButton>(popup.Page, "searchButton").Enabled);
@@ -1652,7 +1652,7 @@ public sealed partial class AppShellTests
                 Assert.IsTrue(Field<DevExpress.XtraBars.BarButtonItem>(form, "historyItem").Enabled);
                 Assert.IsTrue(Field<DevExpress.XtraBars.BarButtonItem>(form, "databaseStatusItem").Enabled);
                 form.Navigate("caller");
-                Assert.IsEmpty(form.OwnedForms.OfType<FrmCallerLookup>());
+                Assert.IsEmpty(form.PhoneWindows<FrmCallerLookup>());
                 var log = Field<LogPanel>(form, "logPanel"); log.Drain();
                 var entries = Field<ListBoxControl>(log, "listLog").Items.Cast<object>().Select(item => item.ToString()!).ToArray();
                 Assert.IsTrue(entries.Any(text => text.Contains("Warnung:") && text.Contains("Lexware")));
@@ -1706,8 +1706,8 @@ public sealed partial class AppShellTests
         var output = Path.GetFullPath(".artifacts/phase8-dial"); Directory.CreateDirectory(output);
         using (var shot = UiAudit.Capture(form)) shot.Save(Path.Combine(output, "main-ribbon-status.png"), ImageFormat.Png);
         item.PerformClick(); item.PerformClick();
-        Assert.HasCount(1, form.OwnedForms.OfType<FrmDial>().ToArray());
-        var dial = form.OwnedForms.OfType<FrmDial>().Single();
+        Assert.HasCount(1, form.PhoneWindows<FrmDial>().ToArray());
+        var dial = form.PhoneWindows<FrmDial>().Single();
         var status = Field<DevExpress.XtraBars.BarStaticItem>(form, "telephonyStatusItem");
         var feedback = Field<LabelControl>(form, "connectionLabel");
         typeof(MainForm).GetField("_databaseBusy", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(form, true);
@@ -2203,7 +2203,7 @@ public sealed partial class AppShellTests
         form.GetType().GetMethod("TelephonyCall_Changed", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(form, [null, new CallChangedEventArgs(call)]);
         await Task.Delay(30); await form.PendingCallUpdates;
         Assert.AreSame(original, form.GetActiveDocumentView());
-        var lookup = form.OwnedForms.OfType<FrmCallerLookup>().Single(lookup => lookup.CallId == call.Id);
+        var lookup = form.PhoneWindows<FrmCallerLookup>().Single(lookup => lookup.CallId == call.Id);
         await form.ObserveCallAsync(call with { Revision = 2, State = CallState.Connected });
         await form.ObserveCallAsync(call with { Revision = 1, State = CallState.Ended });
         Assert.IsTrue(Field<SimpleButton>(lookup.Page, "searchButton").Enabled, "An old terminal event cannot stop the current call workspace.");
@@ -2391,7 +2391,7 @@ public sealed partial class AppShellTests
         var call = await CreateWorkspaceCallAsync(services);
         await form.ObserveCallAsync(call);
         var page = Field<Dictionary<Guid, (DevExpress.XtraBars.Docking2010.Views.BaseDocument Document, CallDetailsPage Page)>>(form, "_callPages")[call.Id].Page;
-        var lookup = form.OwnedForms.OfType<FrmCallerLookup>().Single(lookup => lookup.CallId == call.Id);
+        var lookup = form.PhoneWindows<FrmCallerLookup>().Single(lookup => lookup.CallId == call.Id);
         var decision = workspace.CallerDecisions.Choose(lookup.Page.Decision!, new(companies[1].Key, PartyKind.Customer, "01"));
         Assert.IsNull(page.Context);
         Assert.Contains("Auswahl erforderlich", Field<LabelControl>(page, "selectionLabel").Text);
@@ -2415,7 +2415,7 @@ public sealed partial class AppShellTests
         foreach (var control in original) control.Tag = false;
         var second = await CreateWorkspaceCallAsync(services); await form.ObserveCallAsync(second);
         var other = Field<Dictionary<Guid, (DevExpress.XtraBars.Docking2010.Views.BaseDocument Document, CallDetailsPage Page)>>(form, "_callPages")[second.Id].Page;
-        var otherDecision = form.OwnedForms.OfType<FrmCallerLookup>().Single(lookup => lookup.CallId == second.Id).Page.Decision!;
+        var otherDecision = form.PhoneWindows<FrmCallerLookup>().Single(lookup => lookup.CallId == second.Id).Page.Decision!;
         await other.AcceptAsync(workspace.CallerDecisions.Choose(otherDecision, new(companies[0].Key, PartyKind.Customer, "01")), CancellationToken.None);
         await other.PendingLoads;
         Assert.AreNotEqual(page.Context.CallId, other.Context!.CallId); Assert.AreNotEqual(page.Context.Party.Company, other.Context.Party.Company);
@@ -2748,7 +2748,7 @@ public sealed partial class AppShellTests
         await cache.ReplaceAsync(new(companies[1].Key, state.Revision, [customer!], DateTimeOffset.UtcNow, state.ParserVersion, state.ContextVersion));
         using var form = new MainForm(workspace.Application, workspace.Configuration, workspace, services.GetRequiredService<AppUiState>());
         form.PrepareForBackgroundRun(); form.Show(); Application.DoEvents(); form.Navigate("caller");
-        var lookup = form.OwnedForms.OfType<FrmCallerLookup>().Single().Page;
+        var lookup = form.PhoneWindows<FrmCallerLookup>().Single().Page;
         Field<TextEdit>(lookup, "numberEdit").Text = "+49301234567";
         await InvokeActionAsync(lookup, "Search_Click");
         Assert.AreEqual(CallerMatchDecisionKind.Ambiguous, lookup.Decision!.Kind);
@@ -2767,7 +2767,7 @@ public sealed partial class AppShellTests
         using var form = new MainForm(workspace.Application, workspace.Configuration, workspace, services.GetRequiredService<AppUiState>());
         form.PrepareForBackgroundRun(); form.Show(); Application.DoEvents();
         form.Navigate("caller");
-        var page = form.OwnedForms.OfType<FrmCallerLookup>().Single().Page;
+        var page = form.PhoneWindows<FrmCallerLookup>().Single().Page;
         Field<TextEdit>(page, "numberEdit").Text = "+49301234567";
         await InvokeActionAsync(page, "Search_Click");
         Assert.AreEqual(CallerMatchDecisionKind.Ambiguous, page.Decision!.Kind);
@@ -2801,7 +2801,7 @@ public sealed partial class AppShellTests
         await SeedCallerCachesAsync(workspace, services);
         using var form = new MainForm(workspace.Application, workspace.Configuration, workspace, services.GetRequiredService<AppUiState>());
         form.PrepareForBackgroundRun(); form.Show(); Application.DoEvents(); form.Navigate("caller");
-        var page = form.OwnedForms.OfType<FrmCallerLookup>().Single().Page;
+        var page = form.PhoneWindows<FrmCallerLookup>().Single().Page;
         var source = (TestDirectory)workspace.Directory;
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         source.ReadCatalog = async token => { entered.TrySetResult(); await Task.Delay(Timeout.Infinite, token); return []; };

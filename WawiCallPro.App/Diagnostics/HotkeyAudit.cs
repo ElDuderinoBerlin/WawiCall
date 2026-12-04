@@ -178,7 +178,7 @@ internal sealed class HotkeyAudit(string directory, Func<MainForm> createForm, A
             var microphone = new AuditPhone(NewCall());
             await form.ObserveCallAsync(microphone.Call);
             form.ExecuteHotkey(AppHotkeyAction.OpenCallerLookup, IntPtr.Zero);
-            var lookup = form.OwnedForms.OfType<FrmCallerLookup>().Single(owner => owner.CallId == microphone.Call.Id);
+            var lookup = form.PhoneWindows<FrmCallerLookup>().Single(window => window.CallId == microphone.Call.Id);
             var controls = Field<CallControlPanel>(lookup, "callControls");
             controls.Bind(microphone, microphone.Call);
             form.ExecuteHotkey(AppHotkeyAction.ToggleMicrophoneMute, IntPtr.Zero);

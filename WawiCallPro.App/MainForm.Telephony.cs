@@ -7,6 +7,21 @@ namespace WawiCallPro.App;
 
 public partial class MainForm
 {
+    private readonly List<Form> _phoneWindows = [];
+
+    internal IEnumerable<T> PhoneWindows<T>() where T : Form => _phoneWindows.OfType<T>();
+
+    private void TrackPhoneWindow(Form window)
+    {
+        _phoneWindows.Add(window);
+        window.Disposed += (_, _) => _phoneWindows.Remove(window);
+    }
+
+    private void DisposePhoneWindows()
+    {
+        foreach (var window in _phoneWindows.ToArray()) window.Dispose();
+    }
+
     internal FrmDial CreateDialDialog()
     {
         var dialog = _workspace?.Telephony is { } telephony
@@ -21,26 +36,33 @@ public partial class MainForm
         if (_closing) return;
         if (_workspace?.CanUseBusinessDirectory != true && _workspace?.Telephony?.GetCalls().Any(call => call.State == CallState.Connected) != true)
         { UpdateBusinessActions(); return; }
-        if (OwnedForms.OfType<FrmDial>().FirstOrDefault(dialog => !dialog.IsDisposed) is { } existing)
-        { existing.Show(); if (!_backgroundRun) existing.Activate(); return; }
+        if (PhoneWindows<FrmDial>().FirstOrDefault() is { } existing)
+        {
+            if (existing.WindowState == FormWindowState.Minimized) existing.WindowState = FormWindowState.Normal;
+            existing.Show();
+            if (!_backgroundRun) existing.Activate();
+            return;
+        }
         using var waiting = new Hosting.UiWaitCursor(this);
         var dial = CreateDialDialog();
         dial.SelectPhoneSearch();
         if (_backgroundRun) dial.PrepareForBackgroundRun();
-        dial.Show(this);
+        TrackPhoneWindow(dial);
+        dial.Show();
     }
 
     private void PrepareHistoryCallback(string number)
     {
         if (_closing || FindModalWindow() is not null || _workspace?.CanUseBusinessDirectory != true) return;
-        var dial = OwnedForms.OfType<FrmDial>().FirstOrDefault(form => !form.IsDisposed);
+        var dial = PhoneWindows<FrmDial>().FirstOrDefault();
         if (dial is null)
         {
             using var waiting = new Hosting.UiWaitCursor(this);
             dial = CreateDialDialog();
             if (_backgroundRun) dial.PrepareForBackgroundRun();
             dial.SetAutomationNumber(number);
-            dial.Show(this);
+            TrackPhoneWindow(dial);
+            dial.Show();
         }
         else
         {

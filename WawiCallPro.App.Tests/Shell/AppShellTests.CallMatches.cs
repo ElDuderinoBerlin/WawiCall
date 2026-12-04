@@ -37,7 +37,7 @@ public sealed partial class AppShellTests
             var call = (await CreateWorkspaceCallAsync(services)) with { Revision = 1, State = CallState.Ringing };
             phone.Current = call;
             await form.ObserveCallAsync(call);
-            var lookup = form.OwnedForms.OfType<FrmCallerLookup>().Single(window => window.CallId == call.Id);
+            var lookup = form.PhoneWindows<FrmCallerLookup>().Single(window => window.CallId == call.Id);
             var page = lookup.Page;
             var decision = page.Decision!;
             Assert.AreEqual(CallerMatchDecisionKind.Ambiguous, decision.Kind);
@@ -195,7 +195,7 @@ public sealed partial class AppShellTests
         form.Show();
         var call = await CreateWorkspaceCallAsync(services);
         await form.ObserveCallAsync(call);
-        var lookup = form.OwnedForms.OfType<FrmCallerLookup>().Single(window => window.CallId == call.Id);
+        var lookup = form.PhoneWindows<FrmCallerLookup>().Single(window => window.CallId == call.Id);
         var page = lookup.Page;
         var decision = page.Decision!;
         Assert.AreEqual(CallerMatchDecisionKind.Incomplete, decision.Kind);
@@ -249,7 +249,7 @@ public sealed partial class AppShellTests
         form.Show();
         var call = await CreateWorkspaceCallAsync(services);
         await form.ObserveCallAsync(call);
-        var lookup = form.OwnedForms.OfType<FrmCallerLookup>().Single(window => window.CallId == call.Id);
+        var lookup = form.PhoneWindows<FrmCallerLookup>().Single(window => window.CallId == call.Id);
         lookup.Show();
         var page = Field<Dictionary<Guid, (BaseDocument Document, CallDetailsPage Page)>>(form, "_callPages")[call.Id].Page;
         var grid = Field<GridView>(lookup.Page, "view");
@@ -293,7 +293,7 @@ public sealed partial class AppShellTests
         await WaitForDialStateAsync(() => lookup.IsDisposed);
         var openLookup = typeof(MainForm).GetMethod("OpenCallLookupAsync", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
         await (Task)openLookup.Invoke(form, [page, false])!;
-        var reopened = form.OwnedForms.OfType<FrmCallerLookup>().Single(window => window.CallId == call.Id);
+        var reopened = form.PhoneWindows<FrmCallerLookup>().Single(window => window.CallId == call.Id);
         Assert.AreEqual(CallerMatchDecisionKind.SelectionUnavailable, reopened.Page.Decision!.Kind);
         Assert.Contains("bleibt erhalten", reopened.Page.StatusText);
         Assert.Contains("Auswahl bleibt erhalten", Field<DevExpress.XtraBars.BarStaticItem>(reopened, "statusText").Caption);

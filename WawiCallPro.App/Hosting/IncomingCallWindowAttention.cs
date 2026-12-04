@@ -3,50 +3,34 @@ using Quantarix.Windows.Win32;
 
 namespace WawiCallPro.App.Hosting;
 
-// Keep native attention scoped to the ringing call. The topmost fallback does not take keyboard focus.
+// Keep native attention scoped to the ringing call.
 internal sealed class IncomingCallWindowAttention
 {
     private const uint FlashTaskbar = 2;
     private const uint FlashCount = 5;
     private Form? _target;
-    private bool _madeTopmost;
-    private bool _flashing;
 
     internal static void MinimizeWithoutActivation(Form window) =>
         User32.ShowWindow(window.Handle, ShowWindowOptions.SW_SHOWMINNOACTIVE);
 
     internal void BringToFront(Form window)
     {
-        if (_flashing) Stop();
-        SetTarget(window);
-        if (User32.SetForegroundWindow(window.Handle) || window.TopMost) return;
-        window.TopMost = true;
-        _madeTopmost = true;
+        Stop();
+        if (!User32.SetForegroundWindow(window.Handle)) Flash(window);
     }
 
     internal void Flash(Form window)
     {
-        if (_madeTopmost) Stop();
-        SetTarget(window);
+        if (!ReferenceEquals(_target, window)) Stop();
         FlashTaskbarButton(window.Handle, FlashTaskbar, FlashCount);
-        _flashing = true;
+        _target = window;
     }
 
     internal void Stop()
     {
         if (_target is { IsDisposed: false, IsHandleCreated: true } target)
-        {
-            if (_flashing) FlashTaskbarButton(target.Handle, 0, 0);
-            if (_madeTopmost) target.TopMost = false;
-        }
+            FlashTaskbarButton(target.Handle, 0, 0);
         _target = null;
-        _madeTopmost = _flashing = false;
-    }
-
-    private void SetTarget(Form window)
-    {
-        if (!ReferenceEquals(_target, window)) Stop();
-        _target = window;
     }
 
     private static void FlashTaskbarButton(IntPtr handle, uint flags, uint count)

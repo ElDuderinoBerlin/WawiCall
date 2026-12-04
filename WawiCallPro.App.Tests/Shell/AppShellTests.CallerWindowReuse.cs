@@ -87,7 +87,7 @@ public sealed partial class AppShellTests
         Assert.IsTrue(main.MoveToTray());
         var call = (await CreateWorkspaceCallAsync(services)) with { Revision = 2, State = CallState.Ringing };
         await main.ObserveCallAsync(call);
-        var caller = main.OwnedForms.OfType<FrmCallerLookup>().Single(dialog => dialog.CallId == call.Id);
+        var caller = main.PhoneWindows<FrmCallerLookup>().Single(dialog => dialog.CallId == call.Id);
         Assert.AreEqual(showMain, main.Visible);
         Assert.AreEqual(mainState, main.WindowState);
         Assert.AreEqual(showCaller, caller.Visible);
@@ -120,7 +120,7 @@ public sealed partial class AppShellTests
             Assert.IsFalse(main.Visible);
             Assert.IsNull(toast.Owner);
             Assert.Contains("+49301234567 (Berlin)", Field<LabelControl>(toast, "messageLabel").Text);
-            Assert.IsFalse(main.OwnedForms.OfType<FrmCallerLookup>().Single(dialog => dialog.CallId == first.Id).Visible);
+            Assert.IsFalse(main.PhoneWindows<FrmCallerLookup>().Single(dialog => dialog.CallId == first.Id).Visible);
             var revised = first with { Revision = 3, RemoteAddress = new(NumberPresentation.Withheld, "+49301234567") };
             phone.Current = revised;
             await main.ObserveCallAsync(revised);
@@ -167,7 +167,7 @@ public sealed partial class AppShellTests
             var third = await RingAsync();
             ClickAction(Toast(third.Id), "Details");
             Assert.IsTrue(main.Visible);
-            Assert.IsTrue(main.OwnedForms.OfType<FrmCallerLookup>().Single(dialog => dialog.CallId == third.Id).Visible);
+            Assert.IsTrue(main.PhoneWindows<FrmCallerLookup>().Single(dialog => dialog.CallId == third.Id).Visible);
             await EndAsync(third);
 
             var fourth = await RingAsync();
@@ -242,7 +242,7 @@ public sealed partial class AppShellTests
             var repeat = await RingAsync(nextNumber);
             Assert.AreSame(original, Window(repeat.Id));
             Assert.AreSame(otherWindow, Window(other.Id));
-            Assert.HasCount(2, main.OwnedForms.OfType<FrmCallerLookup>().ToArray());
+            Assert.HasCount(2, main.PhoneWindows<FrmCallerLookup>().ToArray());
             Assert.IsTrue(original.Visible);
             Assert.IsFalse(hiddenDuringReuse);
             Assert.IsTrue(IsAbove(original, otherWindow));
@@ -268,7 +268,7 @@ public sealed partial class AppShellTests
             Assert.AreEqual("Notiz zum ersten Anruf", (await workspace.History.GetCallAsync(first.Id))!.Notes.Single().Text);
             Assert.IsTrue((await workspace.History.GetCallAsync(repeat.Id))!.Notes.IsEmpty);
 
-            FrmCallerLookup Window(Guid callId) => main.OwnedForms.OfType<FrmCallerLookup>().Single(window => window.CallId == callId);
+            FrmCallerLookup Window(Guid callId) => main.PhoneWindows<FrmCallerLookup>().Single(window => window.CallId == callId);
 
             async Task<CallSnapshot> RingAsync(string number)
             {
@@ -325,14 +325,14 @@ public sealed partial class AppShellTests
         main.Show();
         var first = (await CreateWorkspaceCallAsync(services)) with { Revision = 2, State = CallState.Ringing };
         await main.ObserveCallAsync(first);
-        var original = main.OwnedForms.OfType<FrmCallerLookup>().Single(window => window.CallId == first.Id);
+        var original = main.PhoneWindows<FrmCallerLookup>().Single(window => window.CallId == first.Id);
         Assert.IsTrue(original.Visible);
         Assert.Contains("+49301234567 (Berlin)", original.Text);
         Assert.IsFalse(Field<TextEdit>(original.Page, "numberEdit").Visible);
 
         var second = (await CreateWorkspaceCallAsync(services)) with { Revision = 2, State = CallState.Ringing };
         await main.ObserveCallAsync(second);
-        var concurrent = main.OwnedForms.OfType<FrmCallerLookup>().Single(window => window.CallId == second.Id);
+        var concurrent = main.PhoneWindows<FrmCallerLookup>().Single(window => window.CallId == second.Id);
         Assert.AreNotSame(original, concurrent);
         concurrent.ObserveCall(second with { RemoteAddress = new(NumberPresentation.Available, E164: "+4940123456") });
         Assert.Contains("+4940123456 (Hamburg)", concurrent.Text);
@@ -374,7 +374,7 @@ public sealed partial class AppShellTests
             Revision = 2, State = CallState.Ringing, RemoteAddress = new(NumberPresentation.Withheld, "030555555")
         };
         await main.ObserveCallAsync(third);
-        var selected = main.OwnedForms.OfType<FrmCallerLookup>().Single(window => window.CallId == third.Id);
+        var selected = main.PhoneWindows<FrmCallerLookup>().Single(window => window.CallId == third.Id);
         Assert.AreEqual(reuse, ReferenceEquals(original, selected));
         Assert.Contains("Rufnummer unterdrückt", selected.Text);
         Assert.DoesNotContain("030555555", selected.Text);

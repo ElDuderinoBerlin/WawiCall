@@ -60,7 +60,7 @@ public sealed partial class AppShellTests
         Field<LookUpEdit>(search, "companyEdit").EditValue = companies[0].Key;
         Field<GridView>(search, "view").ApplyFindFilter("Testkunde"); await search.SearchAsync(); Assert.AreEqual(1, Field<GridView>(search, "view").DataRowCount);
         var call = await CreateWorkspaceCallAsync(services); await form.ObserveCallAsync(call);
-        var popup = form.OwnedForms.OfType<FrmCallerLookup>().Single(); var matches = Field<GridView>(popup.Page, "view");
+        var popup = form.PhoneWindows<FrmCallerLookup>().Single(); var matches = Field<GridView>(popup.Page, "view");
         Assert.HasCount(2, popup.Page.Decision!.Groups); Assert.HasCount(6, popup.Page.Decision.Groups.SelectMany(group => group.Candidates).ToArray());
         matches.FocusedRowHandle = matches.LocateByValue("Name", "Firma B Kontakt"); await InvokeActionAsync(popup.Page, "Choose_Click");
         var selected = popup.Page.Decision!.Selection!.Party; Assert.AreEqual(PartyKind.SupplierContact, selected.Kind); Assert.AreEqual(companies[1].Key, selected.Company);

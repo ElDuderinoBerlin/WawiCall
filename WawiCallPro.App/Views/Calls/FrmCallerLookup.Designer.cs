@@ -53,7 +53,7 @@ partial class FrmCallerLookup
         ClientSize = new System.Drawing.Size(960, 640);
         MinimumSize = new System.Drawing.Size(600, 440);
         Text = "WawiCallPro – Anrufzuordnung";
-        StartPosition = System.Windows.Forms.FormStartPosition.CenterParent;
+        StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
         AutoScaleDimensions = new System.Drawing.SizeF(7F, 14F);
         AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
         FormClosing += Caller_FormClosing;

@@ -100,7 +100,7 @@ public sealed partial class AppShellTests
                     var pages = Field<Dictionary<Guid, (DevExpress.XtraBars.Docking2010.Views.BaseDocument Document, CallDetailsPage Page)>>(form, "_callPages");
                     var page = pages[call.Id].Page;
                     Assert.Contains("+49301234567", pages[call.Id].Document.Caption);
-                    var popup = form.OwnedForms.OfType<FrmCallerLookup>().Single(item => item.CallId == call.Id);
+                    var popup = form.PhoneWindows<FrmCallerLookup>().Single(item => item.CallId == call.Id);
                     Assert.AreEqual(CallerMatchDecisionKind.Ambiguous, popup.Page.Decision!.Kind);
                     var matches = Field<GridView>(popup.Page, "view"); matches.FocusedRowHandle = matches.LocateByValue("Name", "Firma B Kontakt");
                     await InvokeActionAsync(popup.Page, "Choose_Click");

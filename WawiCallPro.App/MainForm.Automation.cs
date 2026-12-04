@@ -34,8 +34,8 @@ public partial class MainForm
                 .Find("businessListGrid", true).Single()).MainView).DataRowCount,
             Status = list.Controls.Find("businessListStatus", true).Single().Text
         } : null,
-        OwnedViews = OwnedForms.Where(form => !form.IsDisposed).Select(form => form.GetType().Name).ToArray(),
-        VisibleOwnedViews = OwnedForms.Where(form => !form.IsDisposed && form.Visible).Select(form => form.GetType().Name).ToArray(),
+        OwnedViews = OwnedForms.Concat(_phoneWindows).Where(form => !form.IsDisposed).Select(form => form.GetType().Name).ToArray(),
+        VisibleOwnedViews = OwnedForms.Concat(_phoneWindows).Where(form => !form.IsDisposed && form.Visible).Select(form => form.GetType().Name).ToArray(),
         ModalViews = OwnedForms.Where(form => form is { Modal: true, Visible: true }).Select(form => form.GetType().Name).ToArray()
     };
 
@@ -144,10 +144,11 @@ public partial class MainForm
         {
             if (!_workspace.CanUseBusinessDirectory || request.Company is null) throw new AutomationFault(AutomationFailure.InvalidArgument);
             var number = request.Number ?? "";
-            var existing = OwnedForms.OfType<FrmDial>().FirstOrDefault(dialog => !dialog.IsDisposed);
+            var existing = PhoneWindows<FrmDial>().FirstOrDefault();
             if (existing is not null)
             {
                 if (!_automationDials.TryGetValue(existing, out var context) || context.Company != request.Company || context.Number != number) throw new AutomationFault(AutomationFailure.Busy);
+                if (existing.WindowState == FormWindowState.Minimized) existing.WindowState = FormWindowState.Normal;
                 existing.Show(); existing.Activate(); return;
             }
             var dial = new FrmDial(_workspace.Directory, _workspace.Telephony!, request.Company);
@@ -155,7 +156,8 @@ public partial class MainForm
             _state?.AttachWindow(dial, "FrmDial"); dial.SetAutomationNumber(number);
             _automationDials.Add(dial, (request.Company, number));
             dial.FormClosed += (_, _) => _automationDials.Remove(dial);
-            dial.Show(this); return;
+            TrackPhoneWindow(dial);
+            dial.Show(); return;
         }
         if (id is "call" or "history-call")
         {

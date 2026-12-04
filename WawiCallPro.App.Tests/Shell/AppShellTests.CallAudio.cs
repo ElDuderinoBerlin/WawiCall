@@ -27,7 +27,7 @@ public sealed partial class AppShellTests
             await main.ObserveCallAsync(call with { State = CallState.Connected, Revision = call.Revision + 1 });
             main.ExecuteHotkey(AppHotkeyAction.ToggleMicrophoneMute, IntPtr.Zero);
             Assert.IsTrue(phone.Audio.MicrophoneMuted);
-            var dialog = main.OwnedForms.OfType<FrmCallerLookup>().Single();
+            var dialog = main.PhoneWindows<FrmCallerLookup>().Single();
             Assert.AreEqual("Stumm aufheben", Field<SimpleButton>(Field<CallControlPanel>(dialog, "callControls"), "muteMicrophone").Text);
             await main.ObserveCallAsync(call with { State = CallState.Held, Revision = call.Revision + 2 });
             main.ExecuteHotkey(AppHotkeyAction.ToggleMicrophoneMute, IntPtr.Zero);

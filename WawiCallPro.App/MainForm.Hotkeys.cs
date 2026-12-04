@@ -83,7 +83,7 @@ public partial class MainForm
 
         if (action == AppHotkeyAction.OpenCallerLookup)
         {
-            var caller = OwnedForms.OfType<FrmCallerLookup>().FirstOrDefault(form =>
+            var caller = PhoneWindows<FrmCallerLookup>().FirstOrDefault(form =>
                 form.Visible && form.WindowState != FormWindowState.Minimized && form.IsHandleCreated && form.Handle == foreground);
             if (caller?.CallId is { } callId && _callPages.TryGetValue(callId, out var call) &&
                 call.Page.Call.State is CallState.Ringing or CallState.Connected or CallState.Held)
@@ -114,7 +114,7 @@ public partial class MainForm
             return;
         }
 
-        var dial = OwnedForms.OfType<FrmDial>().FirstOrDefault(form =>
+        var dial = PhoneWindows<FrmDial>().FirstOrDefault(form =>
             form.Visible && form.WindowState != FormWindowState.Minimized && form.IsHandleCreated && form.Handle == foreground);
         if (dial is not null)
         {
@@ -124,8 +124,6 @@ public partial class MainForm
 
         if (ReferenceEquals(RestoreFromTray(), this))
         {
-            if (OwnedForms.OfType<FrmDial>().FirstOrDefault(form => !form.IsDisposed) is { WindowState: FormWindowState.Minimized } minimized)
-                minimized.WindowState = FormWindowState.Normal;
             Dial_Click(this, null!);
         }
     }

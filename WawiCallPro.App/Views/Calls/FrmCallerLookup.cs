@@ -141,7 +141,7 @@ public partial class FrmCallerLookup : XtraForm
         if (CallId != notes.CallId) throw new InvalidOperationException("Call notes must belong to this caller window.");
         callerPage.BindNotes(notes);
     }
-    internal void ShowForIncoming(IWin32Window owner, IncomingWindowAttention attention)
+    internal void ShowForIncoming(IncomingWindowAttention attention)
     {
         if (Visible && !_reused) return;
         var opacity = Opacity;
@@ -158,7 +158,7 @@ public partial class FrmCallerLookup : XtraForm
             {
                 if (attention == IncomingWindowAttention.TaskbarFlash) WindowState = FormWindowState.Minimized;
                 else if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
-                Show(owner);
+                Show();
                 if (attention == IncomingWindowAttention.TaskbarFlash && WindowState != FormWindowState.Minimized)
                     IncomingCallWindowAttention.MinimizeWithoutActivation(this);
             }

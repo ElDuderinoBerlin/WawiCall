@@ -451,8 +451,7 @@ partial class FrmDial
         Controls.Add(shellLayout);
         Margin = new System.Windows.Forms.Padding(4, 4, 4, 4);
         MaximizeBox = false;
-        MinimizeBox = false;
-        StartPosition = System.Windows.Forms.FormStartPosition.CenterParent;
+        StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
         Text = "WawiCallPro – Anrufen";
         FormClosing += Dial_FormClosing;
         Load += Dial_Load;
