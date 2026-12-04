@@ -1,8 +1,8 @@
-# Gesprächsakte im Stil von LxOutlook
+# Gesprächsakte mit nativen DevExpress-Views
 
-Der Gesprächs-Tab im Hauptfenster erhält die Leiste aus der Vorlage unmittelbar unter seinem Titel. Jede Schaltfläche zeigt genau eine View des aktiven Wawi-Plugins. Für Kunden lautet die Reihenfolge **Stammdaten · Aufträge · Top-Artikel · Offene Posten · Zahlungsverhalten · Umsatzentwicklung · Projekte**. Es gibt keinen Sammeltab „Fachbereiche“. Notizen und E-Mails bleiben daneben als Gesprächsfunktionen erreichbar, außerhalb der sieben Segmente der Kundenleiste.
+Der Gesprächs-Tab im Hauptfenster erhält unmittelbar unter seinem Titel eine Leiste für die Kunden-Views. Jede Schaltfläche zeigt genau eine View des aktiven Wawi-Plugins. Für Kunden lautet die Reihenfolge **Stammdaten · Aufträge · Top-Artikel · Offene Posten · Zahlungsverhalten · Umsatzentwicklung · Projekte**. Es gibt keinen Sammeltab „Fachbereiche“. Notizen und E-Mails bleiben daneben als Gesprächsfunktionen erreichbar, außerhalb der sieben Segmente der Kundenleiste.
 
-Die SVGs sind schematische Skizzen mit fiktiven Daten. Sie zeigen Anordnung, Blickführung und Bedienabläufe. Die Darstellung in WawiCallPro entsteht mit nativen WinForms- und DevExpress-Controls im aktiven Skin. Die LxOutlook-Referenz vom 04.12.2026 um 20:27:11 gibt Reihenfolge und Hervorhebung der Leiste vor. [Bisheriger Umsetzungsplan](Anruf-Fachbereiche-Plan.md)
+Die SVGs sind schematische Skizzen mit fiktiven Daten. Die LxOutlook-Beispiele veranschaulichen die Gliederung und die Auswahl der aktiven View. WawiCallPro verwendet dafür native WinForms- und DevExpress-Controls im aktiven Skin. [Bisheriger Umsetzungsplan](Anruf-Fachbereiche-Plan.md)
 
 ## Entwürfe
 
@@ -41,24 +41,16 @@ Die SVGs sind schematische Skizzen mit fiktiven Daten. Sie zeigen Anordnung, Bli
 
 ## Phase 1 · Leiste und Gesprächswechsel
 
-- [ ] Die Leiste mit den ausgewählten Controls prototypisch bauen. Die Maßtabelle zeigt das Referenzraster für den Vergleich in Phase 7. Auswahl, Abstände und beschriftete Segmente im aktiven Skin prüfen.
+- [ ] Die Leiste mit den ausgewählten Controls prototypisch bauen. Auswahl, Abstände und beschriftete Segmente im aktiven Skin prüfen und die Breiten aus der bevorzugten Größe der Controls bestimmen.
 - [ ] Bei knappem Platz ganze Segmente in eine zweite Zeile umbrechen und Höhe aus der bevorzugten Größe ableiten. Reihenfolge von links nach rechts beibehalten, Pfeiltasten und Tab-Reihenfolge prüfen. Bei Lieferanten „Bestellungen“ beziehungsweise „Einkäufe“ verwenden, wenn das zuständige Plugin die jeweilige View liefert. Sobald alle sieben Kunden-Views implementiert und für den Mandanten freigegeben sind, entspricht die Ansicht vollständig der Vorlage.
 - [ ] Tab-Wechsel und Zuordnung nach der folgenden Übergangstabelle umsetzen. Filter, Zeilenauswahl und Entwürfe am jeweiligen Gespräch und Treffer halten. Bei asynchronen Ergebnissen Gesprächs-ID, vollständigen Partnerschlüssel und aktuelle Zuordnung prüfen.
 
-### Referenzraster der Leiste
+### DPI und zentrale Button-Größen
 
-Das Raster beschreibt die Skizze bei 96 DPI und Referenzschrift. Die Koordinaten beginnen am Rand der Leiste. Die Implementierung leitet die bevorzugte Größe aus Text, Skin und DPI ab.
-
-| Merkmal | Schemamaß |
-| --- | --- |
-| Träger | 1.110 × 76 px, Eckenradius 12 px, Kontur 1 px, Grundfarbe im hellen Referenzdesign `#D9E6F0` |
-| Innenfläche | x = 5 bis 1.105, y = 5 bis 71. Einreihig 1.100 × 66 px, ohne Fuge zwischen Segmenten |
-| Aktive Kachel | Segmentbreite × 66 px, Radius 10 px, Fläche `#FFFFFF`, Text `#152B41`. Text horizontal und vertikal zentriert |
-| Segmente von links | Stammdaten 147 px · Aufträge 119 px · Top-Artikel 130 px · Offene Posten 165 px · Zahlungsverhalten 208 px · Umsatzentwicklung 210 px · Projekte 121 px |
-| Segmentbeginn relativ zum Träger | 5 · 152 · 271 · 401 · 566 · 774 · 984 px |
-| Inhalt unter der Leiste | 16 px Abstand im Referenzlayout. Der Inhaltsbereich folgt der tatsächlichen Höhe der Leiste |
-
-Bei ausreichender Breite stehen alle sieben Segmente in einer Zeile. Wenn die gemessene Breite für die native Schrift und Skin-Innenabstände nicht reicht, brechen ganze Segmente von links nach rechts um. Dunkle Skins behalten Kontrast und Fokusindikator mit passenden Skinfarben. Die Abnahme verwendet je einen Vergleichsausschnitt mit aktiven Stammdaten und aktiven Aufträgen.
+- [ ] Die Gesprächsakte im vorhandenen `PerMonitorV2`-Modus betreiben. Für eigene logische Abstände `LogicalToDeviceUnits` am jeweiligen Control verwenden. Schriftabhängige Layoutschwellen über `DpiLayoutMetrics.FontThreshold` mit der aktuellen Schriftgröße und `DeviceDpi` berechnen. Bereits von WinForms oder DevExpress in Geräte-Pixeln gemessene Größen direkt verwenden. [DpiLayoutMetrics.cs](../WawiCallPro.App/Hosting/DpiLayoutMetrics.cs)
+- [ ] Den eingebetteten View-Baum über `UiButtonSizing.Attach` im App-Host an die zentrale Größenlogik anbinden, wie bereits in `CallDetailsPage`. Die Registrierung erfasst auch Controls, die beim Öffnen einer Plugin-View hinzukommen. Für zusammengehörige Aktionen wie „Speichern“ und „Abbrechen“ `UiButtonSizing.Apply` gruppiert verwenden. Für die kompakte Höhe `UseNativeHeight` nutzen. Die zentrale Hilfe misst die Text- und Skin-Größe und setzt für Textbuttons 12 logische Pixel Innenabstand je Seite. Das Größenverhalten der Plugin-Views über die Host-Anbindung prüfen, ohne eine Abhängigkeit des Plugins vom App-Host einzuführen. [UiButtonSizing.cs](../WawiCallPro.App/Hosting/UiButtonSizing.cs), [ToolbarButtonLayoutHelper.cs](../WawiCallPro.App/Hosting/ToolbarButtonLayoutHelper.cs)
+- [ ] Für die `CheckButton`-Leiste bevorzugte Größen aus derselben zentralen Messlogik nutzen. Die semantische Auswahlgruppe über `GroupIndex` unabhängig von der Größengruppierung behandeln, damit kurze und lange Segmente ihre inhaltsabhängige Breite behalten. Für das aktive Segment den kräftigen Schriftschnitt bei der Messung berücksichtigen und seine Breite beim Selektionswechsel stabil halten. Falls die automatische Tabellengruppierung der Button-Hilfe gleich breite Segmente erzwingt, eine gezielte Wiederverwendung des zentralen Messpfads vorsehen. Keine zweite Größenformel in der Leiste oder in einem Plugin einführen.
+- [ ] Das `TableLayoutPanel` nach DPI-, Schrift- oder Skinwechsel mit den neu gemessenen bevorzugten Größen neu anordnen. Bei ausreichender Breite eine Zeile verwenden. Sonst ganze Segmente von links nach rechts umbrechen und den Inhalt unter der tatsächlichen Leistenhöhe beginnen lassen. Vorhandene Controls, aktive Seite, Auswahl, Fokus und laufende Eingaben beim Neu-Layout erhalten.
 
 ### Tab-Wechsel und gespeicherter Bereich
 
@@ -158,6 +150,7 @@ Die EUR-Gesamtsumme offener Posten beträgt **376,00 €**. Das Zahlungsbeispiel
 
 ## Phase 7 · Abnahme und Nachweise
 
-- [ ] Leiste bei 96 DPI mit dem Schema vergleichen. Segmentreihenfolge, gut erkennbare Auswahl und gleichmäßige Abstände abnehmen. Kleinere Fenster, größere Schrift, 125/150/200 % DPI, hellen und dunklen Skin, Fokus, Tastaturbedienung und Umbruch gezielt prüfen. Bearbeitung, Beleglisten und Charts mit leeren, typischen und umfangreichen Daten rendern.
+- [ ] Segmentreihenfolge, gut erkennbare Auswahl und gleichmäßige Abstände im aktiven Skin prüfen. Kleinere Fenster, größere Schrift, hellen und dunklen Skin, Fokus, Tastaturbedienung und Umbruch gezielt prüfen. Bearbeitung, Beleglisten und Charts mit leeren, typischen und umfangreichen Daten rendern.
+- [ ] Button-Größen und Umbruch bei 96, 120, 144 und 192 DPI (100, 125, 150 und 200 %) nach dem Muster der vorhandenen DPI-Prüfungen testen. Abnahme am laufenden Fenster durch Monitorwechsel von 100 auf 150 oder 200 % und zurück, mit geöffneten Stammdaten und einem laufenden Entwurf. Leiste, Bearbeitungsbuttons und neu eingebettete Plugin-View bleiben vollständig bedienbar. Beim Rückwechsel stimmen die ursprünglichen Maße wieder. Die visuelle Prüfung über `LX_UI_AUDIT_SURFACES` auf die betroffenen Oberflächen begrenzen. [AppShellTests.DpiBreakpoints.cs](../WawiCallPro.App.Tests/Shell/AppShellTests.DpiBreakpoints.cs)
 - [ ] Live-G1 getrennt für eindeutige Zuordnung und Mehrfachtreffer durchführen. Doppelklick aus dem Anrufdialog bei im Hintergrund liegendem Hauptfenster, genau einen aktiven Gesprächs-Tab und Wegfall der erneuten Auswahl prüfen. Stammdaten beim Erstöffnen, die View beim Zurückwechseln und die globale Wahl nach einem Neustart kontrollieren. Typ und Anzahl der Anschriften und Kontakte sowie den Dokumentabruf prüfen. Einen Stammdatenwert in einem freigegebenen Testdatensatz speichern, neu abrufen und Konfliktfall prüfen.
 - [ ] Offene Beträge, Pünktlichkeitsquote, Artikelumsatz und Umsatzzeitreihe mit einem festgelegten Satz von Lexware-Belegen abgleichen. Testfälle für Gutschrift, Storno, Teilzahlung, fehlendes Zahlungsziel, Monat/Quartal sowie Netto/Brutto festhalten. Pro regulär in Debug bauen; FinOffice auf ausdrücklichen Auftrag separat bauen und prüfen. Pro abgeschlossenem und validiertem Punkt einen eigenen Commit anlegen und erst dann `[x] ✅` mit Nachweis setzen.
