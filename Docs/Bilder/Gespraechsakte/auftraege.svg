@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1122" height="592" viewBox="0 0 1122 592" role="img">
+<title>Aufträge mit aufgeklappten Artikelpositionen</title>
+<rect width="100%" height="100%" fill="#eaf2f8"/>
+<g font-family="Segoe UI, Arial, sans-serif">
+<rect x="5" y="17" width="1110" height="76" rx="12" fill="#d9e6f0" stroke="#bdcfe0"/>
+<text x="83.5" y="63" font-size="20" font-weight="700" fill="#152b41" text-anchor="middle">Stammdaten</text>
+<rect x="157" y="22" width="119" height="66" rx="10" fill="#fff"/>
+<text x="216.5" y="63" font-size="20" font-weight="700" fill="#152b41" text-anchor="middle">Aufträge</text>
+<text x="341" y="63" font-size="20" font-weight="700" fill="#152b41" text-anchor="middle">Top-Artikel</text>
+<text x="488.5" y="63" font-size="20" font-weight="700" fill="#152b41" text-anchor="middle">Offene Posten</text>
+<text x="675" y="63" font-size="20" font-weight="700" fill="#152b41" text-anchor="middle">Zahlungsverhalten</text>
+<text x="884" y="63" font-size="20" font-weight="700" fill="#152b41" text-anchor="middle">Umsatzentwicklung</text>
+<text x="1049.5" y="63" font-size="20" font-weight="700" fill="#152b41" text-anchor="middle">Projekte</text>
+<rect x="5" y="111" width="1110" height="216" rx="12" fill="#fff" stroke="#bdcfe0"/>
+<rect x="5" y="109" width="1110" height="465" rx="12" fill="#fff" stroke="#bdcfe0"/>
+<text x="25" y="145" font-size="21" font-weight="700" fill="#152b41">Aufträge</text>
+<rect x="976" y="122" width="119" height="32" rx="16" fill="#e8f4ee"/>
+<text x="1035" y="144" font-size="16" font-weight="700" fill="#205f43" text-anchor="middle">2 Aufträge</text>
+<rect x="24" y="166" width="258" height="34" rx="7" fill="#eaf2f8"/>
+<text x="37" y="189" font-size="16" fill="#354d63">01.01.2026 bis 31.03.2026</text>
+<rect x="24" y="216" width="1071" height="35" rx="6" fill="#f3f7fa"/>
+<text x="37" y="239" font-size="16" fill="#546b7e">Aufträge durchsuchen</text>
+<g fill="#152b41" font-size="16">
+<g font-weight="700">
+<text x="64" y="278">Beleg</text><text x="415" y="278">Belegdatum</text><text x="645" y="278">Status</text><text x="1075" y="278" text-anchor="end">Netto</text>
+</g>
+<rect x="24" y="291" width="1071" height="44" rx="5" fill="#deedf3"/>
+<path d="M37 307l6 6 6-6" fill="none" stroke="#152b41" stroke-width="2"/>
+<text x="64" y="318" font-weight="700">AB-2026-0142</text><text x="415" y="318">04.03.2026</text><text x="645" y="318" fill="#205f43">Bestätigt</text><text x="1075" y="318" text-anchor="end" font-weight="700">300,00 €</text>
+<rect x="61" y="346" width="1034" height="146" rx="7" fill="#f7fafc" stroke="#bdcfe0"/>
+<g fill="#496276" font-size="15" font-weight="700">
+<text x="76" y="374">Pos.</text><text x="137" y="374">Art.-Nr.</text><text x="245" y="374">Bezeichnung</text><text x="710" y="374" text-anchor="end">Menge</text><text x="736" y="374">Einheit</text><text x="941" y="374" text-anchor="end">Einzelpreis</text><text x="1075" y="374" text-anchor="end">Zeilensumme</text>
+</g>
+<path d="M75 387H1080M75 435H1080" stroke="#bdcfe0"/>
+<text x="76" y="416">10</text><text x="137" y="416">A-101</text><text x="245" y="416">Verteilerkasten Aufputz</text><text x="710" y="416" text-anchor="end">2</text><text x="736" y="416">Stück</text><text x="941" y="416" text-anchor="end">110,00 €</text><text x="1075" y="416" text-anchor="end">220,00 €</text>
+<text x="76" y="465">20</text><text x="137" y="465">A-240</text><text x="245" y="465">Kabelbinder, schwarz</text><text x="710" y="465" text-anchor="end">4</text><text x="736" y="465">Pack</text><text x="941" y="465" text-anchor="end">20,00 €</text><text x="1075" y="465" text-anchor="end">80,00 €</text>
+<path d="M39 520l6 6-6 6" fill="none" stroke="#152b41" stroke-width="2"/>
+<text x="64" y="532" font-weight="700">AB-2026-0107</text><text x="415" y="532">19.02.2026</text><text x="645" y="532">Erledigt</text><text x="1075" y="532" text-anchor="end">138,00 €</text>
+</g>
+</g>
+</svg>
