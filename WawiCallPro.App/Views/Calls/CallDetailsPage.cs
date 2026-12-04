@@ -24,7 +24,7 @@ public partial class CallDetailsPage : XtraUserControl
     private Task _pendingLoads = Task.CompletedTask;
     private CallViewContext? _loadingContext;
     private Task? _currentLoad;
-    private readonly Dictionary<NavigationPage, IPluginViewHandle> _views = [];
+    private readonly Dictionary<Control, IPluginViewHandle> _views = [];
     private IPluginViewHandle? _recordView;
     private PartyKey? _recordViewSelection;
     private readonly Dictionary<Interfaces.Parties.PartyKey, MailPage> _mailViews = [];
@@ -60,6 +60,8 @@ public partial class CallDetailsPage : XtraUserControl
     {
         InitializeComponent();
         UiButtonSizing.Attach(this);
+        UiButtonSizing.UseNativeHeight(documentsButton);
+        UiButtonSizing.ReserveCaption(documentsButton, "Dokumente ausblenden");
         DpiChangedAfterParent += Layout_Changed;
         FontChanged += Layout_Changed; SizeChanged += Layout_Changed;
         layout.SizeChanged += Layout_Changed;
@@ -326,7 +328,7 @@ public partial class CallDetailsPage : XtraUserControl
         trace.ReportView(_businessTraceConversation.Value, id, BusinessViewTraceState.Displayed);
     }
 
-    private async Task LoadBusinessViewAsync(ICallViewOperation operation, NavigationPage page, PartyKey owner, string id)
+    private async Task LoadBusinessViewAsync(ICallViewOperation operation, Control page, PartyKey owner, string id)
     {
         var workspace = _workspace!;
         var trace = workspace.BusinessCacheTrace;

@@ -2299,7 +2299,7 @@ public sealed partial class AppShellTests
             "orders" => PartyBusinessViews.CreateOrdersAsync(source, party, today, token),
             "top-items" => PartyBusinessViews.CreateTopArticlesAsync(source, party, today, token),
             "projects" => PartyBusinessViews.CreateProjectsAsync(projects, party, today, token),
-            "documents" => Task.FromResult(plugin.CreateView(id, party)),
+            "documents" => PartyBusinessViews.CreateDocumentsAsync(new ConversationDocumentsFixture(workspace.Directory), party, token),
             _ => throw new InvalidOperationException(id)
         };
         var cache = services.GetRequiredService<IPartyCacheRepository>();
@@ -2336,15 +2336,24 @@ public sealed partial class AppShellTests
             Assert.AreEqual(3, Field<DevExpress.XtraGrid.Views.Grid.GridView>(orders, "masterView").DataRowCount);
             Assert.IsTrue(sections.All(section => section.PageVisible && section.Controls.Count == 1));
             Assert.AreEqual(1, sections[2].Controls.OfType<PartyBusinessListPage>().Count());
-            Assert.AreEqual(1, frame.Pages.Cast<NavigationPage>().Single(tab => tab.Name == "documents").Controls.Count);
-            SelectCallBusinessArea(firstPage, "orders");
-            Assert.AreSame(orders, frame.SelectedPage.Controls[0]);
+            Assert.IsFalse(frame.Pages.OfType<NavigationPage>().Any(tab => tab.Name == "documents"));
+            var documentsButton = Field<SimpleButton>(firstPage, "documentsButton");
+            documentsButton.PerformClick();
+            var documents = Field<Dictionary<PartyKey, Panel>>(firstPage, "_documentHosts")[customer.Key];
+            Assert.IsTrue(documents.Visible);
+            Assert.HasCount(1, documents.Controls);
+            Assert.IsInstanceOfType<PartyBusinessListPage>(documents.Controls[0]);
             var captureDirectory = Path.GetFullPath(".artifacts/call-business-tabs");
             Directory.CreateDirectory(captureDirectory);
+            using (var picture = UiAudit.Capture(form))
+                picture.Save(Path.Combine(captureDirectory, "incoming-documents.png"), ImageFormat.Png);
+            SelectCallBusinessArea(firstPage, "orders");
+            Assert.AreSame(orders, frame.SelectedPage.Controls[0]);
             using (var picture = UiAudit.Capture(form))
                 picture.Save(Path.Combine(captureDirectory, "incoming-orders.png"), ImageFormat.Png);
             SelectCallBusinessArea(firstPage, "master-data");
             Assert.AreSame(orders, sections[0].Controls[0]);
+            Assert.IsTrue(documents.Visible);
             SelectCallBusinessArea(firstPage, "orders");
             Assert.AreEqual("orders", state.ReadTab("CallDetails.View"));
             form.Navigate("history");
@@ -2603,6 +2612,16 @@ public sealed partial class AppShellTests
         Assert.AreSame(savedOrders, frame.SelectedPage.Controls[0]);
         await page.StopAsync(); Assert.AreEqual(plugin.Created, plugin.Disposed);
     });
+
+    private sealed class ConversationDocumentsFixture(IBusinessDirectory directory) : IBusinessDirectory, IPartyDocumentSource
+    {
+        public Task<ImmutableArray<Company>> GetCompaniesAsync(CancellationToken token) => directory.GetCompaniesAsync(token);
+        public Task<CapabilitySet> GetCapabilitiesAsync(CompanyKey company, CancellationToken token) => directory.GetCapabilitiesAsync(company, token);
+        public Task<PartyPage> GetPartiesAsync(PartyQuery query, CancellationToken token) => directory.GetPartiesAsync(query, token);
+        public Task<Party?> GetPartyAsync(PartyKey key, CancellationToken token) => directory.GetPartyAsync(key, token);
+        public Task<PartyBusinessList<PartyDocument>> GetDocumentsAsync(PartyKey party, string? number, CancellationToken token) =>
+            Task.FromResult(new PartyBusinessList<PartyDocument>([new("Auftragsbestätigung", "Baugruppe", "A-101", new DateTime(2026, 12, 4))]));
+    }
 
     private static void SelectCallBusinessArea(CallDetailsPage page, string id)
     {

@@ -37,6 +37,8 @@ public partial class CallDetailsPage
             + WawiCallPro.App.Hosting.DpiLayoutMetrics.FontThreshold(88, tabs.Font.SizeInPoints, DeviceDpi);
         if (tabs.SelectedPage == masterTab)
         {
+            var documentHeight = WawiCallPro.App.Hosting.DpiLayoutMetrics.FontThreshold(180, Font.SizeInPoints, DeviceDpi);
+            if (documentsPanel.Height != documentHeight) documentsPanel.Height = documentHeight;
             var businessWidth = Math.Max(1, width - businessLayout.Padding.Horizontal);
             height += businessLayout.Padding.Vertical + selectionLabel.GetPreferredSize(new Size(businessWidth, 0)).Height
                 + selectionLabel.Margin.Vertical;
@@ -47,6 +49,8 @@ public partial class CallDetailsPage
                 if (masterEditor.MinimumSize != editorSize) masterEditor.MinimumSize = editorSize;
                 height += editorSize.Height + masterEditor.Margin.Vertical + Font.Height * 6;
             }
+            if (documentsLayout.Visible)
+                height += documentsLayout.GetPreferredSize(new Size(businessWidth, 0)).Height + documentsLayout.Margin.Vertical;
         }
         foreach (Control control in layout.Controls)
         {
