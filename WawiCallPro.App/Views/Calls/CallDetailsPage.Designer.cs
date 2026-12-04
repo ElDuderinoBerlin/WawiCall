@@ -45,8 +45,8 @@ partial class CallDetailsPage
         layout.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F));
         layout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
         layout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
-        layout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
         layout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100F));
+        layout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
         layout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
         callLabel.AutoSizeMode = DevExpress.XtraEditors.LabelAutoSizeMode.Vertical;
         callLabel.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
@@ -170,9 +170,9 @@ partial class CallDetailsPage
         actions.Controls.Add(chooseButton, 2, 0);
         layout.Controls.Add(callLabel, 0, 0);
         layout.Controls.Add(callControls, 0, 1);
-        layout.Controls.Add(actions, 0, 2);
-        layout.Controls.Add(tabs, 0, 3);
-        layout.Controls.Add(statusLabel, 0, 4);
+        layout.Controls.Add(tabs, 0, 2);
+        layout.Controls.Add(statusLabel, 0, 3);
+        layout.Controls.Add(actions, 0, 4);
         Controls.Add(layout);
         AutoScroll = true;
         AutoScaleDimensions = new System.Drawing.SizeF(7F, 14F);

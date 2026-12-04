@@ -2238,8 +2238,10 @@ public sealed partial class AppShellTests
                 if (loaded) { await page.AcceptAsync(workspace.CallerDecisions.Choose(decision, decision.Groups[1].Candidates.First().Party), CancellationToken.None); await page.PendingLoads; }
                 if (scale != 1F) host.Scale(new SizeF(scale, scale));
                 host.PerformLayout(); Application.DoEvents();
-                Assert.IsTrue(Field<XtraTabControl>(page, "tabs").Height > 80);
-                Assert.IsTrue(Field<TableLayoutPanel>(page, "actions").Right <= page.Width);
+                var callTabs = Field<XtraTabControl>(page, "tabs");
+                var actions = Field<TableLayoutPanel>(page, "actions");
+                Assert.IsTrue(callTabs.Height > 80);
+                Assert.IsTrue(actions.Right <= page.Width && actions.Top >= callTabs.Bottom);
                 var choiceEdit = Field<LookUpEdit>(page, "choiceEdit");
                 Assert.AreEqual(state != "empty", choiceEdit.Visible);
                 if (choiceEdit.Visible) Assert.IsTrue(choiceEdit.Width > 100 && choiceEdit.Right <= page.Width);
@@ -2249,6 +2251,16 @@ public sealed partial class AppShellTests
                     CollectionAssert.AreEqual(new[] { "master-data", "orders", "purchases", "top-items", "projects" },
                         sections.Buttons.OfType<DevExpress.XtraBars.Docking2010.WindowsUIButton>().Select(button => (string)button.Tag).ToArray());
                 using var shot = UiAudit.Capture(host); shot.Save(Path.Combine(output, $"call-{width}-{fontSize:0}-{scale:0.0}-{skin}-{state}.png"), ImageFormat.Png);
+                var tabsTop = callTabs.Top;
+                var selectedTab = callTabs.SelectedTabPage;
+                callTabs.SelectedTabPage = Field<XtraTabPage>(page, "notesTab");
+                host.PerformLayout(); Application.DoEvents();
+                Assert.IsFalse(actions.Visible);
+                Assert.AreEqual(tabsTop, callTabs.Top);
+                callTabs.SelectedTabPage = selectedTab;
+                host.PerformLayout(); Application.DoEvents();
+                Assert.IsTrue(actions.Visible);
+                Assert.AreEqual(tabsTop, callTabs.Top);
                 await page.StopAsync();
             }
         }
