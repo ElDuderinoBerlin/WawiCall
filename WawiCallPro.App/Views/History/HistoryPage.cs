@@ -266,7 +266,7 @@ public partial class HistoryPage : XtraUserControl
             _log?.LogWarning("Der Beginn muss vor dem Ende des Zeitraums liegen.");
             return;
         }
-        using var loading = LoadingIndicator.Show(grid, preferGridPanel: false);
+        using var loading = LoadingIndicator.Show(grid);
         var start = new DateTimeOffset(DateTime.SpecifyKind(fromEdit.DateTime.Date, DateTimeKind.Local)).ToUniversalTime();
         var end = new DateTimeOffset(DateTime.SpecifyKind(toEdit.DateTime.Date.AddDays(1), DateTimeKind.Local)).ToUniversalTime();
         var calls = new List<CallHistoryEntry>();
