@@ -30,6 +30,7 @@ public partial class CallDetailsPage : XtraUserControl
     private bool _resourcesDisposed;
     private CallNotesSession? _notes;
     private string _lookupStatus = "";
+    private int? _businessTraceConversation;
     internal event Action<CallDetailsPage>? ChooseRequested;
     internal event Action<CallDetailsPage>? TabTitleChanged;
     internal event Action<CallDetailsPage>? UniqueMatchAccepted;
@@ -277,6 +278,11 @@ public partial class CallDetailsPage : XtraUserControl
     private async Task LoadBusinessViewAsync(ICallViewOperation operation, NavigationPage page, PartyKey owner, string id)
     {
         var workspace = _workspace!;
+        var trace = workspace.BusinessCacheTrace;
+        if (trace is not null) _businessTraceConversation ??= trace.NextConversation();
+        var conversation = _businessTraceConversation.GetValueOrDefault();
+        var traceState = BusinessViewTraceState.Cancelled;
+        trace?.ReportView(conversation, id, BusinessViewTraceState.Requested);
         IPluginViewHandle? handle = null;
         try
         {
@@ -291,10 +297,15 @@ public partial class CallDetailsPage : XtraUserControl
                 page.Controls.Add(handle.View);
                 _views.Add(page, handle);
                 transferred = true;
-            }) && transferred) handle = null;
+            }) && transferred)
+            {
+                handle = null;
+                traceState = BusinessViewTraceState.Displayed;
+            }
         }
         catch (Exception error) when (error is not OperationCanceledException)
         {
+            traceState = BusinessViewTraceState.Failed;
             await operation.PublishAsync(workspace.Dispatcher, () =>
             {
                 if (!_views.ContainsKey(page))
@@ -302,7 +313,11 @@ public partial class CallDetailsPage : XtraUserControl
                         + " Zum Wiederholen den Bereich erneut auswählen.");
             });
         }
-        finally { if (handle is not null) await handle.DisposeAsync(); }
+        finally
+        {
+            trace?.ReportView(conversation, id, traceState);
+            if (handle is not null) await handle.DisposeAsync();
+        }
     }
     internal Task StopAsync() => _stopTask ??= StopCoreAsync();
     private async Task StopCoreAsync()

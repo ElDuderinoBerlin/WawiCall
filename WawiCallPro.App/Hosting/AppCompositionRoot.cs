@@ -43,6 +43,7 @@ internal static class AppCompositionRoot
                 {
                     var workspace = ActivatorUtilities.CreateInstance<AppWorkspace>(provider);
                     workspace.AnnouncementQuota = provider.GetRequiredService<AnnouncementCloudQuota>();
+                    workspace.BusinessCacheTrace = provider.GetService<AppBusinessCacheTrace>();
                     return workspace;
                 });
                 services.AddSingleton(provider =>
@@ -70,6 +71,8 @@ internal static class AppCompositionRoot
                 services.AddSingleton<IAppAutoStart, WindowsAppAutoStart>();
                 services.AddSingleton<LogWindowService>();
                 services.AddSingleton<ILogWindowService>(provider => provider.GetRequiredService<LogWindowService>());
+                if (Environment.GetEnvironmentVariable("WAWICALLPRO_BUSINESS_CACHE_DIAGNOSTICS") == "1")
+                    services.AddSingleton(provider => new AppBusinessCacheTrace(provider.GetRequiredService<ILogWindowService>()));
                 services.AddSingleton<PhoneCacheActivity>();
                 services.AddSingleton<WawiCallPro.Utilities.Persistence.IPhoneCacheRefreshObserver>(provider => provider.GetRequiredService<PhoneCacheActivity>());
                 services.AddSingleton<SafeFileLoggerProvider>();

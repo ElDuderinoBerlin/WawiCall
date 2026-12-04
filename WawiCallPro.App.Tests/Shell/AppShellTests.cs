@@ -2275,6 +2275,9 @@ public sealed partial class AppShellTests
         await workspace.Settings.SaveAsync(config.Options with { Companies = config.Options.Companies
             .Select(item => item with { IncludeInPhoneCache = item.Company == company.Key }).ToImmutableArray() }, config);
         var state = new AppUiState(workspace.Application, new(false), @"Software\WawiCallPro.Tests\CallTabs\" + Guid.NewGuid().ToString("N"));
+        var logs = new LogWindowService();
+        using var trace = new AppBusinessCacheTrace(logs);
+        workspace.BusinessCacheTrace = trace;
         try
         {
             using var form = new MainForm(workspace.Application, workspace.Configuration, workspace, state);
@@ -2300,12 +2303,27 @@ public sealed partial class AppShellTests
             await secondPage.PendingLoads;
             Assert.AreEqual("orders", Field<DevExpress.XtraBars.Navigation.NavigationFrame>(secondPage, "businessFrame").SelectedPage.Name);
             Assert.AreEqual("unique", (await workspace.History.GetCallAsync(second.Id))!.Lookup?.SelectionReason);
+            using var provider = new System.Diagnostics.Tracing.EventSource("WawiCallPro-LexwarePro-BusinessCache");
+            var options = new System.Diagnostics.Tracing.EventSourceOptions { Level = System.Diagnostics.Tracing.EventLevel.Informational };
+            provider.Write("SourceLoad", options, new { dataType = "PartyOrder" });
+            provider.Write("CacheHit", options, new { dataType = "PartyProject" });
+            var messages = logs.Drain().Select(entry => entry.Message).ToArray();
+            CollectionAssert.AreEqual(new[]
+            {
+                "Fachbereiche-Cache-Diagnose aktiv.",
+                "Fachbereiche-Cache · Gespräch 1 · Aufträge · angefordert",
+                "Fachbereiche-Cache · Gespräch 1 · Aufträge · angezeigt",
+                "Fachbereiche-Cache · Gespräch 2 · Aufträge · angefordert",
+                "Fachbereiche-Cache · Gespräch 2 · Aufträge · angezeigt",
+                "Fachbereiche-Cache · Lexware-Abruf · Aufträge / Top-Artikel",
+                "Fachbereiche-Cache · Cache-Treffer · Projekte"
+            }, messages, string.Join(Environment.NewLine, messages));
             form.Navigate("history");
             await form.ObserveCallAsync(second with { Revision = 1, State = CallState.Ringing });
             Assert.IsInstanceOfType<HistoryPage>(form.GetActiveDocumentView());
             await form.PrepareToCloseAsync();
         }
-        finally { state.Reset(); }
+        finally { workspace.BusinessCacheTrace = null; state.Reset(); }
     });
 
     [TestMethod]
