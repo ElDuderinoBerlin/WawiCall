@@ -2250,13 +2250,18 @@ public sealed partial class AppShellTests
                 if (loaded && fontSize == 16F && scale == 1F && skin == "Office 2019 Black")
                 {
                     host.MinimumSize = Size.Empty;
+                    var rail = Field<TableLayoutPanel>(page, "viewButtons");
+                    var originalButtons = rail.Controls.OfType<TableLayoutPanel>()
+                        .SelectMany(row => row.Controls.OfType<CheckButton>()).Where(button => button.Visible).ToArray();
                     host.ClientSize = new Size(420, height);
                     host.PerformLayout();
                     Application.DoEvents();
-                    var rail = Field<TableLayoutPanel>(page, "viewButtons");
-                    var rows = rail.Controls.OfType<TableLayoutPanel>().Where(row => row.Visible).ToArray();
+                    var rows = rail.Controls.OfType<TableLayoutPanel>().Where(row => row.Visible).OrderBy(row => row.TabIndex).ToArray();
                     Assert.IsTrue(rows.Length >= 2, "The navigation buttons must wrap in a narrow window.");
-                    foreach (var button in rows.SelectMany(row => row.Controls.OfType<CheckButton>()).Where(button => button.Visible))
+                    var wrappedButtons = rows.SelectMany(row => row.Controls.OfType<CheckButton>().OrderBy(button => button.TabIndex))
+                        .Where(button => button.Visible).ToArray();
+                    CollectionAssert.AreEqual(originalButtons, wrappedButtons);
+                    foreach (var button in wrappedButtons)
                     {
                         var bounds = rail.RectangleToClient(button.RectangleToScreen(button.ClientRectangle));
                         Assert.IsTrue(rail.ClientRectangle.Contains(bounds), $"{button.Text} lies outside the rail: {bounds}.");

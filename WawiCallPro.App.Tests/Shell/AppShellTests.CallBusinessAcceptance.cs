@@ -154,6 +154,13 @@ public sealed partial class AppShellTests
         await page.PendingLoads;
         Assert.AreEqual("top-items", frame.SelectedPage.Name);
         Assert.IsFalse(orderButton.Checked);
+        var selectedButton = viewButtons.Single(item => item.Key.Name == "top-items").Value;
+        var previousView = new KeyEventArgs(Keys.Left);
+        typeof(Control).GetMethod("OnKeyDown", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .Invoke(selectedButton, [previousView]);
+        Assert.IsTrue(previousView.Handled);
+        Assert.IsTrue(orderButton.Checked);
+        Assert.AreSame(orders, frame.SelectedPage.Controls[0]);
         SelectCallBusinessArea(page, "masterTab");
         SelectCallBusinessArea(page, "orders");
         await page.PendingLoads;

@@ -35,6 +35,7 @@ public partial class CallDetailsPage
             UiButtonSizing.UseNativeHeight(button);
             UiButtonSizing.Apply(button);
             _viewButtons.Add(page, button);
+            button.SizeChanged += ViewButton_SizeChanged;
         }
         foreach (var (page, button) in _viewButtons)
             button.Visible = available.Contains(page);
@@ -51,6 +52,7 @@ public partial class CallDetailsPage
     private void LayoutViewButtons()
     {
         if (_placingViewButtons || IsDisposed || viewButtons is null) return;
+        var focused = ContainsFocus ? _viewButtons.Values.FirstOrDefault(button => button.Focused) : null;
         _placingViewButtons = true;
         try
         {
@@ -62,7 +64,10 @@ public partial class CallDetailsPage
             PlaceViewButtons(conversationButtons, _conversationButtonRows, _visibleConversationViews, width);
         }
         finally { _placingViewButtons = false; }
+        if (focused is { Focused: false, CanFocus: true } && FindForm()?.ContainsFocus == true) focused.Focus();
     }
+
+    private void ViewButton_SizeChanged(object? sender, EventArgs e) => LayoutViewButtons();
 
     private void PlaceViewButtons(TableLayoutPanel panel, List<TableLayoutPanel> rows, NavigationPage[] pages, int width)
     {
@@ -92,7 +97,8 @@ public partial class CallDetailsPage
                         AutoSizeMode = AutoSizeMode.GrowAndShrink,
                         Anchor = AnchorStyles.Left,
                         Margin = Padding.Empty,
-                        RowCount = 1
+                        RowCount = 1,
+                        TabIndex = rowIndex
                     };
                     ToolbarButtonLayoutHelper.UseIndependentWidths(newRow);
                     rows.Add(newRow);
@@ -100,6 +106,7 @@ public partial class CallDetailsPage
                 }
                 var row = rows[rowIndex];
                 row.Visible = true;
+                button.TabIndex = column;
                 if (button.Parent != row || row.GetColumn(button) != column)
                     row.Controls.Add(button, column, 0);
                 column++;
