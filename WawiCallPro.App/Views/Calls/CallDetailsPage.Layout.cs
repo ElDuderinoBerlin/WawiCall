@@ -38,16 +38,12 @@ public partial class CallDetailsPage
             var businessWidth = Math.Max(1, width - businessLayout.Padding.Horizontal);
             height += businessLayout.Padding.Vertical + selectionLabel.GetPreferredSize(new Size(businessWidth, 0)).Height
                 + selectionLabel.Margin.Vertical;
-            if (editMasterButton.Visible || _editingMasterData)
+            if (_editingMasterData)
             {
-                if (editMasterButton.Visible) height += editMasterButton.Height + editMasterButton.Margin.Vertical;
-                if (_editingMasterData)
-                {
-                    var widthForEditor = masterContent.ClientSize.Width > 0 ? masterContent.ClientSize.Width : businessWidth;
-                    var outerHeight = layout.Padding.Vertical + tabs.Margin.Vertical;
-                    var tabChrome = Math.Max(tabs.Font.Height, tabs.Height - masterContent.ClientSize.Height);
-                    height = Math.Max(height, outerHeight + tabChrome + masterEditor.GetContentHeight(widthForEditor));
-                }
+                var editorWidth = Math.Max(1, businessWidth - masterEditor.Margin.Horizontal);
+                var editorSize = new Size(0, masterEditor.GetContentHeight(editorWidth));
+                if (masterEditor.MinimumSize != editorSize) masterEditor.MinimumSize = editorSize;
+                height += editorSize.Height + masterEditor.Margin.Vertical + Font.Height * 6;
             }
         }
         foreach (Control control in layout.Controls)

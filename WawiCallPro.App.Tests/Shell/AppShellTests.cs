@@ -2637,8 +2637,6 @@ public sealed partial class AppShellTests
             host.ClientSize = new Size(width, 720);
             await page.AcceptAsync(workspace.CallerDecisions.Choose(decision, contact), default);
             await page.PendingLoads;
-            Field<SimpleButton>(page, "editMasterButton").PerformClick();
-            await page.PendingLoads;
             var editor = Field<PartyMasterDataEditor>(page, "masterEditor");
             Assert.IsTrue(editor.Visible);
             Assert.AreEqual("00017", Field<LabelControl>(editor, "numberValue").Text);
@@ -2652,17 +2650,17 @@ public sealed partial class AppShellTests
             Assert.AreEqual("030555200", phone.Text);
             host.PerformLayout();
             Application.DoEvents();
-            page.AutoScrollPosition = new Point(0, page.AutoScrollMinSize.Height);
             var save = Field<SimpleButton>(editor, "saveButton");
+            page.ScrollControlIntoView(save);
             Application.DoEvents();
             var saveBounds = page.RectangleToClient(save.RectangleToScreen(save.ClientRectangle));
             Assert.IsTrue(page.ClientRectangle.Contains(saveBounds),
                 $"Save is outside the viewport: {saveBounds} in {page.ClientRectangle}.");
-            var inputScroll = Field<XtraScrollableControl>(editor, "fieldScroll");
+            var inputPanel = Field<TableLayoutPanel>(editor, "fieldsPanel");
             var email = Field<TextEdit>(editor, "emailEdit");
-            var emailBounds = inputScroll.RectangleToClient(email.RectangleToScreen(email.ClientRectangle));
-            Assert.IsTrue(inputScroll.ClientRectangle.Contains(emailBounds),
-                $"E-mail is outside the input area: {emailBounds} in {inputScroll.ClientRectangle}.");
+            var emailBounds = inputPanel.RectangleToClient(email.RectangleToScreen(email.ClientRectangle));
+            Assert.IsTrue(inputPanel.ClientRectangle.Contains(emailBounds),
+                $"E-mail is outside the input area: {emailBounds} in {inputPanel.ClientRectangle}.");
             var output = Path.Combine(RenderOutput(), "call-master-data");
             Directory.CreateDirectory(output);
             using (var shot = UiAudit.Capture(host))
@@ -2672,7 +2670,7 @@ public sealed partial class AppShellTests
             await page.PendingLoads;
             Assert.AreEqual(owner, source.Written);
             Assert.AreEqual("030555200", source.Current.Fields.Telephone);
-            Assert.IsFalse(editor.Visible);
+            Assert.IsTrue(editor.Visible);
             Assert.IsFalse(page.HasUnsavedChanges);
             Assert.AreEqual(contact, page.Context!.Party);
             await page.StopAsync();

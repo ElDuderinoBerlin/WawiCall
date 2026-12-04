@@ -19,8 +19,6 @@ public partial class CallDetailsPage
     {
         _businessOwner = null;
         _businessContext = null;
-        _supportsMasterDataEditing = false;
-        UpdateMasterEditAction();
         _restoringCallTab = true;
         try
         {

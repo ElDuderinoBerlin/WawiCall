@@ -10,7 +10,6 @@ partial class PartyMasterDataEditor
     private void InitializeComponent()
     {
         editorLayout = new TableLayoutPanel();
-        fieldScroll = new XtraScrollableControl();
         fieldsPanel = new TableLayoutPanel();
         actionsPanel = new TableLayoutPanel();
         var numberLabel = new LabelControl();
@@ -130,19 +129,21 @@ partial class PartyMasterDataEditor
         actionsPanel.Controls.Add(cancelButton, 1, 0);
         status.AutoSizeMode = LabelAutoSizeMode.Vertical;
         status.Anchor = AnchorStyles.Left | AnchorStyles.Right;
-        fieldScroll.Dock = DockStyle.Fill;
-        fieldScroll.Controls.Add(fieldsPanel);
-        editorLayout.Dock = DockStyle.Fill;
+        editorLayout.AutoSize = true;
+        editorLayout.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        editorLayout.Dock = DockStyle.Top;
         editorLayout.ColumnCount = 1;
         editorLayout.RowCount = 3;
         editorLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-        editorLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
         editorLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         editorLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        editorLayout.Controls.Add(fieldScroll, 0, 0);
+        editorLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        editorLayout.Controls.Add(fieldsPanel, 0, 0);
         editorLayout.Controls.Add(actionsPanel, 0, 1);
         editorLayout.Controls.Add(status, 0, 2);
         Controls.Add(editorLayout);
+        AutoSize = true;
+        AutoSizeMode = AutoSizeMode.GrowAndShrink;
         AutoScaleDimensions = new SizeF(7F, 14F);
         AutoScaleMode = AutoScaleMode.Font;
         Name = "PartyMasterDataEditor";
@@ -152,7 +153,6 @@ partial class PartyMasterDataEditor
     }
 
     private TableLayoutPanel editorLayout;
-    private XtraScrollableControl fieldScroll;
     private TableLayoutPanel fieldsPanel;
     private TableLayoutPanel actionsPanel;
     private LabelControl numberValue;

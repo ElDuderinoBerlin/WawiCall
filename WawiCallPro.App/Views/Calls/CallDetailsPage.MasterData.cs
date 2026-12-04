@@ -7,9 +7,7 @@ namespace WawiCallPro.App.Views;
 
 public partial class CallDetailsPage
 {
-    private bool _supportsMasterDataEditing;
     private bool _editingMasterData;
-    private bool _openingMasterEditor;
 
     private async Task<IPartyRecordView?> LoadPartyRecordAsync(ICallViewOperation operation)
     {
@@ -58,55 +56,29 @@ public partial class CallDetailsPage
         TrackLoad(active.DisposeAsync().AsTask());
     }
 
-    private void UpdateMasterEditAction()
+    private async Task OpenMasterEditorAsync(ICallViewOperation operation, IPartyMasterDataAccess access, PartyKey owner)
     {
-        if (editMasterButton is null) return;
-        editMasterButton.Visible = _supportsMasterDataEditing && !_editingMasterData;
-        editMasterButton.Enabled = !_openingMasterEditor && _stopTask is null && Context is not null
-            && _workspace?.CanUseBusinessDirectory == true;
-    }
-
-    private void EditMaster_Click(object? sender, EventArgs e)
-    {
-        if (_workspace?.PartyMasterData is not { } access || _scope?.Current is not { } current
-            || current != _businessContext || _stopTask is not null || _openingMasterEditor || _businessOwner is not { } owner) return;
-        TrackLoad(OpenMasterEditorAsync(access, owner));
-    }
-
-    private async Task OpenMasterEditorAsync(IPartyMasterDataAccess access, PartyKey owner)
-    {
-        using var waiting = new UiWaitCursor(this);
-        using var operation = _scope!.BeginOperation(_stopping.Token);
-        _openingMasterEditor = true;
-        UpdateMasterEditAction();
         try
         {
             var data = await access.GetAsync(owner, operation.CancellationToken);
             await operation.PublishAsync(_workspace!.Dispatcher, () =>
             {
+                if (masterEditor.HasUnsavedChanges) return;
                 if (data?.Party.Key != owner)
                 {
-                    statusLabel.Text = "Für diesen Datensatz bietet das Wawi-Plugin keine bearbeitbare Stammdatenanschrift.";
+                    CloseMasterEditor();
                     return;
                 }
                 masterEditor.Bind(data);
                 _editingMasterData = true;
-                detailsScroll.Visible = false;
                 masterEditor.Visible = true;
                 UpdateContentExtent();
-                masterEditor.FocusFirstField();
             });
         }
         catch (OperationCanceledException) when (operation.CancellationToken.IsCancellationRequested) { }
         catch (Exception error)
         {
-            if (!operation.CancellationToken.IsCancellationRequested)
-                statusLabel.Text = PageOperation.Describe(error);
-        }
-        finally
-        {
-            _openingMasterEditor = false;
-            if (!_stopping.IsCancellationRequested) UpdateMasterEditAction();
+            await operation.PublishAsync(_workspace!.Dispatcher, () => statusLabel.Text = PageOperation.Describe(error));
         }
     }
 
@@ -130,7 +102,6 @@ public partial class CallDetailsPage
             if (saved.Party.Key != original.Party.Key)
                 throw new InvalidOperationException("Unexpected source identity.");
             masterEditor.Bind(saved);
-            CloseMasterEditor();
             if (_recordView is null) ShowMasterPreview(saved.Party);
             else QueueLoad();
             if (Context is { } context)
@@ -147,14 +118,16 @@ public partial class CallDetailsPage
         finally { if (!IsDisposed) masterEditor.SetBusy(false); }
     }
 
-    private void MasterEditor_CancelRequested(object? sender, EventArgs e) => CloseMasterEditor();
+    private void MasterEditor_CancelRequested(object? sender, EventArgs e)
+    {
+        if (masterEditor.Original is { } original) masterEditor.Bind(original);
+    }
 
     private void CloseMasterEditor()
     {
         _editingMasterData = false;
         masterEditor.Visible = false;
-        detailsScroll.Visible = true;
-        UpdateMasterEditAction();
+        masterEditor.Clear();
         UpdateContentExtent();
     }
 

@@ -61,11 +61,11 @@ public sealed partial class PartyMasterDataEditor : XtraUserControl
     internal int GetContentHeight(int width)
     {
         var proposed = new Size(width, 0);
-        return fieldsPanel.GetPreferredSize(proposed).Height + fieldScroll.Margin.Vertical
+        return fieldsPanel.GetPreferredSize(proposed).Height + fieldsPanel.Margin.Vertical
             + actionsPanel.GetPreferredSize(proposed).Height + actionsPanel.Margin.Vertical
             + status.GetPreferredSize(proposed).Height + status.Margin.Vertical + editorLayout.Padding.Vertical;
     }
-    internal void FocusFirstField() => companyEdit.Focus();
+    internal void Clear() => Original = null;
     private void Editor_Changed(object? sender, EventArgs e) =>
         saveButton.Enabled = !IsBusy && Original is { } original && ReadDraft() != original.Fields;
     private void Save_Click(object? sender, EventArgs e) => SaveRequested?.Invoke(this, EventArgs.Empty);

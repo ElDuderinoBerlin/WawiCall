@@ -151,7 +151,6 @@ public partial class CallDetailsPage : XtraUserControl
         reloadButton.Visible = Context is not null;
         reloadButton.Enabled = _workspace?.CanUseBusinessDirectory == true;
         UpdateChoiceControls();
-        UpdateMasterEditAction();
     }
 
     internal void UpdateOpenAssociation(string lookupStatus)
@@ -295,10 +294,11 @@ public partial class CallDetailsPage : XtraUserControl
                     if (PreloadsBusinessViews)
                         overviewLoads = Task.WhenAll(_businessLoads.Where(load => load.Key.Revision == context.Revision)
                             .Select(load => load.Value));
-                    _supportsMasterDataEditing = plugin.SupportsMasterDataEditing && workspace.PartyMasterData is not null;
-                    UpdateMasterEditAction();
                     statusLabel.Text = _acceptedDecision?.Selection?.IsProvisional == true ? "Vorläufige Zuordnung" : "";
                 })) return;
+                if (plugin.SupportsMasterDataEditing && workspace.PartyMasterData is { } access
+                    && workspace.CanUseBusinessDirectory)
+                    await OpenMasterEditorAsync(operation, access, owner.Key);
             }
             if (workspace.Mail is not null)
             {
