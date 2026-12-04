@@ -113,7 +113,8 @@ public sealed class ProAdapterTests
         var write = handler.Requests.Single(request => request.Query.StartsWith("mutation", StringComparison.Ordinal));
         Assert.AreEqual("2", write.Headers["CompanyId"]);
         Assert.Contains(mutation, write.Query);
-        Assert.Contains("id: 11, telephone: \"0200\"", write.Query);
+        var entity = kind == PartyKind.Customer ? "customer" : "supplier";
+        Assert.Contains($"input: {{ data: {{ {entity}Id: 11, {address}: {{ telephone: \"0200\" }} }} }}", write.Query);
         Assert.DoesNotContain("fax:", write.Query);
         Assert.DoesNotContain("email:", write.Query);
     }

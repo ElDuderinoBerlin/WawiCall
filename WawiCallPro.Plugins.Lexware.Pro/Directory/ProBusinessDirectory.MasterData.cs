@@ -28,7 +28,7 @@ public sealed partial class ProBusinessDirectory
 
         var id = int.Parse(key.ExternalId, NumberStyles.None, CultureInfo.InvariantCulture);
         var fields = current.Fields;
-        var input = new List<string> { "id: " + id.ToString(CultureInfo.InvariantCulture) };
+        var input = new List<string>();
         foreach (var (name, previous, value) in new[]
         {
             ("company", fields.Company, changes.Company), ("firstName", fields.FirstName, changes.FirstName),
@@ -39,13 +39,15 @@ public sealed partial class ProBusinessDirectory
         {
             if (previous != value) input.Add(name + ": " + JsonSerializer.Serialize(value));
         }
-        var (mutation, entity) = key.Kind == PartyKind.Customer
-            ? ("updateCustomerInvoiceAddress", "customer") : ("updateSupplierOrderAddress", "supplier");
-        var document = "mutation { updated: " + mutation + "(input: { " + string.Join(", ", input)
-            + " }) { party: " + entity + " { id } } }";
+        var (mutation, entity, address) = key.Kind == PartyKind.Customer
+            ? ("updateCustomerInvoiceAddress", "customer", "invoiceAddress")
+            : ("updateSupplierOrderAddress", "supplier", "orderAddress");
+        var document = $"mutation {{ updated: {mutation}(input: {{ data: {{ {entity}Id: {id.ToString(CultureInfo.InvariantCulture)}, "
+            + $"{address}: {{ {string.Join(", ", input)} }} }} }}) {{ party: {entity} {{ id }} errors {{ __typename }} }} }}";
         var result = await session.WriteCompanyAsync(key.Company, (client, token, ct) =>
             client.CallApiWithTokenAsync<GqlResponse<MasterDataMutation>>(token, document, ct), cancellationToken).ConfigureAwait(false);
-        if (!result.IsSuccess || result.Data?.Updated?.Party?.Id != id)
+        if (!result.IsSuccess || result.Data?.Updated is not { Party.Id: var savedId, Errors: null or { Length: 0 } }
+            || savedId != id)
             throw new ProAdapterException(ProFailure.InvalidResponse);
 
         var saved = await GetMasterDataAsync(key, cancellationToken).ConfigureAwait(false);
@@ -60,6 +62,7 @@ public sealed partial class ProBusinessDirectory
     private sealed class MasterDataPayload
     {
         [JsonPropertyName("party")] public MasterDataIdentity? Party { get; set; }
+        [JsonPropertyName("errors")] public JsonElement[]? Errors { get; set; }
     }
 
     private sealed class MasterDataIdentity

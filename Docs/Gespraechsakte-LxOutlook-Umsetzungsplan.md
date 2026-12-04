@@ -99,6 +99,8 @@ Die Feldmatrix dient der Bindung und Bearbeitung innerhalb dieser Bereiche. Tech
 
 ### Feldmatrix für Pro und Financial Office
 
+Die geprüften Pro-Schemas 4.07 und 5.00 verwenden für Rechnungs- und Bestellanschriften `input.data` mit `customerId` bzw. `supplierId` und dem zugehörigen Anschriftsobjekt. Der vorhandene WawiCallPro-Schreibvertrag deckt Firma, Vor- und Nachname, Straße, PLZ, Ort, Telefon 1 und E-Mail ab. Nur geänderte Felder werden übertragen und die Antwort wird durch erneutes Lesen geprüft. Weitere separate Mutationen für Liefer- und Zusatzanschriften, Kontaktpersonen, Freifelder, Bankdaten und Kundenpreise sind im Schema vorhanden. Pro 5.00 ergänzt unter anderem Tags, elektronische Rechnung sowie die Kundenstammänderung mit Konditionen und Kundengruppe. Diese Felder brauchen jeweils einen implementierten, beidseitigen Lese- und Schreibpfad, bevor ein Editor sie ändern kann.
+
 „Offen“ bezeichnet einen noch ausstehenden Adapter- oder Roundtrip-Nachweis. Die vorhandene Anschriftenbearbeitung ist in beiden Plugins als Teilfähigkeit deklariert. Welche Felder die jeweilige Schreiboperation übernimmt, vor der UI-Freigabe durch Speichern und erneutes Lesen belegen. Die Plugin-Fähigkeit wird pro Feldgruppe und Kundentyp ausgewertet.
 
 | Felder | Pro · Quelle und Schreibstand | FinOffice · Quelle und Schreibstand | Editor und Abnahme |
