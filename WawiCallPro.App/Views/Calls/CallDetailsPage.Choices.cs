@@ -11,6 +11,7 @@ public partial class CallDetailsPage
     private CallerMatchDecision? _choiceDecision;
     private PhoneLineContext? _choiceLine;
     private bool _applyingChoice;
+    private bool _bindingChoices;
 
     internal void DisplayLookupChoices(CallerMatchDecision decision)
     {
@@ -30,8 +31,13 @@ public partial class CallDetailsPage
             return new ChoiceRow(candidate.Party, $"{group.Company.DisplayName} · {role} · {owner}{candidate.DisplayName}{number}");
         })).ToArray();
         var selected = decision.Selection?.Party ?? choiceEdit.EditValue as PartyKey;
-        choiceEdit.Properties.DataSource = rows;
-        choiceEdit.EditValue = rows.Any(row => row.Party == selected) ? selected : null;
+        _bindingChoices = true;
+        try
+        {
+            choiceEdit.Properties.DataSource = rows;
+            choiceEdit.EditValue = rows.Any(row => row.Party == selected) ? selected : null;
+        }
+        finally { _bindingChoices = false; }
         UpdateChoiceControls();
     }
 
@@ -40,16 +46,13 @@ public partial class CallDetailsPage
         var rowCount = (choiceEdit.Properties.DataSource as ChoiceRow[])?.Length ?? 0;
         var available = _workspace?.CanUseBusinessDirectory == true &&
             (rowCount > 1 || rowCount == 1 && Context is null && _choiceDecision?.Selection is null);
-        choiceEdit.Visible = applyChoiceButton.Visible = available;
+        choiceEdit.Visible = available;
         choiceEdit.Enabled = !_applyingChoice;
-        applyChoiceButton.Enabled = available && !_applyingChoice && choiceEdit.EditValue is PartyKey party && party != Context?.Party;
     }
 
-    private void ChoiceEdit_EditValueChanged(object? sender, EventArgs e) => UpdateChoiceControls();
-
-    private void ApplyChoice_Click(object? sender, EventArgs e)
+    private void ChoiceEdit_EditValueChanged(object? sender, EventArgs e)
     {
-        if (_workspace?.CanUseBusinessDirectory != true || _choiceDecision is null || _applyingChoice ||
+        if (_bindingChoices || _applyingChoice || _workspace?.CanUseBusinessDirectory != true || _choiceDecision is null ||
             _stopTask is not null || choiceEdit.EditValue is not PartyKey party || party == Context?.Party) return;
         TrackLoad(ApplyChoiceAsync(party));
     }
@@ -97,6 +100,8 @@ public partial class CallDetailsPage
         catch (Exception exception) { if (!IsDisposed) statusLabel.Text = PageOperation.Describe(exception); }
         finally
         {
+            if (!IsDisposed && !_stopping.IsCancellationRequested)
+                choiceEdit.EditValue = Context?.Party;
             _applyingChoice = false;
             if (!IsDisposed) UpdateChoiceControls();
         }

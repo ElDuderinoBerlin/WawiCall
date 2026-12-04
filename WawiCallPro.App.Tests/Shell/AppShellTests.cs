@@ -2278,13 +2278,11 @@ public sealed partial class AppShellTests
         var edit = Field<LookUpEdit>(page, "choiceEdit");
         Assert.IsTrue(edit.Visible);
         Assert.IsNull(edit.EditValue);
-        var apply = Field<SimpleButton>(page, "applyChoiceButton");
-        Assert.IsFalse(apply.Enabled);
+        Assert.IsNull(page.Context);
         edit.EditValue = contact.Party;
-        Assert.IsTrue(apply.Enabled);
-        apply.PerformClick();
         await page.PendingLoads;
         Assert.AreEqual(contact.Party, page.Context?.Party);
+        Assert.AreEqual(contact.Party, edit.EditValue);
         await page.PendingLoads;
         Assert.IsTrue(Field<CallBusinessButtonPanel>(page, "businessButtons").Visible);
         page.Notes.SetDraft("G1 Testnotiz");

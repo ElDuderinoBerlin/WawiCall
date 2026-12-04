@@ -20,7 +20,6 @@ partial class CallDetailsPage
         detailsLabel = new DevExpress.XtraEditors.LabelControl();
         chooseButton = new DevExpress.XtraEditors.SimpleButton();
         choiceEdit = new DevExpress.XtraEditors.LookUpEdit();
-        applyChoiceButton = new DevExpress.XtraEditors.SimpleButton();
         reloadButton = new DevExpress.XtraEditors.SimpleButton();
         tabs = new DevExpress.XtraTab.XtraTabControl();
         masterTab = new DevExpress.XtraTab.XtraTabPage();
@@ -136,10 +135,9 @@ partial class CallDetailsPage
         tabs.SelectedPageChanged += NotesTab_Changed;
         actions.AutoSize = true;
         actions.Dock = System.Windows.Forms.DockStyle.Fill;
-        actions.ColumnCount = 4;
+        actions.ColumnCount = 3;
         actions.RowCount = 1;
         actions.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F));
-        actions.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.AutoSize));
         actions.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.AutoSize));
         actions.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.AutoSize));
         actions.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
@@ -156,10 +154,6 @@ partial class CallDetailsPage
         choiceEdit.Properties.TextEditStyle = DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor;
         choiceEdit.Visible = false;
         choiceEdit.EditValueChanged += ChoiceEdit_EditValueChanged;
-        applyChoiceButton.Text = "Übernehmen";
-        applyChoiceButton.AutoSize = true;
-        applyChoiceButton.Visible = false;
-        applyChoiceButton.Click += ApplyChoice_Click;
         chooseButton.Text = "Anruffenster";
         chooseButton.ToolTip = "Telefonbedienung und ausführliche Trefferliste öffnen.";
         chooseButton.AutoSize = true;
@@ -172,9 +166,8 @@ partial class CallDetailsPage
         reloadButton.Padding = new System.Windows.Forms.Padding(12, 6, 12, 6);
         reloadButton.Click += Reload_Click;
         actions.Controls.Add(choiceEdit, 0, 0);
-        actions.Controls.Add(applyChoiceButton, 1, 0);
-        actions.Controls.Add(reloadButton, 2, 0);
-        actions.Controls.Add(chooseButton, 3, 0);
+        actions.Controls.Add(reloadButton, 1, 0);
+        actions.Controls.Add(chooseButton, 2, 0);
         layout.Controls.Add(callLabel, 0, 0);
         layout.Controls.Add(callControls, 0, 1);
         layout.Controls.Add(actions, 0, 2);
@@ -197,7 +190,6 @@ partial class CallDetailsPage
     private DevExpress.XtraEditors.LabelControl detailsLabel;
     private DevExpress.XtraEditors.SimpleButton chooseButton;
     private DevExpress.XtraEditors.LookUpEdit choiceEdit;
-    private DevExpress.XtraEditors.SimpleButton applyChoiceButton;
     private DevExpress.XtraEditors.SimpleButton reloadButton;
     private DevExpress.XtraTab.XtraTabControl tabs;
     private DevExpress.XtraTab.XtraTabPage masterTab;

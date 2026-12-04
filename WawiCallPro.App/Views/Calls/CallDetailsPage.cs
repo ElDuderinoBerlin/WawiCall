@@ -63,7 +63,7 @@ public partial class CallDetailsPage : XtraUserControl
         _arranging = true;
         try
         {
-            UiButtonSizing.Apply(chooseButton, reloadButton, applyChoiceButton);
+            UiButtonSizing.Apply(chooseButton, reloadButton);
             UpdateBusinessButtonHeight();
             UpdateContentExtent();
         }
@@ -158,7 +158,7 @@ public partial class CallDetailsPage : XtraUserControl
             UpdateOpenAssociation(_lookupStatus);
             detailsLabel.Text = "";
             statusLabel.Text = choiceEdit.Properties.DataSource is ChoiceRow[] { Length: > 0 }
-                ? "Einen Treffer auswählen und übernehmen." : "";
+                ? "Einen Treffer auswählen." : "";
             return;
         }
         selectionLabel.Text = context.CompanyName + " · " + Role(context) + " " + context.PartyName;
