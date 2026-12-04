@@ -70,6 +70,7 @@ public partial class CallerLookupPage : XtraUserControl
     internal string StatusText { get; private set; } = "Rufnummer eingeben und die ausgewählten Suchfirmen prüfen.";
     internal string CompactStatusText { get; private set; } = "Rufnummer eingeben";
     internal event EventHandler? StatusChanged;
+    internal event Action<PartyKey>? CandidateAccepted;
     internal void BindNotes(CallNotesSession notes)
     {
         notesPanel.Bind(notes);
@@ -167,7 +168,14 @@ public partial class CallerLookupPage : XtraUserControl
     }
 
     internal async Task EndCallAsync()
-    { _callEnded = true; await StopAsync(); chooseButton.Enabled = searchButton.Enabled = cancelButton.Enabled = false; }
+    {
+        _callEnded = true;
+        if (_request is { } request) await request.CancelAsync();
+        if (_operation is { } operation) await operation.Completion;
+        if (IsDisposed || Disposing) return;
+        searchButton.Enabled = cancelButton.Enabled = false;
+        UpdateFocusedDetails();
+    }
     internal Task StopAsync() => _operation?.StopAsync() ?? Task.CompletedTask;
     private void DisposePage()
     {
@@ -240,9 +248,19 @@ public partial class CallerLookupPage : XtraUserControl
         if (!IsDisposed && !Disposing) UpdateFocusedDetails();
     }
     private void Cancel_Click(object? sender, EventArgs e) => _request?.Cancel();
-    private async void Choose_Click(object? sender, EventArgs e)
+    private async void Choose_Click(object? sender, EventArgs e) =>
+        await ChooseRowAsync(view.FocusedRowHandle);
+
+    private async void View_RowClick(object? sender, DevExpress.XtraGrid.Views.Grid.RowClickEventArgs e)
     {
-        if (_workspace is null || !_workspace.CanUseBusinessDirectory || _decision is null || _callEnded || _operation?.IsRunning == true || view.GetFocusedRow() is not CandidateRow row) return;
+        if (e.Button == MouseButtons.Left && e.Clicks == 2 && view.IsDataRow(e.RowHandle))
+            await ChooseRowAsync(e.RowHandle);
+    }
+
+    private async Task ChooseRowAsync(int rowHandle)
+    {
+        if (_workspace is null || !_workspace.CanUseBusinessDirectory || _decision is null
+            || _operation?.IsRunning == true || view.GetRow(rowHandle) is not CandidateRow row) return;
         var current = _workspace.PhoneSearch.GetStatus();
         if (current.Generation != _decision.IndexGeneration || current.State is not (PhoneSearchScopeState.Ready or PhoneSearchScopeState.Partial))
         { ShowStatus("Suchstand geändert oder abgelaufen. Bitte erneut suchen, bevor ein Datensatz übernommen wird.", "Suchstand geändert"); chooseButton.Enabled = false; return; }
@@ -253,20 +271,21 @@ public partial class CallerLookupPage : XtraUserControl
         if (_accept is not null && _operation is not null)
         {
             chooseButton.Enabled = false;
+            var completed = false;
             await _operation.RunAsync(async token =>
             {
-                using var loading = LoadingIndicator.Show(grid);
                 await _accept(choice, token);
-                if (!_callEnded)
-                {
-                    if (choice.Selection?.IsProvisional == true)
-                        ShowStatus("Vorläufige Zuordnung für diesen Anruf gespeichert. Der Suchstand reicht nicht für eine bestätigte Zuordnung.",
-                            "Vorläufig zugeordnet");
-                    else
-                        ShowStatus("Zuordnung für diesen Anruf gespeichert.", "Zuordnung gespeichert");
-                }
+                completed = !token.IsCancellationRequested;
             });
-            if (!IsDisposed && !Disposing) UpdateFocusedDetails();
+            if (IsDisposed || Disposing) return;
+            UpdateFocusedDetails();
+            if (!completed) return;
+            if (choice.Selection?.IsProvisional == true)
+                ShowStatus("Vorläufige Zuordnung für diesen Anruf gespeichert. Der Suchstand reicht nicht für eine bestätigte Zuordnung.",
+                    "Vorläufig zugeordnet");
+            else
+                ShowStatus("Zuordnung für diesen Anruf gespeichert.", "Zuordnung gespeichert");
+            CandidateAccepted?.Invoke(row.Candidate.Party);
         }
     }
     internal void Display(CallerMatchDecision decision)
@@ -319,7 +338,8 @@ public partial class CallerLookupPage : XtraUserControl
     }
     private void UpdateFocusedDetails()
     {
-        chooseButton.Enabled = _workspace?.CanUseBusinessDirectory == true && !_callEnded && _decision is not null && _operation?.IsRunning != true && view.GetFocusedRow() is CandidateRow;
+        chooseButton.Enabled = _workspace?.CanUseBusinessDirectory == true && _decision is not null
+            && _operation?.IsRunning != true && view.GetFocusedRow() is CandidateRow;
         if (view.GetFocusedRow() is not CandidateRow row) { detailsLabel.Text = "Treffer markieren, um Rufnummer, Durchwahl, Herkunft und Cachestand zu sehen."; return; }
         detailsLabel.Text = "Mandant: " + row.Firma + " · " + row.Rolle + " · " + row.Name
             + (row.Candidate.OwnerDisplayName is { } owner ? " · Kontakt gehört zu: " + owner + " (" + row.Candidate.OwnerNumber + ")" : "")

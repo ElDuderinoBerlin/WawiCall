@@ -22,6 +22,7 @@ internal sealed class PageOperation : IDisposable
     private Task _running = Task.CompletedTask;
     private bool _disposed;
     internal bool IsRunning => !_running.IsCompleted;
+    internal Task Completion => _running;
 
     internal Task RunAsync(Func<CancellationToken, Task> operation)
     {

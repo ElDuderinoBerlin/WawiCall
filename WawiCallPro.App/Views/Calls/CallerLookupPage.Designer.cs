@@ -141,6 +141,7 @@ partial class CallerLookupPage
         view.OptionsCustomization.AllowGroup = false;
         view.OptionsCustomization.AllowSort = false;
         view.FocusedRowChanged += View_FocusedRowChanged;
+        view.RowClick += View_RowClick;
         view.CustomColumnDisplayText += View_CustomColumnDisplayText;
         view.Columns.AddRange(new DevExpress.XtraGrid.Columns.GridColumn[] { groupColumn, roleColumn, nameColumn, numberColumn, ownerColumn, matchColumn, cacheColumn });
         groupColumn.FieldName = "Gruppe";

@@ -2243,7 +2243,7 @@ public sealed partial class AppShellTests
                 Assert.IsTrue(callTabs.Height > 80);
                 Assert.IsTrue(actions.Right <= page.Width && actions.Top >= callTabs.Bottom);
                 var choiceEdit = Field<LookUpEdit>(page, "choiceEdit");
-                Assert.AreEqual(state != "empty", choiceEdit.Visible);
+                Assert.AreEqual(state == "choices", choiceEdit.Visible);
                 if (choiceEdit.Visible) Assert.IsTrue(choiceEdit.Width > 100 && choiceEdit.Right <= page.Width);
                 Assert.AreEqual(loaded, callTabs.TabPages.Cast<XtraTabPage>().Any(tab => tab.Name == "orders" && tab.PageVisible));
                 using var shot = UiAudit.Capture(host); shot.Save(Path.Combine(output, $"call-{width}-{fontSize:0}-{scale:0.0}-{skin}-{state}.png"), ImageFormat.Png);
@@ -2412,6 +2412,7 @@ public sealed partial class AppShellTests
         await page.PendingLoads;
         Assert.AreEqual(contact.Party, page.Context?.Party);
         Assert.AreEqual(contact.Party, edit.EditValue);
+        Assert.IsFalse(edit.Visible);
         await page.PendingLoads;
         Assert.IsTrue(Field<XtraTabControl>(page, "tabs").TabPages.Cast<XtraTabPage>().Any(tab => tab.Name == "orders" && tab.PageVisible));
         page.Notes.SetDraft("G1 Testnotiz");

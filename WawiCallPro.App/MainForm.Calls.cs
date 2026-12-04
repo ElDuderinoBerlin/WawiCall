@@ -134,6 +134,14 @@ public partial class MainForm
             reusable?.PrepareForReuse();
             lookup.BindCall(page.Call, page.AcceptAsync);
             var callId = page.Call.Id;
+            lookup.Page.CandidateAccepted += party =>
+            {
+                if (_closing || lookup.CallId != callId || page.Context?.Party != party
+                    || !_callPages.TryGetValue(callId, out var item)) return;
+                if (!_backgroundRun && !ReferenceEquals(RestoreFromTray(activate: false), this)) return;
+                ActivateDocument(item.Document);
+                if (!_backgroundRun) _incomingMainWindowAttention.BringToFront(this);
+            };
             lookup.Page.StatusChanged += (sender, _) =>
             {
                 if (lookup.CallId != callId || sender is not CallerLookupPage caller) return;

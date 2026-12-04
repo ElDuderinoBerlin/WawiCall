@@ -262,6 +262,7 @@ public sealed partial class AppShellTests
         Assert.AreEqual(contact.Key, page.Context!.Party);
         Assert.AreSame(page, form.GetActiveDocumentView());
         Assert.AreEqual("masterTab", Field<DevExpress.XtraTab.XtraTabControl>(page, "tabs").SelectedTabPage.Name);
+        Assert.IsFalse(Field<LookUpEdit>(page, "choiceEdit").Visible);
         CollectionAssert.AreEquivalent(new[] { owner.Key, contact.Key }, loadedKeys.ToArray());
         SelectCallBusinessArea(page, "orders");
         await page.PendingLoads;
@@ -317,6 +318,38 @@ public sealed partial class AppShellTests
         Assert.AreEqual(owner.Key.Company, after.Call.Company);
         Assert.AreEqual("manual", after.Lookup!.SelectionReason);
         Assert.AreEqual(committed.Parties.Single(party => party.IsSelected).Match, after.Parties.Single(party => party.IsSelected).Match);
+        await form.PrepareToCloseAsync();
+    });
+
+    [TestMethod]
+    public Task CallerDialogDoubleClickAfterHangupOpensTheSelectedCustomerInMainForm() => WithWorkspace(async (workspace, services, _) =>
+    {
+        await SeedCallerCachesAsync(workspace, services);
+        using var form = new MainForm(workspace.Application, workspace.Configuration, workspace, services.GetRequiredService<AppUiState>());
+        form.PrepareForBackgroundRun();
+        form.Show();
+        form.Navigate("history");
+        var call = await CreateWorkspaceCallAsync(services);
+        await form.ObserveCallAsync(call);
+        var lookup = form.PhoneWindows<FrmCallerLookup>().Single(window => window.CallId == call.Id);
+        lookup.Show();
+        var endedAt = call.StateChangedAtUtc.AddSeconds(1);
+        await form.ObserveCallAsync(call with { Revision = 1, State = CallState.Ended, StateChangedAtUtc = endedAt,
+            EndedAtUtc = endedAt, EndReason = CallEndReason.Missed });
+        var match = lookup.Page.Decision!.Groups.SelectMany(group => group.Candidates)
+            .First(candidate => candidate.Party.Kind == PartyKind.Customer);
+        var grid = Field<GridView>(lookup.Page, "view");
+        var row = grid.LocateByValue("Name", match.DisplayName);
+        Assert.IsTrue(grid.IsDataRow(row));
+        var mouse = new DevExpress.Utils.DXMouseEventArgs(MouseButtons.Left, 2, 0, 0, 0);
+        typeof(CallerLookupPage).GetMethod("View_RowClick", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .Invoke(lookup.Page, [grid, new RowClickEventArgs(mouse, row)]);
+        await WaitForOperationAsync(lookup.Page);
+        await WaitForDialStateAsync(() => form.GetActiveDocumentView() is CallDetailsPage { Context.Party: { } key } && key == match.Party);
+        var details = (CallDetailsPage)form.GetActiveDocumentView()!;
+        Assert.AreEqual("masterTab", Field<DevExpress.XtraTab.XtraTabControl>(details, "tabs").SelectedTabPage.Name);
+        Assert.IsFalse(Field<LookUpEdit>(details, "choiceEdit").Visible);
+        Assert.IsTrue(lookup.Visible);
         await form.PrepareToCloseAsync();
     });
 

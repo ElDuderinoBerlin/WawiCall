@@ -45,7 +45,7 @@ public partial class CallDetailsPage
     {
         var rowCount = (choiceEdit.Properties.DataSource as ChoiceRow[])?.Length ?? 0;
         var available = _workspace?.CanUseBusinessDirectory == true &&
-            (rowCount > 1 || rowCount == 1 && Context is null && _choiceDecision?.Selection is null);
+            Context is null && (rowCount > 1 || rowCount == 1 && _choiceDecision?.Selection is null);
         choiceEdit.Visible = available;
         choiceEdit.Enabled = !_applyingChoice;
     }
