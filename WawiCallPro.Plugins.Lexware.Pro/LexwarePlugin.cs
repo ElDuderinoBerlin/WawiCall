@@ -114,6 +114,10 @@ public sealed class LexwarePlugin(
             sections.Add(await ReadFinancialSectionAsync(editable, owner.Key, revision, "Zahlungsdaten",
                 (source, ct) => source.ReadBankSectionAsync(owner.Key, ct),
                 (source, baseline, draft, ct) => source.SaveBankSectionAsync(owner.Key, baseline, draft, ct), token));
+            if (owner.Key.Kind == PartyKind.Customer)
+                sections.Add(await ReadFinancialSectionAsync(editable, owner.Key, revision, "Kundenpreisliste",
+                    (source, ct) => source.ReadCustomerPricesAsync(owner.Key, ct),
+                    (source, baseline, draft, ct) => source.SaveCustomerPricesAsync(owner.Key, baseline, draft, ct), token));
             sections.Add(await ReadCustomFieldsSectionAsync(editable, owner.Key, revision, token));
         }
         token.ThrowIfCancellationRequested();

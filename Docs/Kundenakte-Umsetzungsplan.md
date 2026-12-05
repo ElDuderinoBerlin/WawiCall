@@ -76,6 +76,7 @@ Nur ein ausdrücklicher Klick oder eine Tastaturauswahl auf der Leiste speichert
 ## Phase 3 · Editierbare Stammdaten
 
 - [x] ✅ Zahlungsdaten für Pro-Kunden und -Lieferanten über die Bankmutationen anbinden. IBAN, BIC, Bank, Kontoinhaber und abweichender Inhaber sind Eingaben. Alte Kontonummer und Bankleitzahl erscheinen als Labels, die Kontonummer maskiert. Isolierte Adaptertests bestätigen IBAN-Prüfung, gezielte Änderung und erneutes Lesen.
+- [x] ✅ Die Pro-Kundenpreisliste zeigt vorhandene Artikel mit Verkaufspreis und drei Staffelpreisen. Die Eingaben speichern über `updateCustomerPrices`. Der Adaptertest prüft die Artikel-ID, den Erhalt weiterer Artikel und Staffelpreise sowie das erneute Lesen.
 
 - [x] ✅ Kontakte in Pro über die mandantengebundenen Kunden- und Lieferantenmutationen anbinden. Eingabefelder für Name, Anrede, Titel, Funktion, Abteilung, Erreichbarkeit und Bemerkung. Die vorhandenen Kontaktlabels dienen bei fehlendem Editor als Anzeige. Adaptertests prüfen Konflikt und erneutes Lesen.
 - [x] ✅ In Pro 5.00 die Tag-Zuordnung aus dem Lexware-Katalog per Checkbox bearbeiten. Vor und nach Änderungen den aktuellen Stand lesen. Bei fehlendem Katalog erscheint ein Statuslabel. Die Kundenmutation und die sichtbare Auswahl sind mit isolierten Daten geprüft.

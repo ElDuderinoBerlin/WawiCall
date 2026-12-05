@@ -189,6 +189,43 @@ public sealed class ProAdapterTests
     }
 
     [TestMethod]
+    public async Task CustomerPriceWritePreservesOtherArticlesAndScalePrices()
+    {
+        var amount = 12m;
+        var handler = new ScriptedHandler((request, _) =>
+        {
+            if (IsLogin(request)) return Task.FromResult(Json("""{"data":{"token":"opaque-token"}}"""));
+            if (request.Query.StartsWith("mutation", StringComparison.Ordinal))
+            {
+                Assert.Contains("updateCustomerPrices(input: { data: { customerId: 11", request.Query);
+                Assert.Contains("articleId: 5, salesPrice: 15, scalePrice1: 10, scalePrice2: null, scalePrice3: null", request.Query);
+                Assert.Contains("articleId: 8, salesPrice: 30, scalePrice1: 25", request.Query);
+                amount = 15m;
+                return Task.FromResult(Json("""{"data":{"updated":{"party":{"id":11},"errors":[]}}}"""));
+            }
+            return Task.FromResult(Json(JsonSerializer.Serialize(new
+            {
+                data = new { party = new { id = 11, prices = new[]
+                {
+                    new { articleId = 5, article = new { number = "A5", name = "Artikel" }, salesPrice = amount, scalePrice1 = 10m, scalePrice2 = (decimal?)null, scalePrice3 = (decimal?)null },
+                    new { articleId = 8, article = new { number = "A8", name = "Artikel" }, salesPrice = 30m, scalePrice1 = 25m, scalePrice2 = (decimal?)null, scalePrice3 = (decimal?)null }
+                } } }
+            })));
+        });
+        await using var provider = Build(handler);
+        var directory = provider.GetRequiredService<ProBusinessDirectory>();
+        var owner = new PartyKey(new(LexwareProductLine.Pro, "isolated-installation", "2"), PartyKind.Customer, "11");
+        const System.Reflection.BindingFlags methods = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var read = typeof(ProBusinessDirectory).GetMethod("ReadCustomerPricesAsync", methods)!;
+        var save = typeof(ProBusinessDirectory).GetMethod("SaveCustomerPricesAsync", methods)!;
+        var original = await (Task<WawiCallPro.Plugin.Windows.PartyRecordField[]>)read.Invoke(directory, [owner, CancellationToken.None])!;
+        var draft = original.Select(field => field.Value).ToArray();
+        draft[0] = "15";
+        await (Task)save.Invoke(directory, [owner, original, draft, CancellationToken.None])!;
+        Assert.AreEqual(15m, amount);
+    }
+
+    [TestMethod]
     [DataRow(PartyKind.Customer, "Customer", "customer")]
     [DataRow(PartyKind.Supplier, "Supplier", "supplier")]
     public async Task BankFieldsValidateIbanAndWriteOnlyTheChangedBankName(PartyKind kind, string title, string entity)

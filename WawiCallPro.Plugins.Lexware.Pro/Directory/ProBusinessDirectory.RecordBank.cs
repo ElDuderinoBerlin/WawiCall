@@ -59,8 +59,8 @@ public sealed partial class ProBusinessDirectory
 
     private static void VerifySection(PartyRecordField[] current, PartyRecordField[] baseline, string[] draft)
     {
-        if (!current.Select(field => (field.Caption, field.Value, field.CanWrite))
-            .SequenceEqual(baseline.Select(field => (field.Caption, field.Value, field.CanWrite))))
+        if (!current.Select(field => (field.Caption, field.Value, field.CanWrite, field.SourceId))
+            .SequenceEqual(baseline.Select(field => (field.Caption, field.Value, field.CanWrite, field.SourceId))))
             throw new PartyMasterDataConflictException();
         if (draft.Length != current.Length || current.Where((field, index) => field.CanWrite && draft[index].Any(char.IsControl)).Any())
             throw new PartyMasterDataValidationException("Ungültige Eingabe.");
