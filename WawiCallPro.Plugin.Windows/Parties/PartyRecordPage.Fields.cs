@@ -7,21 +7,80 @@ public sealed partial class PartyRecordPage
 {
     private readonly CancellationTokenSource _editingLifetime = new();
     private readonly List<RecordSectionEdit> _sectionEdits = [];
+    private readonly List<(SimpleButton Header, Control Content, bool Expanded)> _additionalSections = [];
+    private bool _documentsAvailable;
+    public event EventHandler? AdditionalDataToggled;
+
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public bool AdditionalDataExpanded => additionalSwitch.IsOn;
     private Func<bool> _canWrite = static () => false;
     internal bool HasUnsavedChanges => _sectionEdits.Any(edit => edit.IsDirty);
 
     public void GuardWrites(Func<bool> canWrite) => _canWrite = canWrite;
 
+    public void ShowAdditionalData(bool documentsAvailable, bool expanded)
+    {
+        _documentsAvailable = documentsAvailable;
+        additionalSwitch.Visible = _documentsAvailable || _additionalSections.Count > 0;
+        additionalSwitch.IsOn = expanded;
+        UpdateSectionVisibility();
+    }
+
+    private void AdditionalSwitch_Toggled(object? sender, EventArgs e)
+    {
+        UpdateSectionVisibility();
+        AdditionalDataToggled?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void SectionHeader_Click(object? sender, EventArgs e)
+    {
+        var index = _additionalSections.FindIndex(section => section.Header == sender);
+        if (index < 0) return;
+        var section = _additionalSections[index];
+        _additionalSections[index] = (section.Header, section.Content, !section.Expanded);
+        UpdateSectionVisibility();
+    }
+
+    private void UpdateSectionVisibility()
+    {
+        details.SuspendLayout();
+        try
+        {
+            foreach (var (header, content, expanded) in _additionalSections)
+            {
+                header.Visible = AdditionalDataExpanded;
+                content.Visible = AdditionalDataExpanded && expanded;
+                header.AccessibleDescription = expanded ? "Abschnitt geöffnet" : "Abschnitt geschlossen";
+                header.ToolTip = expanded ? "Abschnitt einklappen" : "Abschnitt aufklappen";
+            }
+        }
+        finally { details.ResumeLayout(); }
+    }
+
     public void AddSection(PartyRecordSection section)
     {
         var editor = new RecordSectionEdit(section, () => _canWrite(), _editingLifetime.Token);
         _sectionEdits.Add(editor);
-        var heading = new LabelControl { Text = section.Caption, Anchor = AnchorStyles.Top | AnchorStyles.Left };
-        heading.Appearance.FontStyleDelta = FontStyle.Bold;
+        Control heading;
+        if (section.IsAdditional)
+        {
+            var header = new SimpleButton { Text = section.Caption, AutoSize = true, Anchor = AnchorStyles.Top | AnchorStyles.Left };
+            header.Click += SectionHeader_Click;
+            _additionalSections.Add((header, editor.Layout, false));
+            additionalSwitch.Visible = true;
+            heading = header;
+        }
+        else
+        {
+            var label = new LabelControl { Text = section.Caption, Anchor = AnchorStyles.Top | AnchorStyles.Left };
+            label.Appearance.FontStyleDelta = FontStyle.Bold;
+            heading = label;
+        }
         var row = details.RowCount++;
         details.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         details.Controls.Add(heading, 0, row);
         details.Controls.Add(editor.Layout, 1, row);
+        if (section.IsAdditional) UpdateSectionVisibility();
     }
 
     private sealed class RecordSectionEdit

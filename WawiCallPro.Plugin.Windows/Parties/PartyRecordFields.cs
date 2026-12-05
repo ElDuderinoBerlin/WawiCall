@@ -13,5 +13,6 @@ public sealed record PartyRecordSection(
     Func<IReadOnlyList<string>, CancellationToken, Task>? Save = null,
     string? ContactId = null)
 {
+    public bool IsAdditional { get; init; }
     public Func<IReadOnlyList<PartyRecordField>>? SavedFields { get; init; }
 }

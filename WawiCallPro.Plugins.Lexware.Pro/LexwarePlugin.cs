@@ -137,17 +137,17 @@ public sealed class LexwarePlugin(
         try
         {
             var baseline = await directory.ReadRecordSectionAsync(read, token);
-            if (baseline.Length == 0) return new(caption, [new("Verfügbarkeit", "Keine Daten vorhanden.", false)]);
+            if (baseline.Length == 0) return new(caption, [new("Verfügbarkeit", "Keine Daten vorhanden.", false)]) { IsAdditional = true };
             return new PartyRecordSection(caption, baseline, async (draft, ct) =>
             {
                 var saved = await directory.WriteRecordSectionAsync(owner, revision,
                     (source, updateToken) => save(source, baseline, draft.ToArray(), updateToken), ct);
                 baseline = saved;
-            }) { SavedFields = () => baseline };
+            }) { SavedFields = () => baseline, IsAdditional = true };
         }
         catch (Exception error) when (error is ProAdapterException or System.Text.Json.JsonException or InvalidOperationException)
         {
-            return new(caption, [new("Verfügbarkeit", "Lexware konnte diese Daten nicht bereitstellen.", false)]);
+            return new(caption, [new("Verfügbarkeit", "Lexware konnte diese Daten nicht bereitstellen.", false)]) { IsAdditional = true };
         }
     }
 
@@ -157,16 +157,16 @@ public sealed class LexwarePlugin(
         try
         {
             var baseline = await directory.ReadRecordCustomFieldsAsync(owner, token);
-            if (baseline.Length == 0) return new("Freifelder", [new("Verfügbarkeit", "Keine Freifelder vorhanden.", false)]);
+            if (baseline.Length == 0) return new("Freifelder", [new("Verfügbarkeit", "Keine Freifelder vorhanden.", false)]) { IsAdditional = true };
             var fields = baseline.Select(field => new PartyRecordField(field.Caption, field.Value, field.CanWrite)).ToArray();
             return new("Freifelder", fields, async (draft, ct) =>
             {
                 baseline = await directory.SaveRecordCustomFieldsAsync(owner, baseline, draft.ToArray(), revision, ct);
-            });
+            }) { IsAdditional = true };
         }
         catch (Exception error) when (error is ProAdapterException or System.Text.Json.JsonException or InvalidOperationException)
         {
-            return new("Freifelder", [new("Verfügbarkeit", "Lexware konnte die Freifelder nicht bereitstellen.", false)]);
+            return new("Freifelder", [new("Verfügbarkeit", "Lexware konnte die Freifelder nicht bereitstellen.", false)]) { IsAdditional = true };
         }
     }
 

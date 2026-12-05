@@ -39,8 +39,12 @@ public partial class CallDetailsPage
                 _recordViewSelection = operation.Context.Party;
                 unpublished = null;
                 if (control is PartyRecordPage record)
+                {
                     record.GuardWrites(() => !_stopping.IsCancellationRequested && workspace.CanUseBusinessDirectory
                         && Context?.Party == page.SelectedParty?.Key);
+                    record.ShowAdditionalData(_documentsAvailable, record.Owner?.Key is { } owner && _expandedRecordDetails.Contains(owner));
+                    record.AdditionalDataToggled += AdditionalRecordData_Toggled;
+                }
                 detailsLabel.Visible = false;
                 control.Dock = DockStyle.Fill;
                 detailsScroll.Controls.Add(control);

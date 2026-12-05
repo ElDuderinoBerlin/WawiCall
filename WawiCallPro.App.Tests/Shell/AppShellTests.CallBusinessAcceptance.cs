@@ -69,7 +69,7 @@ public sealed partial class AppShellTests
         {
             terms = [terms[0] with { Value = "Netto 30" }, terms[1] with { Value = "30 Tage" }];
             return Task.CompletedTask;
-        }) { SavedFields = () => terms });
+        }) { SavedFields = () => terms, IsAdditional = true });
         var termSection = table.Controls.OfType<TableLayoutPanel>().Last();
         foreach (var width in new[] { 650, 930 })
         {
@@ -83,7 +83,20 @@ public sealed partial class AppShellTests
             host.PerformLayout();
             if (width == 650)
             {
-                termSection.Controls.OfType<ComboBoxEdit>().Single().Text = "Netto 30";
+                var additional = Field<ToggleSwitch>(view, "additionalSwitch");
+                var header = table.Controls.OfType<SimpleButton>().Single();
+                Assert.IsFalse(header.Visible);
+                additional.IsOn = true;
+                Assert.IsTrue(header.Visible);
+                Assert.IsFalse(termSection.Visible);
+                header.PerformClick();
+                var choice = termSection.Controls.OfType<ComboBoxEdit>().Single();
+                choice.Text = "Netto 30";
+                additional.IsOn = false;
+                Assert.IsFalse(termSection.Visible);
+                additional.IsOn = true;
+                Assert.IsTrue(termSection.Visible);
+                Assert.AreEqual("Netto 30", choice.Text);
                 termSection.Controls.OfType<TableLayoutPanel>().Single().Controls.OfType<SimpleButton>()
                     .Single(button => button.Text == "Speichern").PerformClick();
                 Assert.IsTrue(termSection.Controls.OfType<LabelControl>().Any(label => label.Text == "30 Tage"));
