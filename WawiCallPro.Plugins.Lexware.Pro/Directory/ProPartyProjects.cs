@@ -46,7 +46,7 @@ internal sealed class ProPartyProjects(IProApiSession session, ProPartyDirectory
     private async Task<Project[]> ReadAsync(PartyKey party, string filter, CancellationToken token)
     {
         var query = "query PartyProjects { projects(where: { " + filter +
-            " }) { id projectNumber projectName customerNumber actualStartDate actualEndDate completed } }";
+            " }) { id projectNumber projectName description customerNumber actualStartDate actualEndDate completed } }";
         var response = await session.ReadCompanyAsync<GqlResponse<ProjectResult>>(party.Company,
             (client, apiToken, ct) => client.CallApiWithTokenAsync<GqlResponse<ProjectResult>>(apiToken, query, ct), token).ConfigureAwait(false);
         if (response is not { IsSuccess: true, Data.Projects: { } rows } || rows.Any(row => row is null || row.Id <= 0)
@@ -60,7 +60,8 @@ internal sealed class ProPartyProjects(IProApiSession session, ProPartyDirectory
         .Select(project => new PartyProject(project.Number, project.Name,
             project.ActualStartDate is { } start ? DateOnly.FromDateTime(start) : null,
             project.ActualEndDate is { } end ? DateOnly.FromDateTime(end) : null,
-            project.Completed is { } completed ? completed != 0 : null)).ToImmutableArray();
+            project.Completed is { } completed ? completed != 0 : null)
+            { Description = project.Description }).ToImmutableArray();
 
     private sealed class ProjectResult
     {

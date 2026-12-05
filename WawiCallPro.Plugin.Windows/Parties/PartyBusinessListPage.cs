@@ -1,4 +1,6 @@
 using DevExpress.XtraEditors;
+using DevExpress.XtraCharts;
+using DevExpress.XtraGrid.Views.Base;
 using DevExpress.XtraGrid.Views.Grid;
 using WawiCallPro.Interfaces.Directory;
 
@@ -50,17 +52,73 @@ public sealed partial class PartyBusinessListPage : XtraUserControl
     internal void BindProjects(PartyBusinessList<PartyProject> result)
     {
         AddColumn(nameof(ProjectRow.Number), "Projekt-Nr.", 115);
-        AddColumn(nameof(ProjectRow.Type), "Status", 110);
+        AddColumn(nameof(ProjectRow.Type), "Status", 140);
         AddColumn(nameof(ProjectRow.Name), "Bezeichnung", 200);
+        AddColumn(nameof(ProjectRow.Description), "Beschreibung", 220);
+        view.Columns[nameof(ProjectRow.Description)].ColumnEdit = projectDescriptionEdit;
         AddColumn(nameof(ProjectRow.StartedOn), "Beginn", 110);
         AddColumn(nameof(ProjectRow.EndedOn), "Ende", 110);
+        view.OptionsView.RowAutoHeight = true;
+        view.OptionsView.ColumnHeaderAutoHeight = DevExpress.Utils.DefaultBoolean.True;
         var rows = result.Items.Select(row => new ProjectRow(row.Number, row.Completed switch
         {
             true => "Abgeschlossen",
             false => "Offen",
-            _ => "Unbekannt"
-        }, row.Name, row.StartedOn, row.EndedOn)).ToArray();
+            _ => "Status unbekannt"
+        }, row.Name, row.Description, row.StartedOn, row.EndedOn)).ToArray();
         Bind(rows, "PartyProjects-v1", result.Message ?? (rows.Length == 0 ? "Keine Projekte vorhanden." : ""));
+        if (rows.Length == 0) return;
+
+        var counts = rows.GroupBy(row => row.Type).ToDictionary(group => group.Key, group => group.Count());
+        var series = new Series("Projektstatus", ViewType.Doughnut) { ArgumentScaleType = ScaleType.Qualitative };
+        series.LegendTextPattern = "{A} ({V})";
+        series.ToolTipPointPattern = "{A}: {V} ({VP:p0})";
+        series.Label.TextPattern = "{VP:p0}";
+        series.LabelsVisibility = DevExpress.Utils.DefaultBoolean.True;
+        if (series.Label is PieSeriesLabel label) label.Position = PieSeriesLabelPosition.Inside;
+        projectFilter.Properties.Items.Add("Alle Projekte");
+        foreach (var category in new[] { "Abgeschlossen", "Offen", "Status unbekannt" })
+        {
+            if (!counts.TryGetValue(category, out var count)) continue;
+            series.Points.Add(new SeriesPoint(category, count));
+            projectFilter.Properties.Items.Add(category);
+        }
+        projectChart.Series.Add(series);
+        layout.RowStyles[1].SizeType = SizeType.Percent;
+        layout.RowStyles[1].Height = 42;
+        layout.RowStyles[3].Height = 58;
+        projectChart.Visible = projectFilter.Visible = true;
+        SizeProjectFilter();
+        view.CustomRowFilter += ProjectView_CustomRowFilter;
+        projectFilter.SelectedIndex = 0;
+    }
+
+    private void ProjectChart_MouseClick(object sender, MouseEventArgs e)
+    {
+        if (e.Button != MouseButtons.Left || projectChart.CalcHitInfo(e.Location, true).SeriesPoint is not { } point)
+            return;
+        var index = projectFilter.Properties.Items.IndexOf(point.Argument);
+        if (index > 0) projectFilter.SelectedIndex = projectFilter.SelectedIndex == index ? 0 : index;
+    }
+
+    private void ProjectFilter_SelectedIndexChanged(object sender, EventArgs e) => view.RefreshData();
+
+    private void ProjectView_CustomRowFilter(object sender, RowFilterEventArgs e)
+    {
+        if (projectFilter.SelectedIndex <= 0 ||
+            Equals(projectFilter.EditValue, view.GetListSourceRowCellValue(e.ListSourceRow, nameof(ProjectRow.Type)))) return;
+        e.Visible = false;
+        e.Handled = true;
+    }
+
+    private void ProjectFilter_MetricsChanged(object sender, EventArgs e) => SizeProjectFilter();
+
+    private void SizeProjectFilter()
+    {
+        if (projectFilter.Properties.Items.Count == 0) return;
+        var width = projectFilter.Properties.Items.Cast<string>()
+            .Max(text => TextRenderer.MeasureText(text, projectFilter.Font).Width);
+        projectFilter.MaximumSize = new Size(width + projectFilter.Font.Height * 3, 0);
     }
 
     public void AttachLayout(Action<GridView, string> restore, Action<GridView, string> save)
@@ -82,5 +140,5 @@ public sealed partial class PartyBusinessListPage : XtraUserControl
     private void AddColumn(string field, string caption, int width) => view.Columns.AddVisible(field, caption).Width = width;
 
     private sealed record PurchaseRow(string Number, string Type, DateOnly Date);
-    private sealed record ProjectRow(string? Number, string Type, string? Name, DateOnly? StartedOn, DateOnly? EndedOn);
+    private sealed record ProjectRow(string? Number, string Type, string? Name, string? Description, DateOnly? StartedOn, DateOnly? EndedOn);
 }

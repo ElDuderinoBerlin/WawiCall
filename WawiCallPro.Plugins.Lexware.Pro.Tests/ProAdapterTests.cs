@@ -1465,7 +1465,7 @@ public sealed class ProAdapterTests
                     ],"pageInfo":{"hasNextPage":false}}}}
                     """));
             return Task.FromResult(Json(request.Query.Contains("customerNumber: { eq:", StringComparison.Ordinal)
-                ? """{"data":{"projects":[{"id":11,"projectNumber":"P-C","projectName":"Kundenprojekt","customerNumber":"00042","completed":1}]}}"""
+                ? """{"data":{"projects":[{"id":11,"projectNumber":"P-C","projectName":"Kundenprojekt","description":"Montage vor Ort","customerNumber":"00042","completed":1}]}}"""
                 : """
                     {"data":{"projects":[
                         {"id":12,"projectNumber":"P-LINK","projectName":"Lieferantenprojekt","customerNumber":"other","completed":0},
@@ -1481,6 +1481,7 @@ public sealed class ProAdapterTests
         var customer = await source.ReadProjectsAsync(new(company, PartyKind.Customer, "1"), today, default);
         Assert.AreEqual("P-C", customer.Items.Single().Number);
         Assert.AreEqual(true, customer.Items.Single().Completed);
+        Assert.AreEqual("Montage vor Ort", customer.Items.Single().Description);
         var supplier = await source.ReadProjectsAsync(new(company, PartyKind.Supplier, "1"), today, default);
         Assert.AreEqual("P-LINK", supplier.Items.Single().Number);
         Assert.AreEqual(false, supplier.Items.Single().Completed);
