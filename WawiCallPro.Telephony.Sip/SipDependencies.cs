@@ -16,7 +16,10 @@ public sealed class SipTransportFactory : ISipTransportFactory
 {
     public SIPTransport Create(SipAccountOptions account)
     {
-        var transport = new SIPTransport();
+        if (account.Connection.RequireSrtp && account.Transport != SipTransport.Tls)
+            throw new TelephonyException("SrtpRequiresTls");
+
+        var transport = new SIPTransport { CanCreateMissingChannels = !account.Connection.RequireSrtp };
         try
         {
             var local = new IPEndPoint(IPAddress.Parse(account.Connection.BindAddress), account.Connection.LocalPort);

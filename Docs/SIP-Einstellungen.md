@@ -52,6 +52,18 @@ große Schrift-/DPI-Kombination die Monitorarbeitsfläche überschreitet, wird d
 scrollbar. Textbuttons bleiben über die zentrale Größenhilfe kompakt. Nachweise und verbleibende echte
 Telefonie-/Geräteabnahme stehen in [Phase 8](Neuaufbau-Plan.md#phase-8--app-und-erstes-vollständiges-kernprodukt-).
 
+## Verschlüsselte Telefonie mit Easybell
+
+- [x] ✅ **SRTP pro Profil.** Unter **Einstellungen → SIP-Konto** den Transport **TLS** wählen und in
+  **Erweitert → Medien** die Option **SRTP erforderlich** aktivieren. Für Easybell Cloud Telefonanlage
+  gilt `pbx.easybell.de` mit SIP-Port `5061`. Den Registrar bei anderen Easybell-Tarifen den Kontodaten
+  entnehmen. [Easybell zur verschlüsselten Telefonie](https://www.easybell.de/hilfe/telefon-konfiguration/allgemein/so-koennen-sie-telefonie-verschluesseln/)
+- Bestehende Profile behalten die bisherige Medienoption. Bei aktiviertem SRTP handelt SIPSorcery die
+  Medienschlüssel via SDES über TLS aus und lehnt unverschlüsseltes RTP ab. Die TLS-Zertifikatsprüfung
+  verwendet weiterhin die Windows-Vertrauenskette und den Hostnamen.
+- Ein- und ausgehende SIP-Anrufe mit SRTP und Audio in beide Richtungen sind mit lokalen Testendpunkten
+  geprüft. Der Anbieter-Live-Test ist separat offen.
+
 ## Rufnummernbehandlung und Autoabnahme
 
 Unter **Einstellungen → Rufnummernbehandlung** liegen die Autoabnahme und der mandantenbezogene

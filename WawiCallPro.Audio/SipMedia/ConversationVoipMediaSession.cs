@@ -1,11 +1,9 @@
-using System.Net;
 using SIPSorcery.Media;
-using SIPSorceryMedia.Abstractions;
 
 namespace WawiCallPro.Audio;
 
-internal sealed class ConversationVoipMediaSession(MediaEndPoints endpoints, IPAddress? bindAddress)
-    : VoIPMediaSession(endpoints, bindAddress, 0)
+internal sealed class ConversationVoipMediaSession(VoIPMediaSessionConfig config)
+    : VoIPMediaSession(config)
 {
     internal SipRtpPcmSender? PcmSender { private get; set; }
 

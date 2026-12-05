@@ -178,6 +178,8 @@ public sealed class ApplicationOptionsValidator(ISecretProtector secrets)
             issues.Add(new("sipAccount.username", "Ein Benutzername ohne Leerraum und Steuerzeichen ist erforderlich."));
         if (connection?.KeepAliveIntervalSeconds is < 0 or > 3600)
             issues.Add(new("sipAccount.connection.keepAliveIntervalSeconds", "Das SIP-Keep-Alive-Intervall muss zwischen 0 und 3600 Sekunden liegen (0 = aus)."));
+        if (connection?.RequireSrtp == true && account.Transport != SipTransport.Tls)
+            issues.Add(new("sipAccount.connection.requireSrtp", "SRTP mit SDP-Schlüsselaustausch erfordert SIP über TLS."));
         if (connection?.CodecOrder is { } codecOrder && !SipCodecOrders.Choices.Contains(codecOrder))
             issues.Add(new("sipAccount.connection.codecOrder", "Eine gültige Reihenfolge aus PCMA, PCMU und G.722 auswählen."));
         if (connection is not null && !Enum.IsDefined(connection.DtmfMethod))

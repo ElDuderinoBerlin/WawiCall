@@ -828,7 +828,12 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
         if (string.IsNullOrWhiteSpace(value) || value.Length > 256 || value.Any(character => char.IsControl(character) || char.IsWhiteSpace(character)))
             throw new TelephonyException("InvalidDestination");
         if (value.StartsWith("sip:", StringComparison.OrdinalIgnoreCase) || value.StartsWith("sips:", StringComparison.OrdinalIgnoreCase))
-            return SIPURI.ParseSIPURI(value).ToString();
+        {
+            var uri = SIPURI.ParseSIPURI(value);
+            if (_account?.Connection.RequireSrtp == true && uri.Protocol != SIPProtocolsEnum.tls)
+                throw new TelephonyException("SrtpRequiresTls");
+            return uri.ToString();
+        }
         if (value.Any(character => !char.IsAsciiDigit(character) && character is not ('+' or '*' or '#')))
             throw new TelephonyException("InvalidDestination");
         return Address(value).ToString();

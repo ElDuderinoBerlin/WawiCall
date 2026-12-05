@@ -2,9 +2,11 @@ using System.Net;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using SIPSorcery.Media;
+using SIPSorcery.Net;
 using SIPSorcery.SIP.App;
 using SIPSorceryMedia.Abstractions;
 using WawiCallPro.Interfaces.Audio;
+using WawiCallPro.Interfaces.Telephony;
 using WawiCallPro.Telephony.Sip;
 using WawiCallPro.Utilities.Configuration;
 
@@ -42,6 +44,9 @@ public sealed class WindowsSipMediaSessionFactory(ISipRtpPcmBridgeFactory bridge
 
     public ISipMediaSession Create(SipAccountOptions account, AudioDeviceSettings devices)
     {
+        var connection = account.Connection;
+        if (connection.RequireSrtp && account.Transport != SipTransport.Tls)
+            throw new TelephonyException("SrtpRequiresTls");
         var start = new ConversationDeviceSelection(devices.CaptureDeviceId, devices.PlaybackDeviceId)
         {
             CaptureName = devices.CaptureDeviceName,
@@ -50,7 +55,6 @@ public sealed class WindowsSipMediaSessionFactory(ISipRtpPcmBridgeFactory bridge
             PlaybackHistory = devices.PlaybackDeviceHistory
         };
         var pcm = new PcmObservingAudioEncoder(new AudioEncoder());
-        var connection = account.Connection;
         var committed = _configuration?.ConversationDevices;
         var hardware = _hardware ?? new ConversationAudioHardware(
             committed?.CaptureBufferMilliseconds ?? devices.CaptureBufferMilliseconds,
@@ -62,11 +66,7 @@ public sealed class WindowsSipMediaSessionFactory(ISipRtpPcmBridgeFactory bridge
         try
         {
             if (connection.CodecOrder is { } order) audio.SetCodecOrder(order);
-            var bindAddress = IPAddress.Parse(connection.BindAddress);
-            // The SDK advertises an explicitly supplied wildcard in an initial SDP offer.
-            // An unspecified media bind lets it select a usable local address for SDP.
-            media = new ConversationVoipMediaSession(new MediaEndPoints { AudioSource = audio, AudioSink = audio },
-                bindAddress.Equals(IPAddress.Any) || bindAddress.Equals(IPAddress.IPv6Any) ? null : bindAddress)
+            media = new ConversationVoipMediaSession(CreateMediaConfig(connection, new MediaEndPoints { AudioSource = audio, AudioSink = audio }))
                 { AcceptRtpFromAny = connection.AcceptRtpFromAny };
             receive = bridges.CreateForPlayback(media, audio, pcm);
             return new RecordingInputMediaSession(new PcmSipMediaSession(new AudioSession(audio, media, _feedbackOutput, _log), pcm, receive),
@@ -86,6 +86,18 @@ public sealed class WindowsSipMediaSessionFactory(ISipRtpPcmBridgeFactory bridge
             }
             throw;
         }
+    }
+
+    internal static VoIPMediaSessionConfig CreateMediaConfig(SipConnectionOptions connection, MediaEndPoints endpoints)
+    {
+        var bindAddress = IPAddress.Parse(connection.BindAddress);
+        return new()
+        {
+            MediaEndPoint = endpoints,
+            // Let the SDK choose a usable address for SDP when the profile binds all interfaces.
+            BindAddress = bindAddress.Equals(IPAddress.Any) || bindAddress.Equals(IPAddress.IPv6Any) ? null : bindAddress,
+            RtpSecureMediaOption = connection.RequireSrtp ? RtpSecureMediaOptionEnum.SdpCryptoNegotiation : RtpSecureMediaOptionEnum.None
+        };
     }
 
     private sealed class AudioSession(RecoveringConversationAudio audio, VoIPMediaSession media,

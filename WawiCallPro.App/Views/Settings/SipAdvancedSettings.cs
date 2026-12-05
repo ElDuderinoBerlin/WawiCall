@@ -39,6 +39,9 @@ internal sealed class SipAdvancedSettings
     [DisplayName("RTP von abweichender Adresse"), Category("Medien"), Description("Nur bei entsprechender Anlagen-/NAT-Konfiguration aktivieren."), DefaultValue(false)]
     public bool AcceptRtpFromAny { get; set; } = false;
 
+    [DisplayName("SRTP erforderlich"), Category("Medien"), Description("Verschlüsselt Gesprächsdaten mit SRTP ohne Rückfall auf unverschlüsseltes RTP. Erfordert SIP über TLS."), DefaultValue(false)]
+    public bool RequireSrtp { get; set; }
+
     [DisplayName("Anrufe von abweichender Adresse"), Category("Anrufe"), Description("Eingehende Anrufe auch annehmen, wenn sie nicht vom registrierten SIP-Server kommen. Nur aktivieren, wenn die Anlage von einer anderen Adresse signalisiert; sonst können fremde Geräte im Netz Anrufe auslösen."), DefaultValue(false)]
     public bool AcceptInvitesFromAnySource { get; set; }
 
@@ -54,6 +57,7 @@ internal sealed class SipAdvancedSettings
         CodecOrder = options.CodecOrder ?? (options.EnableG722 ? DefaultCodecOrder : DefaultCodecOrderWithoutG722),
         DtmfMethod = options.DtmfMethod,
         AcceptRtpFromAny = options.AcceptRtpFromAny,
+        RequireSrtp = options.RequireSrtp,
         AcceptInvitesFromAnySource = options.AcceptInvitesFromAnySource,
     };
 
@@ -70,6 +74,7 @@ internal sealed class SipAdvancedSettings
         CodecOrder = CodecOrder is DefaultCodecOrder or DefaultCodecOrderWithoutG722 ? null : CodecOrder,
         DtmfMethod = DtmfMethod,
         AcceptRtpFromAny = AcceptRtpFromAny,
+        RequireSrtp = RequireSrtp,
         AcceptInvitesFromAnySource = AcceptInvitesFromAnySource,
     };
 }
