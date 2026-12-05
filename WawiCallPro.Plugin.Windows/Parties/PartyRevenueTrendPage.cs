@@ -33,6 +33,7 @@ public sealed partial class PartyRevenueTrendPage : XtraUserControl
         toEdit.DateTime = before.AddDays(-1).ToDateTime(TimeOnly.MinValue);
         periodEdit.SelectedIndex = 0;
         valueEdit.SelectedIndex = 0;
+        chartTypeEdit.SelectedIndex = 0;
         AddColumn(nameof(TrendRow.DocumentDate), "Belegdatum", 110);
         AddColumn(nameof(TrendRow.Number), "Belegnummer", 116);
         AddColumn(nameof(TrendRow.Amount), "Betrag", 110);
@@ -130,25 +131,42 @@ public sealed partial class PartyRevenueTrendPage : XtraUserControl
 
             var byPeriod = _displayRows.Where(row => row.Series == caption).GroupBy(row => row.Period)
                 .ToDictionary(group => group.Key, group => group.ToArray());
-            // Side-by-side points keep every series reachable even when amounts share the same scale.
-            var series = new Series(caption, ViewType.Bar)
-                { ArgumentScaleType = ScaleType.Qualitative, ToolTipPointPattern = $"{{A}} · {caption}: {{V:n2}} {PartyOrderPage.CurrencyName(currency.Value)}" };
+            var series = new Series(caption, ViewType.Line)
+            {
+                View = CreateTrendView(),
+                ArgumentScaleType = ScaleType.Qualitative,
+                ToolTipPointPattern = $"{{A}} · {caption}: {{V:n2}} {PartyOrderPage.CurrencyName(currency.Value)}"
+            };
             foreach (var key in allPeriods)
             {
                 var rows = byPeriod.GetValueOrDefault(key) ?? [];
-                series.Points.Add(new SeriesPoint(key, (double)rows.Sum(row => row.Amount!.Value)));
+                series.Points.Add(new SeriesPoint(key, (double)rows.Sum(row => row.Amount!.Value)) { Tag = (caption, key) });
                 _pointRows.Add((caption, key), rows);
             }
             chart.Series.Add(series);
         }
 
         var showChart = chart.Series.Count > 0;
+        chartTypeLabel.Visible = chartTypeEdit.Visible = showChart;
         chart.Visible = showChart;
         layout.RowStyles[2].SizeType = showChart ? SizeType.Percent : SizeType.AutoSize;
         layout.RowStyles[2].Height = showChart ? 58 : 0;
         statusLabel.Text = string.Join(" ", notes);
         view.Columns[nameof(TrendRow.Amount)].Caption = useGross ? "Brutto" : "Netto";
         ShowDetails();
+    }
+
+    private SeriesViewBase CreateTrendView() => chartTypeEdit.SelectedIndex switch
+    {
+        1 => new AreaSeriesView { Transparency = 180, MarkerVisibility = DefaultBoolean.True },
+        2 => new SideBySideBarSeriesView(),
+        _ => new LineSeriesView { MarkerVisibility = DefaultBoolean.True }
+    };
+
+    private void ChartTypeEdit_SelectedIndexChanged(object sender, EventArgs e)
+    {
+        foreach (Series series in chart.Series)
+            series.View = CreateTrendView();
     }
 
     private static DateOnly PeriodStart(DateOnly date, bool quarter) =>
@@ -167,12 +185,37 @@ public sealed partial class PartyRevenueTrendPage : XtraUserControl
     private void Chart_MouseClick(object sender, MouseEventArgs e)
     {
         if (e.Button != MouseButtons.Left) return;
-        var hit = chart.CalcHitInfo(e.Location, true);
-        if (hit is not { Series: Series series, SeriesPoint: { } point }) return;
-        var key = (series.Name, point.Argument);
-        if (!_pointRows.ContainsKey(key)) return;
+        var target = chartTypeEdit.SelectedIndex == 2
+            ? chart.CalcHitInfo(e.Location, true).SeriesPoint?.Tag as (string Series, string Period)?
+            : FindTrendMarker(e.Location);
+        if (target is not { } key || !_pointRows.TryGetValue(key, out var rows) || rows.Length == 0) return;
         _selectedPoint = _selectedPoint == key ? null : key;
         ShowDetails();
+    }
+
+    private (string Series, string Period)? FindTrendMarker(Point click)
+    {
+        if (chart.Diagram is not XYDiagram diagram || diagram.PointToDiagram(click).QualitativeArgument is not { } period)
+            return null;
+
+        // A foreground area can hit-test over another series' visible marker.
+        var radius = chart.LogicalToDeviceUnits(8);
+        var bestDistance = radius * radius + 1;
+        (string Series, string Period)? nearest = null;
+        foreach (Series series in chart.Series)
+        {
+            var key = (series.Name, period);
+            if (!_pointRows.TryGetValue(key, out var rows) || rows.Length == 0) continue;
+            var marker = diagram.DiagramToPoint(period, (double)rows.Sum(row => row.Amount!.Value));
+            if (marker.Visibility != ControlCoordinatesVisibility.Visible) continue;
+            var dx = marker.Point.X - click.X;
+            var dy = marker.Point.Y - click.Y;
+            var distance = dx * dx + dy * dy;
+            if (distance >= bestDistance) continue;
+            bestDistance = distance;
+            nearest = key;
+        }
+        return nearest;
     }
 
     private void Chart_KeyDown(object sender, KeyEventArgs e)

@@ -139,10 +139,17 @@ public sealed partial class AppShellTests
                     articleGrid.FocusedRowHandle = articleGrid.LocateByValue("ArticleNumber", "ART-02");
                     Assert.AreEqual(-25m, documents.GetRowCellValue(0, "NetAmount"));
                     Assert.AreEqual("Gutschrift", documents.GetRowCellValue(0, "Kind"));
+                    Assert.IsInstanceOfType<DevExpress.XtraCharts.SideBySideBarSeriesView>(chart.Series[0].View);
                     Assert.IsTrue(chart.Series[0].Points.OfType<DevExpress.XtraCharts.SeriesPoint>().Any(point => point.Values[0] == -25d));
                     articleGrid.FocusedRowHandle = articleGrid.LocateByValue("ArticleNumber", "ART-03");
                     Assert.AreEqual(42m, documents.GetRowCellValue(0, "NetAmount"));
+                    Assert.IsInstanceOfType<DevExpress.XtraCharts.DoughnutSeriesView>(chart.Series[0].View);
                     Assert.AreEqual(42d, chart.Series[0].Points.OfType<DevExpress.XtraCharts.SeriesPoint>().Single().Values[0]);
+                    using (var picture = new Bitmap(page.Width, page.Height))
+                    {
+                        page.DrawToBitmap(picture, new Rectangle(Point.Empty, page.Size));
+                        picture.Save(Path.Combine(output, $"revenue-ring-{width}.png"));
+                    }
                     articleGrid.FocusedRowHandle = articleGrid.LocateByValue("ArticleNumber", "ART-01");
                     if (scale == 1F)
                     {
@@ -158,6 +165,7 @@ public sealed partial class AppShellTests
                         Assert.AreEqual("Gutschrift", documents.GetRowCellValue(0, "Kind"));
                         articleGrid.ActiveFilterString = "[ArticleNumber] = 'ART-01'";
                         Assert.AreEqual("ART-01", chart.Series[0].Points.OfType<DevExpress.XtraCharts.SeriesPoint>().Single().Argument);
+                        Assert.IsInstanceOfType<DevExpress.XtraCharts.DoughnutSeriesView>(chart.Series[0].View);
                         articleGrid.ActiveFilterString = string.Empty;
                         articleGrid.FocusedRowHandle = articleGrid.LocateByValue("ArticleNumber", "ART-01");
                     }

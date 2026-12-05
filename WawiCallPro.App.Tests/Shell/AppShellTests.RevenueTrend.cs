@@ -66,18 +66,21 @@ public sealed partial class AppShellTests
                 var period = (ComboBoxEdit)page.Controls.Find("periodEdit", true).Single();
                 var value = (ComboBoxEdit)page.Controls.Find("valueEdit", true).Single();
                 var currency = (ComboBoxEdit)page.Controls.Find("currencyEdit", true).Single();
+                var chartType = (ComboBoxEdit)page.Controls.Find("revenueChartType", true).Single();
                 var until = (DateEdit)page.Controls.Find("toEdit", true).Single();
                 Assert.AreEqual(today.ToDateTime(TimeOnly.MinValue), until.DateTime);
                 var grid = (GridView)((GridControl)page.Controls.Find("revenueTrendGrid", true).Single()).MainView;
                 if (empty)
                 {
                     Assert.IsFalse(chart.Visible);
+                    Assert.IsFalse(chartType.Visible);
                     Assert.AreEqual(0, grid.DataRowCount);
                     StringAssert.Contains(page.Controls.Find("revenueTrendStatus", true).Single().Text, "Keine Belege");
                 }
                 else
                 {
                     Assert.IsTrue(chart.Visible);
+                    Assert.AreEqual("Linie", chartType.EditValue);
                     Assert.AreEqual(3, grid.DataRowCount);
                     Assert.AreEqual(100m, Amount("Umsatz", "2026-06"));
                     Assert.AreEqual(200m, Amount("Auftragswert", "2026-06"));
@@ -86,21 +89,37 @@ public sealed partial class AppShellTests
                     value.SelectedIndex = 1;
                     Assert.AreEqual(95.20m, Amount("Umsatz", "2026 Q2"));
                     Assert.AreEqual(69m, Amount("Aktuelle Belegreste", "2026 Q2"));
-                    if (scale == 1F)
+                    foreach (var (index, type) in new[]
                     {
+                        (0, typeof(LineSeriesView)), (1, typeof(AreaSeriesView)), (2, typeof(SideBySideBarSeriesView))
+                    })
+                    {
+                        chartType.SelectedIndex = index;
+                        Assert.IsTrue(chart.Series.OfType<Series>().All(series => series.View.GetType() == type));
+                        Assert.AreEqual(95.20m, Amount("Umsatz", "2026 Q2"));
                         using var picture = new Bitmap(page.Width, page.Height);
                         page.DrawToBitmap(picture, new Rectangle(Point.Empty, page.Size));
-                        var click = (from y in Enumerable.Range(0, chart.Height / 2)
-                                     from x in Enumerable.Range(0, chart.Width / 2)
-                                     select new Point(x * 2, y * 2)).First(location =>
-                            chart.CalcHitInfo(location, true) is { Series: Series { Name: "Umsatz" },
-                                SeriesPoint: { Argument: "2026 Q2" } });
+                        picture.Save(Path.Combine(output, $"revenue-trend-{width}-{index}.png"));
+                        if (scale != 1F) continue;
+                        var click = index == 2
+                            ? (from y in Enumerable.Range(0, chart.Height / 2)
+                               from x in Enumerable.Range(0, chart.Width / 2)
+                               select new Point(x * 2, y * 2)).First(location =>
+                                chart.CalcHitInfo(location, true).SeriesPoint?.Tag is ValueTuple<string, string> key
+                                && key == ("Umsatz", "2026 Q2"))
+                            : ((XYDiagram)chart.Diagram).DiagramToPoint("2026 Q2", 95.20d).Point;
                         var mouse = new MouseEventArgs(MouseButtons.Left, 1, click.X, click.Y, 0);
-                        typeof(Control).GetMethod("OnMouseClick", System.Reflection.BindingFlags.Instance |
-                            System.Reflection.BindingFlags.NonPublic)!.Invoke(chart, [mouse]);
+                        var onClick = typeof(Control).GetMethod("OnMouseClick", System.Reflection.BindingFlags.Instance |
+                            System.Reflection.BindingFlags.NonPublic)!;
+                        onClick.Invoke(chart, [mouse]);
                         Assert.AreEqual(2, grid.DataRowCount);
                         Assert.AreEqual(95.20m, Enumerable.Range(0, grid.DataRowCount)
                             .Sum(row => (decimal)grid.GetRowCellValue(row, "Amount")));
+                        chartType.SelectedIndex = (index + 1) % chartType.Properties.Items.Count;
+                        Assert.AreEqual(2, grid.DataRowCount);
+                        typeof(Control).GetMethod("OnKeyDown", System.Reflection.BindingFlags.Instance |
+                            System.Reflection.BindingFlags.NonPublic)!.Invoke(chart, [new KeyEventArgs(Keys.Escape)]);
+                        Assert.AreEqual(4, grid.DataRowCount);
                     }
                     currency.SelectedIndex = 1;
                     Assert.AreEqual(1, grid.DataRowCount);

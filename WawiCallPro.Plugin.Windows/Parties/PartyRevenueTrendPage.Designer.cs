@@ -33,6 +33,7 @@ partial class PartyRevenueTrendPage
         periodLabel = new LabelControl();
         valueLabel = new LabelControl();
         currencyLabel = new LabelControl();
+        chartTypeLabel = new LabelControl();
         statusLabel = new LabelControl();
         detailsLabel = new LabelControl();
         fromEdit = new DateEdit();
@@ -40,6 +41,7 @@ partial class PartyRevenueTrendPage
         periodEdit = new ComboBoxEdit();
         valueEdit = new ComboBoxEdit();
         currencyEdit = new ComboBoxEdit();
+        chartTypeEdit = new ComboBoxEdit();
         chart = new ChartControl();
         grid = new GridControl();
         view = new GridView();
@@ -51,6 +53,7 @@ partial class PartyRevenueTrendPage
         ((ISupportInitialize)periodEdit.Properties).BeginInit();
         ((ISupportInitialize)valueEdit.Properties).BeginInit();
         ((ISupportInitialize)currencyEdit.Properties).BeginInit();
+        ((ISupportInitialize)chartTypeEdit.Properties).BeginInit();
         ((ISupportInitialize)chart).BeginInit();
         ((ISupportInitialize)grid).BeginInit();
         ((ISupportInitialize)view).BeginInit();
@@ -89,6 +92,9 @@ partial class PartyRevenueTrendPage
         currencyLabel.Text = "Währung";
         currencyLabel.Anchor = AnchorStyles.Left;
         currencyLabel.Visible = false;
+        chartTypeLabel.Text = "Typ";
+        chartTypeLabel.Anchor = AnchorStyles.Left;
+        chartTypeLabel.Visible = false;
         fromEdit.Name = "fromEdit";
         fromEdit.Margin = new Padding(3, 2, 3, 2);
         fromEdit.Anchor = AnchorStyles.Left | AnchorStyles.Right;
@@ -126,6 +132,15 @@ partial class PartyRevenueTrendPage
         currencyEdit.Properties.Buttons.AddRange(new EditorButton[] { new EditorButton(ButtonPredefines.Combo) });
         currencyEdit.SelectedIndexChanged += DisplayFilter_SelectedIndexChanged;
         currencyEdit.Visible = false;
+        chartTypeEdit.Name = "revenueChartType";
+        chartTypeEdit.AccessibleName = "Diagrammtyp";
+        chartTypeEdit.Margin = new Padding(3, 2, 3, 2);
+        chartTypeEdit.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+        chartTypeEdit.Properties.TextEditStyle = TextEditStyles.DisableTextEditor;
+        chartTypeEdit.Properties.Buttons.AddRange(new EditorButton[] { new EditorButton(ButtonPredefines.Combo) });
+        chartTypeEdit.Properties.Items.AddRange(new object[] { "Linie", "Fläche", "Balken" });
+        chartTypeEdit.Visible = false;
+        chartTypeEdit.SelectedIndexChanged += ChartTypeEdit_SelectedIndexChanged;
         periodEdit.AccessibleName = "Umsatz nach Monat oder Quartal";
         valueEdit.AccessibleName = "Nettobeträge oder Bruttobeträge";
         currencyEdit.AccessibleName = "Währung";
@@ -178,6 +193,8 @@ partial class PartyRevenueTrendPage
         filters.Controls.Add(valueEdit, 3, 1);
         filters.Controls.Add(currencyLabel, 0, 2);
         filters.Controls.Add(currencyEdit, 1, 2);
+        filters.Controls.Add(chartTypeLabel, 2, 2);
+        filters.Controls.Add(chartTypeEdit, 3, 2);
         layout.Controls.Add(filters, 0, 0);
         layout.Controls.Add(statusLabel, 0, 1);
         layout.Controls.Add(chart, 0, 2);
@@ -192,6 +209,7 @@ partial class PartyRevenueTrendPage
         ((ISupportInitialize)view).EndInit();
         ((ISupportInitialize)grid).EndInit();
         ((ISupportInitialize)chart).EndInit();
+        ((ISupportInitialize)chartTypeEdit.Properties).EndInit();
         ((ISupportInitialize)currencyEdit.Properties).EndInit();
         ((ISupportInitialize)valueEdit.Properties).EndInit();
         ((ISupportInitialize)periodEdit.Properties).EndInit();
@@ -213,6 +231,7 @@ partial class PartyRevenueTrendPage
     private LabelControl periodLabel;
     private LabelControl valueLabel;
     private LabelControl currencyLabel;
+    private LabelControl chartTypeLabel;
     private LabelControl statusLabel;
     private LabelControl detailsLabel;
     private DateEdit fromEdit;
@@ -220,6 +239,7 @@ partial class PartyRevenueTrendPage
     private ComboBoxEdit periodEdit;
     private ComboBoxEdit valueEdit;
     private ComboBoxEdit currencyEdit;
+    private ComboBoxEdit chartTypeEdit;
     private ChartControl chart;
     private GridControl grid;
     private GridView view;

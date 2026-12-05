@@ -1,3 +1,4 @@
+using DevExpress.Utils;
 using DevExpress.XtraCharts;
 using DevExpress.XtraEditors;
 using DevExpress.XtraGrid.Views.Grid;
@@ -82,15 +83,29 @@ public sealed partial class PartyTopArticlesPage : XtraUserControl
         _points.Clear();
         revenueChart.Series.Clear();
         if (currency is null) return;
-        var rows = revenuePage.FilteredRevenueArticles().Where(article => article.CurrencyNumber == currency)
+        var rows = revenuePage.FilteredRevenueArticles()
+            .Where(article => article.CurrencyNumber == currency && article.NetAmount != 0)
             .OrderByDescending(article => article.NetAmount).ToArray();
-        var series = new Series("Netto", ViewType.Bar) { ArgumentScaleType = ScaleType.Qualitative };
-        var candidates = rows.Where(article => article.NetAmount > 0).Take(6)
-            .Concat(rows.Where(article => article.NetAmount < 0).Reverse().Take(2));
-        foreach (var article in candidates)
+        if (rows.Length == 0) return;
+        var ring = rows.All(article => article.NetAmount > 0);
+        var currencyName = PartyOrderPage.CurrencyName(currency.Value);
+        var series = new Series("Netto", ring ? ViewType.Doughnut : ViewType.Bar)
+        {
+            ArgumentScaleType = ScaleType.Qualitative,
+            ToolTipPointPattern = $"{{A}}: {{V:n2}} {currencyName}"
+        };
+        if (ring)
+        {
+            series.Label.TextPattern = "{V:n2}";
+            series.LabelsVisibility = rows.Length <= 6 ? DefaultBoolean.True : DefaultBoolean.False;
+            if (series.Label is PieSeriesLabel label) label.Position = PieSeriesLabelPosition.Inside;
+        }
+        var arguments = rows.GroupBy(article => article.ArticleNumber ?? article.Description ?? "Artikel")
+            .ToDictionary(group => group.Key, group => group.Count());
+        foreach (var article in rows)
         {
             var label = article.ArticleNumber ?? article.Description ?? "Artikel";
-            if (rows.Count(row => (row.ArticleNumber ?? row.Description ?? "Artikel") == label) > 1)
+            if (arguments[label] > 1)
                 label += $" · {_points.Count + 1}";
             var point = new SeriesPoint(label, (double)article.NetAmount);
             series.Points.Add(point);
@@ -102,8 +117,8 @@ public sealed partial class PartyTopArticlesPage : XtraUserControl
             diagram.Rotated = true;
             diagram.AxisX.Reverse = true;
             diagram.AxisY.Label.TextPattern = "{V:n0}";
-            diagram.AxisY.Title.Text = $"Netto ({PartyOrderPage.CurrencyName(currency.Value)})";
-            diagram.AxisY.Title.Visibility = DevExpress.Utils.DefaultBoolean.True;
+            diagram.AxisY.Title.Text = $"Netto ({currencyName})";
+            diagram.AxisY.Title.Visibility = DefaultBoolean.True;
         }
     }
 
