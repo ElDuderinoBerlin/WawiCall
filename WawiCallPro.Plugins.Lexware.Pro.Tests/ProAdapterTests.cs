@@ -189,6 +189,47 @@ public sealed class ProAdapterTests
     }
 
     [TestMethod]
+    [DataRow(PartyKind.Customer, "Customer", "customer")]
+    [DataRow(PartyKind.Supplier, "Supplier", "supplier")]
+    public async Task BankFieldsValidateIbanAndWriteOnlyTheChangedBankName(PartyKind kind, string title, string entity)
+    {
+        var bankName = "Alt";
+        var handler = new ScriptedHandler((request, _) =>
+        {
+            if (IsLogin(request)) return Task.FromResult(Json("""{"data":{"token":"opaque-token"}}"""));
+            if (request.Query.StartsWith("mutation", StringComparison.Ordinal))
+            {
+                Assert.Contains($"update{title}BankAccount", request.Query);
+                Assert.Contains($"{entity}Id: 11, bankAccount: {{ bankName: \"Neu\" }}", request.Query);
+                bankName = "Neu";
+                return Task.FromResult(Json("""{"data":{"updated":{"party":{"id":11},"errors":[]}}}"""));
+            }
+            return Task.FromResult(Json(JsonSerializer.Serialize(new
+            {
+                data = new { party = new { id = 11, bankAccount = new { iban = "DE89370400440532013000", bic = "",
+                    bankName, accountOwner = "", differentOwner = false, accountNumber = "123456789", codeNumber = "" } } }
+            })));
+        });
+        await using var provider = Build(handler);
+        var directory = provider.GetRequiredService<ProBusinessDirectory>();
+        var owner = new PartyKey(new(LexwareProductLine.Pro, "isolated-installation", "2"), kind, "11");
+        const System.Reflection.BindingFlags methods = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var read = typeof(ProBusinessDirectory).GetMethod("ReadBankSectionAsync", methods)!;
+        var saved = typeof(ProBusinessDirectory).GetMethod("SaveBankSectionAsync", methods)!;
+        var original = await (Task<WawiCallPro.Plugin.Windows.PartyRecordField[]>)read.Invoke(directory, [owner, CancellationToken.None])!;
+        Assert.AreEqual("•••• 6789", original[5].Value);
+        Assert.IsFalse(original[5].CanWrite);
+        var draft = original.Select(field => field.Value).ToArray();
+        draft[0] = "DE00370400440532013000";
+        Task Save() => (Task)saved.Invoke(directory, [owner, original, draft, CancellationToken.None])!;
+        await Assert.ThrowsExactlyAsync<PartyMasterDataValidationException>(Save);
+        draft[0] = original[0].Value;
+        draft[2] = "Neu";
+        await Save();
+        Assert.AreEqual("2", handler.Requests.Single(request => request.Query.StartsWith("mutation", StringComparison.Ordinal)).Headers["CompanyId"]);
+    }
+
+    [TestMethod]
     [DataRow(PartyKind.Customer, "CUSTOMER", "customer")]
     [DataRow(PartyKind.Supplier, "SUPPLIER", "supplier")]
     public async Task NamedRecordFieldCanBeClearedWithoutOverwritingOtherSlots(PartyKind kind, string type, string entity)

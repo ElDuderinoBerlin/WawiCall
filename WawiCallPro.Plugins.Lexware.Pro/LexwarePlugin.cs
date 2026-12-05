@@ -111,10 +111,35 @@ public sealed class LexwarePlugin(
                 sections.Add(new("Kontaktpersonen", [new("Bearbeitung", "Lexware konnte die Kontaktfelder nicht bereitstellen.", false)]));
             }
             sections.Add(await ReadTagsSectionAsync(editable, owner.Key, revision, token));
+            sections.Add(await ReadFinancialSectionAsync(editable, owner.Key, revision, "Zahlungsdaten",
+                (source, ct) => source.ReadBankSectionAsync(owner.Key, ct),
+                (source, baseline, draft, ct) => source.SaveBankSectionAsync(owner.Key, baseline, draft, ct), token));
             sections.Add(await ReadCustomFieldsSectionAsync(editable, owner.Key, revision, token));
         }
         token.ThrowIfCancellationRequested();
         return PartyBusinessViews.CreatePartyRecord(selected, records, sections);
+    }
+
+    private static async Task<PartyRecordSection> ReadFinancialSectionAsync(ReloadingProBusinessDirectory directory,
+        PartyKey owner, long revision, string caption, Func<ProBusinessDirectory, CancellationToken, Task<PartyRecordField[]>> read,
+        Func<ProBusinessDirectory, PartyRecordField[], string[], CancellationToken, Task<PartyRecordField[]>> save, CancellationToken token)
+    {
+        try
+        {
+            var baseline = await directory.ReadRecordSectionAsync(read, token);
+            if (baseline.Length == 0) return new(caption, [new("Verfügbarkeit", "Keine Daten vorhanden.", false)]);
+            return new(caption, baseline, async (draft, ct) =>
+            {
+                var saved = await directory.WriteRecordSectionAsync(owner, revision,
+                    (source, updateToken) => save(source, baseline, draft.ToArray(), updateToken), ct);
+                // Keep the bound field order for further edits. Read-only side effects belong to a fresh reload.
+                baseline = saved;
+            });
+        }
+        catch (Exception error) when (error is ProAdapterException or System.Text.Json.JsonException or InvalidOperationException)
+        {
+            return new(caption, [new("Verfügbarkeit", "Lexware konnte diese Daten nicht bereitstellen.", false)]);
+        }
     }
 
     private static async Task<PartyRecordSection> ReadCustomFieldsSectionAsync(ReloadingProBusinessDirectory directory,
