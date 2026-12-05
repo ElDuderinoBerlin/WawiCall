@@ -189,6 +189,49 @@ public sealed class ProAdapterTests
     }
 
     [TestMethod]
+    [DataRow(PartyKind.Customer, "CUSTOMER", "customer")]
+    [DataRow(PartyKind.Supplier, "SUPPLIER", "supplier")]
+    public async Task NamedRecordFieldCanBeClearedWithoutOverwritingOtherSlots(PartyKind kind, string type, string entity)
+    {
+        var value = "Alt";
+        var handler = new ScriptedHandler((request, _) =>
+        {
+            if (IsLogin(request)) return Task.FromResult(Json("""{"data":{"token":"opaque-token"}}"""));
+            if (request.Query.StartsWith("mutation", StringComparison.Ordinal))
+            {
+                Assert.Contains($"{entity}Id: 11, userDefinedFields: {{ userDefined2: \"\" }}", request.Query);
+                value = "";
+                return Task.FromResult(Json("""{"data":{"updated":{"party":{"id":11},"errors":[]}}}"""));
+            }
+            if (!request.Query.Contains("party:", StringComparison.Ordinal))
+                return Task.FromResult(Json(JsonSerializer.Serialize(new
+                {
+                    data = new { userDefinedFields = new[] { new { number = 2, name = "Referenz", type } } }
+                })));
+            return Task.FromResult(Json(JsonSerializer.Serialize(new
+            {
+                data = new { party = new { id = 11, userDefinedFields = Array.Empty<object>(),
+                    userDefined1 = "Nur Anzeige", userDefined2 = value, userDefined3 = "", userDefined4 = "", userDefined5 = "", userDefined6 = "" } }
+            })));
+        });
+        await using var provider = Build(handler);
+        var directory = provider.GetRequiredService<ProBusinessDirectory>();
+        var owner = new PartyKey(new(LexwareProductLine.Pro, "isolated-installation", "2"), kind, "11");
+        const System.Reflection.BindingFlags methods = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var read = (Task)typeof(ProBusinessDirectory).GetMethod("ReadRecordCustomFieldsAsync", methods)!
+            .Invoke(directory, [owner, CancellationToken.None])!;
+        await read;
+        var original = read.GetType().GetProperty("Result")!.GetValue(read)!;
+        var save = typeof(ProBusinessDirectory).GetMethod("SaveRecordCustomFieldsAsync", methods)!;
+        Task Save(params string[] changes) => (Task)save.Invoke(directory, [owner, original, changes, CancellationToken.None])!;
+        await Assert.ThrowsExactlyAsync<PartyMasterDataValidationException>(() => Save("Nicht zulässig", "Alt"));
+        await Save("Nur Anzeige", "");
+        var write = handler.Requests.Single(request => request.Query.StartsWith("mutation", StringComparison.Ordinal));
+        Assert.AreEqual("2", write.Headers["CompanyId"]);
+        Assert.DoesNotContain("userDefined1", write.Query);
+    }
+
+    [TestMethod]
     public async Task AllCustomerMailFieldsAndContactSecondMailKeepTheirExactOwnersAndSources()
     {
         const string record = """

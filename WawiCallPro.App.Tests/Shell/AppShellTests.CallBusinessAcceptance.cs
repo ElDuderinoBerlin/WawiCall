@@ -46,7 +46,15 @@ public sealed partial class AppShellTests
         var editor = table.Controls.OfType<TableLayoutPanel>().Single();
         Assert.AreEqual("030 555 100", editor.Controls.OfType<TextEdit>().Single().Text);
         Assert.IsTrue(editor.Controls.OfType<LabelControl>().Any(label => label.Text == "Lexware Pro"));
-        Assert.IsTrue(editor.Controls.OfType<CheckEdit>().Single().Checked);
+        var tag = editor.Controls.OfType<CheckEdit>().Single();
+        Assert.IsTrue(tag.Checked);
+        Assert.AreEqual("", tag.Text);
+        view.AddSection(new("Freifelder",
+            [new("Referenz", ""), new("Freifeld 1", "Nur Anzeige", false)],
+            (_, _) => Task.CompletedTask));
+        var freeFields = table.Controls.OfType<TableLayoutPanel>().Last();
+        Assert.AreEqual("Referenz", freeFields.Controls.OfType<TextEdit>().Single().AccessibleName);
+        Assert.IsTrue(freeFields.Controls.OfType<LabelControl>().Any(label => label.Text == "Nur Anzeige"));
         foreach (var width in new[] { 650, 930 })
         {
             using var host = new FrmCallerLookup { ClientSize = new Size(width, 630) };

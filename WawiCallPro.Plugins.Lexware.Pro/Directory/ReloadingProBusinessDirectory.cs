@@ -37,6 +37,18 @@ public sealed class ReloadingProBusinessDirectory(IPluginConnectionConfiguration
     internal Task<Dictionary<int, string[]>> ReadContactFieldsAsync(PartyKey owner, CancellationToken token) =>
         Read(directory => ((ProBusinessDirectory)directory).ReadContactFieldsAsync(owner, token), token);
 
+    internal Task<ProBusinessDirectory.CustomField[]> ReadRecordCustomFieldsAsync(PartyKey owner, CancellationToken token) =>
+        Read(directory => ((ProBusinessDirectory)directory).ReadRecordCustomFieldsAsync(owner, token), token);
+
+    internal Task<ProBusinessDirectory.CustomField[]> SaveRecordCustomFieldsAsync(PartyKey owner,
+        ProBusinessDirectory.CustomField[] original, string[] changes, long revision, CancellationToken token) =>
+        Read(directory =>
+        {
+            if (ConnectionRevision != revision) throw new PartyMasterDataConflictException();
+            _businessCache.Invalidate(owner);
+            return ((ProBusinessDirectory)directory).SaveRecordCustomFieldsAsync(owner, original, changes, token);
+        }, token);
+
     internal Task<(Quantarix.Lexware.APIService.Models.Tag[] Catalog, HashSet<int> Assigned)> ReadRecordTagsAsync(PartyKey owner, CancellationToken token) =>
         Read(directory => ((ProBusinessDirectory)directory).ReadRecordTagsAsync(owner, token), token);
 

@@ -111,9 +111,29 @@ public sealed class LexwarePlugin(
                 sections.Add(new("Kontaktpersonen", [new("Bearbeitung", "Lexware konnte die Kontaktfelder nicht bereitstellen.", false)]));
             }
             sections.Add(await ReadTagsSectionAsync(editable, owner.Key, revision, token));
+            sections.Add(await ReadCustomFieldsSectionAsync(editable, owner.Key, revision, token));
         }
         token.ThrowIfCancellationRequested();
         return PartyBusinessViews.CreatePartyRecord(selected, records, sections);
+    }
+
+    private static async Task<PartyRecordSection> ReadCustomFieldsSectionAsync(ReloadingProBusinessDirectory directory,
+        PartyKey owner, long revision, CancellationToken token)
+    {
+        try
+        {
+            var baseline = await directory.ReadRecordCustomFieldsAsync(owner, token);
+            if (baseline.Length == 0) return new("Freifelder", [new("Verfügbarkeit", "Keine Freifelder vorhanden.", false)]);
+            var fields = baseline.Select(field => new PartyRecordField(field.Caption, field.Value, field.CanWrite)).ToArray();
+            return new("Freifelder", fields, async (draft, ct) =>
+            {
+                baseline = await directory.SaveRecordCustomFieldsAsync(owner, baseline, draft.ToArray(), revision, ct);
+            });
+        }
+        catch (Exception error) when (error is ProAdapterException or System.Text.Json.JsonException or InvalidOperationException)
+        {
+            return new("Freifelder", [new("Verfügbarkeit", "Lexware konnte die Freifelder nicht bereitstellen.", false)]);
+        }
     }
 
     private static async Task<PartyRecordSection> ReadTagsSectionAsync(ReloadingProBusinessDirectory directory, PartyKey owner,

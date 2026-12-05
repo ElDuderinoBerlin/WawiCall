@@ -65,7 +65,7 @@ public sealed partial class PartyRecordPage
                     value = new LabelControl { Text = field.Value, AutoSizeMode = LabelAutoSizeMode.Vertical };
                 else
                 {
-                    BaseEdit input = field.Boolean ? new CheckEdit { Checked = field.Value == "true" }
+                    BaseEdit input = field.Boolean ? new CheckEdit { Text = "", Checked = field.Value == "true" }
                         : field.Choices is { } choices ? CreateChoice(choices)
                         : field.Multiline ? new MemoEdit() : new TextEdit();
                     if (!field.Boolean) input.Text = field.Value;
@@ -128,6 +128,10 @@ public sealed partial class PartyRecordPage
             }
             catch (OperationCanceledException) when (_token.IsCancellationRequested) { }
             catch (PartyMasterDataConflictException error)
+            {
+                if (!Layout.IsDisposed) _status.Text = error.Message;
+            }
+            catch (PartyMasterDataValidationException error)
             {
                 if (!Layout.IsDisposed) _status.Text = error.Message;
             }
