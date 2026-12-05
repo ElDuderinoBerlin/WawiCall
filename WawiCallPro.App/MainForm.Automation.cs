@@ -27,7 +27,13 @@ public partial class MainForm
                 DisplayedRole = (GetActiveDocumentView() as PartySearchPage)?.DisplayedParty?.Kind.ToString(),
                 DisplayedCompany = (GetActiveDocumentView() as PartySearchPage)?.DisplayedParty?.Company.ExternalId
             }).FirstOrDefault(),
-        ActiveOrderRows = GetActiveDocumentView() is PartyOrderPage orders ? ReadOrderGridDiagnostics(orders) : null,
+        ActiveOrderRows = GetActiveDocumentView() switch
+        {
+            PartyOrderPage orders => ReadOrderGridDiagnostics(orders),
+            PartyTopArticlesPage articles when articles.Controls.Find("quantityPage", true).FirstOrDefault() is PartyOrderPage quantities
+                => ReadOrderGridDiagnostics(quantities),
+            _ => null
+        },
         ActiveBusinessList = GetActiveDocumentView() is PartyBusinessListPage list ? new
         {
             Count = ((DevExpress.XtraGrid.Views.Grid.GridView)((DevExpress.XtraGrid.GridControl)list.Controls
@@ -227,6 +233,7 @@ public partial class MainForm
             if (_closing || !_workspace.CanUseBusinessDirectory || sourcePlugin != (_workspace.Plugins as Interfaces.Plugins.IProductPluginSelection)?.ActivePluginId
                 || handle.View.IsDisposed) throw new AutomationFault(AutomationFailure.NotReady);
             if (handle.View is PartyOrderPage orders && _state is { } state) orders.AttachLayout(state.Restore, state.Save);
+            if (handle.View is PartyTopArticlesPage articles && _state is { } articleState) articles.AttachLayout(articleState.Restore, articleState.Save);
             if (handle.View is PartyBusinessListPage list && _state is { } listState) list.AttachLayout(listState.Restore, listState.Save);
             var host = new Panel { Dock = DockStyle.Fill }; handle.View.Dock = DockStyle.Fill; host.Controls.Add(handle.View);
             var document = tabbedView.AddDocument(host);

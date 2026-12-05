@@ -10,7 +10,8 @@ namespace WawiCallPro.Plugins.Lexware.Pro;
 /// <summary>Serializes credential replacement, drains old requests and discards results from an obsolete account.</summary>
 public sealed class ReloadingProBusinessDirectory(IPluginConnectionConfiguration? configuration, IProDirectoryFactory factory,
     ProBusinessDirectory fallback) : IPartyMasterDataDirectory, IPartyRecordDirectory, IPartyDocumentSource,
-        IBusinessDirectoryConnectionState, IPartyOrderSource, IPartyPurchaseSource, IPartyProjectSource, IAsyncDisposable
+        IBusinessDirectoryConnectionState, IPartyOrderSource, IPartyPurchaseSource, IPartyProjectSource, IPartyArticleRevenueSource,
+        IAsyncDisposable
 {
     private readonly SemaphoreSlim _gate = new(1);
     private readonly ProPartyBusinessCache _businessCache = new(TimeProvider.System);
@@ -105,6 +106,21 @@ public sealed class ReloadingProBusinessDirectory(IPluginConnectionConfiguration
     public Task<ImmutableArray<PartyOrder>> ReadOrdersAsync(PartyKey party, DateOnly from, DateOnly before, CancellationToken cancellationToken) =>
         ReadBusiness(party, from, before, directory => directory is IPartyOrderSource orders ? orders.ReadOrdersAsync(party, from, before, cancellationToken)
             : throw new NotSupportedException("Die Datenquelle bietet keine Aufträge."), cancellationToken);
+    public async Task<PartyBusinessList<PartyArticleRevenue>> ReadArticleRevenueAsync(PartyKey party, DateOnly from, DateOnly before,
+        CancellationToken token)
+    {
+        try
+        {
+            return await ReadBusiness(party, from, before, directory => directory is IPartyArticleRevenueSource revenue
+                ? revenue.ReadArticleRevenueAsync(party, from, before, token)
+                : Task.FromResult(new PartyBusinessList<PartyArticleRevenue>([], "Diese Lexware-Datenquelle stellt keinen Artikelumsatz bereit.")
+                    { IsComplete = false }), token, result => result.IsComplete).ConfigureAwait(false);
+        }
+        catch (ProAdapterException error) when (error.Failure is ProFailure.InvalidResponse or ProFailure.ApiUnavailable or ProFailure.PermissionDenied)
+        {
+            return new([], "Lexware Pro konnte den Artikelumsatz nicht bereitstellen.") { IsComplete = false };
+        }
+    }
     public async Task<PartyBusinessList<PartyProject>> ReadProjectsAsync(PartyKey party, DateOnly today, CancellationToken token)
     {
         try

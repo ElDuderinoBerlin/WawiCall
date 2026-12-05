@@ -13,6 +13,10 @@ public sealed partial class PartyOrderPage : XtraUserControl
     private Action<GridView, string>? _saveLayout;
     private string? _layoutKey;
     private bool _topArticles;
+    private bool _articleRevenue;
+
+    internal event Action<int?>? RevenueCurrencyChanged;
+    internal event Action? RevenueFilterChanged;
 
     public PartyOrderPage() => InitializeComponent();
 
@@ -68,7 +72,7 @@ public sealed partial class PartyOrderPage : XtraUserControl
     {
         if (_layoutKey is null) return;
         restore(masterView, _layoutKey + "-Master");
-        restore(_topArticles ? detailView : orderPositionsView, _layoutKey + "-Detail");
+        restore(_topArticles || _articleRevenue ? detailView : orderPositionsView, _layoutKey + "-Detail");
         _saveLayout = save;
     }
 
@@ -77,7 +81,7 @@ public sealed partial class PartyOrderPage : XtraUserControl
         if (_saveLayout is not { } save) return;
         _saveLayout = null;
         save(masterView, _layoutKey + "-Master");
-        save(_topArticles ? detailView : orderPositionsView, _layoutKey + "-Detail");
+        save(_topArticles || _articleRevenue ? detailView : orderPositionsView, _layoutKey + "-Detail");
     }
 
     private static void AddColumn(GridView view, string field, string caption, int width)
@@ -93,6 +97,71 @@ public sealed partial class PartyOrderPage : XtraUserControl
     {
         if (_topArticles)
             detailGrid.DataSource = (masterView.GetFocusedRow() as PartyTopArticle)?.Orders.ToArray() ?? Array.Empty<PartyArticleOrder>();
+        if (_articleRevenue)
+        {
+            var article = masterView.GetFocusedRow() as PartyArticleRevenue;
+            detailGrid.DataSource = article?.Documents.ToArray() ?? [];
+            RevenueCurrencyChanged?.Invoke(article?.CurrencyNumber);
+        }
+    }
+
+    internal void BindArticleRevenue(PartyBusinessList<PartyArticleRevenue> revenue, DateOnly from, DateOnly before)
+    {
+        _articleRevenue = true;
+        _layoutKey = "PartyArticleRevenue-v1";
+        masterCaption.Text = "Artikelumsatz";
+        detailCaption.Text = "Umsatzbelege zum Artikel";
+        var dates = $"{from:d} bis {before.AddDays(-1):d}";
+        var availability = revenue.Message ?? (revenue.Items.IsEmpty ? "Keine auswertbaren Umsatzbelege." : null);
+        periodLabel.Text = availability is null ? dates : $"{dates} · {availability}";
+        AddColumn(masterView, nameof(PartyArticleRevenue.ArticleNumber), "Artikel-Nr.", 105);
+        AddColumn(masterView, nameof(PartyArticleRevenue.Description), "Bezeichnung", 190);
+        AddColumn(masterView, nameof(PartyArticleRevenue.CurrencyNumber), "Währung", 80);
+        AddColumn(masterView, nameof(PartyArticleRevenue.NetAmount), "Netto", 95);
+        if (revenue.Items.Any(row => row.GrossAmount.HasValue))
+            AddColumn(masterView, nameof(PartyArticleRevenue.GrossAmount), "Brutto", 95);
+        AddColumn(masterView, nameof(PartyArticleRevenue.SharePercent), "Umsatzanteil", 115);
+        var share = masterView.Columns[nameof(PartyArticleRevenue.SharePercent)];
+        share.ColumnEdit = shareProgressEdit;
+        share.DisplayFormat.FormatType = DevExpress.Utils.FormatType.Numeric;
+        share.DisplayFormat.FormatString = "0.##' %'";
+        masterView.CustomRowCellEdit += MasterView_RevenueShareCellEdit;
+        masterView.ColumnFilterChanged += MasterView_RevenueColumnFilterChanged;
+
+        AddColumn(detailView, nameof(PartyArticleRevenueDocument.Number), "Belegnummer", 125);
+        AddColumn(detailView, nameof(PartyArticleRevenueDocument.Date), "Belegdatum", 110);
+        AddColumn(detailView, nameof(PartyArticleRevenueDocument.Kind), "Belegart", 130);
+        AddColumn(detailView, nameof(PartyArticleRevenueDocument.NetAmount), "Netto", 95);
+        if (revenue.Items.Any(row => row.GrossAmount.HasValue || row.Documents.Any(document => document.GrossAmount.HasValue)))
+            AddColumn(detailView, nameof(PartyArticleRevenueDocument.GrossAmount), "Brutto", 95);
+        detailView.CustomColumnDisplayText += OrderView_CustomColumnDisplayText;
+        masterGrid.DataSource = revenue.Items.ToArray();
+        masterGrid.ForceInitialize();
+        UpdateDetail();
+    }
+
+    private void MasterView_RevenueShareCellEdit(object sender, CustomRowCellEditEventArgs e)
+    {
+        // Signed values remain visible even where a progress bar cannot represent the percentage.
+        if (e.Column.FieldName == nameof(PartyArticleRevenue.SharePercent)
+            && masterView.GetRow(e.RowHandle) is PartyArticleRevenue { SharePercent: not (>= 0 and <= 100) })
+            e.RepositoryItem = shareTextEdit;
+    }
+
+    private void MasterView_RevenueColumnFilterChanged(object? sender, EventArgs e) => RevenueFilterChanged?.Invoke();
+
+    internal IEnumerable<PartyArticleRevenue> FilteredRevenueArticles() =>
+        Enumerable.Range(0, masterView.DataRowCount).Select(masterView.GetRow).OfType<PartyArticleRevenue>();
+
+    internal void SelectRevenueArticle(PartyArticleRevenue article)
+    {
+        if (masterGrid.DataSource is not PartyArticleRevenue[] rows) return;
+        var index = Array.IndexOf(rows, article);
+        if (index < 0) return;
+        var row = masterView.GetRowHandle(index);
+        if (!masterView.IsDataRow(row)) return;
+        masterView.FocusedRowHandle = row;
+        masterView.MakeRowVisible(row);
     }
 
     /// <summary>Returns the selected order's positions even when its detail row is collapsed.</summary>
@@ -111,15 +180,18 @@ public sealed partial class PartyOrderPage : XtraUserControl
     private static void OrderView_CustomColumnDisplayText(object sender, CustomColumnDisplayTextEventArgs e)
     {
         if (e.Column.FieldName == nameof(PartyOrder.CurrencyNumber) && e.Value is int currency)
-            e.DisplayText = currency switch
-            {
-                978 => "EUR", 840 => "USD", 756 => "CHF", 826 => "GBP", > 0 => currency.ToString("D3"), _ => "–"
-            };
+            e.DisplayText = CurrencyName(currency);
         else if (e.Column.FieldName is nameof(PartyOrder.GrossTotal) or nameof(PartyOrderPosition.UnitPrice)
-            or nameof(PartyOrderPosition.NetLineTotal) && e.Value is decimal amount)
+            or nameof(PartyOrderPosition.NetLineTotal) or nameof(PartyArticleRevenue.NetAmount) or nameof(PartyArticleRevenue.GrossAmount)
+            && e.Value is decimal amount)
             e.DisplayText = amount.ToString("#,0.00##");
         else if (e.Value is null or DBNull) e.DisplayText = "–";
     }
+
+    internal static string CurrencyName(int currency) => currency switch
+    {
+        978 => "EUR", 840 => "USD", 756 => "CHF", 826 => "GBP", > 0 => currency.ToString("D3"), _ => "–"
+    };
 
     private sealed class OrderRow(PartyOrder order)
     {

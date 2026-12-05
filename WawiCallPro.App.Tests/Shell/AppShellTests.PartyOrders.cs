@@ -80,6 +80,109 @@ public sealed partial class AppShellTests
     });
 
     [TestMethod]
+    public Task TopArticleRevenueKeepsQuantityStateAndShowsSignedDocuments() => RunStaAsync(async () =>
+    {
+        AppUiStartup.Apply();
+        var appearance = UserLookAndFeel.Default;
+        var oldSkin = appearance.ActiveSkinName;
+        var oldPalette = appearance.ActiveSvgPaletteName;
+        var oldFont = WindowsFormsSettings.DefaultFont;
+        var oldAppearanceFont = DevExpress.Utils.AppearanceObject.DefaultFont;
+        var day = new DateOnly(2026, 12, 1);
+        var party = new PartyKey(new(LexwareProductLine.Pro, "test-installation", "1"), PartyKind.Customer, "71");
+        var orders = new TestOrderSource([new(1, "A-001", day,
+            [new("1", 1, "ART-01", "Stift", "Stück", 4), new("2", 2, "ART-02", "Papier", "Pack", 2)])]);
+        var output = Path.Combine(RenderOutput(), "party-article-revenue");
+        Directory.CreateDirectory(output);
+        try
+        {
+            foreach (var (skin, width, fontSize, scale, empty) in new[]
+            {
+                ("Basic", 960, 10F, 1F, false),
+                ("Office 2019 Black", 480, 14F, 1.5F, false),
+                ("Office 2019 Black", 480, 14F, 1.5F, true)
+            })
+            {
+                appearance.SetSkinStyle(skin);
+                using var font = new Font("Segoe UI", fontSize);
+                WindowsFormsSettings.DefaultFont = DevExpress.Utils.AppearanceObject.DefaultFont = font;
+                var correction = new PartyArticleRevenueDocument("G-001", day, "Gutschrift", -25, -29.75m);
+                var source = new TestRevenueSource(empty ? [] :
+                    [new("ART-01", "Stift", 978, 75, 89.25m, 150,
+                        [new("R-001", day.AddDays(-1), "Rechnung", 100, 119), correction]),
+                     new("ART-02", "Papier", 978, -25, -29.75m, -50, [correction]),
+                     new("ART-03", "Ordner", 840, 42, null, 100, [new("R-002", day, "Rechnung", 42, null)])]);
+                using var lease = await PartyBusinessViews.CreateTopArticlesAsync(orders, source, party, day, default);
+                var page = (PartyTopArticlesPage)lease.View;
+                page.Font = font;
+                page.Scale(new SizeF(scale, scale));
+                page.Size = new Size(width, 620);
+                CreateHandles(page);
+                page.PerformLayout();
+                var mode = (ComboBoxEdit)page.Controls.Find("modeEdit", true).Single();
+                var quantity = page.Controls.Find("quantityPage", true).Single();
+                var revenue = page.Controls.Find("revenuePage", true).Single();
+                var quantityGrid = (GridView)((GridControl)quantity.Controls.Find("masterGrid", true).Single()).MainView;
+                var articleGrid = (GridView)((GridControl)revenue.Controls.Find("masterGrid", true).Single()).MainView;
+                var documents = (GridView)((GridControl)revenue.Controls.Find("detailGrid", true).Single()).MainView;
+                var chart = (DevExpress.XtraCharts.ChartControl)page.Controls.Find("revenueChart", true).Single();
+                Assert.AreEqual((party, day.AddMonths(-12), day.AddDays(1)), source.LastRequest);
+                Assert.IsTrue(quantity.Visible);
+                quantityGrid.ActiveFilterString = "[ArticleNumber] = 'ART-02'";
+                var quantityFilter = quantityGrid.ActiveFilterString;
+                mode.SelectedIndex = 1;
+                Assert.IsTrue(revenue.Visible);
+                Assert.AreEqual(empty ? 0 : 3, articleGrid.DataRowCount);
+                Assert.AreEqual(!empty, chart.Visible);
+                if (!empty)
+                {
+                    articleGrid.FocusedRowHandle = articleGrid.LocateByValue("ArticleNumber", "ART-02");
+                    Assert.AreEqual(-25m, documents.GetRowCellValue(0, "NetAmount"));
+                    Assert.AreEqual("Gutschrift", documents.GetRowCellValue(0, "Kind"));
+                    Assert.IsTrue(chart.Series[0].Points.OfType<DevExpress.XtraCharts.SeriesPoint>().Any(point => point.Values[0] == -25d));
+                    articleGrid.FocusedRowHandle = articleGrid.LocateByValue("ArticleNumber", "ART-03");
+                    Assert.AreEqual(42m, documents.GetRowCellValue(0, "NetAmount"));
+                    Assert.AreEqual(42d, chart.Series[0].Points.OfType<DevExpress.XtraCharts.SeriesPoint>().Single().Values[0]);
+                    articleGrid.FocusedRowHandle = articleGrid.LocateByValue("ArticleNumber", "ART-01");
+                    if (scale == 1F)
+                    {
+                        using var picture = new Bitmap(page.Width, page.Height);
+                        page.DrawToBitmap(picture, new Rectangle(Point.Empty, page.Size));
+                        var click = (from y in Enumerable.Range(0, chart.Height / 8)
+                                     from x in Enumerable.Range(0, chart.Width / 8)
+                                     select new Point(x * 8, y * 8)).First(location =>
+                            chart.CalcHitInfo(location, true).SeriesPoint?.Argument == "ART-02");
+                        typeof(Control).GetMethod("OnMouseClick", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+                            .Invoke(chart, [new MouseEventArgs(MouseButtons.Left, 1, click.X, click.Y, 0)]);
+                        Assert.AreEqual("ART-02", articleGrid.GetFocusedRowCellValue("ArticleNumber"));
+                        Assert.AreEqual("Gutschrift", documents.GetRowCellValue(0, "Kind"));
+                        articleGrid.ActiveFilterString = "[ArticleNumber] = 'ART-01'";
+                        Assert.AreEqual("ART-01", chart.Series[0].Points.OfType<DevExpress.XtraCharts.SeriesPoint>().Single().Argument);
+                        articleGrid.ActiveFilterString = string.Empty;
+                        articleGrid.FocusedRowHandle = articleGrid.LocateByValue("ArticleNumber", "ART-01");
+                    }
+                }
+                mode.SelectedIndex = 0;
+                Assert.AreEqual(quantityFilter, quantityGrid.ActiveFilterString);
+                Assert.AreEqual("ART-02", quantityGrid.GetFocusedRowCellValue("ArticleNumber"));
+                mode.SelectedIndex = 1;
+                if (!empty) Assert.AreEqual("ART-01", articleGrid.GetFocusedRowCellValue("ArticleNumber"));
+                CheckTableBounds(page);
+                using var bitmap = new Bitmap(page.Width, page.Height);
+                page.DrawToBitmap(bitmap, new Rectangle(Point.Empty, page.Size));
+                bitmap.Save(Path.Combine(output, $"revenue-{width}-{empty}.png"));
+            }
+        }
+        finally
+        {
+            WindowsFormsSettings.DefaultFont = oldFont;
+            DevExpress.Utils.AppearanceObject.DefaultFont = oldAppearanceFont;
+            if (string.IsNullOrEmpty(oldPalette)) appearance.SetSkinStyle(oldSkin);
+            else appearance.SetSkinStyle(oldSkin, oldPalette);
+        }
+    });
+
+    [TestMethod]
     public Task TopArticlesAggregateByUnitAndShowOnlyMatchingOrdersInBackground() => RunStaAsync(async () =>
     {
         AppUiStartup.Apply();
@@ -171,6 +274,19 @@ public sealed partial class AppShellTests
             cancellationToken.ThrowIfCancellationRequested();
             LastRequest = (party, from, before);
             return Task.FromResult(Orders);
+        }
+    }
+
+    private sealed class TestRevenueSource(ImmutableArray<PartyArticleRevenue> articles) : IPartyArticleRevenueSource
+    {
+        internal (PartyKey Party, DateOnly From, DateOnly Before) LastRequest { get; private set; }
+
+        public Task<PartyBusinessList<PartyArticleRevenue>> ReadArticleRevenueAsync(PartyKey party, DateOnly from, DateOnly before,
+            CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            LastRequest = (party, from, before);
+            return Task.FromResult(new PartyBusinessList<PartyArticleRevenue>(articles));
         }
     }
 }

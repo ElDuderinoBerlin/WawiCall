@@ -352,6 +352,8 @@ public partial class CallDetailsPage : XtraUserControl
                 host.Controls.Add(handle.View);
                 if (handle.View is PartyOrderPage orders && _tabState is { } state)
                     orders.AttachLayout(state.Restore, state.Save);
+                if (handle.View is PartyTopArticlesPage articles && _tabState is { } articleState)
+                    articles.AttachLayout(articleState.Restore, articleState.Save);
                 _views.Add(page, handle);
                 transferred = true;
             }) && transferred)

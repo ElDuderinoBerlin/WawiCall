@@ -1,5 +1,6 @@
 #nullable disable
 using DevExpress.XtraEditors;
+using DevExpress.XtraEditors.Repository;
 using DevExpress.XtraGrid;
 using DevExpress.XtraGrid.Views.Grid;
 
@@ -26,6 +27,8 @@ partial class PartyOrderPage
         orderPositionsView = new GridView();
         positionsLevel = new DevExpress.XtraGrid.GridLevelNode();
         positionDescriptionEdit = new DevExpress.XtraEditors.Repository.RepositoryItemMemoEdit();
+        shareProgressEdit = new RepositoryItemProgressBar();
+        shareTextEdit = new RepositoryItemTextEdit();
         layout.SuspendLayout();
         ((System.ComponentModel.ISupportInitialize)masterGrid).BeginInit();
         ((System.ComponentModel.ISupportInitialize)detailGrid).BeginInit();
@@ -33,6 +36,8 @@ partial class PartyOrderPage
         ((System.ComponentModel.ISupportInitialize)detailView).BeginInit();
         ((System.ComponentModel.ISupportInitialize)orderPositionsView).BeginInit();
         ((System.ComponentModel.ISupportInitialize)positionDescriptionEdit).BeginInit();
+        ((System.ComponentModel.ISupportInitialize)shareProgressEdit).BeginInit();
+        ((System.ComponentModel.ISupportInitialize)shareTextEdit).BeginInit();
         SuspendLayout();
         layout.Dock = DockStyle.Fill;
         layout.Padding = new Padding(8);
@@ -62,6 +67,10 @@ partial class PartyOrderPage
         masterGrid.ViewCollection.Add(masterView);
         masterGrid.ViewCollection.Add(orderPositionsView);
         masterGrid.RepositoryItems.Add(positionDescriptionEdit);
+        masterGrid.RepositoryItems.Add(shareProgressEdit);
+        masterGrid.RepositoryItems.Add(shareTextEdit);
+        shareProgressEdit.ShowTitle = true;
+        shareProgressEdit.PercentView = false;
         positionsLevel.LevelTemplate = orderPositionsView;
         positionsLevel.RelationName = "Positions";
         masterGrid.LevelTree.Nodes.Add(positionsLevel);
@@ -115,6 +124,8 @@ partial class PartyOrderPage
         ((System.ComponentModel.ISupportInitialize)detailView).EndInit();
         ((System.ComponentModel.ISupportInitialize)orderPositionsView).EndInit();
         ((System.ComponentModel.ISupportInitialize)positionDescriptionEdit).EndInit();
+        ((System.ComponentModel.ISupportInitialize)shareProgressEdit).EndInit();
+        ((System.ComponentModel.ISupportInitialize)shareTextEdit).EndInit();
         ((System.ComponentModel.ISupportInitialize)masterGrid).EndInit();
         ((System.ComponentModel.ISupportInitialize)detailGrid).EndInit();
         ResumeLayout(false);
@@ -131,4 +142,6 @@ partial class PartyOrderPage
     private GridView orderPositionsView;
     private DevExpress.XtraGrid.GridLevelNode positionsLevel;
     private DevExpress.XtraEditors.Repository.RepositoryItemMemoEdit positionDescriptionEdit;
+    private RepositoryItemProgressBar shareProgressEdit;
+    private RepositoryItemTextEdit shareTextEdit;
 }

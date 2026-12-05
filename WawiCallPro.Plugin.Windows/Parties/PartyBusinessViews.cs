@@ -98,6 +98,23 @@ public static class PartyBusinessViews
         catch { page.Dispose(); throw; }
     }
 
+    /// <summary>Offers customer article revenue alongside ordered quantities when the plugin supplies both.</summary>
+    public static async Task<IPluginViewLease> CreateTopArticlesAsync(IPartyOrderSource orders, IPartyArticleRevenueSource revenue,
+        PartyKey party, DateOnly today, CancellationToken token)
+    {
+        var from = today.AddMonths(-12);
+        var before = today.AddDays(1);
+        var result = await revenue.ReadArticleRevenueAsync(party, from, before, token);
+        var page = new PartyTopArticlesPage();
+        try
+        {
+            var quantity = await CreateTopArticlesAsync(orders, party, today, token);
+            page.Bind(quantity, result, from, before);
+            return new Lease(page);
+        }
+        catch { page.Dispose(); throw; }
+    }
+
     /// <summary>Shows supplier purchases or the reason the source cannot associate them.</summary>
     public static async Task<IPluginViewLease> CreatePurchasesAsync(IPartyPurchaseSource? source, PartyKey party, DateOnly today, CancellationToken token)
     {

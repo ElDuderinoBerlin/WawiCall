@@ -1347,6 +1347,74 @@ public sealed class ProAdapterTests
     }
 
     [TestMethod]
+    public async Task ArticleRevenueKeepsSignedCorrectionsBalancesAndCurrencies()
+    {
+        var handler = new ScriptedHandler((request, _) =>
+        {
+            if (IsLogin(request)) return Task.FromResult(Json("""{"data":{"token":"opaque-token"}}"""));
+            if (request.Query.Contains("party:", StringComparison.Ordinal))
+                return Task.FromResult(Json("{\"data\":{\"party\":" + PartyCustomer + "}}"));
+            var first = request.Query.Contains("skip: 0", StringComparison.Ordinal);
+            var documents = first
+                ? new[]
+                {
+                    Document(1, "RECHNUNG", 978, 100, 119, balance: 1),
+                    Document(2, "GUTSCHRIFT", 978, 25, 29.75m),
+                    Document(3, "RECHNUNG", 978, 400, 476, printed: 0),
+                    Document(4, "RECHNUNG", 978, 70, 83.30m)
+                }
+                : new[]
+                {
+                    Document(5, "STORNO", 978, -70, -83.30m, originalType: 3),
+                    Document(6, "SAMMELRECHNUNG", 840, 220, null),
+                    Document(7, "GUTSCHRIFT", 978, -10, -11.9m),
+                    Document(8, "STORNO", 978, 10, 11.9m, originalType: 4),
+                    Document(9, "RECHNUNG", 978, -10, -11.9m, articleId: 5),
+                    Document(10, "RECHNUNG", 978, 2, 2, lineType: "TEXT")
+                };
+            return Task.FromResult(Json(System.Text.Json.JsonSerializer.Serialize(new
+            {
+                data = new { ordersWithOffsetPaging = new { items = documents, pageInfo = new { hasNextPage = first } } }
+            })));
+        });
+        await using var provider = Build(handler);
+        var source = (IPartyArticleRevenueSource)provider.GetRequiredService<IBusinessDirectory>();
+        var party = new PartyKey(new(LexwareProductLine.Pro, "isolated-installation", "7"), PartyKind.Customer, "1");
+        var result = await source.ReadArticleRevenueAsync(party, new(2026, 11, 1), new(2026, 12, 1), default);
+        Assert.IsTrue(result.IsComplete);
+        var euro = result.Items.Single(row => row.CurrencyNumber == 978 && row.ArticleNumber == "ART-4");
+        Assert.AreEqual(25m, euro.NetAmount);
+        Assert.AreEqual(29.75m, euro.GrossAmount);
+        Assert.AreEqual(25m / 15m * 100, euro.SharePercent);
+        Assert.HasCount(6, euro.Documents);
+        Assert.AreEqual(0m, euro.Documents.Where(doc => doc.Number is "B-4" or "B-5").Sum(doc => doc.NetAmount));
+        Assert.AreEqual(-25m, euro.Documents.Single(doc => doc.Number == "B-2").NetAmount);
+        Assert.AreEqual(10m, euro.Documents.Single(doc => doc.Number == "B-8").NetAmount);
+        Assert.AreEqual(-10m, result.Items.Single(row => row.ArticleNumber == "ART-5").NetAmount);
+        var dollar = result.Items.Single(row => row.CurrencyNumber == 840);
+        Assert.AreEqual(220m, dollar.NetAmount);
+        Assert.IsNull(dollar.GrossAmount);
+        Assert.AreEqual(100m, dollar.SharePercent);
+        var requests = handler.Requests.Where(request => request.Query.Contains("query PartyArticleRevenue", StringComparison.Ordinal)).ToArray();
+        Assert.HasCount(2, requests);
+        StringAssert.Contains(requests[1].Query, "skip: 4");
+        Assert.IsTrue(requests.All(request => request.Headers["CompanyId"] == "7"
+            && request.Query.Contains("customerNumber: { eq: \"00042\" }", StringComparison.Ordinal)
+            && request.Query.Contains("entryDate: { gte: \"2026-11-01T00:00:00.0000000\", lt: \"2026-12-01T00:00:00.0000000\" }",
+                StringComparison.Ordinal)
+            && !request.Query.Contains("AUFTRAGSBESTAETIGUNG", StringComparison.Ordinal)));
+
+        static object Document(int id, string type, int currency, decimal net, decimal? gross, int balance = 0,
+            int printed = 1, int? originalType = null, int articleId = 4, string lineType = "STAMM") => new
+        {
+            id, orderNumber = $"B-{id}", customerNumber = "00042", entryDate = "2026-11-06T12:00:00", orderType = type,
+            currency, sumGrossTotal = gross, statePrinted = printed, stateCanceled = id == 4 ? 1 : 0, stateCanceledOrgType = originalType,
+            positions = new[] { new { itemId = articleId, itemNumber = $"ART-{articleId}", orderLineType = lineType, quantity = 2,
+                balanceQuantityInvoiced = balance, sumNetAfterDiscount = net, sumGrossAfterDiscount = gross } }
+        };
+    }
+
+    [TestMethod]
     public async Task PurchaseReadKeepsSupplierScopeAndSeparatesPurchaseKinds()
     {
         var handler = new ScriptedHandler((request, _) => Task.FromResult(IsLogin(request)

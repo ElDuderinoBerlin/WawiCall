@@ -80,7 +80,9 @@ public sealed class LexwarePlugin(
         if (!_configured || party.Company.ProductLine != ProductLine || directory is not IPartyOrderSource source)
             throw new InvalidOperationException("Plugin context is not available.");
         var today = DateOnly.FromDateTime(DateTime.Today);
-        return id == "orders" ? PartyBusinessViews.CreateOrdersAsync(source, party, today, cancellationToken)
+        if (id == "orders") return PartyBusinessViews.CreateOrdersAsync(source, party, today, cancellationToken);
+        return party.Kind == PartyKind.Customer && directory is IPartyArticleRevenueSource revenue
+            ? PartyBusinessViews.CreateTopArticlesAsync(source, revenue, party, today, cancellationToken)
             : PartyBusinessViews.CreateTopArticlesAsync(source, party, today, cancellationToken);
     }
 
