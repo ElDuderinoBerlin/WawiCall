@@ -37,8 +37,8 @@ internal sealed class ProPartyOrders(IProApiSession session, ProPartyDirectory p
                             entryDate: { gte: "{{firstDate}}T00:00:00.0000000", lt: "{{lastDate}}T00:00:00.0000000" } },
                         order: [{ entryDate: DESC }, { id: ASC }]) {
                         items {
-                            id orderNumber orderType {{numberField}} entryDate stateCanceled
-                            positions { orderLinePositionNumber itemId itemNumber itemName orderLineText itemUnit quantity }
+                            id orderNumber orderType {{numberField}} entryDate stateCanceled stateDelivered stateCarriedOn sumGrossTotal currency
+                            positions { orderLinePositionNumber itemId itemNumber itemName orderLineText itemUnit quantity sumPrice sumNet }
                         }
                         pageInfo { hasNextPage }
                     }
@@ -62,7 +62,12 @@ internal sealed class ProPartyOrders(IProApiSession session, ProPartyDirectory p
                 orders.Add(new(order.Id, order.OrderNumber, DateOnly.FromDateTime(entry), order.Positions.Select(position =>
                     new PartyOrderPosition(position.OrderLinePositionNumber, position.ItemId, position.ItemNumber,
                         string.IsNullOrWhiteSpace(position.ItemName) ? position.OrderLineText : position.ItemName,
-                        position.ItemUnit, position.Quantity)).ToImmutableArray()));
+                        position.ItemUnit, position.Quantity) { UnitPrice = position.SumPrice, NetLineTotal = position.SumNet }).ToImmutableArray())
+                {
+                    Status = order.StateCarriedOn == 1 ? "Weitergeführt" : order.StateDelivered == 1 ? "Geliefert" : null,
+                    GrossTotal = order.SumGrossTotal,
+                    CurrencyNumber = order.Currency
+                });
             }
             if (!info.HasNextPage) return orders.ToImmutable();
             skip = checked(skip + items.Count);

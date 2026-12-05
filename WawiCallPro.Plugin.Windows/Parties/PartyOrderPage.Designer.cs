@@ -23,11 +23,16 @@ partial class PartyOrderPage
         detailGrid = new GridControl();
         masterView = new GridView();
         detailView = new GridView();
+        orderPositionsView = new GridView();
+        positionsLevel = new DevExpress.XtraGrid.GridLevelNode();
+        positionDescriptionEdit = new DevExpress.XtraEditors.Repository.RepositoryItemMemoEdit();
         layout.SuspendLayout();
         ((System.ComponentModel.ISupportInitialize)masterGrid).BeginInit();
         ((System.ComponentModel.ISupportInitialize)detailGrid).BeginInit();
         ((System.ComponentModel.ISupportInitialize)masterView).BeginInit();
         ((System.ComponentModel.ISupportInitialize)detailView).BeginInit();
+        ((System.ComponentModel.ISupportInitialize)orderPositionsView).BeginInit();
+        ((System.ComponentModel.ISupportInitialize)positionDescriptionEdit).BeginInit();
         SuspendLayout();
         layout.Dock = DockStyle.Fill;
         layout.Padding = new Padding(8);
@@ -55,6 +60,11 @@ partial class PartyOrderPage
         masterGrid.Dock = DockStyle.Fill;
         masterGrid.MainView = masterView;
         masterGrid.ViewCollection.Add(masterView);
+        masterGrid.ViewCollection.Add(orderPositionsView);
+        masterGrid.RepositoryItems.Add(positionDescriptionEdit);
+        positionsLevel.LevelTemplate = orderPositionsView;
+        positionsLevel.RelationName = "Positions";
+        masterGrid.LevelTree.Nodes.Add(positionsLevel);
         masterView.GridControl = masterGrid;
         masterView.OptionsBehavior.Editable = false;
         masterView.OptionsBehavior.AutoPopulateColumns = false;
@@ -63,7 +73,20 @@ partial class PartyOrderPage
         masterView.OptionsDetail.EnableMasterViewMode = false;
         masterView.OptionsView.ColumnHeaderAutoHeight = DevExpress.Utils.DefaultBoolean.True;
         masterView.OptionsFind.Behavior = FindPanelBehavior.Search;
+        masterView.OptionsDetail.SmartDetailExpandButtonMode = DetailExpandButtonMode.CheckAllDetails;
+        masterView.OptionsDetail.ShowDetailTabs = false;
         masterView.FocusedRowObjectChanged += MasterView_FocusedRowObjectChanged;
+        masterView.KeyDown += MasterView_KeyDown;
+        masterView.CustomColumnDisplayText += OrderView_CustomColumnDisplayText;
+        orderPositionsView.GridControl = masterGrid;
+        orderPositionsView.OptionsBehavior.Editable = false;
+        orderPositionsView.OptionsBehavior.AutoPopulateColumns = false;
+        orderPositionsView.OptionsView.ShowGroupPanel = false;
+        orderPositionsView.OptionsView.ColumnAutoWidth = false;
+        orderPositionsView.OptionsView.ColumnHeaderAutoHeight = DevExpress.Utils.DefaultBoolean.True;
+        orderPositionsView.OptionsView.RowAutoHeight = true;
+        orderPositionsView.SynchronizeClones = true;
+        orderPositionsView.CustomColumnDisplayText += OrderView_CustomColumnDisplayText;
         detailGrid.Name = "detailGrid";
         detailGrid.Dock = DockStyle.Fill;
         detailGrid.MainView = detailView;
@@ -90,6 +113,8 @@ partial class PartyOrderPage
         layout.PerformLayout();
         ((System.ComponentModel.ISupportInitialize)masterView).EndInit();
         ((System.ComponentModel.ISupportInitialize)detailView).EndInit();
+        ((System.ComponentModel.ISupportInitialize)orderPositionsView).EndInit();
+        ((System.ComponentModel.ISupportInitialize)positionDescriptionEdit).EndInit();
         ((System.ComponentModel.ISupportInitialize)masterGrid).EndInit();
         ((System.ComponentModel.ISupportInitialize)detailGrid).EndInit();
         ResumeLayout(false);
@@ -103,4 +128,7 @@ partial class PartyOrderPage
     private GridControl detailGrid;
     private GridView masterView;
     private GridView detailView;
+    private GridView orderPositionsView;
+    private DevExpress.XtraGrid.GridLevelNode positionsLevel;
+    private DevExpress.XtraEditors.Repository.RepositoryItemMemoEdit positionDescriptionEdit;
 }

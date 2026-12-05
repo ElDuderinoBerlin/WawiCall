@@ -3,6 +3,7 @@ using DevExpress.XtraTab;
 using DevExpress.XtraBars.Navigation;
 using DevExpress.XtraEditors;
 using DevExpress.XtraGrid.Views.Grid;
+using DevExpress.XtraGrid.Views.Grid.ViewInfo;
 using WawiCallPro.App.Views;
 using WawiCallPro.Interfaces.Directory;
 using WawiCallPro.Interfaces.Parties;
@@ -216,13 +217,41 @@ public sealed partial class AppShellTests
         Assert.IsTrue(orderButton.Checked);
         var orders = (PartyOrderPage)frame.SelectedPage.Controls[0];
         var master = Field<GridView>(orders, "masterView");
-        var detail = Field<GridView>(orders, "detailView");
         master.ActiveFilterString = "[Number] In ('A-101', 'A-102')";
         var filter = master.ActiveFilterString;
         master.FocusedRowHandle = master.LocateByValue("Number", "A-102");
         Assert.AreEqual(2, master.DataRowCount);
         Assert.AreEqual("A-102", master.GetFocusedRowCellValue("Number"));
+        Assert.AreEqual(1, master.GetRelationCount(master.FocusedRowHandle));
+        Assert.IsFalse(master.IsMasterRowEmptyEx(master.FocusedRowHandle, 0));
+        Assert.IsFalse(master.GetMasterRowExpanded(master.FocusedRowHandle));
+        var expand = new KeyEventArgs(Keys.Enter);
+        typeof(PartyOrderPage).GetMethod("MasterView_KeyDown", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .Invoke(orders, [master, expand]);
+        Assert.IsTrue(expand.Handled);
+        Assert.IsTrue(master.GetMasterRowExpanded(master.FocusedRowHandle));
+        var orderRow = master.FocusedRowHandle;
+        master.CollapseMasterRow(orderRow);
+        var cell = ((GridViewInfo)master.GetViewInfo()).GetGridCellInfo(orderRow, master.VisibleColumns[0]).Bounds;
+        var buttonY = cell.Top + cell.Height / 2;
+        var buttonX = Enumerable.Range(0, cell.Right).FirstOrDefault(x =>
+        {
+            var hit = master.CalcHitInfo(new Point(x, buttonY));
+            return hit.RowHandle == orderRow && hit.HitTest == GridHitTest.CellButton;
+        }, -1);
+        Assert.IsGreaterThanOrEqualTo(0, buttonX, $"Das native Detail-Symbol muss per Maus erreichbar sein ({cell}; "
+            + string.Join(", ", Enumerable.Range(0, cell.Right).Select(x => master.CalcHitInfo(new Point(x, buttonY)).HitTest).Distinct()) + ").");
+        var buttonPoint = (nint)((buttonY << 16) | buttonX);
+        SendHistoryGridMouseMessage(master.GridControl.Handle, 0x0201, 1, buttonPoint);
+        SendHistoryGridMouseMessage(master.GridControl.Handle, 0x0202, 0, buttonPoint);
+        Assert.IsTrue(master.GetMasterRowExpanded(orderRow));
+        var detail = (GridView)master.GetDetailView(master.FocusedRowHandle, 0);
         Assert.AreEqual("ART-102", detail.GetRowCellValue(0, "ArticleNumber"));
+        Assert.AreEqual(12.50m, detail.GetRowCellValue(0, "UnitPrice"));
+        Assert.AreEqual(25m, detail.GetRowCellValue(0, "NetLineTotal"));
+        var emptyOrder = master.LocateByValue("Number", "A-101");
+        master.ExpandMasterRow(emptyOrder);
+        Assert.IsNull(master.GetDetailView(emptyOrder, 0));
 
         SelectCallBusinessArea(page, "top-items");
         await page.PendingLoads;
@@ -242,6 +271,7 @@ public sealed partial class AppShellTests
         Assert.AreEqual(filter, master.ActiveFilterString);
         Assert.AreEqual(2, master.DataRowCount);
         Assert.AreEqual("A-102", master.GetFocusedRowCellValue("Number"));
+        Assert.IsTrue(master.GetMasterRowExpanded(master.FocusedRowHandle));
         Assert.AreEqual("ART-102", detail.GetRowCellValue(0, "ArticleNumber"));
         Assert.AreEqual(2, source.ReadCount);
         await page.StopAsync();
@@ -257,8 +287,9 @@ public sealed partial class AppShellTests
             Assert.AreEqual(expected, party);
             ReadCount++;
             return Task.FromResult<ImmutableArray<PartyOrder>>([
-                new(101, "A-101", today, [new("1", 101, "ART-101", "Artikel 101", "Stück", 1)]),
-                new(102, "A-102", today, [new("1", 102, "ART-102", "Artikel 102", "Stück", 2)]),
+                new(101, "A-101", today, []),
+                new(102, "A-102", today, [new("1", 102, "ART-102", "Baugruppe mit längerer Artikelbezeichnung für die umbrochene Detailzeile", "Stück", 2)
+                    { UnitPrice = 12.50m, NetLineTotal = 25m }]) { GrossTotal = 29.75m, CurrencyNumber = 978 },
                 new(103, "B-103", today, [new("1", 103, "ART-103", "Artikel 103", "Stück", 3)])
             ]);
         }

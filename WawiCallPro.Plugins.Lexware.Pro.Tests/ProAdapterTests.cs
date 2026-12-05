@@ -1302,7 +1302,8 @@ public sealed class ProAdapterTests
             var result = $$"""
                 {"data":{"ordersWithOffsetPaging":{"items":[{"id":{{(first ? 12 : 13)}},"orderNumber":"Beleg-{{(first ? 12 : 13)}}",
                   "orderType":"{{type}}","{{field}}":"00042","entryDate":"2026-11-06T12:00:00","stateCanceled":{{(first ? 0 : 1)}},
-                  "positions":[{"orderLinePositionNumber":"0001","itemId":4,"itemNumber":"A-1","itemName":"Stift","itemUnit":"Stück","quantity":2.5}]}],
+                  "stateDelivered":1,"sumGrossTotal":11.90,"currency":978,
+                  "positions":[{"orderLinePositionNumber":"0001","itemId":4,"itemNumber":"A-1","itemName":"Stift","itemUnit":"Stück","quantity":2.5,"sumPrice":4,"sumNet":10}]}],
                   "pageInfo":{"hasNextPage":{{(first ? "true" : "false")}} } } } }
                 """;
             return Task.FromResult(Json(result));
@@ -1313,7 +1314,11 @@ public sealed class ProAdapterTests
         var orders = await source.ReadOrdersAsync(new(company, role, "1"), new(2026, 11, 6), new(2026, 12, 1), default);
         var order = orders.Single();
         Assert.AreEqual("Beleg-12", order.Number);
-        Assert.AreEqual(new PartyOrderPosition("0001", 4, "A-1", "Stift", "Stück", 2.5m), order.Positions.Single());
+        Assert.AreEqual("Geliefert", order.Status);
+        Assert.AreEqual(11.90m, order.GrossTotal);
+        Assert.AreEqual(978, order.CurrencyNumber);
+        Assert.AreEqual(new PartyOrderPosition("0001", 4, "A-1", "Stift", "Stück", 2.5m)
+            { UnitPrice = 4m, NetLineTotal = 10m }, order.Positions.Single());
         var requests = handler.Requests.Where(request => request.Query.Contains("ordersWithOffsetPaging", StringComparison.Ordinal)).ToArray();
         Assert.HasCount(2, requests);
         Assert.IsTrue(requests.All(request => request.Headers["CompanyId"] == "7" &&

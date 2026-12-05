@@ -350,6 +350,8 @@ public partial class CallDetailsPage : XtraUserControl
                 foreach (var message in host.Controls.Cast<Control>().ToArray()) message.Dispose();
                 handle.View.Dock = DockStyle.Fill;
                 host.Controls.Add(handle.View);
+                if (handle.View is PartyOrderPage orders && _tabState is { } state)
+                    orders.AttachLayout(state.Restore, state.Save);
                 _views.Add(page, handle);
                 transferred = true;
             }) && transferred)

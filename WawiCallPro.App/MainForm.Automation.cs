@@ -44,12 +44,13 @@ public partial class MainForm
         var master = GridViewOf("masterGrid");
         var detail = GridViewOf("detailGrid");
         var articlesFirst = master.Columns["ArticleNumber"] is not null;
+        var positions = page.ReadFocusedOrderPositions();
         return new
         {
             MasterCount = master.DataRowCount,
-            DetailCount = detail.DataRowCount,
+            DetailCount = articlesFirst ? detail.DataRowCount : positions.Count,
             FirstMaster = master.GetRowCellValue(0, articlesFirst ? "ArticleNumber" : "Number"),
-            FirstDetail = detail.GetRowCellValue(0, articlesFirst ? "Number" : "ArticleNumber"),
+            FirstDetail = articlesFirst ? detail.GetRowCellValue(0, "Number") : positions.FirstOrDefault()?.ArticleNumber,
             FirstArticleQuantity = articlesFirst ? master.GetRowCellValue(0, "Quantity") : null
         };
 

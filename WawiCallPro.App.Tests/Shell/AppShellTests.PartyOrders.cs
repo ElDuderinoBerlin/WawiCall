@@ -28,7 +28,8 @@ public sealed partial class AppShellTests
         var party = new PartyKey(new(LexwareProductLine.Pro, "test-installation", "1"), PartyKind.Customer, "71");
         var day = new DateOnly(2026, 12, 1);
         var rows = new TestOrderSource([
-            new(1, "A-001", day.AddDays(-1), [new("1", 1, "ART-01", "Stift", "Stück", 4)]),
+            new(1, "A-001", day.AddDays(-1), [new("1", 1, "ART-01",
+                "Wasserfester Markierstift für Kabel und raue Oberflächen, mit austauschbarer Spitze", "Stück", 4)]),
             new(2, "A-002", day.AddDays(-2), [new("1", 2, "ART-02", "Papier", "Pack", 2)])
         ]);
         try
@@ -52,17 +53,18 @@ public sealed partial class AppShellTests
                 page.PerformLayout();
                 CheckTableBounds(page);
                 var master = ((GridControl)page.Controls.Find("masterGrid", true).Single()).MainView as GridView;
-                var detail = (GridControl)page.Controls.Find("detailGrid", true).Single();
                 Assert.AreEqual(source.Orders.Length, master!.DataRowCount);
                 Assert.AreEqual((party, day.AddMonths(-12), day.AddDays(1)), source.LastRequest);
                 if (!source.Orders.IsEmpty)
                 {
-                    master.FocusedRowHandle = 1;
-                    Assert.AreEqual("ART-02", ((PartyOrderPosition[])detail.DataSource).Single().ArticleNumber);
-                    master.FocusedRowHandle = 0;
-                    Assert.AreEqual("ART-01", ((PartyOrderPosition[])detail.DataSource).Single().ArticleNumber);
+                    master.ExpandMasterRow(1);
+                    var second = (GridView)master.GetDetailView(1, 0);
+                    Assert.AreEqual("ART-02", second.GetRowCellValue(0, "ArticleNumber"));
+                    master.CollapseMasterRow(1);
+                    master.ExpandMasterRow(0);
+                    var first = (GridView)master.GetDetailView(0, 0);
+                    Assert.AreEqual("ART-01", first.GetRowCellValue(0, "ArticleNumber"));
                 }
-                else Assert.IsEmpty((PartyOrderPosition[])detail.DataSource);
                 using var bitmap = new Bitmap(page.Width, page.Height);
                 page.DrawToBitmap(bitmap, new Rectangle(Point.Empty, page.Size));
                 bitmap.Save(Path.Combine(output, $"orders-{width}-{source.Orders.Length}.png"));
