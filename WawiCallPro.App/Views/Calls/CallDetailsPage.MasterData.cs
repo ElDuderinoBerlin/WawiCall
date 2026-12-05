@@ -11,6 +11,7 @@ public partial class CallDetailsPage
 
     private async Task<IPartyRecordView?> LoadPartyRecordAsync(ICallViewOperation operation)
     {
+        if (_recordView is { HasUnsavedChanges: true, View: IPartyRecordView draft }) return draft;
         var handle = await _workspace!.Views.OpenAsync("master-data", operation.Context.Party, operation.CancellationToken);
         return await PublishPartyRecordAsync(operation, handle);
     }
@@ -27,11 +28,19 @@ public partial class CallDetailsPage
                 throw new InvalidOperationException("Die Stammdatenansicht passt nicht zum ausgewählten Geschäftspartner.");
             if (!await operation.PublishAsync(workspace.Dispatcher, () =>
             {
+                if (_recordView is { HasUnsavedChanges: true, View: IPartyRecordView draft })
+                {
+                    page = draft;
+                    return;
+                }
                 previous = _recordView;
                 previous?.View.Hide();
                 _recordView = handle;
                 _recordViewSelection = operation.Context.Party;
                 unpublished = null;
+                if (control is PartyRecordPage record)
+                    record.GuardWrites(() => !_stopping.IsCancellationRequested && workspace.CanUseBusinessDirectory
+                        && Context?.Party == page.SelectedParty?.Key);
                 detailsLabel.Visible = false;
                 control.Dock = DockStyle.Fill;
                 detailsScroll.Controls.Add(control);

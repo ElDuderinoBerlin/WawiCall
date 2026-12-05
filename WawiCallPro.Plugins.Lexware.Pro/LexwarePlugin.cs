@@ -65,7 +65,7 @@ public sealed class LexwarePlugin(
             if (!_configured || party.Company.ProductLine != ProductLine)
                 throw new InvalidOperationException("Plugin context is not available.");
             return id == "master-data"
-                ? PartyBusinessViews.CreatePartyRecordAsync((IPartyRecordDirectory)directory, party, cancellationToken)
+                ? CreateEditableRecordAsync(party, cancellationToken)
                 : PartyBusinessViews.CreateDocumentsAsync(directory, party, cancellationToken);
         }
         if (id is "purchases" or "projects")
@@ -82,6 +82,37 @@ public sealed class LexwarePlugin(
         var today = DateOnly.FromDateTime(DateTime.Today);
         return id == "orders" ? PartyBusinessViews.CreateOrdersAsync(source, party, today, cancellationToken)
             : PartyBusinessViews.CreateTopArticlesAsync(source, party, today, cancellationToken);
+    }
+
+    private async Task<IPluginViewLease> CreateEditableRecordAsync(PartyKey selected, CancellationToken token)
+    {
+        var records = await ((IPartyRecordDirectory)directory).GetRelatedPartiesAsync(selected, token);
+        var owner = records.SingleOrDefault(record => record.Key.OwnerExternalId is null);
+        var sections = new List<PartyRecordSection>();
+        if (owner is not null && directory is ReloadingProBusinessDirectory editable)
+        {
+            var revision = editable.ConnectionRevision;
+            try
+            {
+                var contacts = await editable.ReadContactFieldsAsync(owner.Key, token);
+                foreach (var contact in records.Where(record => record.Key.OwnerExternalId == owner.Key.ExternalId))
+                {
+                    if (!int.TryParse(contact.Key.ExternalId, out var id) || !contacts.TryGetValue(id, out var baseline)) continue;
+                    sections.Add(new(contact.DisplayName, ProBusinessDirectory.DescribeContactFields(baseline), async (draft, ct) =>
+                    {
+                        var changes = draft.ToArray();
+                        await editable.SaveContactFieldsAsync(owner.Key, id, baseline, changes, revision, ct);
+                        baseline = changes;
+                    }, contact.Key.ExternalId));
+                }
+            }
+            catch (Exception error) when (error is ProAdapterException or System.Text.Json.JsonException or InvalidOperationException)
+            {
+                sections.Add(new("Kontaktpersonen", [new("Bearbeitung", "Lexware konnte die Kontaktfelder nicht bereitstellen.", false)]));
+            }
+        }
+        token.ThrowIfCancellationRequested();
+        return PartyBusinessViews.CreatePartyRecord(selected, records, sections);
     }
 
     public IPluginSettingsView CreateConnectionSettings(IPluginConnectionEditContext context)

@@ -7,7 +7,7 @@ partial class PartyRecordPage
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing && components != null) components.Dispose();
+        if (disposing) { StopEditing(); if (components != null) components.Dispose(); }
         base.Dispose(disposing);
     }
 

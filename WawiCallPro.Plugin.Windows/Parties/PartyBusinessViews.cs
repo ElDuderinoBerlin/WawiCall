@@ -34,7 +34,8 @@ public static class PartyBusinessViews
         return CreatePartyRecord(selected, parties);
     }
 
-    public static IPluginViewLease CreatePartyRecord(PartyKey selected, System.Collections.Immutable.ImmutableArray<Party> parties)
+    public static IPluginViewLease CreatePartyRecord(PartyKey selected, System.Collections.Immutable.ImmutableArray<Party> parties,
+        IReadOnlyList<PartyRecordSection>? sections = null)
     {
         var ownerKey = selected.OwnerExternalId is not { } ownerId ? selected
             : new PartyKey(selected.Company, selected.Kind == PartyKind.CustomerContact ? PartyKind.Customer : PartyKind.Supplier, ownerId);
@@ -45,7 +46,11 @@ public static class PartyBusinessViews
         var contacts = parties.Where(contact => contact.Key.Company == ownerKey.Company
             && contact.Key.Kind == contactKind && contact.Key.OwnerExternalId == ownerKey.ExternalId);
         var page = new PartyRecordPage();
-        try { page.Bind(owner, party, contacts); return new Lease(page); }
+        try
+        {
+            page.Bind(owner, party, contacts, sections ?? []);
+            return new Lease(page);
+        }
         catch { page.Dispose(); throw; }
     }
 
@@ -116,9 +121,10 @@ public static class PartyBusinessViews
         catch { page.Dispose(); throw; }
     }
 
-    private sealed class Lease(Control page) : IPluginViewLease
+    private sealed class Lease(Control page) : IPluginViewLease, IPluginViewEditState
     {
         public Control View => page;
+        public bool HasUnsavedChanges => page is PartyRecordPage { HasUnsavedChanges: true };
         public void Dispose() => page.Dispose();
     }
 }

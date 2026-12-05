@@ -7,13 +7,20 @@ public sealed partial class PartyRecordPage : XtraUserControl, IPartyRecordView
 {
     public PartyRecordPage() => InitializeComponent();
 
+    private void StopEditing()
+    {
+        if (_editingLifetime.IsCancellationRequested) return;
+        _editingLifetime.Cancel();
+        _editingLifetime.Dispose();
+    }
+
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public Party? Owner { get; private set; }
 
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public Party? SelectedParty { get; private set; }
 
-    internal void Bind(Party owner, Party selected, IEnumerable<Party> contacts)
+    internal void Bind(Party owner, Party selected, IEnumerable<Party> contacts, IReadOnlyList<PartyRecordSection> sections)
     {
         Owner = owner;
         SelectedParty = selected;
@@ -30,11 +37,17 @@ public sealed partial class PartyRecordPage : XtraUserControl, IPartyRecordView
             if (people.Length == 0) Add("Kontaktpersonen", "Keine Kontaktpersonen hinterlegt.");
             foreach (var contact in people)
             {
+                if (sections.SingleOrDefault(section => section.ContactId == contact.Key.ExternalId) is { } editor)
+                {
+                    AddSection(editor);
+                    continue;
+                }
                 var heading = contact.Key == selected.Key ? "Kontakt im Gespräch" : "Kontaktperson";
                 Add(heading, Lines(contact.DisplayName,
                     Communications(contact.Phones, contact.Emails.Select(email => email.OriginalValue).Append(contact.Email)),
                     Lines(contact.Addresses.Select(FormatAddress).ToArray())));
             }
+            foreach (var section in sections.Where(section => section.ContactId is null)) AddSection(section);
         }
         finally { details.ResumeLayout(); }
     }

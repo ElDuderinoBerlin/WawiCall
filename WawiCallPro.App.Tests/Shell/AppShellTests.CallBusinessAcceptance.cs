@@ -40,6 +40,12 @@ public sealed partial class AppShellTests
             table.Controls.OfType<LabelControl>().Where(label => table.GetColumn(label) == 0).Select(label => label.Text).ToArray());
         Assert.AreEqual(person.Key, view.SelectedParty?.Key);
         Assert.HasCount(10, table.Controls.OfType<LabelControl>().ToArray());
+        view.AddSection(new("Kontakt bearbeiten",
+            [new("Telefon", "030 555 100"), new("Quelle", "Lexware Pro", false)],
+            (_, _) => Task.CompletedTask));
+        var editor = table.Controls.OfType<TableLayoutPanel>().Single();
+        Assert.AreEqual("030 555 100", editor.Controls.OfType<TextEdit>().Single().Text);
+        Assert.IsTrue(editor.Controls.OfType<LabelControl>().Any(label => label.Text == "Lexware Pro"));
         foreach (var width in new[] { 650, 930 })
         {
             using var host = new FrmCallerLookup { ClientSize = new Size(width, 630) };

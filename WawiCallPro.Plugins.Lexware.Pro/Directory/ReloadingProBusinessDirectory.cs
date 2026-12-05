@@ -34,6 +34,18 @@ public sealed class ReloadingProBusinessDirectory(IPluginConnectionConfiguration
     public Task<PartyMasterData?> GetMasterDataAsync(PartyKey key, CancellationToken cancellationToken) =>
         Read(directory => ((IPartyMasterDataDirectory)directory).GetMasterDataAsync(key, cancellationToken), cancellationToken);
 
+    internal Task<Dictionary<int, string[]>> ReadContactFieldsAsync(PartyKey owner, CancellationToken token) =>
+        Read(directory => ((ProBusinessDirectory)directory).ReadContactFieldsAsync(owner, token), token);
+
+    internal Task<bool> SaveContactFieldsAsync(PartyKey owner, int contactId, string[] original, string[] changes, long revision, CancellationToken token) =>
+        Read(async directory =>
+        {
+            if (ConnectionRevision != revision) throw new PartyMasterDataConflictException();
+            _businessCache.Invalidate(owner);
+            await ((ProBusinessDirectory)directory).SaveContactFieldsAsync(owner, contactId, original, changes, token).ConfigureAwait(false);
+            return true;
+        }, token);
+
     public Task<PartyMasterData> SaveMasterDataAsync(PartyMasterData original, PartyMasterFields changes, CancellationToken cancellationToken) =>
         Read(directory =>
         {

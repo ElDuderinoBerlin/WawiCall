@@ -55,6 +55,7 @@ public partial class CallDetailsPage : XtraUserControl
     internal Task ToggleMicrophoneMuteAsync() => callControls.ToggleMicrophoneMuteAsync();
     internal bool HasUnsavedNotes => _notes?.HasUnsavedChanges == true;
     internal bool HasUnsavedChanges => _editingMasterData && masterEditor.HasUnsavedChanges
+        || _recordView?.HasUnsavedChanges == true
         || _views.Values.Any(view => view.HasUnsavedChanges);
     public CallDetailsPage()
     {

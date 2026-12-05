@@ -1,0 +1,10 @@
+namespace WawiCallPro.Plugin.Windows;
+
+/// <summary>Fields supplied by the active product plugin for one record section.</summary>
+public sealed record PartyRecordField(string Caption, string Value, bool CanWrite = true, bool Multiline = false,
+    IReadOnlyList<string>? Choices = null);
+
+public sealed record PartyRecordSection(
+    string Caption, IReadOnlyList<PartyRecordField> Fields,
+    Func<IReadOnlyList<string>, CancellationToken, Task>? Save = null,
+    string? ContactId = null);

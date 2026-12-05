@@ -120,6 +120,43 @@ public sealed class ProAdapterTests
     }
 
     [TestMethod]
+    [DataRow(PartyKind.Customer, "customer", "updateCustomerContactPerson")]
+    [DataRow(PartyKind.Supplier, "supplier", "updateSupplierContactPerson")]
+    public async Task ContactChangesUseTheSelectedOwnerAndContact(PartyKind kind, string entity, string mutation)
+    {
+        var fields = "salutation title firstName lastName position department email1 email2 phone1 phone2 mobil fax comment"
+            .Split(' ').ToDictionary(key => key, _ => (object?)null);
+        fields["id"] = 25;
+        fields["phone1"] = "0100";
+        var handler = new ScriptedHandler((request, _) =>
+        {
+            if (IsLogin(request)) return Task.FromResult(Json("""{"data":{"token":"opaque-token"}}"""));
+            if (request.Query.StartsWith("mutation", StringComparison.Ordinal))
+            {
+                Assert.Contains(mutation, request.Query);
+                Assert.Contains($"{entity}Id: 11, contactPerson: {{ id: 25, phone1: \"0200\" }}", request.Query);
+                fields["phone1"] = "0200";
+                return Task.FromResult(Json("""{"data":{"updated":{"party":{"id":11},"errors":[]}}}"""));
+            }
+            return Task.FromResult(Json(JsonSerializer.Serialize(new { data = new { party = new { id = 11, contactPersons = new[] { fields } } } })));
+        });
+        await using var provider = Build(handler);
+        var directory = provider.GetRequiredService<ProBusinessDirectory>();
+        var owner = new PartyKey(new(LexwareProductLine.Pro, "isolated-installation", "2"), kind, "11");
+        const System.Reflection.BindingFlags methods = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var read = typeof(ProBusinessDirectory).GetMethod("ReadContactFieldsAsync", methods)!;
+        var save = typeof(ProBusinessDirectory).GetMethod("SaveContactFieldsAsync", methods)!;
+        var original = (await (Task<Dictionary<int, string[]>>)read.Invoke(directory, [owner, CancellationToken.None])!)[25];
+        var revised = (string[])original.Clone();
+        revised[8] = "0200";
+        Task Save() => (Task)save.Invoke(directory, [owner, 25, original, revised, CancellationToken.None])!;
+        await Save();
+        await Assert.ThrowsExactlyAsync<PartyMasterDataConflictException>(
+            Save);
+        Assert.AreEqual("2", handler.Requests.Single(request => request.Query.StartsWith("mutation", StringComparison.Ordinal)).Headers["CompanyId"]);
+    }
+
+    [TestMethod]
     public async Task AllCustomerMailFieldsAndContactSecondMailKeepTheirExactOwnersAndSources()
     {
         const string record = """
