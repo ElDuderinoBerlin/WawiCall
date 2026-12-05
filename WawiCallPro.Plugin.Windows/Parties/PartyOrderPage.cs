@@ -116,6 +116,7 @@ public sealed partial class PartyOrderPage : XtraUserControl
         periodLabel.Text = availability is null ? dates : $"{dates} · {availability}";
         AddColumn(masterView, nameof(PartyArticleRevenue.ArticleNumber), "Artikel-Nr.", 105);
         AddColumn(masterView, nameof(PartyArticleRevenue.Description), "Bezeichnung", 190);
+        masterView.OptionsHint.ShowCellHints = true;
         AddColumn(masterView, nameof(PartyArticleRevenue.CurrencyNumber), "Währung", 80);
         AddColumn(masterView, nameof(PartyArticleRevenue.NetAmount), "Netto", 95);
         if (revenue.Items.Any(row => row.GrossAmount.HasValue))
@@ -152,6 +153,10 @@ public sealed partial class PartyOrderPage : XtraUserControl
 
     internal IEnumerable<PartyArticleRevenue> FilteredRevenueArticles() =>
         Enumerable.Range(0, masterView.DataRowCount).Select(masterView.GetRow).OfType<PartyArticleRevenue>();
+
+    internal PartyArticleRevenue? FocusedRevenueArticle => masterView.GetFocusedRow() as PartyArticleRevenue;
+
+    internal void ClearFocusedRevenueArticle() => masterView.FocusedRowHandle = DevExpress.XtraGrid.GridControl.InvalidRowHandle;
 
     internal void SelectRevenueArticle(PartyArticleRevenue article)
     {

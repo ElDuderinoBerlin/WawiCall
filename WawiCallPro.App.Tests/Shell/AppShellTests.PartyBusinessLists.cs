@@ -106,14 +106,12 @@ public sealed partial class AppShellTests
         Assert.AreEqual(2d, segments["Offen"]);
         Assert.AreEqual(1d, segments["Status unbekannt"]);
         Assert.AreEqual("Projektbeschreibung", view.GetRowCellValue(0, "Description"));
-        using var bitmap = new Bitmap(page.Width, page.Height);
-        page.DrawToBitmap(bitmap, new Rectangle(Point.Empty, page.Size));
-        ClickSegment("Offen");
+        ClickChartPoint(page, chart, "Offen");
         Assert.AreEqual(2, view.DataRowCount);
         Assert.AreEqual("Offen", view.GetRowCellValue(0, "Type"));
         view.ActiveFilterString = "[Number] = 'P-2'";
         Assert.AreEqual(1, view.DataRowCount);
-        ClickSegment("Offen");
+        ClickChartPoint(page, chart, "Offen");
         Assert.AreEqual("Alle Projekte", filter.EditValue);
         Assert.AreEqual("P-2", view.GetRowCellValue(0, "Number"));
         view.ActiveFilterString = "";
@@ -123,16 +121,14 @@ public sealed partial class AppShellTests
         filter.SelectedIndex = 0;
         Assert.AreEqual(4, view.DataRowCount);
         Assert.HasCount(3, chart.Series[0].Points);
+        view.FocusedRowHandle = view.LocateByValue("Number", "P-2");
+        Assert.AreEqual("Offen", SelectedChartArgument(chart));
+        PressChartKey(chart, Keys.End);
+        Assert.AreEqual("P-3", view.GetRowCellValue(0, "Number"));
+        Assert.AreEqual("Status unbekannt", SelectedChartArgument(chart));
+        PressChartKey(chart, Keys.Escape);
+        Assert.AreEqual(4, view.DataRowCount);
 
-        void ClickSegment(string category)
-        {
-            var point = (from y in Enumerable.Range(0, chart.Height / 4)
-                         from x in Enumerable.Range(0, chart.Width / 4)
-                         select new Point(x * 4, y * 4)).First(location =>
-                chart.CalcHitInfo(location, true).SeriesPoint?.Argument == category);
-            typeof(Control).GetMethod("OnMouseClick", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-                .Invoke(chart, [new MouseEventArgs(MouseButtons.Left, 1, point.X, point.Y, 0)]);
-        }
     }
 
     private sealed class PurchasesFixture(PartyBusinessList<PartyPurchase> result) : IPartyPurchaseSource

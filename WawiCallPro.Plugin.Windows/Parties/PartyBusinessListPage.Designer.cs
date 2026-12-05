@@ -51,7 +51,6 @@ partial class PartyBusinessListPage
         projectChart.Visible = false;
         projectChart.AutoLayout = false;
         projectChart.Padding.All = 4;
-        projectChart.RuntimeHitTesting = true;
         projectChart.Legend.AlignmentHorizontal = LegendAlignmentHorizontal.RightOutside;
         projectChart.Legend.AlignmentVertical = LegendAlignmentVertical.Center;
         projectChart.Legend.Direction = LegendDirection.TopToBottom;
@@ -59,7 +58,6 @@ partial class PartyBusinessListPage
         projectChart.Legend.MaxVerticalPercentage = 100;
         projectChart.Legend.Padding.All = 4;
         projectChart.Legend.VerticalIndent = 2;
-        projectChart.ToolTipEnabled = DevExpress.Utils.DefaultBoolean.True;
         projectChart.MouseClick += ProjectChart_MouseClick;
         projectFilter.Name = "projectStatusFilter";
         projectFilter.AccessibleName = "Projektliste nach Status filtern";

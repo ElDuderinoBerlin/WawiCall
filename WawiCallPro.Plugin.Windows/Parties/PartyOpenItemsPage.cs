@@ -10,6 +10,7 @@ namespace WawiCallPro.Plugin.Windows;
 public sealed partial class PartyOpenItemsPage : XtraUserControl
 {
     private const string GridLayoutKey = "PartyOpenItems-v1";
+    private readonly PartyChartBinding _chartBinding;
     private readonly List<int?> _currencies = [];
     private readonly List<int> _visibleBuckets = [];
     private OpenItemRow[] _rows = [];
@@ -17,7 +18,12 @@ public sealed partial class PartyOpenItemsPage : XtraUserControl
     private bool _changingCurrency;
     private Action<GridView, string>? _saveLayout;
 
-    public PartyOpenItemsPage() => InitializeComponent();
+    public PartyOpenItemsPage()
+    {
+        InitializeComponent();
+        _chartBinding = new(chart, ActivateDueBucket, showLegend: true);
+        view.FocusedRowObjectChanged += View_FocusedRowObjectChanged;
+    }
 
     internal void Bind(PartyBusinessList<PartyOpenItem> result, DateOnly today)
     {
@@ -112,16 +118,19 @@ public sealed partial class PartyOpenItemsPage : XtraUserControl
         layout.RowStyles[2].SizeType = showChart ? SizeType.Percent : SizeType.AutoSize;
         layout.RowStyles[2].Height = showChart ? 42 : 0;
         UpdateChartLabels();
+        _chartBinding.RefreshPoints();
         dueEdit.Visible = dueLabel.Visible = true;
         SizeFilterEditors();
         view.RefreshData();
+        _chartBinding.Mark(null);
     }
 
-    private void Chart_MouseClick(object sender, MouseEventArgs e)
+    private void Chart_MouseClick(object sender, MouseEventArgs e) => _chartBinding.Click(e);
+
+    private void ActivateDueBucket(object? key, bool toggle)
     {
-        if (e.Button != MouseButtons.Left || chart.CalcHitInfo(e.Location, true).SeriesPoint is not { } point) return;
-        var selected = dueEdit.Properties.Items.IndexOf(point.Argument);
-        if (selected > 0) dueEdit.SelectedIndex = dueEdit.SelectedIndex == selected ? 0 : selected;
+        var index = key is string argument ? dueEdit.Properties.Items.IndexOf(argument) : 0;
+        if (index >= 0) dueEdit.SelectedIndex = toggle && dueEdit.SelectedIndex == index ? 0 : index;
     }
 
     private void Chart_MetricsChanged(object sender, EventArgs e) => UpdateChartLabels();
@@ -146,8 +155,13 @@ public sealed partial class PartyOpenItemsPage : XtraUserControl
 
     private void DueEdit_SelectedIndexChanged(object sender, EventArgs e)
     {
-        if (!_changingCurrency) view.RefreshData();
+        if (_changingCurrency) return;
+        view.RefreshData();
+        _chartBinding.Mark(dueEdit.SelectedIndex > 0 ? dueEdit.EditValue : null);
     }
+
+    private void View_FocusedRowObjectChanged(object sender, FocusedRowObjectChangedEventArgs e) =>
+        _chartBinding.Mark(e.Row is OpenItemRow row ? BucketCaption(row.Bucket) : null);
 
     private void View_CustomColumnDisplayText(object sender, CustomColumnDisplayTextEventArgs e)
     {

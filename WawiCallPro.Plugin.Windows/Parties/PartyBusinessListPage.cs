@@ -8,10 +8,15 @@ namespace WawiCallPro.Plugin.Windows;
 
 public sealed partial class PartyBusinessListPage : XtraUserControl
 {
+    private readonly PartyChartBinding _projectBinding;
     private Action<GridView, string>? _saveLayout;
     private string? _layoutKey;
 
-    public PartyBusinessListPage() => InitializeComponent();
+    public PartyBusinessListPage()
+    {
+        InitializeComponent();
+        _projectBinding = new(projectChart, ActivateProjectStatus, showLegend: true);
+    }
 
     internal void BindPurchases(PartyBusinessList<PartyPurchase> result, DateOnly from, DateOnly today)
     {
@@ -84,24 +89,33 @@ public sealed partial class PartyBusinessListPage : XtraUserControl
             projectFilter.Properties.Items.Add(category);
         }
         projectChart.Series.Add(series);
+        _projectBinding.RefreshPoints();
         layout.RowStyles[1].SizeType = SizeType.Percent;
         layout.RowStyles[1].Height = 42;
         layout.RowStyles[3].Height = 58;
         projectChart.Visible = projectFilter.Visible = true;
         SizeProjectFilter();
         view.CustomRowFilter += ProjectView_CustomRowFilter;
+        view.FocusedRowObjectChanged += ProjectView_FocusedRowObjectChanged;
         projectFilter.SelectedIndex = 0;
     }
 
-    private void ProjectChart_MouseClick(object sender, MouseEventArgs e)
+    private void ProjectChart_MouseClick(object sender, MouseEventArgs e) => _projectBinding.Click(e);
+
+    private void ActivateProjectStatus(object? key, bool toggle)
     {
-        if (e.Button != MouseButtons.Left || projectChart.CalcHitInfo(e.Location, true).SeriesPoint is not { } point)
-            return;
-        var index = projectFilter.Properties.Items.IndexOf(point.Argument);
-        if (index > 0) projectFilter.SelectedIndex = projectFilter.SelectedIndex == index ? 0 : index;
+        var index = key is string argument ? projectFilter.Properties.Items.IndexOf(argument) : 0;
+        if (index >= 0) projectFilter.SelectedIndex = toggle && projectFilter.SelectedIndex == index ? 0 : index;
     }
 
-    private void ProjectFilter_SelectedIndexChanged(object sender, EventArgs e) => view.RefreshData();
+    private void ProjectFilter_SelectedIndexChanged(object sender, EventArgs e)
+    {
+        view.RefreshData();
+        _projectBinding.Mark(projectFilter.SelectedIndex > 0 ? projectFilter.EditValue : null);
+    }
+
+    private void ProjectView_FocusedRowObjectChanged(object sender, FocusedRowObjectChangedEventArgs e) =>
+        _projectBinding.Mark((e.Row as ProjectRow)?.Type);
 
     private void ProjectView_CustomRowFilter(object sender, RowFilterEventArgs e)
     {

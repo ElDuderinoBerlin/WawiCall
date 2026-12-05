@@ -10,11 +10,19 @@ namespace WawiCallPro.Plugin.Windows;
 public sealed partial class PartyPaymentBehaviorPage : XtraUserControl
 {
     private const string GridLayoutKey = "PartyPaymentBehavior-v1";
+    private readonly PartyChartBinding _deviationBinding;
+    private readonly PartyChartBinding _punctualityBinding;
     private PaymentRow[] _rows = [];
     private int? _paymentYear;
     private Action<GridView, string>? _saveLayout;
 
-    public PartyPaymentBehaviorPage() => InitializeComponent();
+    public PartyPaymentBehaviorPage()
+    {
+        InitializeComponent();
+        _deviationBinding = new(deviationChart, ActivatePaymentYear, showLegend: false);
+        _punctualityBinding = new(punctualityChart, ActivatePaymentYear, showLegend: false);
+        view.FocusedRowObjectChanged += View_FocusedRowObjectChanged;
+    }
 
     internal void Bind(PartyBusinessList<PartyPaymentDocument> result)
     {
@@ -76,6 +84,8 @@ public sealed partial class PartyPaymentBehaviorPage : XtraUserControl
         }
         deviationChart.Series.Add(deviation);
         punctualityChart.Series.Add(punctuality);
+        _deviationBinding.RefreshPoints();
+        _punctualityBinding.RefreshPoints();
         if (punctualityChart.Diagram is XYDiagram diagram)
         {
             diagram.AxisY.Label.TextPattern = "{V:p0}";
@@ -110,16 +120,29 @@ public sealed partial class PartyPaymentBehaviorPage : XtraUserControl
             medianLabel.Text = $"Median {FormatDays(median)}";
         }
         view.RefreshData();
+        MarkChartYear(_paymentYear);
     }
 
     private bool MatchesYear(PaymentRow row) => _paymentYear is null || row.PaidOn?.Year == _paymentYear;
 
     private void Chart_MouseClick(object sender, MouseEventArgs e)
     {
-        if (e.Button != MouseButtons.Left || sender is not ChartControl chart
-            || chart.CalcHitInfo(e.Location, true).SeriesPoint is not { } point) return;
-        var index = yearEdit.Properties.Items.IndexOf(point.Argument);
-        if (index > 0) yearEdit.SelectedIndex = yearEdit.SelectedIndex == index ? 0 : index;
+        (ReferenceEquals(sender, deviationChart) ? _deviationBinding : _punctualityBinding).Click(e);
+    }
+
+    private void ActivatePaymentYear(object? key, bool toggle)
+    {
+        var index = key is string argument ? yearEdit.Properties.Items.IndexOf(argument) : 0;
+        if (index >= 0) yearEdit.SelectedIndex = toggle && yearEdit.SelectedIndex == index ? 0 : index;
+    }
+
+    private void View_FocusedRowObjectChanged(object sender, FocusedRowObjectChangedEventArgs e) =>
+        MarkChartYear(e.Row is PaymentRow { DeviationDays: not null, PaidOn: { } date } ? date.Year : null);
+
+    private void MarkChartYear(int? year)
+    {
+        _deviationBinding.Mark(year?.ToString());
+        _punctualityBinding.Mark(year?.ToString());
     }
 
     private void View_CustomRowFilter(object sender, RowFilterEventArgs e)

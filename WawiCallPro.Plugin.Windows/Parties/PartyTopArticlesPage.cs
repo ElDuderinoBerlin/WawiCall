@@ -8,6 +8,7 @@ namespace WawiCallPro.Plugin.Windows;
 
 public sealed partial class PartyTopArticlesPage : XtraUserControl
 {
+    private readonly PartyChartBinding _chartBinding;
     private readonly Dictionary<SeriesPoint, PartyArticleRevenue> _points = [];
     private int? _chartCurrency;
     private IPluginViewLease? _quantity;
@@ -15,6 +16,8 @@ public sealed partial class PartyTopArticlesPage : XtraUserControl
     public PartyTopArticlesPage()
     {
         InitializeComponent();
+        _chartBinding = new(revenueChart, ActivateRevenueArticle, showLegend: false,
+            keyOf: point => _points.GetValueOrDefault(point));
         SizeModeEditor();
     }
 
@@ -63,9 +66,12 @@ public sealed partial class PartyTopArticlesPage : XtraUserControl
 
     private void RevenuePage_RevenueCurrencyChanged(int? currency)
     {
-        if (currency == _chartCurrency) return;
-        UpdateChart(currency);
-        UpdateMode();
+        if (currency.HasValue && currency != _chartCurrency)
+        {
+            UpdateChart(currency);
+            UpdateMode();
+        }
+        _chartBinding.Mark(revenuePage.FocusedRevenueArticle);
     }
 
     private void RevenuePage_RevenueFilterChanged()
@@ -82,11 +88,19 @@ public sealed partial class PartyTopArticlesPage : XtraUserControl
         _chartCurrency = currency;
         _points.Clear();
         revenueChart.Series.Clear();
-        if (currency is null) return;
+        if (currency is null)
+        {
+            _chartBinding.RefreshPoints();
+            return;
+        }
         var rows = revenuePage.FilteredRevenueArticles()
             .Where(article => article.CurrencyNumber == currency && article.NetAmount != 0)
             .OrderByDescending(article => article.NetAmount).ToArray();
-        if (rows.Length == 0) return;
+        if (rows.Length == 0)
+        {
+            _chartBinding.RefreshPoints();
+            return;
+        }
         var ring = rows.All(article => article.NetAmount > 0);
         var currencyName = PartyOrderPage.CurrencyName(currency.Value);
         var series = new Series("Netto", ring ? ViewType.Doughnut : ViewType.Bar)
@@ -112,6 +126,8 @@ public sealed partial class PartyTopArticlesPage : XtraUserControl
             _points.Add(point, article);
         }
         revenueChart.Series.Add(series);
+        _chartBinding.RefreshPoints();
+        _chartBinding.Mark(revenuePage.FocusedRevenueArticle);
         if (revenueChart.Diagram is XYDiagram diagram)
         {
             diagram.Rotated = true;
@@ -122,10 +138,12 @@ public sealed partial class PartyTopArticlesPage : XtraUserControl
         }
     }
 
-    private void RevenueChart_MouseClick(object sender, MouseEventArgs e)
+    private void RevenueChart_MouseClick(object sender, MouseEventArgs e) => _chartBinding.Click(e);
+
+    private void ActivateRevenueArticle(object? key, bool toggle)
     {
-        if (e.Button == MouseButtons.Left && revenueChart.CalcHitInfo(e.Location, true).SeriesPoint is { } point
-            && _points.TryGetValue(point, out var article))
-            revenuePage.SelectRevenueArticle(article);
+        if (key is PartyArticleRevenue article) revenuePage.SelectRevenueArticle(article);
+        else revenuePage.ClearFocusedRevenueArticle();
+        _chartBinding.Mark(revenuePage.FocusedRevenueArticle);
     }
 }

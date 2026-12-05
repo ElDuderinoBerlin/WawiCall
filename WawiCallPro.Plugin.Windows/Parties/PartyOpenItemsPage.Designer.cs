@@ -94,8 +94,6 @@ partial class PartyOpenItemsPage
         chart.AccessibleName = "Belegreste nach Fälligkeit";
         chart.Dock = DockStyle.Fill;
         chart.Visible = false;
-        chart.RuntimeHitTesting = true;
-        chart.ToolTipEnabled = DefaultBoolean.True;
         chart.Padding.All = 4;
         chart.Legend.AlignmentHorizontal = LegendAlignmentHorizontal.RightOutside;
         chart.Legend.AlignmentVertical = LegendAlignmentVertical.Center;

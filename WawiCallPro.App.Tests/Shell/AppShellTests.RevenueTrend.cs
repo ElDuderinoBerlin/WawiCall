@@ -131,10 +131,37 @@ public sealed partial class AppShellTests
                 bitmap.Save(Path.Combine(output, $"revenue-trend-{width}-{empty}.png"));
                 if (!empty && scale == 1F)
                 {
+                    var binding = Field<object>(page, "_chartBinding");
+                    grid.FocusedRowHandle = grid.LocateByValue("Number", "G-1");
+                    grid.FocusedRowHandle = grid.LocateByValue("Number", "AB-1");
+                    Assert.AreEqual("AB-1", grid.GetFocusedRowCellValue("Number"));
+                    Assert.AreEqual(("Auftragswert", "2026 Q2"), chart.SelectedItems.Cast<object>().Single());
+                    PressChartKey(chart, Keys.Home);
+                    Assert.AreEqual(2, grid.DataRowCount);
+                    PressChartKey(chart, Keys.Enter);
+                    Assert.AreEqual(2, grid.DataRowCount);
+                    PressChartKey(chart, Keys.Escape);
+                    Assert.AreEqual(4, grid.DataRowCount);
                     until.DateTime = new DateTime(2026, 5, 31);
                     await WaitForDialStateAsync(() => grid.DataRowCount == 1);
                     Assert.AreEqual((party, today.AddMonths(-12), new DateOnly(2026, 6, 1)), source.LastRequest);
                     Assert.AreEqual(-23.80m, Amount("Umsatz", "2026 Q2"));
+                    var present = binding.GetType().GetMethod("ApplyPresentation", ChartProtectedMember)!;
+                    present.Invoke(binding, [false, false, true]);
+                    Assert.AreEqual(DevExpress.Utils.DefaultBoolean.False, chart.Legend.Visibility);
+                    Assert.AreEqual(DevExpress.Utils.DefaultBoolean.False, chart.ToolTipEnabled);
+                    Assert.AreEqual(DevExpress.Utils.DefaultBoolean.False, chart.CrosshairEnabled);
+                    Assert.AreEqual(ChartAnimationMode.OnLoad, chart.AnimationStartMode);
+                    Assert.IsInstanceOfType<XYSeriesUnwindAnimation>(((LineSeriesView)chart.Series[0].View).SeriesAnimation);
+                    present.Invoke(binding, [true, true, false]);
+                    Assert.AreEqual(ChartAnimationMode.None, chart.AnimationStartMode);
+                    PressChartKey(chart, Keys.Home);
+                    var activePoint = chart.SelectedItems.Cast<object>().Single();
+                    var color = chart.PaletteRepository[chart.PaletteName][0].Color;
+                    appearance.SetSkinStyle("Office 2019 Black");
+                    Assert.AreNotEqual(color, chart.PaletteRepository[chart.PaletteName][0].Color);
+                    Assert.AreEqual(activePoint, chart.SelectedItems.Cast<object>().Single());
+                    Assert.AreEqual(1, grid.DataRowCount);
                 }
 
                 decimal Amount(string series, string argument) => Math.Round((decimal)chart.Series.OfType<Series>()

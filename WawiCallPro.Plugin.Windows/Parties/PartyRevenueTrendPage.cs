@@ -12,6 +12,7 @@ namespace WawiCallPro.Plugin.Windows;
 public sealed partial class PartyRevenueTrendPage : XtraUserControl
 {
     private const string GridLayoutKey = "PartyRevenueTrend-v1";
+    private readonly PartyChartBinding _chartBinding;
     private readonly Dictionary<(string Series, string Period), TrendRow[]> _pointRows = [];
     private readonly List<int?> _currencies = [];
     private IPartyRevenueTrendSource? _source;
@@ -25,7 +26,13 @@ public sealed partial class PartyRevenueTrendPage : XtraUserControl
     private bool _updatingFilters;
     private bool _rangeChanged;
 
-    public PartyRevenueTrendPage() => InitializeComponent();
+    public PartyRevenueTrendPage()
+    {
+        InitializeComponent();
+        _chartBinding = new(chart, ActivateChartKey, showLegend: true, keyOf: point =>
+            point.Tag is ValueTuple<string, string> key && _pointRows.TryGetValue(key, out var rows) && rows.Length > 0 ? key : null);
+        view.FocusedRowObjectChanged += View_FocusedRowObjectChanged;
+    }
 
     internal void Bind(IPartyRevenueTrendSource source, PartyKey party, DateOnly from, DateOnly before, PartyRevenueTrend snapshot)
     {
@@ -153,6 +160,7 @@ public sealed partial class PartyRevenueTrendPage : XtraUserControl
         layout.RowStyles[2].Height = showChart ? 58 : 0;
         statusLabel.Text = string.Join(" ", notes);
         view.Columns[nameof(TrendRow.Amount)].Caption = useGross ? "Brutto" : "Netto";
+        _chartBinding.RefreshPoints();
         ShowDetails();
     }
 
@@ -167,6 +175,7 @@ public sealed partial class PartyRevenueTrendPage : XtraUserControl
     {
         foreach (Series series in chart.Series)
             series.View = CreateTrendView();
+        _chartBinding?.RefreshPoints();
     }
 
     private static DateOnly PeriodStart(DateOnly date, bool quarter) =>
@@ -184,13 +193,21 @@ public sealed partial class PartyRevenueTrendPage : XtraUserControl
 
     private void Chart_MouseClick(object sender, MouseEventArgs e)
     {
-        if (e.Button != MouseButtons.Left) return;
+        if (e.Button == MouseButtons.Left) _chartBinding.ClickKey(FindChartKey(e));
+    }
+
+    private void ActivateChartKey(object? target, bool toggle)
+    {
+        _selectedPoint = target is ValueTuple<string, string> key && (!toggle || _selectedPoint != key) ? key : null;
+        ShowDetails();
+    }
+
+    private (string Series, string Period)? FindChartKey(MouseEventArgs e)
+    {
         var target = chartTypeEdit.SelectedIndex == 2
             ? chart.CalcHitInfo(e.Location, true).SeriesPoint?.Tag as (string Series, string Period)?
             : FindTrendMarker(e.Location);
-        if (target is not { } key || !_pointRows.TryGetValue(key, out var rows) || rows.Length == 0) return;
-        _selectedPoint = _selectedPoint == key ? null : key;
-        ShowDetails();
+        return target;
     }
 
     private (string Series, string Period)? FindTrendMarker(Point click)
@@ -218,20 +235,16 @@ public sealed partial class PartyRevenueTrendPage : XtraUserControl
         return nearest;
     }
 
-    private void Chart_KeyDown(object sender, KeyEventArgs e)
-    {
-        if (e.KeyCode != Keys.Escape || _selectedPoint is null) return;
-        _selectedPoint = null;
-        ShowDetails();
-        e.Handled = true;
-    }
-
     private void ShowDetails()
     {
         var range = $"{_loadedRange.From:d} bis {_loadedRange.Before.AddDays(-1):d}";
         detailsLabel.Text = _selectedPoint is { } key ? $"{key.Period} · {key.Series} · {range}" : $"Alle Belege · {range}";
         grid.DataSource = _selectedPoint is { } point ? _pointRows[point] : _displayRows;
+        _chartBinding.Mark(_selectedPoint);
     }
+
+    private void View_FocusedRowObjectChanged(object sender, FocusedRowObjectChangedEventArgs e) =>
+        _chartBinding.Mark(e.Row is TrendRow row ? (row.Series, row.Period) : _selectedPoint);
 
     private void DisplayFilter_SelectedIndexChanged(object sender, EventArgs e) => RenderSnapshot();
 

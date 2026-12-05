@@ -163,6 +163,13 @@ public sealed partial class AppShellTests
                             .Invoke(chart, [new MouseEventArgs(MouseButtons.Left, 1, click.X, click.Y, 0)]);
                         Assert.AreEqual("ART-02", articleGrid.GetFocusedRowCellValue("ArticleNumber"));
                         Assert.AreEqual("Gutschrift", documents.GetRowCellValue(0, "Kind"));
+                        Assert.AreEqual("ART-02", SelectedChartArgument(chart));
+                        PressChartKey(chart, Keys.Home);
+                        Assert.AreEqual("ART-01", articleGrid.GetFocusedRowCellValue("ArticleNumber"));
+                        Assert.AreEqual(2, documents.DataRowCount);
+                        Assert.AreEqual("ART-01", SelectedChartArgument(chart));
+                        articleGrid.FocusedRowHandle = articleGrid.LocateByValue("ArticleNumber", "ART-02");
+                        Assert.AreEqual("ART-02", SelectedChartArgument(chart));
                         articleGrid.ActiveFilterString = "[ArticleNumber] = 'ART-01'";
                         Assert.AreEqual("ART-01", chart.Series[0].Points.OfType<DevExpress.XtraCharts.SeriesPoint>().Single().Argument);
                         Assert.IsInstanceOfType<DevExpress.XtraCharts.DoughnutSeriesView>(chart.Series[0].View);
@@ -188,6 +195,55 @@ public sealed partial class AppShellTests
             if (string.IsNullOrEmpty(oldPalette)) appearance.SetSkinStyle(oldSkin);
             else appearance.SetSkinStyle(oldSkin, oldPalette);
         }
+    });
+
+    [TestMethod]
+    public Task TopArticleChartCanSelectDocumentsAcrossAFullArticleList() => RunStaAsync(async () =>
+    {
+        AppUiStartup.Apply();
+        var day = new DateOnly(2026, 12, 1);
+        var party = new PartyKey(new(LexwareProductLine.Pro, "test-installation", "1"), PartyKind.Customer, "71");
+        var articleName = "Artikelbezeichnung mit mehreren technischen Merkmalen, Maßen und einer ausführlichen Ergänzung";
+        var articles = Enumerable.Range(1, 150).Select(index =>
+        {
+            var number = $"ART-{index:D3}";
+            var name = $"{articleName} {number}";
+            var document = new PartyArticleRevenueDocument($"R-{index:D3}", day, "Rechnung", index, null);
+            return new PartyArticleRevenue(number, name, 978, index, null, null, [document]);
+        }).ToArray();
+        using var lease = await PartyBusinessViews.CreateTopArticlesAsync(new TestOrderSource([]), new TestRevenueSource([.. articles]),
+            party, day, default);
+        var page = lease.View;
+        using var font = new Font("Segoe UI", 14);
+        page.Font = font;
+        page.Scale(new SizeF(1.5F, 1.5F));
+        page.Size = new Size(480, 620);
+        CreateHandles(page);
+        var mode = (ComboBoxEdit)page.Controls.Find("modeEdit", true).Single();
+        mode.SelectedIndex = 1;
+        var revenue = page.Controls.Find("revenuePage", true).Single();
+        var grid = (GridView)((GridControl)revenue.Controls.Find("masterGrid", true).Single()).MainView;
+        var documents = (GridView)((GridControl)revenue.Controls.Find("detailGrid", true).Single()).MainView;
+        var chart = (DevExpress.XtraCharts.ChartControl)page.Controls.Find("revenueChart", true).Single();
+        Assert.AreEqual(articles.Length, grid.DataRowCount);
+        Assert.AreEqual(articles.Length, chart.Series[0].Points.Count);
+        PressChartKey(chart, Keys.End);
+        Assert.AreEqual("ART-001", SelectedChartArgument(chart));
+        Assert.AreEqual("ART-001", grid.GetFocusedRowCellValue("ArticleNumber"));
+        Assert.AreEqual($"{articleName} ART-001", grid.GetFocusedRowCellValue("Description"));
+        Assert.AreEqual("R-001", documents.GetRowCellValue(0, "Number"));
+        PressChartKey(chart, Keys.Home);
+        Assert.AreEqual("ART-150", SelectedChartArgument(chart));
+        Assert.AreEqual("R-150", documents.GetRowCellValue(0, "Number"));
+        grid.FocusedRowHandle = grid.LocateByValue("ArticleNumber", "ART-075");
+        Assert.AreEqual("ART-075", SelectedChartArgument(chart));
+        Assert.AreEqual("R-075", documents.GetRowCellValue(0, "Number"));
+        CheckTableBounds(page);
+        using var bitmap = new Bitmap(page.Width, page.Height);
+        page.DrawToBitmap(bitmap, new Rectangle(Point.Empty, page.Size));
+        var output = Path.Combine(RenderOutput(), "party-article-revenue");
+        Directory.CreateDirectory(output);
+        bitmap.Save(Path.Combine(output, "revenue-many-articles.png"));
     });
 
     [TestMethod]

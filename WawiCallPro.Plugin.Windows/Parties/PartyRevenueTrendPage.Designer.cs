@@ -157,11 +157,7 @@ partial class PartyRevenueTrendPage
         chart.Dock = DockStyle.Fill;
         chart.Visible = false;
         chart.AccessibleName = "Umsatzentwicklung";
-        chart.AccessibleDescription = "Ein Datenpunkt zeigt seine Belege. Erneut klicken oder Escape drücken, um alle Belege anzuzeigen.";
         chart.Padding.All = 4;
-        chart.RuntimeHitTesting = true;
-        chart.ToolTipEnabled = DefaultBoolean.True;
-        chart.Legend.Visibility = DefaultBoolean.True;
         chart.Legend.AlignmentHorizontal = LegendAlignmentHorizontal.Center;
         chart.Legend.AlignmentVertical = LegendAlignmentVertical.TopOutside;
         chart.Legend.Direction = LegendDirection.LeftToRight;
@@ -169,7 +165,6 @@ partial class PartyRevenueTrendPage
         chart.Legend.MaxVerticalPercentage = 35;
         chart.Legend.Padding.All = 4;
         chart.MouseClick += Chart_MouseClick;
-        chart.KeyDown += Chart_KeyDown;
         grid.Name = "revenueTrendGrid";
         grid.Dock = DockStyle.Fill;
         grid.MainView = view;

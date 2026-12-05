@@ -91,21 +91,13 @@ public sealed partial class AppShellTests
                     Assert.AreEqual(90d, segments["Fälligkeit unbekannt"]);
                     StringAssert.Contains(summary.Text, $"{647.50m:N2} EUR");
                     Assert.AreEqual(11, view.DataRowCount);
-                    using var picture = new Bitmap(page.Width, page.Height);
-                    page.DrawToBitmap(picture, new Rectangle(Point.Empty, page.Size));
-                    var click = (from y in Enumerable.Range(0, chart.Height / 4)
-                                 from x in Enumerable.Range(0, chart.Width / 4)
-                                 select new Point(x * 4, y * 4)).First(location =>
-                        chart.CalcHitInfo(location, true).SeriesPoint?.Argument == "1–30 Tage überfällig");
-                    var method = typeof(Control).GetMethod("OnMouseClick", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
-                    var mouse = new MouseEventArgs(MouseButtons.Left, 1, click.X, click.Y, 0);
-                    method.Invoke(chart, [mouse]);
+                    ClickChartPoint(page, chart, "1–30 Tage überfällig");
                     Assert.AreEqual(2, view.DataRowCount);
                     view.ActiveFilterString = "[Number] = 'R-103'";
                     Assert.AreEqual(1, view.DataRowCount);
                     Assert.AreEqual("Teilbezahlt", view.GetRowCellValue(0, "State"));
                     StringAssert.Contains(view.GetRowCellDisplayText(0, "DueDate"), "(berechnet)");
-                    method.Invoke(chart, [mouse]);
+                    ClickChartPoint(page, chart, "1–30 Tage überfällig");
                     Assert.AreEqual("Alle Fälligkeiten", due.EditValue);
                     Assert.AreEqual(1, view.DataRowCount);
                     view.ActiveFilterString = "";
@@ -116,6 +108,16 @@ public sealed partial class AppShellTests
                     Assert.AreEqual(1, view.DataRowCount);
                     Assert.IsFalse(chart.Visible);
                     currency.SelectedIndex = currency.Properties.Items.IndexOf("EUR");
+                    view.FocusedRowHandle = view.LocateByValue("Number", "R-103");
+                    Assert.AreEqual("1–30 Tage überfällig", SelectedChartArgument(chart));
+                    PressChartKey(chart, Keys.Home);
+                    PressChartKey(chart, Keys.Right);
+                    Assert.AreEqual("Heute fällig", due.EditValue);
+                    Assert.AreEqual("Heute", view.GetRowCellValue(0, "Number"));
+                    Assert.AreEqual("Heute fällig", SelectedChartArgument(chart));
+                    PressChartKey(chart, Keys.Escape);
+                    Assert.AreEqual("Alle Fälligkeiten", due.EditValue);
+                    Assert.IsNull(SelectedChartArgument(chart));
                 }
                 using var bitmap = new Bitmap(page.Width, page.Height);
                 page.DrawToBitmap(bitmap, new Rectangle(Point.Empty, page.Size));

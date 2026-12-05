@@ -63,9 +63,6 @@ partial class PartyTopArticlesPage
         revenueChart.Name = "revenueChart";
         revenueChart.AccessibleName = "Artikelumsatz netto";
         revenueChart.Dock = DockStyle.Fill;
-        revenueChart.Legend.Visibility = DevExpress.Utils.DefaultBoolean.False;
-        revenueChart.ToolTipEnabled = DevExpress.Utils.DefaultBoolean.True;
-        revenueChart.RuntimeHitTesting = true;
         revenueChart.Visible = false;
         revenueChart.MouseClick += RevenueChart_MouseClick;
         modeLayout.Controls.Add(modeLabel, 0, 0);

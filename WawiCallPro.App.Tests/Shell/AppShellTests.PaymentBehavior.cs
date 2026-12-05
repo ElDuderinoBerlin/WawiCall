@@ -92,16 +92,7 @@ public sealed partial class AppShellTests
                     Action resetYear = () => year.SelectedIndex = 0;
                     if (scale == 1F)
                     {
-                        using var picture = new Bitmap(page.Width, page.Height);
-                        page.DrawToBitmap(picture, new Rectangle(Point.Empty, page.Size));
-                        var click = (from y in Enumerable.Range(0, chart.Height / 4)
-                                     from x in Enumerable.Range(0, chart.Width / 4)
-                                     select new Point(x * 4, y * 4)).First(location =>
-                            chart.CalcHitInfo(location, true).SeriesPoint?.Argument == "2026");
-                        var method = typeof(Control).GetMethod("OnMouseClick",
-                            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
-                        var mouse = new MouseEventArgs(MouseButtons.Left, 1, click.X, click.Y, 0);
-                        selectYear = resetYear = () => method.Invoke(chart, [mouse]);
+                        selectYear = resetYear = () => ClickChartPoint(page, chart, "2026");
                     }
                     selectYear();
                     Assert.AreEqual("2026", year.EditValue);
@@ -115,6 +106,19 @@ public sealed partial class AppShellTests
                     Assert.AreEqual("Gesamter Zeitraum", year.EditValue);
                     Assert.AreEqual(1, view.DataRowCount);
                     view.ActiveFilterString = "";
+                    view.FocusedRowHandle = view.LocateByValue("Number", "P-1");
+                    view.MoveNext();
+                    view.MoveNext();
+                    Assert.AreEqual("P-3", view.GetFocusedRowCellValue("Number"));
+                    Assert.AreEqual("2026", SelectedChartArgument(chart));
+                    Assert.AreEqual("2026", SelectedChartArgument(rateChart));
+                    PressChartKey(rateChart, Keys.Left);
+                    Assert.AreEqual("2025", year.EditValue);
+                    Assert.AreEqual(2, view.DataRowCount);
+                    Assert.AreEqual("2025", SelectedChartArgument(chart));
+                    PressChartKey(chart, Keys.Escape);
+                    Assert.AreEqual(8, view.DataRowCount);
+                    Assert.IsNull(SelectedChartArgument(rateChart));
                 }
                 using var bitmap = new Bitmap(page.Width, page.Height);
                 page.DrawToBitmap(bitmap, new Rectangle(Point.Empty, page.Size));
