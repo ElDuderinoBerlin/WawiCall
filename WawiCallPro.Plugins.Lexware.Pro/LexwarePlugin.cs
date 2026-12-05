@@ -47,7 +47,11 @@ public sealed class LexwarePlugin(
     public IPluginLifetimeResource CreatePartySearch(IPartySearchWorkspaceFactory factory) => _configured
         ? factory.Create() : throw new InvalidOperationException("Plugin is not configured.");
 
-    public IReadOnlyList<PluginViewDescriptor> GetViews() => PartyBusinessViews.RecordViews;
+    private static readonly IReadOnlyList<PluginViewDescriptor> ProRecordViews = Array.AsReadOnly(
+        PartyBusinessViews.RecordViews.Select(view => view.Id == "open-items"
+            ? view with { IsPlaceholder = false, OwnerKind = PartyKind.Customer } : view).ToArray());
+
+    public IReadOnlyList<PluginViewDescriptor> GetViews() => ProRecordViews;
 
     public IPluginViewLease CreateView(string id, PartyKey party) => _configured && party.Company.ProductLine == ProductLine
         ? PartyBusinessViews.CreatePlaceholder(id, party) : throw new InvalidOperationException("Plugin context is not available.");
@@ -60,6 +64,13 @@ public sealed class LexwarePlugin(
     public Task<IPluginViewLease> CreateViewAsync(string id, PartyKey party, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        if (id == "open-items")
+        {
+            if (!_configured || party.Company.ProductLine != ProductLine || party.Kind != PartyKind.Customer
+                || directory is not IPartyOpenItemSource openItems)
+                throw new InvalidOperationException("Plugin context is not available.");
+            return PartyBusinessViews.CreateOpenItemsAsync(openItems, party, DateOnly.FromDateTime(DateTime.Today), cancellationToken);
+        }
         if (id is "master-data" or "documents")
         {
             if (!_configured || party.Company.ProductLine != ProductLine)

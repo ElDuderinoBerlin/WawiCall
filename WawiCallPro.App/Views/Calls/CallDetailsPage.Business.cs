@@ -39,7 +39,8 @@ public partial class CallDetailsPage
         if (_businessOwner != owner) ResetBusinessNavigation();
         _businessOwner = owner;
         _businessContext = Context;
-        var supported = descriptors.Where(view => !view.IsPlaceholder).ToArray();
+        var supported = descriptors.Where(view => !view.IsPlaceholder
+            && (view.OwnerKind is null || view.OwnerKind == owner.Kind)).ToArray();
         var available = supported.Where(view => view.Id is not ("master-data" or "documents")
             && (view.Id != "purchases" || owner.Kind == PartyKind.Supplier))
             .OrderBy(view =>

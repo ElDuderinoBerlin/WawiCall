@@ -31,6 +31,9 @@ internal static class ProCapabilities
         entries[BusinessFeature.Projects] = new(FeatureAvailability.Partial, customer
             ? "Lesende Projektübersicht nach exakter Kundennummer."
             : "Lesende Projektübersicht über eindeutige Projektreferenzen auf Einkaufsbelegen der letzten zwölf Monate.");
+        if (customer)
+            entries[BusinessFeature.OpenItems] = new(FeatureAvailability.Partial,
+                "Restbeträge der Lexware-Pro-Verkaufsbelege mit Fälligkeitsübersicht. Buchhaltungs-OP-Konten sind nicht verfügbar.");
         return new CapabilitySet(entries.ToImmutable());
     }
 }

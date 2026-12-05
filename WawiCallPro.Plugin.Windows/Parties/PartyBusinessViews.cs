@@ -138,6 +138,16 @@ public static class PartyBusinessViews
         catch { page.Dispose(); throw; }
     }
 
+    public static async Task<IPluginViewLease> CreateOpenItemsAsync(IPartyOpenItemSource source, PartyKey party, DateOnly today,
+        CancellationToken token)
+    {
+        var result = await source.ReadOpenItemsAsync(party, today, token);
+        token.ThrowIfCancellationRequested();
+        var page = new PartyOpenItemsPage();
+        try { page.Bind(result, today); return new Lease(page); }
+        catch { page.Dispose(); throw; }
+    }
+
     private sealed class Lease(Control page) : IPluginViewLease, IPluginViewEditState
     {
         public Control View => page;

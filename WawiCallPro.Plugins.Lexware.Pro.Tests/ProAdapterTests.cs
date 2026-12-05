@@ -1347,6 +1347,65 @@ public sealed class ProAdapterTests
     }
 
     [TestMethod]
+    public async Task OpenItemsKeepApiRemaindersAndExcludeSettledCanceledAndDraftDocuments()
+    {
+        var handler = new ScriptedHandler((request, _) =>
+        {
+            if (IsLogin(request)) return Task.FromResult(Json("""{"data":{"token":"opaque-token"}}"""));
+            if (request.Query.Contains("party:", StringComparison.Ordinal))
+                return Task.FromResult(Json("{\"data\":{\"party\":" + PartyCustomer + "}}"));
+            if (request.Query.Contains("PartyOpenItemTerms", StringComparison.Ordinal))
+                return Task.FromResult(Json("""{"data":{"paymentTerms":[{"name":"Netto 14 Tage","daysOfGrace":14,"fixedDueDate":0}]}}"""));
+            var first = request.Query.Contains("skip: 0", StringComparison.Ordinal);
+            return Task.FromResult(Json(first ? """
+                {"data":{"ordersWithOffsetPaging":{"items":[
+                    {"id":1,"orderNumber":"R-103","orderType":"RECHNUNG","customerNumber":"00042","entryDate":"2026-03-10",
+                    "statePrinted":1,"currency":978,"sumPartPaymentReceivable":197.50,"sumPartPaymentReceived":100,"paymentTermDaysOfGrace":30},
+                    {"id":2,"orderNumber":"R-104","orderType":"RECHNUNG","customerNumber":"00042","entryDate":"2026-03-25",
+                    "stateAccounted":1,"statePayed":1,"currency":978,"sumPartPaymentReceivable":59.50},
+                    {"id":3,"orderNumber":"R-105","orderType":"RECHNUNG","customerNumber":"00042","entryDate":"2026-03-25",
+                    "stateAccounted":1,"stateCanceled":1,"currency":978,"sumPartPaymentReceivable":119},
+                    {"id":4,"orderNumber":"R-106","orderType":"RECHNUNG","customerNumber":"00042","entryDate":"2026-03-25",
+                    "statePrinted":0,"stateAccounted":0,"currency":978,"sumPartPaymentReceivable":119},
+                    {"id":5,"orderNumber":"R-107","orderType":"RECHNUNG","customerNumber":"00042","entryDate":"2026-03-25",
+                    "statePrinted":1,"currency":978,"sumPartPaymentReceivable":0}
+                ],"pageInfo":{"hasNextPage":true}}}}
+                """ : """
+                {"data":{"ordersWithOffsetPaging":{"items":[
+                    {"id":6,"orderNumber":"R-108","orderType":"ABSCHLAGSRECHNUNG","customerNumber":"00042","entryDate":"2026-03-25",
+                    "stateAccounted":1,"currency":840,"sumPartPaymentReceivable":119,"paymentTermName":"",
+                    "customer":{"number":"00042","paymentTermName":"Netto 14 Tage"}},
+                    {"id":7,"orderNumber":"R-109","orderType":"SCHLUSSRECHNUNG","customerNumber":"00042","entryDate":"2026-03-25",
+                    "stateAccounted":1,"currency":978,"sumGrossTotal":499,"fixedDueDate":1}
+                ],"pageInfo":{"hasNextPage":false}}}}
+                """));
+        });
+        await using var provider = Build(handler);
+        var source = (IPartyOpenItemSource)provider.GetRequiredService<IBusinessDirectory>();
+        var party = new PartyKey(new(LexwareProductLine.Pro, "isolated-installation", "7"), PartyKind.Customer, "1");
+        var result = await source.ReadOpenItemsAsync(party, new(2026, 4, 10), default);
+        Assert.IsFalse(result.IsComplete);
+        CollectionAssert.AreEqual(new[] { "R-103", "R-108", "R-109" }, result.Items.Select(item => item.Number).ToArray());
+        var correctedRemainder = result.Items[0];
+        Assert.AreEqual(197.50m, correctedRemainder.RemainingAmount);
+        Assert.AreEqual(PartyReceivableState.PartiallyPaid, correctedRemainder.State);
+        Assert.AreEqual(new DateOnly(2026, 4, 9), correctedRemainder.DueDate);
+        Assert.IsTrue(correctedRemainder.IsDueDateCalculated);
+        Assert.AreEqual(new DateOnly(2026, 4, 8), result.Items[1].DueDate);
+        Assert.AreEqual(840, result.Items[1].CurrencyNumber);
+        Assert.IsNull(result.Items[2].RemainingAmount);
+        Assert.IsNull(result.Items[2].DueDate);
+        var requests = handler.Requests.Where(request => request.Query.Contains("query PartyOpenItems", StringComparison.Ordinal)).ToArray();
+        Assert.HasCount(2, requests);
+        StringAssert.Contains(requests[1].Query, "skip: 5");
+        Assert.IsTrue(requests.All(request => request.Headers["CompanyId"] == "7"
+            && request.Query.Contains("customerNumber: { eq: \"00042\" }", StringComparison.Ordinal)
+            && request.Query.Contains("2026-04-10T23:59:59", StringComparison.Ordinal)
+            && !request.Query.Contains("GUTSCHRIFT", StringComparison.Ordinal)
+            && !request.Query.Contains("STORNO", StringComparison.Ordinal)));
+    }
+
+    [TestMethod]
     public async Task ArticleRevenueKeepsSignedCorrectionsBalancesAndCurrencies()
     {
         var handler = new ScriptedHandler((request, _) =>

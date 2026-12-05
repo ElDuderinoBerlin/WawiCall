@@ -11,7 +11,7 @@ namespace WawiCallPro.Plugins.Lexware.Pro;
 public sealed class ReloadingProBusinessDirectory(IPluginConnectionConfiguration? configuration, IProDirectoryFactory factory,
     ProBusinessDirectory fallback) : IPartyMasterDataDirectory, IPartyRecordDirectory, IPartyDocumentSource,
         IBusinessDirectoryConnectionState, IPartyOrderSource, IPartyPurchaseSource, IPartyProjectSource, IPartyArticleRevenueSource,
-        IAsyncDisposable
+        IPartyOpenItemSource, IAsyncDisposable
 {
     private readonly SemaphoreSlim _gate = new(1);
     private readonly ProPartyBusinessCache _businessCache = new(TimeProvider.System);
@@ -132,6 +132,21 @@ public sealed class ReloadingProBusinessDirectory(IPluginConnectionConfiguration
         catch (ProAdapterException error) when (error.Failure is ProFailure.InvalidResponse or ProFailure.ApiUnavailable or ProFailure.PermissionDenied)
         {
             return new([], "Lexware Pro konnte die Projektdaten nicht bereitstellen. API-Verbindung und Freigabe prüfen.") { IsComplete = false };
+        }
+    }
+
+    public async Task<PartyBusinessList<PartyOpenItem>> ReadOpenItemsAsync(PartyKey party, DateOnly today, CancellationToken token)
+    {
+        try
+        {
+            return await ReadBusiness(party, today, today, directory => directory is IPartyOpenItemSource source
+                ? source.ReadOpenItemsAsync(party, today, token)
+                : Task.FromResult(new PartyBusinessList<PartyOpenItem>([], "Diese Lexware-Datenquelle stellt keine Belegreste bereit.")
+                    { IsComplete = false }), token, result => result.IsComplete).ConfigureAwait(false);
+        }
+        catch (ProAdapterException error) when (error.Failure is ProFailure.InvalidResponse or ProFailure.ApiUnavailable or ProFailure.PermissionDenied)
+        {
+            return new([], "Lexware Pro konnte die offenen Belege nicht bereitstellen.") { IsComplete = false };
         }
     }
     private Task<T> ReadBusiness<T>(PartyKey party, DateOnly from, DateOnly before, Func<IBusinessDirectory, Task<T>> read,

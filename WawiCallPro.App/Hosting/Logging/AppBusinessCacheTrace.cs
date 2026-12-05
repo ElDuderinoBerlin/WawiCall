@@ -60,6 +60,7 @@ internal sealed class AppBusinessCacheTrace : EventListener
         {
             _ when dataType.Contains("PartyPurchase", StringComparison.Ordinal) => "Einkäufe",
             _ when dataType.Contains("PartyProject", StringComparison.Ordinal) => "Projekte",
+            _ when dataType.Contains("PartyOpenItem", StringComparison.Ordinal) => "Offene Posten",
             _ when dataType.Contains("PartyOrder", StringComparison.Ordinal) => "Aufträge / Top-Artikel",
             _ => null
         };

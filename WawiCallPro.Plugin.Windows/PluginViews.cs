@@ -15,6 +15,9 @@ public sealed record PluginViewDescriptor(string Id, string DisplayName)
 
     /// <summary>Marks a reserved view whose business data is not implemented yet.</summary>
     public bool IsPlaceholder { get; init; }
+
+    /// <summary>Limits the offer to one owner role when the provider supports only that role.</summary>
+    public PartyKind? OwnerKind { get; init; }
 }
 
 /// <summary>Optional Windows-only extension. The host invokes it on its UI thread; Console never requests views.</summary>
