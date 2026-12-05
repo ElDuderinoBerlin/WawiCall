@@ -55,6 +55,13 @@ public sealed partial class AppShellTests
         var freeFields = table.Controls.OfType<TableLayoutPanel>().Last();
         Assert.AreEqual("Referenz", freeFields.Controls.OfType<TextEdit>().Single().AccessibleName);
         Assert.IsTrue(freeFields.Controls.OfType<LabelControl>().Any(label => label.Text == "Nur Anzeige"));
+        view.AddSection(new("Rechnungsstellung",
+            [new("Empfänger", "Musterkunde", false), new("Format", "XRechnung", Choices: ["XRechnung", "ZUGFeRD EN 16931"])],
+            (_, _) => Task.CompletedTask));
+        var invoice = table.Controls.OfType<TableLayoutPanel>().Last();
+        var format = invoice.Controls.OfType<ComboBoxEdit>().Single();
+        Assert.AreEqual("XRechnung", format.Text);
+        Assert.AreEqual(DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor, format.Properties.TextEditStyle);
         foreach (var width in new[] { 650, 930 })
         {
             using var host = new FrmCallerLookup { ClientSize = new Size(width, 630) };

@@ -189,6 +189,48 @@ public sealed class ProAdapterTests
     }
 
     [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task ElectronicInvoiceEditorDependsOnAvailableCustomerSchema(bool supportsElectronicInvoice)
+    {
+        var routing = "Alt";
+        var handler = new ScriptedHandler((request, _) =>
+        {
+            if (IsLogin(request)) return Task.FromResult(Json("""{"data":{"token":"opaque-token"}}"""));
+            if (request.Query.StartsWith("mutation", StringComparison.Ordinal))
+            {
+                Assert.Contains("updateCustomerElectronicInvoice(input: { data: { customerId: 11, electronicInvoiceRoutingId: \"Neu\"", request.Query);
+                routing = "Neu";
+                return Task.FromResult(Json("""{"data":{"updated":{"party":{"id":11},"errors":[]}}}"""));
+            }
+            if (request.Query.Contains("usesElectronicInvoice", StringComparison.Ordinal) && !supportsElectronicInvoice)
+                return Task.FromResult(Json("""{"errors":[{"message":"Cannot query field usesElectronicInvoice"}]}"""));
+            return Task.FromResult(Json(JsonSerializer.Serialize(new
+            {
+                data = new { party = new { id = 11, invoiceAddress = new { company = "Kunde", firstName = "", lastName = "", email = "test@example.invalid" },
+                    usesElectronicInvoice = true, useElectronicInvoice = 1, electronicInvoiceShipmentType = "ZUGFERD_EN16931",
+                    electronicInvoiceAddAttachmentsToMail = true, electronicInvoiceCountryCode = "DE", electronicInvoiceRoutingId = routing } }
+            })));
+        });
+        await using var provider = Build(handler);
+        var directory = provider.GetRequiredService<ProBusinessDirectory>();
+        var owner = new PartyKey(new(LexwareProductLine.Pro, "isolated-installation", "2"), PartyKind.Customer, "11");
+        const System.Reflection.BindingFlags methods = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var read = typeof(ProBusinessDirectory).GetMethod("ReadInvoiceSectionAsync", methods)!;
+        var save = typeof(ProBusinessDirectory).GetMethod("SaveInvoiceSectionAsync", methods)!;
+        var original = await (Task<WawiCallPro.Plugin.Windows.PartyRecordField[]>)read.Invoke(directory, [owner, CancellationToken.None])!;
+        Assert.AreEqual(supportsElectronicInvoice, original[6].CanWrite);
+        Assert.IsFalse(original[1].CanWrite);
+        if (supportsElectronicInvoice)
+        {
+            var draft = original.Select(field => field.Value).ToArray();
+            draft[6] = "Neu";
+            await (Task)save.Invoke(directory, [owner, original, draft, CancellationToken.None])!;
+        }
+        Assert.AreEqual(supportsElectronicInvoice ? "Neu" : "Alt", routing);
+    }
+
+    [TestMethod]
     public async Task CustomerPriceWritePreservesOtherArticlesAndScalePrices()
     {
         var amount = 12m;
