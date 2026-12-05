@@ -158,6 +158,18 @@ public static class PartyBusinessViews
         catch { page.Dispose(); throw; }
     }
 
+    public static async Task<IPluginViewLease> CreateRevenueTrendAsync(IPartyRevenueTrendSource source, PartyKey party,
+        DateOnly today, CancellationToken token)
+    {
+        var from = today.AddMonths(-12);
+        var before = today.AddDays(1);
+        var result = await source.ReadRevenueTrendAsync(party, from, before, token);
+        token.ThrowIfCancellationRequested();
+        var page = new PartyRevenueTrendPage();
+        try { page.Bind(source, party, from, before, result); return new Lease(page); }
+        catch { page.Dispose(); throw; }
+    }
+
     private sealed class Lease(Control page) : IPluginViewLease, IPluginViewEditState
     {
         public Control View => page;

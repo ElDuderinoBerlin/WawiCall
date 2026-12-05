@@ -1347,6 +1347,66 @@ public sealed class ProAdapterTests
     }
 
     [TestMethod]
+    public async Task RevenueTrendKeepsOrdersBalancesAndVerifiedInvoiceCorrectionsSeparate()
+    {
+        var handler = new ScriptedHandler((request, _) => Task.FromResult(Json(IsLogin(request)
+            ? """{"data":{"token":"opaque-token"}}"""
+            : request.Query.Contains("party:", StringComparison.Ordinal) ? "{\"data\":{\"party\":" + PartyCustomer + "}}"
+            : request.Query.Contains("query PartyOpenItems", StringComparison.Ordinal) ? """
+                {"data":{"ordersWithOffsetPaging":{"items":[
+                    {"id":2,"orderNumber":"R-2","orderType":"RECHNUNG","customerNumber":"00042","entryDate":"2026-03-10",
+                    "statePrinted":1,"currency":978,"sumPartPaymentReceivable":197.50,"paymentTermDaysOfGrace":30},
+                    {"id":9,"orderNumber":"ALT","orderType":"RECHNUNG","customerNumber":"00042","entryDate":"2025-03-10",
+                    "statePrinted":1,"currency":978,"sumPartPaymentReceivable":40,"paymentTermDaysOfGrace":30}
+                ],"pageInfo":{"hasNextPage":false}}}}
+                """ : request.Query.Contains("skip: 0", StringComparison.Ordinal) ? """
+                {"data":{"ordersWithOffsetPaging":{"items":[
+                    {"id":1,"orderNumber":"R-1","orderType":"RECHNUNG","customerNumber":"00042","entryDate":"2026-01-10",
+                    "statePrinted":1,"stateCanceled":1,"linkCarriedOnTo":7,"currency":978,"sumGrossTotal":119,"sumTaxTotal":19,
+                    "successor":{"id":7,"orderType":"STORNO","customerNumber":"00042","currency":978,"statePrinted":1,"linkCarriedOnFrom":1}},
+                    {"id":2,"orderNumber":"R-2","orderType":"RECHNUNG","customerNumber":"00042","entryDate":"2026-03-10",
+                    "stateAccounted":1,"currency":978,"sumGrossTotal":357,"sumTaxTotal":57},
+                    {"id":3,"orderNumber":"A-1","orderType":"AUFTRAGSBESTAETIGUNG","customerNumber":"00042","entryDate":"2026-01-01",
+                    "currency":978,"sumGrossTotal":119,"sumTaxTotal":19},
+                    {"id":4,"orderNumber":"X-1","orderType":"RECHNUNG","customerNumber":"00042","entryDate":"2026-02-10",
+                    "statePrinted":1,"stateCanceled":1,"currency":978,"sumGrossTotal":95.20,"sumTaxTotal":15.20}
+                ],"pageInfo":{"hasNextPage":true}}}}
+                """ : """
+                {"data":{"ordersWithOffsetPaging":{"items":[
+                    {"id":5,"orderNumber":"G-2","orderType":"GUTSCHRIFT","customerNumber":"00042","entryDate":"2026-03-15",
+                    "statePrinted":1,"currency":978,"sumGrossTotal":59.50,"sumTaxTotal":9.50},
+                    {"id":6,"orderNumber":"G-Entwurf","orderType":"GUTSCHRIFT","customerNumber":"00042","entryDate":"2026-03-11",
+                    "statePrinted":0,"currency":978,"sumGrossTotal":59.50,"sumTaxTotal":9.50},
+                    {"id":7,"orderNumber":"S-1","orderType":"STORNO","customerNumber":"00042","entryDate":"2026-03-15",
+                    "statePrinted":1,"linkCarriedOnFrom":1,"currency":978,"sumGrossTotal":-119,"sumTaxTotal":-19,
+                    "predecessor":{"id":1,"orderType":"RECHNUNG","customerNumber":"00042","currency":978,
+                        "statePrinted":1,"stateCanceled":1,"linkCarriedOnTo":7}},
+                    {"id":8,"orderNumber":"USD","orderType":"RECHNUNG","customerNumber":"00042","entryDate":"2026-03-31",
+                    "stateAccounted":1,"currency":840,"sumGrossTotal":50}
+                ],"pageInfo":{"hasNextPage":false}}}}
+                """)));
+        await using var provider = Build(handler);
+        var source = (IPartyRevenueTrendSource)provider.GetRequiredService<IBusinessDirectory>();
+        var party = new PartyKey(new(LexwareProductLine.Pro, "isolated-installation", "7"), PartyKind.Customer, "1");
+        var result = await source.ReadRevenueTrendAsync(party, new(2026, 1, 1), new(2026, 4, 1), default);
+        Assert.IsTrue(result.HasOpenBalances);
+        var eurSales = result.Documents.Where(row => row.Series == PartyRevenueSeries.Sales && row.CurrencyNumber == 978).ToArray();
+        CollectionAssert.AreEquivalent(new[] { "R-1", "R-2", "G-2", "S-1" }, eurSales.Select(row => row.Number).ToArray());
+        Assert.AreEqual(250m, eurSales.Sum(row => row.NetAmount));
+        Assert.AreEqual(297.50m, eurSales.Sum(row => row.GrossAmount));
+        Assert.AreEqual(100m, result.Documents.Single(row => row.Series == PartyRevenueSeries.Orders).NetAmount);
+        var open = result.Documents.Single(row => row.Series == PartyRevenueSeries.OpenBalances);
+        Assert.AreEqual("R-2", open.Number);
+        Assert.AreEqual(197.50m, open.GrossAmount);
+        Assert.IsNull(open.NetAmount);
+        Assert.IsNull(result.Documents.Single(row => row.CurrencyNumber == 840).NetAmount);
+        Assert.IsTrue(handler.Requests.Where(request => request.Query.Contains("PartyRevenueTrend", StringComparison.Ordinal))
+            .All(request => request.Headers["CompanyId"] == "7"
+                && request.Query.Contains("gte: \"2026-01-01T00:00:00.0000000\", lt: \"2026-04-01T00:00:00.0000000\"", StringComparison.Ordinal)));
+        Assert.IsTrue(handler.Requests.Any(request => request.Query.Contains("skip: 4", StringComparison.Ordinal)));
+    }
+
+    [TestMethod]
     public async Task PaymentBehaviorRequiresPaidFlagKnownDateAndKnownDueDate()
     {
         var handler = new ScriptedHandler((request, _) => Task.FromResult(Json(IsLogin(request)

@@ -10,7 +10,7 @@ namespace WawiCallPro.Plugins.Lexware.Pro;
 public sealed partial class ProBusinessDirectory(IProApiSession session, IProPropertyStore propertyStore, ProPartyDirectory parties)
     : IPartyMasterDataDirectory, IPartyRecordDirectory, IPartyDocumentSource, IBusinessDirectoryConnectionState,
         IPartyOrderSource, IPartyPurchaseSource, IPartyProjectSource, IPartyArticleRevenueSource, IPartyOpenItemSource,
-        IPartyPaymentBehaviorSource
+        IPartyPaymentBehaviorSource, IPartyRevenueTrendSource
 {
     private readonly ProPartyOrders _orders = new(session, parties);
     private readonly ProPartyPurchases _purchases = new(session, parties);
@@ -22,6 +22,9 @@ public sealed partial class ProBusinessDirectory(IProApiSession session, IProPro
 
     public Task<PartyBusinessList<PartyPaymentDocument>> ReadPaymentBehaviorAsync(PartyKey party, DateOnly today, CancellationToken token) =>
         _invoices.ReadPaymentBehaviorAsync(party, today, token);
+
+    public Task<PartyRevenueTrend> ReadRevenueTrendAsync(PartyKey party, DateOnly from, DateOnly before, CancellationToken token) =>
+        new ProPartyRevenueTrend(session, parties, _invoices).ReadRevenueTrendAsync(party, from, before, token);
 
     public Task<PartyBusinessList<PartyArticleRevenue>> ReadArticleRevenueAsync(PartyKey party, DateOnly from, DateOnly before,
         CancellationToken cancellationToken) => _articleRevenue.ReadArticleRevenueAsync(party, from, before, cancellationToken);

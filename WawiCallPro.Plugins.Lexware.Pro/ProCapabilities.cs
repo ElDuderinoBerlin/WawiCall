@@ -37,6 +37,8 @@ internal static class ProCapabilities
                 "Restbeträge der Lexware-Pro-Verkaufsbelege mit Fälligkeitsübersicht. Buchhaltungs-OP-Konten sind nicht verfügbar.");
             entries[BusinessFeature.PaymentHistory] = new(FeatureAvailability.Partial,
                 "Pünktlichkeit aus bezahlten Verkaufsbelegen mit Zahlungsdatum und Zahlungsziel.");
+            entries[BusinessFeature.RevenueDevelopment] = new(FeatureAvailability.Partial,
+                "Umsatz und Auftragswert aus Verkaufsbelegen sowie aktuelle Belegreste nach Belegdatum.");
         }
         return new CapabilitySet(entries.ToImmutable());
     }

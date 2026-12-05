@@ -11,7 +11,7 @@ namespace WawiCallPro.Plugins.Lexware.Pro;
 public sealed class ReloadingProBusinessDirectory(IPluginConnectionConfiguration? configuration, IProDirectoryFactory factory,
     ProBusinessDirectory fallback) : IPartyMasterDataDirectory, IPartyRecordDirectory, IPartyDocumentSource,
         IBusinessDirectoryConnectionState, IPartyOrderSource, IPartyPurchaseSource, IPartyProjectSource, IPartyArticleRevenueSource,
-        IPartyOpenItemSource, IPartyPaymentBehaviorSource, IAsyncDisposable
+        IPartyOpenItemSource, IPartyPaymentBehaviorSource, IPartyRevenueTrendSource, IAsyncDisposable
 {
     private readonly SemaphoreSlim _gate = new(1);
     private readonly ProPartyBusinessCache _businessCache = new(TimeProvider.System);
@@ -164,6 +164,26 @@ public sealed class ReloadingProBusinessDirectory(IPluginConnectionConfiguration
             return new([], "Lexware Pro konnte die Zahlungsdaten nicht bereitstellen.") { IsComplete = false };
         }
     }
+    public async Task<PartyRevenueTrend> ReadRevenueTrendAsync(PartyKey party, DateOnly from, DateOnly before, CancellationToken token)
+    {
+        var unavailable = new PartyRevenueTrend([], DateOnly.FromDateTime(DateTime.Today))
+        {
+            HasSalesAndOrders = false,
+            HasOpenBalances = false,
+            Message = "Lexware Pro konnte die Belege zur Umsatzentwicklung nicht bereitstellen."
+        };
+        try
+        {
+            return await ReadBusiness(party, from, before, directory => directory is IPartyRevenueTrendSource source
+                ? source.ReadRevenueTrendAsync(party, from, before, token) : Task.FromResult(unavailable), token,
+                result => result.HasSalesAndOrders && result.HasOpenBalances).ConfigureAwait(false);
+        }
+        catch (ProAdapterException error) when (error.Failure is ProFailure.InvalidResponse or ProFailure.ApiUnavailable or ProFailure.PermissionDenied)
+        {
+            return unavailable;
+        }
+    }
+
     private Task<T> ReadBusiness<T>(PartyKey party, DateOnly from, DateOnly before, Func<IBusinessDirectory, Task<T>> read,
         CancellationToken token, Func<T, bool>? canCache = null) =>
         Read(directory =>

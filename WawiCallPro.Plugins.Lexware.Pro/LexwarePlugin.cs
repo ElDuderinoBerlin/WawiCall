@@ -48,7 +48,7 @@ public sealed class LexwarePlugin(
         ? factory.Create() : throw new InvalidOperationException("Plugin is not configured.");
 
     private static readonly IReadOnlyList<PluginViewDescriptor> ProRecordViews = Array.AsReadOnly(
-        PartyBusinessViews.RecordViews.Select(view => view.Id is "open-items" or "payment-behavior"
+        PartyBusinessViews.RecordViews.Select(view => view.Id is "open-items" or "payment-behavior" or "revenue-trend"
             ? view with { IsPlaceholder = false, OwnerKind = PartyKind.Customer } : view).ToArray());
 
     public IReadOnlyList<PluginViewDescriptor> GetViews() => ProRecordViews;
@@ -77,6 +77,13 @@ public sealed class LexwarePlugin(
                 || directory is not IPartyPaymentBehaviorSource payments)
                 throw new InvalidOperationException("Plugin context is not available.");
             return PartyBusinessViews.CreatePaymentBehaviorAsync(payments, party, DateOnly.FromDateTime(DateTime.Today), cancellationToken);
+        }
+        if (id == "revenue-trend")
+        {
+            if (!_configured || party.Company.ProductLine != ProductLine || party.Kind != PartyKind.Customer
+                || directory is not IPartyRevenueTrendSource revenueTrend)
+                throw new InvalidOperationException("Plugin context is not available.");
+            return PartyBusinessViews.CreateRevenueTrendAsync(revenueTrend, party, DateOnly.FromDateTime(DateTime.Today), cancellationToken);
         }
         if (id is "master-data" or "documents")
         {
