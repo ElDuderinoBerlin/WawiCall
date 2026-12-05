@@ -148,6 +148,16 @@ public static class PartyBusinessViews
         catch { page.Dispose(); throw; }
     }
 
+    public static async Task<IPluginViewLease> CreatePaymentBehaviorAsync(IPartyPaymentBehaviorSource source, PartyKey party,
+        DateOnly today, CancellationToken token)
+    {
+        var result = await source.ReadPaymentBehaviorAsync(party, today, token);
+        token.ThrowIfCancellationRequested();
+        var page = new PartyPaymentBehaviorPage();
+        try { page.Bind(result); return new Lease(page); }
+        catch { page.Dispose(); throw; }
+    }
+
     private sealed class Lease(Control page) : IPluginViewLease, IPluginViewEditState
     {
         public Control View => page;

@@ -11,7 +11,7 @@ namespace WawiCallPro.Plugins.Lexware.Pro;
 public sealed class ReloadingProBusinessDirectory(IPluginConnectionConfiguration? configuration, IProDirectoryFactory factory,
     ProBusinessDirectory fallback) : IPartyMasterDataDirectory, IPartyRecordDirectory, IPartyDocumentSource,
         IBusinessDirectoryConnectionState, IPartyOrderSource, IPartyPurchaseSource, IPartyProjectSource, IPartyArticleRevenueSource,
-        IPartyOpenItemSource, IAsyncDisposable
+        IPartyOpenItemSource, IPartyPaymentBehaviorSource, IAsyncDisposable
 {
     private readonly SemaphoreSlim _gate = new(1);
     private readonly ProPartyBusinessCache _businessCache = new(TimeProvider.System);
@@ -147,6 +147,21 @@ public sealed class ReloadingProBusinessDirectory(IPluginConnectionConfiguration
         catch (ProAdapterException error) when (error.Failure is ProFailure.InvalidResponse or ProFailure.ApiUnavailable or ProFailure.PermissionDenied)
         {
             return new([], "Lexware Pro konnte die offenen Belege nicht bereitstellen.") { IsComplete = false };
+        }
+    }
+
+    public async Task<PartyBusinessList<PartyPaymentDocument>> ReadPaymentBehaviorAsync(PartyKey party, DateOnly today, CancellationToken token)
+    {
+        try
+        {
+            return await ReadBusiness(party, today, today, directory => directory is IPartyPaymentBehaviorSource source
+                ? source.ReadPaymentBehaviorAsync(party, today, token)
+                : Task.FromResult(new PartyBusinessList<PartyPaymentDocument>([], "Diese Lexware-Datenquelle stellt keine Zahlungsdaten bereit.")
+                    { IsComplete = false }), token, result => result.IsComplete).ConfigureAwait(false);
+        }
+        catch (ProAdapterException error) when (error.Failure is ProFailure.InvalidResponse or ProFailure.ApiUnavailable or ProFailure.PermissionDenied)
+        {
+            return new([], "Lexware Pro konnte die Zahlungsdaten nicht bereitstellen.") { IsComplete = false };
         }
     }
     private Task<T> ReadBusiness<T>(PartyKey party, DateOnly from, DateOnly before, Func<IBusinessDirectory, Task<T>> read,

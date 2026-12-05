@@ -8,11 +8,30 @@ using WawiCallPro.Interfaces.Parties;
 
 namespace WawiCallPro.Plugins.Lexware.Pro;
 
-internal sealed class ProPartyOpenItems(IProApiSession session, ProPartyDirectory parties) : IPartyOpenItemSource
+internal sealed class ProPartyInvoices(IProApiSession session, ProPartyDirectory parties) : IPartyOpenItemSource, IPartyPaymentBehaviorSource
 {
     private const int PageSize = 25;
 
     public async Task<PartyBusinessList<PartyOpenItem>> ReadOpenItemsAsync(PartyKey party, DateOnly today, CancellationToken token)
+    {
+        var invoices = await ReadInvoiceRowsAsync(party, today, token, includePaid: false).ConfigureAwait(false);
+        var rows = invoices.Select(invoice => new PartyOpenItem(invoice.Number, invoice.Type, invoice.Date, invoice.DueDate,
+            invoice.DueDate.HasValue, invoice.Currency, invoice.RemainingAmount,
+            invoice.State == PartyPaymentState.PartiallyPaid ? PartyReceivableState.PartiallyPaid : PartyReceivableState.Open))
+            .ToImmutableArray();
+        var incomplete = rows.Any(row => row.RemainingAmount is null || row.CurrencyNumber is null);
+        return new(rows, incomplete ? "Bei einzelnen Belegen fehlen Restbetrag oder Währung." : null) { IsComplete = !incomplete };
+    }
+
+    public async Task<PartyBusinessList<PartyPaymentDocument>> ReadPaymentBehaviorAsync(PartyKey party, DateOnly today, CancellationToken token)
+    {
+        var invoices = await ReadInvoiceRowsAsync(party, today, token, includePaid: true).ConfigureAwait(false);
+        return new(invoices.Select(invoice => new PartyPaymentDocument(invoice.Number, invoice.Type, invoice.Date, invoice.DueDate,
+            invoice.DueDate.HasValue, invoice.PaidOn, invoice.State, invoice.GrossAmount, invoice.Currency)).ToImmutableArray());
+    }
+
+    private async Task<ImmutableArray<InvoiceRow>> ReadInvoiceRowsAsync(PartyKey party, DateOnly today,
+        CancellationToken token, bool includePaid)
     {
         if (party.Kind != PartyKind.Customer) throw new ProAdapterException(ProFailure.ForeignCompany);
         var customer = await parties.GetPartyAsync(party, token).ConfigureAwait(false);
@@ -21,23 +40,25 @@ internal sealed class ProPartyOpenItems(IProApiSession session, ProPartyDirector
         var number = JsonSerializer.Serialize(customer.Number);
         var lastDay = today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         IReadOnlyDictionary<string, PaymentCondition>? terms = null;
-        var openItems = ImmutableArray.CreateBuilder<PartyOpenItem>();
+        var invoices = ImmutableArray.CreateBuilder<InvoiceRow>();
         var ids = new HashSet<int>();
-        var incomplete = false;
+        var queryName = includePaid ? "PartyPaymentBehavior" : "PartyOpenItems";
+        var stateFilter = includePaid ? "" : ", or: [{ statePayed: { eq: 0 } }, { statePayed: { eq: null } }]";
+        var paymentFields = includePaid ? "paymentDate sumGrossTotal" : "";
         for (var skip = 0; ; )
         {
             var query = $$"""
-                query PartyOpenItems {
+                query {{queryName}} {
                     ordersWithOffsetPaging(skip: {{skip}}, take: {{PageSize}},
                         where: { customerNumber: { eq: {{number}} },
                             orderType: { in: [RECHNUNG, SAMMELRECHNUNG, ABSCHLAGSRECHNUNG, TEILRECHNUNG, SCHLUSSRECHNUNG] },
-                            entryDate: { lte: "{{lastDay}}T23:59:59.9999999" },
-                            or: [{ statePayed: { eq: 0 } }, { statePayed: { eq: null } }] },
+                            entryDate: { lte: "{{lastDay}}T23:59:59.9999999" }{{stateFilter}} },
                         order: [{ entryDate: DESC }, { id: ASC }]) {
                         items {
                             id orderNumber orderType customerNumber supplierNumber entryDate currency
                             statePayed stateCanceled stateAccounted statePrinted
                             sumPartPaymentReceivable sumPartPaymentReceived
+                            {{paymentFields}}
                             fixedDueDate paymentTermName paymentTermDaysOfGrace customer { number paymentTermName }
                         }
                         pageInfo { hasNextPage }
@@ -59,8 +80,10 @@ internal sealed class ProPartyOpenItems(IProApiSession session, ProPartyDirector
                     || DocumentType(row.OrderType) is not { } type
                     || (row.Customer is { } owner && owner.Number != customer.Number))
                     throw new ProAdapterException(ProFailure.InvalidResponse);
-                if (row.StatePayed is not null and not 0 || row.StateCanceled is not null and not 0
-                    || (row.StatePrinted is null or 0 && row.StateAccounted is null or 0) || row.RemainingAmount is <= 0) continue;
+                var paid = row.StatePayed is not null and not 0;
+                if (row.StateCanceled is not null and not 0 || (paid && !includePaid)) continue;
+                if (!paid && ((row.StatePrinted is null or 0 && row.StateAccounted is null or 0) || row.RemainingAmount is <= 0))
+                    continue;
 
                 var day = DateOnly.FromDateTime(entry);
                 DateOnly? due = null;
@@ -80,15 +103,17 @@ internal sealed class ProPartyOpenItems(IProApiSession session, ProPartyDirector
                 // This is the receivable stored on the sales document. Credit totals and the bookkeeper's OP ledger
                 // are independent sources, so neither the original invoice total nor an assumed credit allocation is a fallback.
                 var currency = row.Currency is > 0 ? row.Currency : null;
-                incomplete |= row.RemainingAmount is null || currency is null;
-                var state = row.PaymentsReceived is > 0 ? PartyReceivableState.PartiallyPaid : PartyReceivableState.Open;
-                openItems.Add(new(row.OrderNumber, type, day, due, due.HasValue, currency, row.RemainingAmount, state));
+                var state = paid ? PartyPaymentState.Paid
+                    : row.PaymentsReceived is > 0 ? PartyPaymentState.PartiallyPaid : PartyPaymentState.Open;
+                // A date on a still open invoice does not establish completed payment.
+                DateOnly? paidOn = paid && row.PaymentDate is { } date && DateOnly.FromDateTime(date) <= today
+                    ? DateOnly.FromDateTime(date) : null;
+                invoices.Add(new(row.OrderNumber, type, day, due, paidOn, state, row.GrossAmount, currency, row.RemainingAmount));
             }
             if (!info.HasNextPage) break;
             skip = checked(skip + rows.Count);
         }
-        return new(openItems.ToImmutable(), incomplete ? "Bei einzelnen Belegen fehlen Restbetrag oder Währung." : null)
-            { IsComplete = !incomplete };
+        return invoices.ToImmutable();
     }
 
     private async Task<IReadOnlyDictionary<string, PaymentCondition>> ReadPaymentTermsAsync(PartyKey party, CancellationToken token)
@@ -121,6 +146,8 @@ internal sealed class ProPartyOpenItems(IProApiSession session, ProPartyDirector
     private sealed record OpenOrdersPage([property: JsonPropertyName("items")] List<OpenOrder?>? Items,
         [property: JsonPropertyName("pageInfo")] PageInfo? PageInfo);
     private sealed record PageInfo([property: JsonPropertyName("hasNextPage"), JsonRequired] bool HasNextPage);
+    private sealed record InvoiceRow(string Number, string Type, DateOnly Date, DateOnly? DueDate, DateOnly? PaidOn,
+        PartyPaymentState State, decimal? GrossAmount, int? Currency, decimal? RemainingAmount);
     private sealed record OpenOrder(
         [property: JsonPropertyName("id")] int Id,
         [property: JsonPropertyName("orderNumber")] string? OrderNumber,
@@ -133,6 +160,8 @@ internal sealed class ProPartyOpenItems(IProApiSession session, ProPartyDirector
         [property: JsonPropertyName("stateCanceled")] int? StateCanceled,
         [property: JsonPropertyName("stateAccounted")] int? StateAccounted,
         [property: JsonPropertyName("statePrinted")] int? StatePrinted,
+        [property: JsonPropertyName("paymentDate")] DateTime? PaymentDate,
+        [property: JsonPropertyName("sumGrossTotal")] decimal? GrossAmount,
         [property: JsonPropertyName("sumPartPaymentReceivable")] decimal? RemainingAmount,
         [property: JsonPropertyName("sumPartPaymentReceived")] decimal? PaymentsReceived,
         [property: JsonPropertyName("fixedDueDate")] int? FixedDueDate,

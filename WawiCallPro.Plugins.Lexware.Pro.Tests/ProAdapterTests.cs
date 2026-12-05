@@ -1347,6 +1347,61 @@ public sealed class ProAdapterTests
     }
 
     [TestMethod]
+    public async Task PaymentBehaviorRequiresPaidFlagKnownDateAndKnownDueDate()
+    {
+        var handler = new ScriptedHandler((request, _) => Task.FromResult(Json(IsLogin(request)
+            ? """{"data":{"token":"opaque-token"}}"""
+            : request.Query.Contains("party:", StringComparison.Ordinal) ? "{\"data\":{\"party\":" + PartyCustomer + "}}"
+            : request.Query.Contains("skip: 0", StringComparison.Ordinal) ? """
+                {"data":{"ordersWithOffsetPaging":{"items":[
+                    {"id":1,"orderNumber":"P-1","orderType":"RECHNUNG","customerNumber":"00042","entryDate":"2026-03-10",
+                    "statePayed":1,"statePrinted":0,"stateAccounted":0,"paymentDate":"2026-03-17","currency":978,
+                    "sumGrossTotal":119,"sumPartPaymentReceivable":119,"paymentTermDaysOfGrace":10},
+                    {"id":2,"orderNumber":"P-2","orderType":"RECHNUNG","customerNumber":"00042","entryDate":"2026-03-10",
+                    "statePayed":1,"paymentDate":"2026-03-20","paymentTermDaysOfGrace":10},
+                    {"id":3,"orderNumber":"P-3","orderType":"RECHNUNG","customerNumber":"00042","entryDate":"2026-03-10",
+                    "statePayed":1,"paymentDate":"2026-03-25","fixedDueDate":1,"paymentTermDaysOfGrace":10},
+                    {"id":4,"orderNumber":"P-4","orderType":"RECHNUNG","customerNumber":"00042","entryDate":"2026-03-10",
+                    "statePayed":1,"paymentDate":"2027-01-01","paymentTermDaysOfGrace":10}
+                ],"pageInfo":{"hasNextPage":true}}}}
+                """ : """
+                {"data":{"ordersWithOffsetPaging":{"items":[
+                    {"id":5,"orderNumber":"T-1","orderType":"SAMMELRECHNUNG","customerNumber":"00042","entryDate":"2026-03-10",
+                    "statePrinted":1,"statePayed":0,"paymentDate":"2026-03-25","sumPartPaymentReceived":20,
+                    "sumPartPaymentReceivable":99,"paymentTermDaysOfGrace":10},
+                    {"id":6,"orderNumber":"O-1","orderType":"RECHNUNG","customerNumber":"00042","entryDate":"2026-03-10",
+                    "statePrinted":1,"statePayed":0,"paymentTermDaysOfGrace":10},
+                    {"id":7,"orderNumber":"X-1","orderType":"RECHNUNG","customerNumber":"00042","entryDate":"2026-03-10",
+                    "statePayed":1,"stateCanceled":1,"paymentDate":"2026-03-25","paymentTermDaysOfGrace":10},
+                    {"id":8,"orderNumber":"P-5","orderType":"RECHNUNG","customerNumber":"00042","entryDate":"2026-03-10",
+                    "statePayed":1,"paymentDate":null,"paymentTermDaysOfGrace":10}
+                ],"pageInfo":{"hasNextPage":false}}}}
+                """)));
+        await using var provider = Build(handler);
+        var source = (IPartyPaymentBehaviorSource)provider.GetRequiredService<IBusinessDirectory>();
+        var party = new PartyKey(new(LexwareProductLine.Pro, "isolated-installation", "7"), PartyKind.Customer, "1");
+        var result = await source.ReadPaymentBehaviorAsync(party, new(2026, 4, 10), default);
+        Assert.IsTrue(result.IsComplete);
+        Assert.HasCount(7, result.Items);
+        var rows = result.Items.ToDictionary(row => row.Number);
+        Assert.AreEqual(-3, rows["P-1"].DeviationDays);
+        Assert.AreEqual(0, rows["P-2"].DeviationDays);
+        Assert.IsNull(rows["P-3"].DeviationDays);
+        Assert.IsNull(rows["P-4"].PaidOn);
+        Assert.IsNull(rows["P-5"].PaidOn);
+        Assert.AreEqual(PartyPaymentState.PartiallyPaid, rows["T-1"].State);
+        Assert.IsNull(rows["T-1"].PaidOn);
+        Assert.AreEqual(PartyPaymentState.Open, rows["O-1"].State);
+        Assert.IsFalse(rows.ContainsKey("X-1"));
+        var requests = handler.Requests.Where(request => request.Query.Contains("query PartyPaymentBehavior", StringComparison.Ordinal)).ToArray();
+        Assert.HasCount(2, requests);
+        StringAssert.Contains(requests[1].Query, "skip: 4");
+        Assert.IsTrue(requests.All(request => request.Headers["CompanyId"] == "7"
+            && request.Query.Contains("customerNumber: { eq: \"00042\" }", StringComparison.Ordinal)
+            && !request.Query.Contains("statePayed: { eq:", StringComparison.Ordinal)));
+    }
+
+    [TestMethod]
     public async Task OpenItemsKeepApiRemaindersAndExcludeSettledCanceledAndDraftDocuments()
     {
         var handler = new ScriptedHandler((request, _) =>

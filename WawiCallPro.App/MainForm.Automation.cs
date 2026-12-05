@@ -238,6 +238,7 @@ public partial class MainForm
             if (handle.View is PartyTopArticlesPage articles && _state is { } articleState) articles.AttachLayout(articleState.Restore, articleState.Save);
             if (handle.View is PartyBusinessListPage list && _state is { } listState) list.AttachLayout(listState.Restore, listState.Save);
             if (handle.View is PartyOpenItemsPage openItems && _state is { } openItemState) openItems.AttachLayout(openItemState.Restore, openItemState.Save);
+            if (handle.View is PartyPaymentBehaviorPage payments && _state is { } paymentState) payments.AttachLayout(paymentState.Restore, paymentState.Save);
             var host = new Panel { Dock = DockStyle.Fill }; handle.View.Dock = DockStyle.Fill; host.Controls.Add(handle.View);
             var document = tabbedView.AddDocument(host);
             document.Caption = (party.Kind == PartyKind.Customer ? "Kunde " : "Lieferant ") + number;

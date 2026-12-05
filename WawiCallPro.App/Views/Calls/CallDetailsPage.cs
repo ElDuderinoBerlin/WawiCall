@@ -358,6 +358,8 @@ public partial class CallDetailsPage : XtraUserControl
                     projects.AttachLayout(projectState.Restore, projectState.Save);
                 if (handle.View is PartyOpenItemsPage openItems && _tabState is { } openItemState)
                     openItems.AttachLayout(openItemState.Restore, openItemState.Save);
+                if (handle.View is PartyPaymentBehaviorPage payments && _tabState is { } paymentState)
+                    payments.AttachLayout(paymentState.Restore, paymentState.Save);
                 _views.Add(page, handle);
                 transferred = true;
             }) && transferred)

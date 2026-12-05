@@ -2288,7 +2288,7 @@ public sealed partial class AppShellTests
     public Task UniqueIncomingMatchActivatesTheCallAndLoadsAllBusinessAreas() => WithWorkspace(async (workspace, services, plugin) =>
     {
         await SeedCallerCachesAsync(workspace, services);
-        plugin.ViewDescriptors = [.. PartyBusinessViews.Descriptors.Select(view => view.Id == "open-items"
+        plugin.ViewDescriptors = [.. PartyBusinessViews.Descriptors.Select(view => view.Id is "open-items" or "payment-behavior"
             ? view with { IsPlaceholder = false, OwnerKind = PartyKind.Customer } : view), new("documents", "Dokumente")];
         var companies = await workspace.Directory.GetCompaniesAsync();
         var company = companies[1];
@@ -2302,11 +2302,14 @@ public sealed partial class AppShellTests
         var projects = new ProjectsFixture(new([new("P-100", "Testprojekt", today, null, false)]));
         var openItems = new OpenItemsFixture(new([new("R-100", "Rechnung", today, today.AddDays(14), true, 978,
             197.50m, PartyReceivableState.PartiallyPaid)]));
+        var payments = new PaymentBehaviorFixture(new([new("R-100", "Rechnung", today.AddDays(-14), today, true, today,
+            PartyPaymentState.Paid, 197.50m, 978)]));
         plugin.CreateAsync = (id, party, token) => id switch
         {
             "orders" => PartyBusinessViews.CreateOrdersAsync(source, party, today, token),
             "top-items" => PartyBusinessViews.CreateTopArticlesAsync(source, party, today, token),
             "open-items" => PartyBusinessViews.CreateOpenItemsAsync(openItems, party, today, token),
+            "payment-behavior" => PartyBusinessViews.CreatePaymentBehaviorAsync(payments, party, today, token),
             "projects" => PartyBusinessViews.CreateProjectsAsync(projects, party, today, token),
             "documents" => PartyBusinessViews.CreateDocumentsAsync(new ConversationDocumentsFixture(workspace.Directory), party, token),
             _ => throw new InvalidOperationException(id)
@@ -2336,8 +2339,10 @@ public sealed partial class AppShellTests
             Assert.AreEqual(customer.Key, firstPage.Context?.Party);
             Assert.Contains("100", Field<LabelControl>(firstPage, "detailsLabel").Text);
             var frame = Field<NavigationFrame>(firstPage, "tabs");
-            var sections = frame.Pages.Cast<NavigationPage>().Where(tab => tab.Name is "orders" or "top-items" or "open-items" or "projects").ToArray();
-            CollectionAssert.AreEqual(new[] { "Aufträge", "Top-Artikel", "Offene Posten", "Projekte" }, sections.Select(section => section.Caption).ToArray(),
+            var sections = frame.Pages.Cast<NavigationPage>().Where(tab =>
+                tab.Name is "orders" or "top-items" or "open-items" or "payment-behavior" or "projects").ToArray();
+            CollectionAssert.AreEqual(new[] { "Aufträge", "Top-Artikel", "Offene Posten", "Zahlungsverhalten", "Projekte" },
+                sections.Select(section => section.Caption).ToArray(),
                 string.Join(", ", frame.Pages.Cast<NavigationPage>().Select(tab => tab.Name)) + " · "
                 + Field<LabelControl>(firstPage, "statusLabel").Text);
             Assert.AreEqual(2, source.ReadCount);
@@ -2346,7 +2351,9 @@ public sealed partial class AppShellTests
             Assert.IsTrue(sections.All(section => section.PageVisible && section.Controls.Count == 1));
             Assert.AreEqual((customer.Key, today), openItems.LastRequest);
             Assert.IsInstanceOfType<PartyOpenItemsPage>(sections[2].Controls[0]);
-            Assert.AreEqual(1, sections[3].Controls.OfType<PartyBusinessListPage>().Count());
+            Assert.AreEqual((customer.Key, today), payments.LastRequest);
+            Assert.IsInstanceOfType<PartyPaymentBehaviorPage>(sections[3].Controls[0]);
+            Assert.AreEqual(1, sections[4].Controls.OfType<PartyBusinessListPage>().Count());
             Assert.IsFalse(frame.Pages.OfType<NavigationPage>().Any(tab => tab.Name == "documents"));
             var documentsButton = Field<SimpleButton>(firstPage, "documentsButton");
             documentsButton.PerformClick();
