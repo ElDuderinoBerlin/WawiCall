@@ -5,9 +5,13 @@ public sealed record PartyRecordField(string Caption, string Value, bool CanWrit
     IReadOnlyList<string>? Choices = null, bool Boolean = false)
 {
     public int? SourceId { get; init; }
+    public IReadOnlyDictionary<string, int>? ChoiceIds { get; init; }
 }
 
 public sealed record PartyRecordSection(
     string Caption, IReadOnlyList<PartyRecordField> Fields,
     Func<IReadOnlyList<string>, CancellationToken, Task>? Save = null,
-    string? ContactId = null);
+    string? ContactId = null)
+{
+    public Func<IReadOnlyList<PartyRecordField>>? SavedFields { get; init; }
+}

@@ -189,6 +189,86 @@ public sealed class ProAdapterTests
     }
 
     [TestMethod]
+    public async Task SupplierPaymentMethodUsesEnumAndLeavesSealedConditionsAlone()
+    {
+        var method = "BANK_TRANSFER";
+        var handler = new ScriptedHandler((request, _) =>
+        {
+            if (IsLogin(request)) return Task.FromResult(Json("""{"data":{"token":"opaque-token"}}"""));
+            if (request.Query.StartsWith("mutation", StringComparison.Ordinal))
+            {
+                Assert.Contains("updateSupplier(input: { data: { id: 11, paymentMethod: DIRECT_DEBIT }", request.Query);
+                method = "DIRECT_DEBIT";
+                return Task.FromResult(Json("""{"data":{"updated":{"party":{"id":11},"errors":[]}}}"""));
+            }
+            if (request.Query.Contains("paymentTerms", StringComparison.Ordinal))
+                return Task.FromResult(Json("""{"data":{"paymentTerms":[]}}"""));
+            return Task.FromResult(Json(JsonSerializer.Serialize(new
+            {
+                data = new { party = new { id = 11, paymentTermName = "Netto", discountPercent = 0, paymentMethod = method, bankingDirectDebitAuthorization = 0 } }
+            })));
+        });
+        await using var provider = Build(handler);
+        var directory = provider.GetRequiredService<ProBusinessDirectory>();
+        var owner = new PartyKey(new(LexwareProductLine.Pro, "isolated-installation", "2"), PartyKind.Supplier, "11");
+        const System.Reflection.BindingFlags methods = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var read = typeof(ProBusinessDirectory).GetMethod("ReadPaymentTermsSectionAsync", methods)!;
+        var save = typeof(ProBusinessDirectory).GetMethod("SavePaymentTermsSectionAsync", methods)!;
+        var original = await (Task<WawiCallPro.Plugin.Windows.PartyRecordField[]>)read.Invoke(directory, [owner, CancellationToken.None])!;
+        Assert.IsFalse(original[0].CanWrite);
+        var draft = original.Select(field => field.Value).ToArray();
+        draft[5] = "Lastschrift";
+        var saved = await (Task<WawiCallPro.Plugin.Windows.PartyRecordField[]>)save.Invoke(directory, [owner, original, draft, CancellationToken.None])!;
+        Assert.AreEqual("Lastschrift", saved[5].Value);
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task CustomerConditionUsesCatalogIdentityAndUpdatesDisplayedTerms(bool writable)
+    {
+        var term = "Netto 10";
+        var discount = 1m;
+        var handler = new ScriptedHandler((request, _) =>
+        {
+            if (IsLogin(request)) return Task.FromResult(Json("""{"data":{"token":"opaque-token"}}"""));
+            if (request.Query.StartsWith("mutation", StringComparison.Ordinal))
+            {
+                Assert.Contains("updateCustomer(input: { data: { id: 11, paymentTermId: 7, discountPercent: 3", request.Query);
+                term = "Netto 30";
+                discount = 3m;
+                return Task.FromResult(Json("""{"data":{"updated":{"party":{"id":11},"errors":[]}}}"""));
+            }
+            if (request.Query.Contains("__type", StringComparison.Ordinal))
+                return Task.FromResult(Json(writable ? """{"data":{"input":{"inputFields":[{"name":"paymentTermId"},{"name":"discountPercent"}]}}}"""
+                    : """{"data":{"input":{"inputFields":[{"name":"matchcode"}]}}}"""));
+            if (request.Query.Contains("paymentTerms", StringComparison.Ordinal))
+                return Task.FromResult(Json("""{"data":{"paymentTerms":[{"id":2,"name":"Netto 10","daysOfGrace":10},{"id":7,"name":"Netto 30","daysOfGrace":30,"skontoDays":8,"skontoPercent":2}]}}"""));
+            return Task.FromResult(Json(JsonSerializer.Serialize(new { data = new { party = new { id = 11, paymentTermName = term, discountPercent = discount } } })));
+        });
+        await using var provider = Build(handler);
+        var directory = provider.GetRequiredService<ProBusinessDirectory>();
+        var owner = new PartyKey(new(LexwareProductLine.Pro, "isolated-installation", "2"), PartyKind.Customer, "11");
+        const System.Reflection.BindingFlags methods = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var read = typeof(ProBusinessDirectory).GetMethod("ReadPaymentTermsSectionAsync", methods)!;
+        var save = typeof(ProBusinessDirectory).GetMethod("SavePaymentTermsSectionAsync", methods)!;
+        var original = await (Task<WawiCallPro.Plugin.Windows.PartyRecordField[]>)read.Invoke(directory, [owner, CancellationToken.None])!;
+        Assert.AreEqual(writable, original[0].CanWrite);
+        Assert.AreEqual(writable, original[1].CanWrite);
+        Assert.IsFalse(original[2].CanWrite);
+        Assert.AreEqual("10", original[2].Value);
+        if (writable)
+        {
+            var draft = original.Select(field => field.Value).ToArray();
+            draft[0] = "Netto 30";
+            draft[1] = "3";
+            var updated = await (Task<WawiCallPro.Plugin.Windows.PartyRecordField[]>)save.Invoke(directory, [owner, original, draft, CancellationToken.None])!;
+            Assert.AreEqual("30", updated[2].Value);
+            Assert.AreEqual("8", updated[4].Value);
+        }
+    }
+
+    [TestMethod]
     [DataRow(true)]
     [DataRow(false)]
     public async Task ElectronicInvoiceEditorDependsOnAvailableCustomerSchema(bool supportsElectronicInvoice)

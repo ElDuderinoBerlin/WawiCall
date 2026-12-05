@@ -62,6 +62,15 @@ public sealed partial class AppShellTests
         var format = invoice.Controls.OfType<ComboBoxEdit>().Single();
         Assert.AreEqual("XRechnung", format.Text);
         Assert.AreEqual(DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor, format.Properties.TextEditStyle);
+        PartyRecordField[] terms =
+            [new("Kondition", "Netto 10", Choices: ["Netto 10", "Netto 30"]), new("Zahlungsziel", "10 Tage", false)];
+        view.GuardWrites(() => true);
+        view.AddSection(new PartyRecordSection("Zahlungskonditionen", terms, (_, _) =>
+        {
+            terms = [terms[0] with { Value = "Netto 30" }, terms[1] with { Value = "30 Tage" }];
+            return Task.CompletedTask;
+        }) { SavedFields = () => terms });
+        var termSection = table.Controls.OfType<TableLayoutPanel>().Last();
         foreach (var width in new[] { 650, 930 })
         {
             using var host = new FrmCallerLookup { ClientSize = new Size(width, 630) };
@@ -72,6 +81,13 @@ public sealed partial class AppShellTests
             view.BringToFront();
             host.Show();
             host.PerformLayout();
+            if (width == 650)
+            {
+                termSection.Controls.OfType<ComboBoxEdit>().Single().Text = "Netto 30";
+                termSection.Controls.OfType<TableLayoutPanel>().Single().Controls.OfType<SimpleButton>()
+                    .Single(button => button.Text == "Speichern").PerformClick();
+                Assert.IsTrue(termSection.Controls.OfType<LabelControl>().Any(label => label.Text == "30 Tage"));
+            }
             Assert.AreEqual(host.ClientSize.Width, view.Width);
             Assert.IsGreaterThan(500, view.Height);
             Application.DoEvents();

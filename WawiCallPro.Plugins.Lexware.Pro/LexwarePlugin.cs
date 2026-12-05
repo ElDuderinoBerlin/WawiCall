@@ -121,6 +121,9 @@ public sealed class LexwarePlugin(
             sections.Add(await ReadFinancialSectionAsync(editable, owner.Key, revision, "Rechnungsstellung",
                 (source, ct) => source.ReadInvoiceSectionAsync(owner.Key, ct),
                 (source, baseline, draft, ct) => source.SaveInvoiceSectionAsync(owner.Key, baseline, draft, ct), token));
+            sections.Add(await ReadFinancialSectionAsync(editable, owner.Key, revision, "Zahlungskonditionen",
+                (source, ct) => source.ReadPaymentTermsSectionAsync(owner.Key, ct),
+                (source, baseline, draft, ct) => source.SavePaymentTermsSectionAsync(owner.Key, baseline, draft, ct), token));
             sections.Add(await ReadCustomFieldsSectionAsync(editable, owner.Key, revision, token));
         }
         token.ThrowIfCancellationRequested();
@@ -135,13 +138,12 @@ public sealed class LexwarePlugin(
         {
             var baseline = await directory.ReadRecordSectionAsync(read, token);
             if (baseline.Length == 0) return new(caption, [new("Verfügbarkeit", "Keine Daten vorhanden.", false)]);
-            return new(caption, baseline, async (draft, ct) =>
+            return new PartyRecordSection(caption, baseline, async (draft, ct) =>
             {
                 var saved = await directory.WriteRecordSectionAsync(owner, revision,
                     (source, updateToken) => save(source, baseline, draft.ToArray(), updateToken), ct);
-                // Keep the bound field order for further edits. Read-only side effects belong to a fresh reload.
                 baseline = saved;
-            });
+            }) { SavedFields = () => baseline };
         }
         catch (Exception error) when (error is ProAdapterException or System.Text.Json.JsonException or InvalidOperationException)
         {

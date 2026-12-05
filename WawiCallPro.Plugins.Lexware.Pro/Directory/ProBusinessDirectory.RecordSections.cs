@@ -60,11 +60,13 @@ public sealed partial class ProBusinessDirectory
         return party;
     }
 
-    private async Task WriteRecordSectionAsync(PartyKey owner, string mutation, string input, CancellationToken token)
+    private async Task WriteRecordSectionAsync(PartyKey owner, string mutation, string input, CancellationToken token,
+        string? identityField = null)
     {
         var entity = RecordEntity(owner);
         var id = RecordId(owner);
-        var query = $"mutation {{ updated: {mutation}(input: {{ data: {{ {entity}Id: {owner.ExternalId}, {input} }} }}) "
+        identityField ??= entity + "Id";
+        var query = $"mutation {{ updated: {mutation}(input: {{ data: {{ {identityField}: {owner.ExternalId}, {input} }} }}) "
             + $"{{ party: {entity} {{ id }} errors {{ __typename }} }} }}";
         var result = await session.WriteCompanyAsync(owner.Company, (client, apiToken, ct) =>
             client.CallApiWithTokenAsync<GqlResponse<MasterDataMutation>>(apiToken, query, ct), token).ConfigureAwait(false);

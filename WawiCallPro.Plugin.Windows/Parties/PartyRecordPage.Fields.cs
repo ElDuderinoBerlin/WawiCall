@@ -30,6 +30,7 @@ public sealed partial class PartyRecordPage
         private readonly CancellationToken _token;
         private readonly Func<bool> _canWrite;
         private readonly BaseEdit?[] _inputs;
+        private readonly Control[] _values;
         private string[] _original;
         private readonly SimpleButton _save = new() { Text = "Speichern" };
         private readonly SimpleButton _cancel = new() { Text = "Abbrechen" };
@@ -54,6 +55,7 @@ public sealed partial class PartyRecordPage
             _token = token;
             _original = section.Fields.Select(field => field.Value).ToArray();
             _inputs = new BaseEdit?[section.Fields.Count];
+            _values = new Control[section.Fields.Count];
             Layout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             Layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
             for (var index = 0; index < _inputs.Length; index++)
@@ -74,6 +76,7 @@ public sealed partial class PartyRecordPage
                     value = _inputs[index] = input;
                 }
                 value.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+                _values[index] = value;
                 Layout.Controls.Add(value, 1, index);
             }
             if (_inputs.All(input => input is null)) return;
@@ -124,7 +127,17 @@ public sealed partial class PartyRecordPage
             {
                 await _section.Save(values, _token);
                 _original = values;
-                if (!Layout.IsDisposed) _status.Text = "Gespeichert.";
+                if (!Layout.IsDisposed)
+                {
+                    if (_section.SavedFields?.Invoke() is { } saved && saved.Count == _values.Length)
+                    {
+                        _original = saved.Select(field => field.Value).ToArray();
+                        for (var index = 0; index < _values.Length; index++)
+                            if (_values[index] is CheckEdit check) check.Checked = _original[index] == "true";
+                            else _values[index].Text = _original[index];
+                    }
+                    _status.Text = "Gespeichert.";
+                }
             }
             catch (OperationCanceledException) when (_token.IsCancellationRequested) { }
             catch (PartyMasterDataConflictException error)
