@@ -366,7 +366,7 @@ public sealed class ProAdapterTests
             return Task.FromResult(Json(JsonSerializer.Serialize(new
             {
                 data = new { party = new { id = 11, bankAccount = new { iban = "DE89370400440532013000", bic = "",
-                    bankName, accountOwner = "", differentOwner = false, accountNumber = "123456789", codeNumber = "" } } }
+                    bankName, accountOwner = "", differentOwner = false, accountNumber = "123456789", codeNumber = 37040044 } } }
             })));
         });
         await using var provider = Build(handler);
@@ -378,6 +378,7 @@ public sealed class ProAdapterTests
         var original = await (Task<WawiCallPro.Plugin.Windows.PartyRecordField[]>)read.Invoke(directory, [owner, CancellationToken.None])!;
         Assert.AreEqual("•••• 6789", original[5].Value);
         Assert.IsFalse(original[5].CanWrite);
+        Assert.AreEqual("37040044", original[6].Value);
         var draft = original.Select(field => field.Value).ToArray();
         draft[0] = "DE00370400440532013000";
         Task Save() => (Task)saved.Invoke(directory, [owner, original, draft, CancellationToken.None])!;

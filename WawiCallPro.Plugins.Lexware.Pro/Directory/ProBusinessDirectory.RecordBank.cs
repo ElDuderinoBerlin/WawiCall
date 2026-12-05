@@ -21,8 +21,14 @@ public sealed partial class ProBusinessDirectory
             Boolean: index == 4)).ToList();
         var accountNumber = bank.ValueKind == JsonValueKind.Object ? TextValue(bank, "accountNumber") : "";
         fields.Add(new("Kontonummer", accountNumber.Length == 0 ? "–" : "•••• " + accountNumber[^Math.Min(4, accountNumber.Length)..], false));
-        var bankCode = bank.ValueKind == JsonValueKind.Object ? TextValue(bank, "codeNumber") : "";
-        fields.Add(new("Bankleitzahl", bankCode.Length == 0 ? "–" : bankCode, false));
+        var bankCode = bank.ValueKind == JsonValueKind.Object ? bank.GetProperty("codeNumber") : default;
+        var bankCodeText = bankCode.ValueKind switch
+        {
+            JsonValueKind.Number => bankCode.GetRawText(),
+            JsonValueKind.String => bankCode.GetString() ?? "",
+            _ => ""
+        };
+        fields.Add(new("Bankleitzahl", bankCodeText.Length == 0 ? "–" : bankCodeText, false));
         return fields.ToArray();
     }
 
