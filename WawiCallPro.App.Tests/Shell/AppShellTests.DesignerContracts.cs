@@ -69,6 +69,8 @@ public sealed partial class AppShellTests
                     Assert.AreEqual(SearchMode.AutoSearch, lookup.SearchMode, name);
                     Assert.AreEqual(TextEditStyles.Standard, lookup.TextEditStyle, name);
                 }
+                else if (editor is SearchControl search)
+                    Assert.AreEqual(TextEditStyles.Standard, search.Properties.TextEditStyle, name);
                 else if (properties is RepositoryItemButtonEdit combo
                     && properties is RepositoryItemComboBox or RepositoryItemImageComboBox or RepositoryItemLookUpEditBase)
                     Assert.AreEqual(TextEditStyles.DisableTextEditor, combo.TextEditStyle, name);

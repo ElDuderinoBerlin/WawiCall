@@ -68,6 +68,7 @@ public sealed partial class PartyRecordPage : XtraUserControl, IPartyRecordView
         details.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         details.Controls.Add(title, 0, row);
         details.Controls.Add(body, 1, row);
+        _recordDisplayRows.Add((title, body));
     }
 
     private static string AddressTitle(PartyAddress address) => address.Source?.FieldName == "orderAddress"
