@@ -41,11 +41,12 @@ public sealed partial class AppShellTests
         Assert.AreEqual(person.Key, view.SelectedParty?.Key);
         Assert.HasCount(10, table.Controls.OfType<LabelControl>().ToArray());
         view.AddSection(new("Kontakt bearbeiten",
-            [new("Telefon", "030 555 100"), new("Quelle", "Lexware Pro", false)],
+            [new("Telefon", "030 555 100"), new("Quelle", "Lexware Pro", false), new("Test-Tag", "true", Boolean: true)],
             (_, _) => Task.CompletedTask));
         var editor = table.Controls.OfType<TableLayoutPanel>().Single();
         Assert.AreEqual("030 555 100", editor.Controls.OfType<TextEdit>().Single().Text);
         Assert.IsTrue(editor.Controls.OfType<LabelControl>().Any(label => label.Text == "Lexware Pro"));
+        Assert.IsTrue(editor.Controls.OfType<CheckEdit>().Single().Checked);
         foreach (var width in new[] { 650, 930 })
         {
             using var host = new FrmCallerLookup { ClientSize = new Size(width, 630) };

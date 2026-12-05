@@ -76,6 +76,7 @@ Nur ein ausdrücklicher Klick oder eine Tastaturauswahl auf der Leiste speichert
 ## Phase 3 · Editierbare Stammdaten
 
 - [x] ✅ Kontakte in Pro über die mandantengebundenen Kunden- und Lieferantenmutationen anbinden. Eingabefelder für Name, Anrede, Titel, Funktion, Abteilung, Erreichbarkeit und Bemerkung. Die vorhandenen Kontaktlabels dienen bei fehlendem Editor als Anzeige. Adaptertests prüfen Konflikt und erneutes Lesen.
+- [x] ✅ In Pro 5.00 die Tag-Zuordnung aus dem Lexware-Katalog per Checkbox bearbeiten. Vor und nach Änderungen den aktuellen Stand lesen. Bei fehlendem Katalog erscheint ein Statuslabel. Die Kundenmutation und die sichtbare Auswahl sind mit isolierten Daten geprüft.
 
 - [x] ✅ Die acht Felder des bestehenden Hauptanschriften-Schreibvertrags sind beim Öffnen im Gespräch direkt editierbar. Der Hintergrundtest prüft die Zuordnung zum Besitzer, Entwurfserhalt beim View-Wechsel und Speichern bei zwei Schrift-/Fenstergrößen und Skins.
 - [x] ✅ Die Dokumenten-View des Plugins klappt innerhalb der Stammdaten auf und behält ihren Zustand beim View-Wechsel. Ein Hintergrundtest lädt und rendert einen Beispielbeleg im Gesprächs-Tab.

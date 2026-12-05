@@ -157,6 +157,38 @@ public sealed class ProAdapterTests
     }
 
     [TestMethod]
+    public async Task RecordTagsUseCatalogIdsAndVerifyBothChanges()
+    {
+        var assigned = new HashSet<int> { 4 };
+        var handler = new ScriptedHandler((request, _) =>
+        {
+            if (IsLogin(request)) return Task.FromResult(Json("""{"data":{"token":"opaque-token"}}"""));
+            if (request.Query.Contains("addTagsToCustomer", StringComparison.Ordinal))
+            {
+                Assert.Contains("customerId: 11", request.Query);
+                Assert.Contains("tagIds: [9]", request.Query);
+                assigned.Add(9);
+            }
+            else if (request.Query.Contains("removeTagsFromCustomer", StringComparison.Ordinal))
+            {
+                Assert.Contains("tagIds: [4]", request.Query);
+                assigned.Remove(4);
+            }
+            else if (request.Query.Contains("party:", StringComparison.Ordinal))
+                return Task.FromResult(Json(JsonSerializer.Serialize(new { data = new { party = new { id = 11, tags = assigned.Select(id => new { id }) } } })));
+            else return Task.FromResult(Json("""{"data":{"tags":[{"id":4,"name":"Alt"},{"id":9,"name":"Neu"}]}}"""));
+            return Task.FromResult(Json("""{"data":{"result":{"value":{"id":11},"errors":[]}}}"""));
+        });
+        await using var provider = Build(handler);
+        var directory = provider.GetRequiredService<ProBusinessDirectory>();
+        var owner = new PartyKey(new(LexwareProductLine.Pro, "isolated-installation", "2"), PartyKind.Customer, "11");
+        var method = typeof(ProBusinessDirectory).GetMethod("SaveRecordTagsAsync",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        await (Task)method.Invoke(directory, [owner, new HashSet<int> { 4 }, new HashSet<int> { 9 }, CancellationToken.None])!;
+        CollectionAssert.AreEqual(new[] { 9 }, assigned.ToArray());
+    }
+
+    [TestMethod]
     public async Task AllCustomerMailFieldsAndContactSecondMailKeepTheirExactOwnersAndSources()
     {
         const string record = """

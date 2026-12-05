@@ -2,7 +2,7 @@ namespace WawiCallPro.Plugin.Windows;
 
 /// <summary>Fields supplied by the active product plugin for one record section.</summary>
 public sealed record PartyRecordField(string Caption, string Value, bool CanWrite = true, bool Multiline = false,
-    IReadOnlyList<string>? Choices = null);
+    IReadOnlyList<string>? Choices = null, bool Boolean = false);
 
 public sealed record PartyRecordSection(
     string Caption, IReadOnlyList<PartyRecordField> Fields,

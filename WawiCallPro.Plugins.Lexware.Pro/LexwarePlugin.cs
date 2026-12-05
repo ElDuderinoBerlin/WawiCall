@@ -110,9 +110,32 @@ public sealed class LexwarePlugin(
             {
                 sections.Add(new("Kontaktpersonen", [new("Bearbeitung", "Lexware konnte die Kontaktfelder nicht bereitstellen.", false)]));
             }
+            sections.Add(await ReadTagsSectionAsync(editable, owner.Key, revision, token));
         }
         token.ThrowIfCancellationRequested();
         return PartyBusinessViews.CreatePartyRecord(selected, records, sections);
+    }
+
+    private static async Task<PartyRecordSection> ReadTagsSectionAsync(ReloadingProBusinessDirectory directory, PartyKey owner,
+        long revision, CancellationToken token)
+    {
+        try
+        {
+            var (tags, baseline) = await directory.ReadRecordTagsAsync(owner, token);
+            if (tags.Length == 0) return new("Tags", [new("Katalog", "Keine Tags vorhanden.", false)]);
+            var fields = tags.Select(tag => new PartyRecordField(tag.Name ?? $"Tag {tag.Id}",
+                baseline.Contains(tag.Id) ? "true" : "false", Boolean: true)).ToArray();
+            return new("Tags", fields, async (draft, ct) =>
+            {
+                var changes = tags.Where((tag, index) => draft[index] == "true").Select(tag => tag.Id).ToHashSet();
+                await directory.SaveRecordTagsAsync(owner, baseline, changes, revision, ct);
+                baseline = changes;
+            });
+        }
+        catch (Exception error) when (error is ProAdapterException or System.Text.Json.JsonException or InvalidOperationException)
+        {
+            return new("Tags", [new("Verfügbarkeit", "Der Tag-Katalog ist in dieser Lexware-Verbindung nicht verfügbar.", false)]);
+        }
     }
 
     public IPluginSettingsView CreateConnectionSettings(IPluginConnectionEditContext context)

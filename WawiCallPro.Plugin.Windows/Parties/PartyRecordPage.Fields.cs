@@ -29,7 +29,7 @@ public sealed partial class PartyRecordPage
         private readonly PartyRecordSection _section;
         private readonly CancellationToken _token;
         private readonly Func<bool> _canWrite;
-        private readonly TextEdit?[] _inputs;
+        private readonly BaseEdit?[] _inputs;
         private string[] _original;
         private readonly SimpleButton _save = new() { Text = "Speichern" };
         private readonly SimpleButton _cancel = new() { Text = "Abbrechen" };
@@ -53,7 +53,7 @@ public sealed partial class PartyRecordPage
             _canWrite = canWrite;
             _token = token;
             _original = section.Fields.Select(field => field.Value).ToArray();
-            _inputs = new TextEdit?[section.Fields.Count];
+            _inputs = new BaseEdit?[section.Fields.Count];
             Layout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             Layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
             for (var index = 0; index < _inputs.Length; index++)
@@ -65,9 +65,10 @@ public sealed partial class PartyRecordPage
                     value = new LabelControl { Text = field.Value, AutoSizeMode = LabelAutoSizeMode.Vertical };
                 else
                 {
-                    var input = field.Choices is { } choices ? CreateChoice(choices)
+                    BaseEdit input = field.Boolean ? new CheckEdit { Checked = field.Value == "true" }
+                        : field.Choices is { } choices ? CreateChoice(choices)
                         : field.Multiline ? new MemoEdit() : new TextEdit();
-                    input.Text = field.Value;
+                    if (!field.Boolean) input.Text = field.Value;
                     input.AccessibleName = field.Caption;
                     input.EditValueChanged += Input_Changed;
                     value = _inputs[index] = input;
@@ -94,14 +95,16 @@ public sealed partial class PartyRecordPage
             return edit;
         }
 
-        private string[] Draft() => _inputs.Select((input, index) => input?.Text ?? _original[index]).ToArray();
+        private string[] Draft() => _inputs.Select((input, index) => input is CheckEdit check
+            ? check.Checked ? "true" : "false" : input?.Text ?? _original[index]).ToArray();
         private void Input_Changed(object? sender, EventArgs e) => UpdateActions();
         private void UpdateActions() => _save.Enabled = _cancel.Enabled = !_busy && IsDirty;
 
         private void Cancel_Click(object? sender, EventArgs e)
         {
             for (var index = 0; index < _inputs.Length; index++)
-                if (_inputs[index] is { } input) input.Text = _original[index];
+                if (_inputs[index] is CheckEdit check) check.Checked = _original[index] == "true";
+                else if (_inputs[index] is { } input) input.Text = _original[index];
             _status.Text = "";
         }
 
