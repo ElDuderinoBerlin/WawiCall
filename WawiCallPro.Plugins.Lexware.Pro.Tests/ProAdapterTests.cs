@@ -1347,6 +1347,108 @@ public sealed class ProAdapterTests
     }
 
     [TestMethod]
+    public async Task PhaseFiveFixturesMatchDocumentedQuarterTotals()
+    {
+        object[] invoices =
+        [
+            Invoice(1, "R-101", "2026-01-10", 100, 119, 0, "A", days: 21, paidOn: "2026-01-29", predecessor: 7),
+            Invoice(2, "R-102", "2026-02-05", 200, 238, 0, "A", days: 15, paidOn: "2026-02-28"),
+            Invoice(3, "R-103", "2026-03-10", 300, 357, 197.50m, "B", days: 10, received: 100, successor: 6),
+            Invoice(4, "R-104", "2026-03-25", 50, 59.50m, 59.50m, "A"),
+            Invoice(5, "R-105", "2026-03-25", 100, 119, 119, "A", days: 14)
+        ];
+        var credit = Invoice(6, "G-103", "2026-03-15", 50, 59.50m, 0, "B", type: "GUTSCHRIFT", predecessor: 3);
+        var order = Invoice(7, "A-101", "2026-01-05", 100, 119, 0, "A", type: "AUFTRAGSBESTAETIGUNG", successor: 1);
+        var canceled = Invoice(8, "S-101", "2026-03-16", 80, 95.20m, 0, "A", issued: false, canceled: true);
+        var usd = Invoice(9, "W-101", "2026-03-20", 50, 50, 50, "A", type: "ABSCHLAGSRECHNUNG", currency: 840);
+        var handler = new ScriptedHandler((request, _) =>
+        {
+            if (IsLogin(request)) return Task.FromResult(Json("""{"data":{"token":"opaque-token"}}"""));
+            if (request.Query.Contains("party:", StringComparison.Ordinal))
+                return Task.FromResult(Json("{\"data\":{\"party\":" + PartyCustomer + "}}"));
+            if (request.Query.Contains("query PartyProjects", StringComparison.Ordinal))
+                return Task.FromResult(Json("""
+                    {"data":{"projects":[{"id":1,"projectNumber":"P-01","customerNumber":"00042","completed":1},
+                        {"id":2,"projectNumber":"P-02","customerNumber":"00042","completed":0},
+                        {"id":3,"projectNumber":"P-03","customerNumber":"00042","completed":null}]}}
+                    """));
+            object[] items = request.Query switch
+            {
+                var query when query.Contains("query PartyRevenueTrend", StringComparison.Ordinal) => [.. invoices, credit, order, canceled],
+                var query when query.Contains("query PartyArticleRevenue", StringComparison.Ordinal) => [.. invoices, credit, canceled],
+                var query when query.Contains("query PartyPaymentBehavior", StringComparison.Ordinal) => [.. invoices, canceled, usd],
+                var query when query.Contains("query PartyOpenItems", StringComparison.Ordinal) => [.. invoices.Skip(2), canceled, usd],
+                _ => throw new InvalidOperationException("Unexpected fixture query: " + request.Query)
+            };
+            return Task.FromResult(Json(JsonSerializer.Serialize(new
+            {
+                data = new { ordersWithOffsetPaging = new { items, pageInfo = new { hasNextPage = false } } }
+            })));
+        });
+        await using var provider = Build(handler);
+        var directory = provider.GetRequiredService<IBusinessDirectory>();
+        var party = new PartyKey(new(LexwareProductLine.Pro, "isolated-installation", "7"), PartyKind.Customer, "1");
+        var from = new DateOnly(2026, 1, 1);
+        var today = new DateOnly(2026, 3, 31);
+        var before = today.AddDays(1);
+
+        var balances = await ((IPartyOpenItemSource)directory).ReadOpenItemsAsync(party, today, default);
+        Assert.IsTrue(balances.IsComplete);
+        var euro = balances.Items.Where(row => row.CurrencyNumber == 978).ToDictionary(row => row.Number);
+        CollectionAssert.AreEquivalent(new[] { "R-103", "R-104", "R-105" }, euro.Keys.ToArray());
+        Assert.AreEqual(376m, euro.Values.Sum(row => row.RemainingAmount));
+        Assert.AreEqual(197.50m, euro["R-103"].RemainingAmount);
+        Assert.AreEqual(11, today.DayNumber - euro["R-103"].DueDate!.Value.DayNumber);
+        Assert.AreEqual(59.50m, euro["R-104"].RemainingAmount);
+        Assert.IsNull(euro["R-104"].DueDate);
+        Assert.AreEqual(new DateOnly(2026, 4, 8), euro["R-105"].DueDate);
+        Assert.IsTrue(euro["R-105"].IsDueDateCalculated);
+        Assert.AreEqual(50m, balances.Items.Single(row => row.CurrencyNumber == 840).RemainingAmount);
+
+        var payments = await ((IPartyPaymentBehaviorSource)directory).ReadPaymentBehaviorAsync(party, today, default);
+        var delays = payments.Items.OrderBy(row => row.Number).Select(row => row.DeviationDays).OfType<int>().ToArray();
+        CollectionAssert.AreEqual(new[] { -2, 8 }, delays);
+        Assert.AreEqual(3d, delays.Average());
+        Assert.AreEqual(3m, (delays[0] + delays[1]) / 2m);
+        Assert.AreEqual(0.5m, (decimal)delays.Count(days => days <= 0) / delays.Length);
+        Assert.AreEqual(PartyPaymentState.PartiallyPaid, payments.Items.Single(row => row.Number == "R-103").State);
+
+        var trend = await ((IPartyRevenueTrendSource)directory).ReadRevenueTrendAsync(party, from, before, default);
+        var sales = trend.Documents.Where(row => row.Series == PartyRevenueSeries.Sales).ToArray();
+        CollectionAssert.AreEqual(new decimal?[] { 100, 200, 400 }, sales.GroupBy(row => row.DocumentDate.Month)
+            .OrderBy(month => month.Key).Select(month => month.Sum(row => row.NetAmount)).ToArray());
+        CollectionAssert.AreEquivalent(new[] { "R-103", "G-103", "R-104", "R-105" },
+            sales.Where(row => row.DocumentDate.Month == 3).Select(row => row.Number).ToArray());
+        Assert.AreEqual(700m, sales.Sum(row => row.NetAmount));
+        Assert.AreEqual(833m, sales.Sum(row => row.GrossAmount));
+        Assert.AreEqual(-50m, sales.Single(row => row.Number == "G-103").NetAmount);
+        Assert.AreEqual(("A-101", (decimal?)100), trend.Documents.Where(row => row.Series == PartyRevenueSeries.Orders)
+            .Select(row => (row.Number, row.NetAmount)).Single());
+        Assert.AreEqual(376m, trend.Documents.Where(row => row.Series == PartyRevenueSeries.OpenBalances
+            && row.CurrencyNumber == 978).Sum(row => row.GrossAmount));
+
+        var articles = await ((IPartyArticleRevenueSource)directory).ReadArticleRevenueAsync(party, from, before, default);
+        Assert.IsTrue(articles.IsComplete);
+        CollectionAssert.AreEqual(new[] { ("A", 450m), ("B", 250m) },
+            articles.Items.Select(row => (row.ArticleNumber, row.NetAmount)).ToArray());
+        var projects = await ((IPartyProjectSource)directory).ReadProjectsAsync(party, today, default);
+        CollectionAssert.AreEqual(new bool?[] { true, false, null }, projects.Items.Select(row => row.Completed).ToArray());
+
+        static object Invoice(int id, string number, string date, decimal net, decimal gross, decimal rest, string article,
+            int? days = null, string? paidOn = null, decimal received = 0, bool issued = true, bool canceled = false,
+            string type = "RECHNUNG", int currency = 978, int? predecessor = null, int? successor = null) => new
+        {
+            id, orderNumber = number, orderType = type, entryDate = date, customerNumber = "00042", currency,
+            statePrinted = issued ? 1 : 0, stateCanceled = canceled ? 1 : 0, statePayed = paidOn is null ? 0 : 1,
+            paymentDate = paidOn, paymentTermDaysOfGrace = days, sumPartPaymentReceivable = rest,
+            sumPartPaymentReceived = received, sumGrossTotal = gross, sumTaxTotal = gross - net,
+            linkCarriedOnFrom = predecessor, linkCarriedOnTo = successor,
+            positions = new[] { new { itemNumber = article, orderLineType = "STAMM", quantity = 1,
+                sumNetAfterDiscount = net, sumGrossAfterDiscount = gross } }
+        };
+    }
+
+    [TestMethod]
     public async Task RevenueTrendKeepsOrdersBalancesAndVerifiedInvoiceCorrectionsSeparate()
     {
         var handler = new ScriptedHandler((request, _) => Task.FromResult(Json(IsLogin(request)
@@ -1362,8 +1464,8 @@ public sealed class ProAdapterTests
                 """ : request.Query.Contains("skip: 0", StringComparison.Ordinal) ? """
                 {"data":{"ordersWithOffsetPaging":{"items":[
                     {"id":1,"orderNumber":"R-1","orderType":"RECHNUNG","customerNumber":"00042","entryDate":"2026-01-10",
-                    "statePrinted":1,"stateCanceled":1,"linkCarriedOnTo":7,"currency":978,"sumGrossTotal":119,"sumTaxTotal":19,
-                    "successor":{"id":7,"orderType":"STORNO","customerNumber":"00042","currency":978,"statePrinted":1,"linkCarriedOnFrom":1}},
+                    "statePrinted":1,"stateCanceled":1,"linkCarriedOnTo":7,"currency":978,"sumGrossTotal":95.20,"sumTaxTotal":15.20,
+                    "successor":{"id":7,"orderType":"STORNO","customerNumber":"00042","currency":978,"stateAccounted":1,"linkCarriedOnFrom":1}},
                     {"id":2,"orderNumber":"R-2","orderType":"RECHNUNG","customerNumber":"00042","entryDate":"2026-03-10",
                     "stateAccounted":1,"currency":978,"sumGrossTotal":357,"sumTaxTotal":57},
                     {"id":3,"orderNumber":"A-1","orderType":"AUFTRAGSBESTAETIGUNG","customerNumber":"00042","entryDate":"2026-01-01",
@@ -1378,7 +1480,7 @@ public sealed class ProAdapterTests
                     {"id":6,"orderNumber":"G-Entwurf","orderType":"GUTSCHRIFT","customerNumber":"00042","entryDate":"2026-03-11",
                     "statePrinted":0,"currency":978,"sumGrossTotal":59.50,"sumTaxTotal":9.50},
                     {"id":7,"orderNumber":"S-1","orderType":"STORNO","customerNumber":"00042","entryDate":"2026-03-15",
-                    "statePrinted":1,"linkCarriedOnFrom":1,"currency":978,"sumGrossTotal":-119,"sumTaxTotal":-19,
+                    "stateAccounted":1,"linkCarriedOnFrom":1,"currency":978,"sumGrossTotal":-95.20,"sumTaxTotal":-15.20,
                     "predecessor":{"id":1,"orderType":"RECHNUNG","customerNumber":"00042","currency":978,
                         "statePrinted":1,"stateCanceled":1,"linkCarriedOnTo":7}},
                     {"id":8,"orderNumber":"USD","orderType":"RECHNUNG","customerNumber":"00042","entryDate":"2026-03-31",
@@ -1392,6 +1494,8 @@ public sealed class ProAdapterTests
         Assert.IsTrue(result.HasOpenBalances);
         var eurSales = result.Documents.Where(row => row.Series == PartyRevenueSeries.Sales && row.CurrencyNumber == 978).ToArray();
         CollectionAssert.AreEquivalent(new[] { "R-1", "R-2", "G-2", "S-1" }, eurSales.Select(row => row.Number).ToArray());
+        Assert.AreEqual(80m, eurSales.Single(row => row.Number == "R-1").NetAmount);
+        Assert.AreEqual(-80m, eurSales.Single(row => row.Number == "S-1").NetAmount);
         Assert.AreEqual(250m, eurSales.Sum(row => row.NetAmount));
         Assert.AreEqual(297.50m, eurSales.Sum(row => row.GrossAmount));
         Assert.AreEqual(100m, result.Documents.Single(row => row.Series == PartyRevenueSeries.Orders).NetAmount);
@@ -1635,7 +1739,8 @@ public sealed class ProAdapterTests
                     {"data":{"ordersWithOffsetPaging":{"items":[
                         {"id":5,"supplierNumber":"00042","entryDate":"2026-11-06","orderType":"BESTELLUNG","projectNumber":"P-LINK"},
                         {"id":6,"supplierNumber":"00042","entryDate":"2026-11-06","orderType":"WARENEINGANG","projectNumber":"P-DUP"},
-                        {"id":7,"supplierNumber":"00042","entryDate":"2026-11-06","orderType":"BESTELLUNG","projectNumber":"P-STALE"}
+                        {"id":7,"supplierNumber":"00042","entryDate":"2026-11-06","orderType":"BESTELLUNG","projectNumber":"P-STALE"},
+                        {"id":8,"supplierNumber":"00042","entryDate":"2026-11-06","orderType":"BESTELLUNG","projectNumber":"P-LINK"}
                     ],"pageInfo":{"hasNextPage":false}}}}
                     """));
             return Task.FromResult(Json(request.Query.Contains("customerNumber: { eq:", StringComparison.Ordinal)

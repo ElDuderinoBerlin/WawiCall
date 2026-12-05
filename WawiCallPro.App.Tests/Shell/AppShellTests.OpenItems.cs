@@ -84,6 +84,7 @@ public sealed partial class AppShellTests
                     Assert.AreEqual("EUR", currency.EditValue);
                     var segments = chart.Series[0].Points.OfType<SeriesPoint>().ToDictionary(point => point.Argument, point => point.Values[0]);
                     Assert.HasCount(7, segments);
+                    Assert.AreEqual(20d, segments["Heute fällig"]);
                     Assert.AreEqual(227.50d, segments["1–30 Tage überfällig"]);
                     Assert.AreEqual(90d, segments["31–60 Tage überfällig"]);
                     Assert.AreEqual(130d, segments["61–90 Tage überfällig"]);
