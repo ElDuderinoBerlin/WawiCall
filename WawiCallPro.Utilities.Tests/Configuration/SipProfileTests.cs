@@ -40,6 +40,44 @@ public sealed class SipProfileTests
     }
 
     [TestMethod]
+    public async Task MediaOptionsFollowProfileSwitchAndSurviveReload()
+    {
+        using var files = new Files();
+        var drafts = files.Profiles(
+            new() { RequireSrtp = true, RtpPortFrom = 10000, RtpPortTo = 50000 },
+            new() { RtpPortFrom = 51000, RtpPortTo = 51003 });
+        await files.Store.SaveAsync(SipProfileCatalog.Select(new(), drafts, drafts[0].Id));
+        var before = await files.Store.LoadAsync();
+        Assert.AreEqual(drafts[0].Account!.Connection, before.Options.SipAccount!.Connection);
+        await files.Store.SaveAsync(SipProfileCatalog.Select(before.Options, SipProfileCatalog.Read(before.Options), drafts[1].Id), before);
+        var after = (await files.Store.LoadAsync()).Options;
+        Assert.AreEqual(drafts[1].Account!.Connection, after.SipAccount!.Connection);
+        Assert.AreEqual(drafts[0].Account!.Connection, SipProfileCatalog.Read(after)[0].Account!.Connection);
+    }
+
+    [TestMethod]
+    [DataRow(0, 0, true)]
+    [DataRow(10000, 50000, true)]
+    [DataRow(65532, 65535, true)]
+    [DataRow(0, 50000, false)]
+    [DataRow(10000, 0, false)]
+    [DataRow(10001, 50000, false)]
+    [DataRow(10000, 10002, false)]
+    [DataRow(11000, 10000, false)]
+    [DataRow(10000, 65536, false)]
+    public void RtpPortRangeMustBeAutomaticOrContainTwoCompletePairs(int from, int to, bool expectedValid)
+    {
+        using var files = new Files();
+        var profiles = files.Profiles(new() { RtpPortFrom = from, RtpPortTo = to });
+        var options = SipProfileCatalog.Select(new(), profiles, profiles[0].Id);
+        var validator = new ApplicationOptionsValidator(files.Protector);
+        if (expectedValid)
+            validator.Validate(options);
+        else
+            Assert.ThrowsExactly<ConfigurationException>(() => validator.Validate(options));
+    }
+
+    [TestMethod]
     public async Task LegacyVersionTwelveAccountIsPreservedUntilExplicitSaveAndEmptyDefaultsStayUnconfigured()
     {
         using var files = new Files();
@@ -56,6 +94,8 @@ public sealed class SipProfileTests
         var drafts = SipProfileCatalog.Read(legacy.Options);
         Assert.AreEqual("Standard", drafts[0].Name);
         Assert.AreSame(legacy.Options.SipAccount, drafts[0].Account);
+        Assert.AreEqual(0, drafts[0].Account!.Connection.RtpPortFrom);
+        Assert.AreEqual(0, drafts[0].Account!.Connection.RtpPortTo);
         CollectionAssert.AreEqual(bytes, await File.ReadAllBytesAsync(files.Location.FilePath));
         await files.Store.SaveAsync(SipProfileCatalog.Select(legacy.Options, drafts, drafts[0].Id), legacy);
         var saved = await files.Store.LoadAsync();
@@ -137,11 +177,15 @@ public sealed class SipProfileTests
             Location = new(Root);
             Store = new(Location, new(Protector), null);
         }
-        internal ImmutableArray<SipAccountProfile> Profiles() => Enumerable.Range(0, 2).Select(index =>
+        internal ImmutableArray<SipAccountProfile> Profiles(SipConnectionOptions? first = null, SipConnectionOptions? second = null) =>
+            Enumerable.Range(0, 2).Select(index =>
         {
+            var connection = (index == 0 ? first : second) ?? new();
             var account = new SipAccountOptions
             {
                 Server = index == 0 ? "first.invalid" : "second.invalid", Username = "test" + index,
+                Transport = connection.RequireSrtp ? SipTransport.Tls : SipTransport.Udp,
+                Connection = connection,
                 Password = Protector.Protect("synthetic-profile-secret-" + index, SipAccountOptions.PasswordPurpose)
             };
             return new SipAccountProfile(Guid.NewGuid(), "Testprofil " + (index + 1), account,

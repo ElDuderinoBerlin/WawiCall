@@ -180,6 +180,8 @@ public sealed class ApplicationOptionsValidator(ISecretProtector secrets)
             issues.Add(new("sipAccount.connection.keepAliveIntervalSeconds", "Das SIP-Keep-Alive-Intervall muss zwischen 0 und 3600 Sekunden liegen (0 = aus)."));
         if (connection?.RequireSrtp == true && account.Transport != SipTransport.Tls)
             issues.Add(new("sipAccount.connection.requireSrtp", "SRTP mit SDP-Schlüsselaustausch erfordert SIP über TLS."));
+        if (connection?.IsRtpPortRangeValid() == false)
+            issues.Add(new("sipAccount.connection.rtpPortFrom", "Für automatische Medienports beide Grenzen auf 0 setzen. Sonst einen geraden Startport und mindestens zwei vollständige RTP/RTCP-Portpaare bis Port 65535 angeben."));
         if (connection?.CodecOrder is { } codecOrder && !SipCodecOrders.Choices.Contains(codecOrder))
             issues.Add(new("sipAccount.connection.codecOrder", "Eine gültige Reihenfolge aus PCMA, PCMU und G.722 auswählen."));
         if (connection is not null && !Enum.IsDefined(connection.DtmfMethod))

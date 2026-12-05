@@ -42,6 +42,12 @@ internal sealed class SipAdvancedSettings
     [DisplayName("SRTP erforderlich"), Category("Medien"), Description("Verschlüsselt Gesprächsdaten mit SRTP ohne Rückfall auf unverschlüsseltes RTP. Erfordert SIP über TLS."), DefaultValue(false)]
     public bool RequireSrtp { get; set; }
 
+    [DisplayName("Lokaler RTP-Port von"), Category("Medien"), Description("Erster lokaler UDP-Medienport. Muss gerade sein. Für automatische Portvergabe beide Grenzen auf 0 setzen."), DefaultValue(0)]
+    public int RtpPortFrom { get; set; }
+
+    [DisplayName("Lokaler RTP-Port bis"), Category("Medien"), Description("Letzter lokaler UDP-Medienport einschließlich RTCP. Der Bereich braucht mindestens zwei vollständige Portpaare."), DefaultValue(0)]
+    public int RtpPortTo { get; set; }
+
     [DisplayName("Anrufe von abweichender Adresse"), Category("Anrufe"), Description("Eingehende Anrufe auch annehmen, wenn sie nicht vom registrierten SIP-Server kommen. Nur aktivieren, wenn die Anlage von einer anderen Adresse signalisiert; sonst können fremde Geräte im Netz Anrufe auslösen."), DefaultValue(false)]
     public bool AcceptInvitesFromAnySource { get; set; }
 
@@ -58,6 +64,8 @@ internal sealed class SipAdvancedSettings
         DtmfMethod = options.DtmfMethod,
         AcceptRtpFromAny = options.AcceptRtpFromAny,
         RequireSrtp = options.RequireSrtp,
+        RtpPortFrom = options.RtpPortFrom,
+        RtpPortTo = options.RtpPortTo,
         AcceptInvitesFromAnySource = options.AcceptInvitesFromAnySource,
     };
 
@@ -75,6 +83,8 @@ internal sealed class SipAdvancedSettings
         DtmfMethod = DtmfMethod,
         AcceptRtpFromAny = AcceptRtpFromAny,
         RequireSrtp = RequireSrtp,
+        RtpPortFrom = RtpPortFrom,
+        RtpPortTo = RtpPortTo,
         AcceptInvitesFromAnySource = AcceptInvitesFromAnySource,
     };
 }

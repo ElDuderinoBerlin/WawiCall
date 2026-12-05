@@ -63,6 +63,12 @@ Telefonie-/Geräteabnahme stehen in [Phase 8](Neuaufbau-Plan.md#phase-8--app-und
   verwendet weiterhin die Windows-Vertrauenskette und den Hostnamen.
 - Ein- und ausgehende SIP-Anrufe mit SRTP und Audio in beide Richtungen sind mit lokalen Testendpunkten
   geprüft. Der Anbieter-Live-Test ist separat offen.
+- [x] ✅ **Lokaler RTP-Portbereich pro Profil.** Unter **Erweitert → Medien** stehen **Lokaler RTP-Port von**
+  und **Lokaler RTP-Port bis**. Die Voreinstellung `0` / `0` verwendet automatische Portvergabe.
+  Ein eigener Bereich beginnt mit einem geraden UDP-Port und enthält mindestens zwei vollständige
+  RTP/RTCP-Portpaare. SIPSorcery bindet RTP an einen geraden Port und RTCP an den Folgeport innerhalb
+  des Bereichs. Der lokale Bereich ist unabhängig von den Medienports der Easybell-Gegenstelle.
+  [Easybell VoIP-Experteneinstellungen](https://www.easybell.de/hilfe/telefon-konfiguration/allgemein/voip-experteneinstellungen/)
 
 ## Rufnummernbehandlung und Autoabnahme
 

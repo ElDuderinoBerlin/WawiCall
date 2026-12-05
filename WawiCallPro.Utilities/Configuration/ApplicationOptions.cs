@@ -82,6 +82,10 @@ public sealed record SipConnectionOptions
     /// <summary>Requires SRTP with SDP keying on a TLS signaling connection.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool RequireSrtp { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int RtpPortFrom { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int RtpPortTo { get; init; }
     /// <summary>Accepts new INVITEs from any source instead of only the registered proxy endpoint.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool AcceptInvitesFromAnySource { get; init; }
@@ -89,6 +93,12 @@ public sealed record SipConnectionOptions
     public string? CodecOrder { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public SipDtmfMethod DtmfMethod { get; init; }
+
+    /// <summary>Allows automatic allocation or a range with at least two complete RTP/RTCP pairs.</summary>
+    public bool IsRtpPortRangeValid() =>
+        (RtpPortFrom == 0 && RtpPortTo == 0) ||
+        (RtpPortFrom is >= 2 and <= 65532 && RtpPortFrom % 2 == 0 &&
+         RtpPortTo <= 65535 && RtpPortTo >= RtpPortFrom + 3);
 }
 
 internal sealed record ProductClientKeyEdit(string Path, string Value, string? ExpectedHash)

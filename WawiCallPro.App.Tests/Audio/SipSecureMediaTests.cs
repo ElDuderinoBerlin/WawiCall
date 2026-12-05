@@ -5,6 +5,7 @@ using SIPSorcery.SIP;
 using SIPSorcery.SIP.App;
 using SIPSorceryMedia.Abstractions;
 using WawiCallPro.Audio;
+using WawiCallPro.Utilities.Configuration;
 
 namespace WawiCallPro.App.Tests;
 
@@ -25,7 +26,7 @@ public sealed class SipSecureMediaTests
             calleeTransport.AddSIPChannel(channel);
             using var caller = new SIPUserAgent(callerTransport, null);
             using var callee = new SIPUserAgent(calleeTransport, null);
-            using var appMedia = CreateMedia(true);
+            using var appMedia = CreateMedia(true, 42000, 42100);
             using var peerMedia = CreateMedia(true);
             var receiveAtApp = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var receiveAtPeer = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -49,6 +50,11 @@ public sealed class SipSecureMediaTests
             Assert.IsTrue(await answered.Task.WaitAsync(TimeSpan.FromSeconds(5)));
             Assert.IsTrue(appMedia.IsSecureContextReady());
             Assert.IsTrue(peerMedia.IsSecureContextReady());
+            var appChannel = appMedia.AudioStream.GetRTPChannel();
+            Assert.IsTrue(appChannel.RTPPort is >= 42000 and < 42100);
+            Assert.AreEqual(0, appChannel.RTPPort % 2);
+            Assert.AreEqual(appChannel.RTPPort + 1, appChannel.ControlPort);
+            Assert.IsTrue(appChannel.ControlPort <= 42100);
             appMedia.SendAudio(160, [0x90, 0x91, 0x92]);
             peerMedia.SendAudio(160, [0x80, 0x81, 0x82]);
             await Task.WhenAll(receiveAtApp.Task, receiveAtPeer.Task).WaitAsync(TimeSpan.FromSeconds(5));
@@ -75,10 +81,17 @@ public sealed class SipSecureMediaTests
             outgoing.SetRemoteDescription(SdpType.answer, clear.CreateOffer(IPAddress.Loopback)));
     }
 
-    private static ConversationVoipMediaSession CreateMedia(bool required)
+    private static ConversationVoipMediaSession CreateMedia(bool required, int portFrom = 0, int portTo = 0)
     {
+        var connection = new SipConnectionOptions
+        {
+            BindAddress = "127.0.0.1",
+            RequireSrtp = required,
+            RtpPortFrom = portFrom,
+            RtpPortTo = portTo
+        };
         var media = new ConversationVoipMediaSession(WindowsSipMediaSessionFactory.CreateMediaConfig(
-            new() { BindAddress = "127.0.0.1", RequireSrtp = required }, new MediaEndPoints()));
+            connection, new MediaEndPoints()));
         media.addTrack(new MediaStreamTrack(new AudioFormat(SDPWellKnownMediaFormatsEnum.PCMU)));
         return media;
     }

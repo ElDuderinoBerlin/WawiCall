@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using SIPSorcery.Media;
 using SIPSorcery.Net;
 using SIPSorcery.SIP.App;
+using SIPSorcery.Sys;
 using SIPSorceryMedia.Abstractions;
 using WawiCallPro.Interfaces.Audio;
 using WawiCallPro.Interfaces.Telephony;
@@ -90,12 +91,16 @@ public sealed class WindowsSipMediaSessionFactory(ISipRtpPcmBridgeFactory bridge
 
     internal static VoIPMediaSessionConfig CreateMediaConfig(SipConnectionOptions connection, MediaEndPoints endpoints)
     {
+        if (!connection.IsRtpPortRangeValid())
+            throw new TelephonyException("InvalidRtpPortRange");
+
         var bindAddress = IPAddress.Parse(connection.BindAddress);
         return new()
         {
             MediaEndPoint = endpoints,
             // Let the SDK choose a usable address for SDP when the profile binds all interfaces.
             BindAddress = bindAddress.Equals(IPAddress.Any) || bindAddress.Equals(IPAddress.IPv6Any) ? null : bindAddress,
+            RtpPortRange = connection.RtpPortFrom == 0 ? null : new PortRange(connection.RtpPortFrom, connection.RtpPortTo),
             RtpSecureMediaOption = connection.RequireSrtp ? RtpSecureMediaOptionEnum.SdpCryptoNegotiation : RtpSecureMediaOptionEnum.None
         };
     }

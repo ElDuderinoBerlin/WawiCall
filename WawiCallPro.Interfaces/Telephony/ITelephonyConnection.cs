@@ -51,6 +51,7 @@ public sealed class TelephonyException(string code) : Exception(code switch
     "DtmfInfoTimedOut" => "Die Gegenstelle hat DTMF per SIP INFO nicht bestätigt.",
     "InvalidDestination" => "Eine gültige Rufnummer oder SIP-Adresse eingeben.",
     "SrtpRequiresTls" => "Für SRTP mit SDP-Schlüsselaustausch muss die SIP-Verbindung TLS verwenden.",
+    "InvalidRtpPortRange" => "Der lokale RTP-Portbereich muss mindestens zwei vollständige RTP/RTCP-Portpaare mit geradem Startport enthalten.",
     _ => "Die Telefonie-Aktion ist fehlgeschlagen. Konto und Verbindung prüfen."
 })
 {
