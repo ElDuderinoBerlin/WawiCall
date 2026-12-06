@@ -66,6 +66,8 @@ public partial class CallDetailsPage : XtraUserControl
         UiButtonSizing.UseNativeHeight(documentsButton);
         UiButtonSizing.ReserveCaption(documentsButton, "Dokumente ausblenden");
         DpiChangedAfterParent += Layout_Changed;
+        HandleCreated += Layout_Changed;
+        HandleDestroyed += (_, _) => _viewButtonLayoutQueued = false;
         FontChanged += Layout_Changed; SizeChanged += Layout_Changed;
         layout.SizeChanged += Layout_Changed;
         var appearance = LookAndFeel; appearance.StyleChanged += Layout_Changed;
@@ -85,7 +87,7 @@ public partial class CallDetailsPage : XtraUserControl
         try
         {
             UiButtonSizing.Apply(chooseButton, reloadButton);
-            LayoutViewButtons();
+            QueueViewButtonLayout();
             if (_recordView?.View is PartyRecordPage record) masterEditor.AlignWithRecord(record.LabelColumnWidth);
             UpdateContentExtent();
         }

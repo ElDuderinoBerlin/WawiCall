@@ -2289,7 +2289,7 @@ public sealed partial class AppShellTests
                 callTabs.SelectedPage = Field<NavigationPage>(page, "notesTab");
                 host.PerformLayout(); Application.DoEvents();
                 Assert.IsFalse(actions.Visible);
-                Assert.AreEqual(tabsTop, callTabs.Top);
+                Assert.AreEqual(tabsTop, callTabs.Top, $"{state}, {width}px, {fontSize}pt, {scale}, {skin}");
                 callTabs.SelectedPage = selectedTab;
                 host.PerformLayout(); Application.DoEvents();
                 Assert.IsTrue(actions.Visible);

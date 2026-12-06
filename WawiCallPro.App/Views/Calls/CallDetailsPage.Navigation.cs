@@ -15,6 +15,7 @@ public partial class CallDetailsPage
     private NavigationPage[] _visibleViews = [];
     private NavigationPage[] _visibleConversationViews = [];
     private bool _placingViewButtons;
+    private bool _viewButtonLayoutQueued;
 
     private void RefreshViewButtons()
     {
@@ -65,10 +66,25 @@ public partial class CallDetailsPage
 
     private void ViewAppearance_Changed(object? sender, EventArgs e) => UpdateViewSelection();
 
+    private void QueueViewButtonLayout()
+    {
+        if (_viewButtonLayoutQueued || !IsHandleCreated || Disposing || IsDisposed) return;
+        // DPI, font and skin changes resize several children in the same UI pass.
+        _viewButtonLayoutQueued = true;
+        BeginInvoke(ApplyQueuedViewButtonLayout);
+    }
+
+    private void ApplyQueuedViewButtonLayout()
+    {
+        _viewButtonLayoutQueued = false;
+        if (IsHandleCreated && !Disposing && !IsDisposed) LayoutViewButtons();
+    }
+
     private void LayoutViewButtons()
     {
         if (_placingViewButtons || IsDisposed || viewButtons is null) return;
         var focused = ContainsFocus ? _viewButtons.Values.FirstOrDefault(button => button.Focused) : null;
+        var host = focused?.FindForm();
         _placingViewButtons = true;
         try
         {
@@ -80,10 +96,11 @@ public partial class CallDetailsPage
             PlaceViewButtons(conversationButtons, _conversationButtonRows, _visibleConversationViews, width);
         }
         finally { _placingViewButtons = false; }
-        if (focused is { Focused: false, CanFocus: true } && FindForm()?.ContainsFocus == true) focused.Focus();
+        if (focused is { Focused: false, CanFocus: true } && host is not null
+            && (host.ContainsFocus || ReferenceEquals(Form.ActiveForm, host))) focused.Focus();
     }
 
-    private void ViewButton_SizeChanged(object? sender, EventArgs e) => LayoutViewButtons();
+    private void ViewButton_SizeChanged(object? sender, EventArgs e) => QueueViewButtonLayout();
 
     private void PlaceViewButtons(TableLayoutPanel panel, List<TableLayoutPanel> rows, NavigationPage[] pages, int width)
     {
@@ -96,10 +113,11 @@ public partial class CallDetailsPage
             foreach (var page in pages)
             {
                 var button = _viewButtons[page];
+                ToolbarButtonLayoutHelper.Refresh(button);
                 var gap = panel.LogicalToDeviceUnits(4);
                 var margin = new Padding(0, 0, gap, gap);
                 if (button.Margin != margin) button.Margin = margin;
-                var buttonWidth = ToolbarButtonLayoutHelper.GetPreferredSize(button).Width + button.Margin.Horizontal;
+                var buttonWidth = button.Width + button.Margin.Horizontal;
                 if (column > 0 && usedWidth + buttonWidth > width)
                 {
                     rowIndex++;
@@ -124,8 +142,8 @@ public partial class CallDetailsPage
                 var row = rows[rowIndex];
                 row.Visible = true;
                 button.TabIndex = column;
-                if (button.Parent != row || row.GetColumn(button) != column)
-                    row.Controls.Add(button, column, 0);
+                if (button.Parent != row) row.Controls.Add(button, column, 0);
+                else if (row.GetColumn(button) != column) row.SetCellPosition(button, new TableLayoutPanelCellPosition(column, 0));
                 column++;
                 usedWidth += buttonWidth;
             }

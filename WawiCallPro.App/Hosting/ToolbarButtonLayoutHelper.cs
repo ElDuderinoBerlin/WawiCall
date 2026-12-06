@@ -44,6 +44,11 @@ internal static class ToolbarButtonLayoutHelper
 
     internal static void UseIndependentWidths(TableLayoutPanel row) => IndependentWidthRows.GetValue(row, static _ => new object());
 
+    internal static void Refresh(SimpleButton button)
+    {
+        if (Buttons.TryGetValue(button, out var binding)) binding.Group?.Resize();
+    }
+
     internal static Size Apply(params SimpleButton[] buttons)
     {
         var live = buttons.Where(button => !button.IsDisposed).Distinct().ToArray();
