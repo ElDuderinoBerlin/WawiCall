@@ -168,9 +168,12 @@ public sealed class ProAdapterTests
             if (request.Query.Contains("createTag", StringComparison.Ordinal))
             {
                 Assert.Contains("name: \"Neu\"", request.Query);
+                Assert.Contains("tagColorId: 7", request.Query);
                 creations++;
                 return Task.FromResult(Json("""{"data":{"result":{"value":{"id":9,"name":"Neu"},"errors":[]}}}"""));
             }
+            if (request.Query.Contains("tagColors", StringComparison.Ordinal))
+                return Task.FromResult(Json("""{"data":{"tagColors":[{"id":7,"color":"#B52E40"}]}}"""));
             if (request.Query.Contains("addTagsToCustomer", StringComparison.Ordinal))
             {
                 Assert.Contains("customerId: 11", request.Query);
@@ -185,7 +188,7 @@ public sealed class ProAdapterTests
             else if (request.Query.Contains("party:", StringComparison.Ordinal))
                 return Task.FromResult(Json(JsonSerializer.Serialize(new { data = new { party = new { id = 11, tags = assigned.Select(id => new { id }) } } })));
             else return Task.FromResult(Json(creations == 0 ? """{"data":{"tags":[{"id":4,"name":"Alt"}]}}"""
-                : """{"data":{"tags":[{"id":4,"name":"Alt"},{"id":9,"name":"Neu"}]}}"""));
+                : """{"data":{"tags":[{"id":4,"name":"Alt"},{"id":9,"name":"Neu","tagColor":{"id":7,"color":"#B52E40"}}]}}"""));
             return Task.FromResult(Json("""{"data":{"result":{"value":{"id":11},"errors":[]}}}"""));
         });
         await using var provider = Build(handler);
@@ -193,8 +196,14 @@ public sealed class ProAdapterTests
         var owner = new PartyKey(new(LexwareProductLine.Pro, "isolated-installation", "2"), PartyKind.Customer, "11");
         var create = typeof(ProBusinessDirectory).GetMethod("CreateRecordTagAsync",
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
-        await (Task)create.Invoke(directory, [owner, "Neu", CancellationToken.None])!;
-        await (Task)create.Invoke(directory, [owner, "neu", CancellationToken.None])!;
+        var readColors = typeof(ProBusinessDirectory).GetMethod("ReadRecordTagColorsAsync",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        var palette = await (Task<List<Quantarix.Lexware.APIService.Models.TagColor>>)readColors.Invoke(directory, [owner, CancellationToken.None])!;
+        Assert.AreEqual(7, palette.Single().Id);
+        await (Task)create.Invoke(directory, [owner, "Neu", 7, CancellationToken.None])!;
+        await (Task)create.Invoke(directory, [owner, "neu", 0, CancellationToken.None])!;
+        await Assert.ThrowsExactlyAsync<PartyMasterDataValidationException>(
+            () => (Task)create.Invoke(directory, [owner, "Neu", 8, CancellationToken.None])!);
         Assert.AreEqual(1, creations);
         var method = typeof(ProBusinessDirectory).GetMethod("SaveRecordTagsAsync",
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;

@@ -65,6 +65,9 @@ public sealed class ReloadingProBusinessDirectory(IPluginConnectionConfiguration
     internal Task<(Quantarix.Lexware.APIService.Models.Tag[] Catalog, HashSet<int> Assigned)> ReadRecordTagsAsync(PartyKey owner, CancellationToken token) =>
         Read(directory => ((ProBusinessDirectory)directory).ReadRecordTagsAsync(owner, token), token);
 
+    internal Task<List<Quantarix.Lexware.APIService.Models.TagColor>> ReadRecordTagColorsAsync(PartyKey owner, CancellationToken token) =>
+        Read(directory => ((ProBusinessDirectory)directory).ReadRecordTagColorsAsync(owner, token), token);
+
     internal Task<bool> SaveRecordTagsAsync(PartyKey owner, HashSet<int> original, HashSet<int> changes, long revision, CancellationToken token) =>
         Read(async directory =>
         {

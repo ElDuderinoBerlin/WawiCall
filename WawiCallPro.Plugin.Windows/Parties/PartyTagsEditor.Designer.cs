@@ -5,9 +5,12 @@ partial class PartyTagsEditor
 {
     private void InitializeComponent()
     {
+        components = new System.ComponentModel.Container();
         layout = new TableLayoutPanel();
         tagsEdit = new DevExpress.XtraEditors.TokenEdit();
         nameEdit = new DevExpress.XtraEditors.TextEdit();
+        colorEdit = new DevExpress.XtraEditors.ImageComboBoxEdit();
+        colorImages = new DevExpress.Utils.SvgImageCollection(components);
         createButton = new DevExpress.XtraEditors.SimpleButton();
         saveButton = new DevExpress.XtraEditors.SimpleButton();
         cancelButton = new DevExpress.XtraEditors.SimpleButton();
@@ -17,9 +20,10 @@ partial class PartyTagsEditor
         layout.AutoSize = true;
         layout.AutoSizeMode = AutoSizeMode.GrowAndShrink;
         layout.Dock = DockStyle.Top;
-        layout.ColumnCount = 2;
+        layout.ColumnCount = 3;
         layout.RowCount = 4;
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -45,6 +49,15 @@ partial class PartyTagsEditor
         nameEdit.Properties.NullValuePrompt = "Neuer Tag";
         nameEdit.Anchor = AnchorStyles.Left | AnchorStyles.Right;
         nameEdit.EditValueChanged += Editor_Changed;
+        colorEdit.Name = "colorEdit";
+        colorEdit.AccessibleName = "Farbe des neuen Tags";
+        colorEdit.ToolTip = "Farbe aus der Lexware-Palette für den neuen Tag auswählen.";
+        colorEdit.Anchor = AnchorStyles.Left;
+        colorEdit.MinimumSize = new Size(112, 0);
+        colorEdit.Properties.TextEditStyle = DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor;
+        colorEdit.Properties.SmallImages = colorImages;
+        colorEdit.Properties.SvgImageColorizationMode = DevExpress.Utils.SvgImageColorizationMode.None;
+        colorEdit.EditValueChanged += Editor_Changed;
         createButton.Text = "Tag anlegen";
         createButton.Name = "createButton";
         createButton.AutoSize = true;
@@ -73,13 +86,14 @@ partial class PartyTagsEditor
         statusLabel.AutoSizeMode = DevExpress.XtraEditors.LabelAutoSizeMode.Vertical;
         statusLabel.Anchor = AnchorStyles.Left | AnchorStyles.Right;
         layout.Controls.Add(tagsEdit, 0, 0);
-        layout.SetColumnSpan(tagsEdit, 2);
+        layout.SetColumnSpan(tagsEdit, 3);
         layout.Controls.Add(nameEdit, 0, 1);
-        layout.Controls.Add(createButton, 1, 1);
+        layout.Controls.Add(colorEdit, 1, 1);
+        layout.Controls.Add(createButton, 2, 1);
         layout.Controls.Add(actions, 0, 2);
-        layout.SetColumnSpan(actions, 2);
+        layout.SetColumnSpan(actions, 3);
         layout.Controls.Add(statusLabel, 0, 3);
-        layout.SetColumnSpan(statusLabel, 2);
+        layout.SetColumnSpan(statusLabel, 3);
         AutoSize = true;
         AutoSizeMode = AutoSizeMode.GrowAndShrink;
         Controls.Add(layout);
@@ -87,10 +101,19 @@ partial class PartyTagsEditor
         ResumeLayout(false);
     }
 
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) components?.Dispose();
+        base.Dispose(disposing);
+    }
+
+    private System.ComponentModel.IContainer components;
     private TableLayoutPanel layout;
     private TableLayoutPanel actions;
     private DevExpress.XtraEditors.TokenEdit tagsEdit;
     private DevExpress.XtraEditors.TextEdit nameEdit;
+    private DevExpress.XtraEditors.ImageComboBoxEdit colorEdit;
+    private DevExpress.Utils.SvgImageCollection colorImages;
     private DevExpress.XtraEditors.SimpleButton createButton;
     private DevExpress.XtraEditors.SimpleButton saveButton;
     private DevExpress.XtraEditors.SimpleButton cancelButton;

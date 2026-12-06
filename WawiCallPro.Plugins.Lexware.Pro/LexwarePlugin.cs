@@ -203,15 +203,18 @@ public sealed class LexwarePlugin(
         try
         {
             var (tags, baseline) = await directory.ReadRecordTagsAsync(owner, token);
+            var colors = await directory.ReadRecordTagColorsAsync(owner, token);
+            var palette = colors.Where(color => color.Id > 0 && !string.IsNullOrWhiteSpace(color.Color))
+                .DistinctBy(color => color.Id).Select(color => new PartyRecordTagColor(color.Id, color.Color!)).ToArray();
             return new("Tags", [])
             {
-                Tags = new(tags.Select(ToRecordTag).ToArray(), baseline, async (desired, ct) =>
+                Tags = new(tags.Select(ToRecordTag).ToArray(), baseline, palette, async (desired, ct) =>
                 {
                     var changes = desired.ToHashSet();
                     await directory.SaveRecordTagsAsync(owner, baseline, changes, revision, ct);
                     baseline = changes;
-                }, async (name, ct) => ToRecordTag(await directory.WriteRecordSectionAsync(owner, revision,
-                    (source, cancellation) => source.CreateRecordTagAsync(owner, name, cancellation), ct)))
+                }, async (name, colorId, ct) => ToRecordTag(await directory.WriteRecordSectionAsync(owner, revision,
+                    (source, cancellation) => source.CreateRecordTagAsync(owner, name, colorId, cancellation), ct)))
             };
         }
         catch (Exception error) when (error is ProAdapterException or System.Text.Json.JsonException or InvalidOperationException)

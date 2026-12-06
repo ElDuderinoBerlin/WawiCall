@@ -1,6 +1,10 @@
 using System.Globalization;
 using System.Drawing.Drawing2D;
+using System.IO;
+using System.Text;
+using DevExpress.Utils.Svg;
 using DevExpress.XtraEditors;
+using DevExpress.XtraEditors.Controls;
 using WawiCallPro.Interfaces.Directory;
 
 namespace WawiCallPro.Plugin.Windows;
@@ -20,7 +24,9 @@ internal sealed partial class PartyTagsEditor : XtraUserControl
     }
 
     internal bool HasUnsavedChanges => _busy || !string.IsNullOrWhiteSpace(nameEdit.Text)
-        || !_saved.SetEquals(ReadSelection());
+        || SelectedColorId != 0 || !_saved.SetEquals(ReadSelection());
+
+    private int SelectedColorId => colorEdit.EditValue is int id ? id : 0;
 
     internal void Bind(PartyRecordTags source, Func<bool> canWrite, CancellationToken lifetime)
     {
@@ -28,6 +34,7 @@ internal sealed partial class PartyTagsEditor : XtraUserControl
         _canWrite = canWrite;
         _lifetime = lifetime;
         _saved = source.Assigned.ToHashSet();
+        BindColors(source.Colors);
         foreach (var tag in source.Catalog) AddToken(tag);
         RestoreSelection();
     }
@@ -39,15 +46,40 @@ internal sealed partial class PartyTagsEditor : XtraUserControl
     {
         tagsEdit.EditValue = _saved.Cast<object>().ToList();
         nameEdit.Text = "";
+        colorEdit.EditValue = 0;
         UpdateActions();
     }
 
     private void AddToken(PartyRecordTag tag)
     {
-        var color = tag.Color?.Trim().TrimStart('#');
-        if (color?.Length == 6 && int.TryParse(color, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var rgb))
+        if (TryReadRgb(tag.Color, out var rgb))
             _colors[tag.Id] = Color.FromArgb(unchecked((int)0xFF000000) | rgb);
         tagsEdit.Properties.Tokens.Add(new TokenEditToken(tag.Name, tag.Id));
+    }
+
+    private void BindColors(IReadOnlyList<PartyRecordTagColor> palette)
+    {
+        colorEdit.Properties.Items.Clear();
+        colorImages.Clear(true);
+        colorEdit.Properties.Items.Add(new ImageComboBoxItem("Ohne Farbe", 0));
+        foreach (var color in palette)
+        {
+            if (!TryReadRgb(color.Color, out var rgb)) continue;
+            var hex = "#" + rgb.ToString("X6", CultureInfo.InvariantCulture);
+            var svg = $"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\"><circle cx=\"8\" cy=\"8\" r=\"6\" fill=\"{hex}\" /></svg>";
+            using var stream = new MemoryStream(Encoding.UTF8.GetBytes(svg));
+            var imageIndex = colorImages.Count;
+            colorImages.Add(SvgImage.FromStream(stream));
+            colorEdit.Properties.Items.Add(new ImageComboBoxItem(hex, color.Id, imageIndex));
+        }
+        colorEdit.Enabled = colorImages.Count > 0;
+    }
+
+    private static bool TryReadRgb(string? value, out int rgb)
+    {
+        var color = value?.Trim().TrimStart('#');
+        rgb = 0;
+        return color?.Length == 6 && int.TryParse(color, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out rgb);
     }
 
     private void Tags_CustomDrawTokenBackground(object? sender, TokenEditCustomDrawTokenBackgroundEventArgs e)
@@ -71,10 +103,11 @@ internal sealed partial class PartyTagsEditor : XtraUserControl
     {
         var dirty = !_saved.SetEquals(ReadSelection());
         var hasName = !string.IsNullOrWhiteSpace(nameEdit.Text);
+        var hasDraft = dirty || hasName || SelectedColorId != 0;
         saveButton.Visible = dirty;
-        cancelButton.Visible = dirty || hasName;
+        cancelButton.Visible = hasDraft;
         saveButton.Enabled = !_busy && dirty;
-        cancelButton.Enabled = !_busy && (dirty || hasName);
+        cancelButton.Enabled = !_busy && hasDraft;
         createButton.Enabled = !_busy && hasName;
     }
 
@@ -89,11 +122,12 @@ internal sealed partial class PartyTagsEditor : XtraUserControl
         if (_source is not { } source || nameEdit.Text.Trim() is not { Length: > 0 } name) return;
         await RunWriteAsync(async () =>
         {
-            var tag = await source.Create(name, _lifetime);
+            var tag = await source.Create(name, SelectedColorId, _lifetime);
             if (IsDisposed || _lifetime.IsCancellationRequested) return;
             if (!tagsEdit.Properties.Tokens.Cast<TokenEditToken>().Any(token => Equals(token.Value, tag.Id))) AddToken(tag);
             tagsEdit.SelectItem(tag.Id);
             nameEdit.Text = "";
+            colorEdit.EditValue = 0;
             statusLabel.Text = _saved.Contains(tag.Id) ? "Dieser Tag ist bereits zugeordnet."
                 : "Tag ausgewählt. Bitte die Zuordnung speichern.";
         });

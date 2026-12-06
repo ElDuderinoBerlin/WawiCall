@@ -36,11 +36,18 @@ public sealed partial class AppShellTests
             var owner = new Party { Key = new(company, PartyKind.Customer, "1"), DisplayName = "Testkunde" };
             IReadOnlySet<int> saved = new HashSet<int> { 2, 3 };
             var created = "";
+            var createdColorId = 0;
             var section = new PartyRecordSection("Tags", [])
             {
                 Tags = new([new(1, "Katalogeintrag", null), new(2, "Neukunde", "#049991"), new(3, "Rahmenvertrag", "#F49E09")],
-                    saved, (ids, _) => { saved = ids; return Task.CompletedTask; },
-                    (name, _) => { created = name; return Task.FromResult(new PartyRecordTag(4, name, null)); })
+                    saved, [new(10, "#F49E09"), new(20, "#B52E40")],
+                    (ids, _) => { saved = ids; return Task.CompletedTask; },
+                    (name, colorId, _) =>
+                    {
+                        created = name;
+                        createdColorId = colorId;
+                        return Task.FromResult(new PartyRecordTag(4, name, "#B52E40"));
+                    })
             };
             using var lease = PartyBusinessViews.CreatePartyRecord(owner.Key, [owner], [section]);
             var page = (PartyRecordPage)lease.View;
@@ -64,10 +71,23 @@ public sealed partial class AppShellTests
             CollectionAssert.AreEqual(new[] { 2, 3 }, Selection());
 
             var name = page.Controls.Find("nameEdit", true).OfType<TextEdit>().Single();
+            var color = page.Controls.Find("colorEdit", true).OfType<ImageComboBoxEdit>().Single();
+            var create = page.Controls.Find("createButton", true).OfType<SimpleButton>().Single();
+            Assert.AreEqual(0, color.EditValue);
+            Assert.AreEqual(3, color.Properties.Items.Count);
+            color.EditValue = 20;
+            Assert.IsTrue(color.Left >= name.Right && create.Left >= color.Right);
+            Assert.IsTrue(create.Right <= color.Parent!.ClientSize.Width);
             name.Text = "  Neu im Gespräch  ";
-            page.Controls.Find("createButton", true).OfType<SimpleButton>().Single().PerformClick();
+            create.PerformClick();
             await WaitForDialStateAsync(() => Selection().Contains(4));
             Assert.AreEqual("Neu im Gespräch", created);
+            Assert.AreEqual(20, createdColorId);
+            Assert.AreEqual(0, color.EditValue);
+            color.EditValue = 10;
+            cancel.PerformClick();
+            Assert.AreEqual(0, color.EditValue);
+            edit.SelectItem(4);
             CollectionAssert.AreEqual(new[] { 2, 3 }, saved.Order().ToArray());
             edit.RemoveItem(3);
             page.Controls.Find("saveButton", true).OfType<SimpleButton>().Single().PerformClick();
@@ -75,6 +95,7 @@ public sealed partial class AppShellTests
             CollectionAssert.AreEqual(new[] { 2, 4 }, saved.Order().ToArray());
             var output = Path.Combine(RenderOutput(), "record-tags");
             Directory.CreateDirectory(output);
+            color.EditValue = 20;
             using var picture = WawiCallPro.App.Diagnostics.UiAudit.Capture(host);
             picture.Save(Path.Combine(output, $"tag-chips-{width}-{scale:0.0}.png"), System.Drawing.Imaging.ImageFormat.Png);
         }

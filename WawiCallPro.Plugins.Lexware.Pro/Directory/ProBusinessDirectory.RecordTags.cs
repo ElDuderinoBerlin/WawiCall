@@ -29,21 +29,41 @@ public sealed partial class ProBusinessDirectory
         if (!saved.SetEquals(desired)) throw new ProAdapterException(ProFailure.InvalidResponse);
     }
 
-    internal async Task<Tag> CreateRecordTagAsync(PartyKey owner, string name, CancellationToken token)
+    internal async Task<List<TagColor>> ReadRecordTagColorsAsync(PartyKey owner, CancellationToken token)
+    {
+        try
+        {
+            return await session.ReadCompanyAsync(owner.Company,
+                (client, apiToken, ct) => client.GetTagColorsAsync(apiToken, cancellationToken: ct), token).ConfigureAwait(false);
+        }
+        catch (ProAdapterException error) when (error.Failure == ProFailure.InvalidResponse)
+        {
+            return [];
+        }
+    }
+
+    internal async Task<Tag> CreateRecordTagAsync(PartyKey owner, string name, int colorId, CancellationToken token)
     {
         var (catalog, _) = await ReadRecordTagsAsync(owner, token).ConfigureAwait(false);
         var matching = catalog.Where(tag => string.Equals(tag.Name, name, StringComparison.OrdinalIgnoreCase)).ToArray();
-        if (matching.Length == 1) return matching[0];
+        if (matching.Length == 1)
+        {
+            if (colorId != 0 && matching[0].TagColor?.Id != colorId)
+                throw new PartyMasterDataValidationException("Ein Tag mit diesem Namen hat bereits eine andere Farbe.");
+            return matching[0];
+        }
         if (matching.Length > 1)
             throw new PartyMasterDataValidationException("Dieser Tag-Name ist im Mandanten mehrfach vorhanden. Bitte einen vorhandenen Tag auswählen.");
 
         var result = await session.WriteCompanyAsync(owner.Company,
-            (client, apiToken, ct) => client.CreateTagAsync(apiToken, new Inputs.CreateTagInput { Data = new() { Name = name } }, ct),
+            (client, apiToken, ct) => client.CreateTagAsync(apiToken,
+                new Inputs.CreateTagInput { Data = new() { Name = name, TagColorId = colorId == 0 ? null : colorId } }, ct),
             token).ConfigureAwait(false);
         if (result is not { IsSuccess: true, Value.Id: > 0 } || !string.Equals(result.Value.Name, name, StringComparison.Ordinal))
             throw new ProAdapterException(ProFailure.InvalidResponse);
         var (updated, _) = await ReadRecordTagsAsync(owner, token).ConfigureAwait(false);
-        return updated.SingleOrDefault(tag => tag.Id == result.Value.Id && string.Equals(tag.Name, name, StringComparison.Ordinal))
+        return updated.SingleOrDefault(tag => tag.Id == result.Value.Id && string.Equals(tag.Name, name, StringComparison.Ordinal)
+                && (colorId == 0 || tag.TagColor?.Id == colorId))
             ?? throw new ProAdapterException(ProFailure.InvalidResponse);
     }
 

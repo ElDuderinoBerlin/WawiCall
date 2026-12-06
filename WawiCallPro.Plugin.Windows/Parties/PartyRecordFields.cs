@@ -19,9 +19,11 @@ public sealed record PartyRecordSection(
 }
 
 public sealed record PartyRecordTag(int Id, string Name, string? Color);
+public sealed record PartyRecordTagColor(int Id, string Color);
 
 public sealed record PartyRecordTags(
     IReadOnlyList<PartyRecordTag> Catalog,
     IReadOnlySet<int> Assigned,
+    IReadOnlyList<PartyRecordTagColor> Colors,
     Func<IReadOnlySet<int>, CancellationToken, Task> Save,
-    Func<string, CancellationToken, Task<PartyRecordTag>> Create);
+    Func<string, int, CancellationToken, Task<PartyRecordTag>> Create);
