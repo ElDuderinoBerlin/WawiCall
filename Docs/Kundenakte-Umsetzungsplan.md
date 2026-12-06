@@ -91,12 +91,12 @@ Nur ein ausdrücklicher Klick oder eine Tastaturauswahl auf der Leiste speichert
 - [x] ✅ Die gesamte Stammdatenansicht von der Überschrift bis zu den Dokumenten nutzt dieselbe vertikale Scrollleiste. View-Navigation und Gesprächsaktionen bleiben erreichbar.
 - [ ] Statische Oberflächen als designerfähige WinForms-`UserControl`-Teilklassen mit `.cs`, `.Designer.cs` und `.resx` anlegen. `TableLayoutPanel` mit gemeinsam ausgerichteten Label- und Wertspalten sowie rahmenlose `SimpleButton`-Köpfe verwenden. Für die Anzeige `LabelControl` und eindeutige SVG-Aktionen, für die Bearbeitung je Feld `TextEdit`, `MemoEdit`, `LookUpEdit`, `DateEdit` oder `SpinEdit`. Schrift, Abstände und Umbruch aus den zentralen Einstellungen, dem aktiven Skin und der Monitor-DPI ableiten. [DevExpress-Editoren](https://docs.devexpress.com/WindowsForms/401381)
 - [ ] Pro Abschnitt die vom Plugin tatsächlich schreibbaren Felder direkt als Eingaben anzeigen und **Speichern** und **Abbrechen** anbieten. Nummer, technische Kennungen und rein lesbare Kennzahlen bleiben Labels. Weitere editierbare Felder wie Tags, Freifelder und Konditionen mit geeigneten Plugin-Fähigkeiten freigeben. Konflikte mit einer zwischenzeitlichen Änderung melden und den Entwurf erhalten. Schreib- und Berechtigungsfälle mit Testmandanten nachweisen.
-- [x] ✅ „Aktuelle Ansicht durchsuchen“ filtert zugängliche Stammdaten nach Überschriften, Feldnamen und angezeigten Werten. Passende Zusatzabschnitte öffnen vorübergehend. Der Hintergrundtest prüft Treffer, die Meldung bei leerem Ergebnis und den Erhalt von Aufklappzustand und Entwurf beim Leeren der Suche. Beleg-, Projekt- und Dokument-Grids nutzen ihr eingebautes Find Panel.
+- [x] ✅ Die Stammdatenansicht verwendet die Abschnittsnavigation. Beim Ein- und Ausklappen bleibt der Entwurf erhalten. Beleg-, Projekt- und Dokument-Grids nutzen ihr eingebautes Find Panel.
 - [ ] Die Feldmatrix je Edition, Rolle und Abschnitt abnehmen. Jede schreibbare Feldgruppe mit gültigem Wert, ungültigem Wert, Abbruch, Konflikt und erneutem Abruf prüfen. Nach erfolgreicher Änderung ausschließlich betroffene Cache-Einträge invalidieren.
 
 ### Sichtbarer Umfang der Stammdaten
 
-Der Screenshot legt nur den fachlichen Umfang und die Reihenfolge der Bereiche fest. Das Aufklappen einzelner Karten und die fiktiven Inhalte in den Skizzen veranschaulichen die Bedienung. Oberhalb der Inhaltskarten bleibt die Suche für die aktuelle View erreichbar.
+Der Screenshot legt nur den fachlichen Umfang und die Reihenfolge der Bereiche fest. Das Aufklappen einzelner Karten und die fiktiven Inhalte in den Skizzen veranschaulichen die Bedienung.
 
 | Bereich in Anzeigereihenfolge | Sichtbarer Inhalt |
 | --- | --- |

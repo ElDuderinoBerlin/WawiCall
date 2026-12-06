@@ -22,9 +22,9 @@ public sealed partial class PartyRecordPage : XtraUserControl, IPartyRecordView
         try
         {
             pageLayout.Controls.Remove(scroll);
-            pageLayout.Controls.Add(details, 0, 2);
+            pageLayout.Controls.Add(details, 0, 0);
             scroll.Dispose();
-            pageLayout.RowStyles[2].SizeType = SizeType.AutoSize;
+            pageLayout.RowStyles[0].SizeType = SizeType.AutoSize;
             pageLayout.AutoSize = true;
             pageLayout.AutoSizeMode = AutoSizeMode.GrowAndShrink;
             pageLayout.Dock = DockStyle.Top;
@@ -52,8 +52,6 @@ public sealed partial class PartyRecordPage : XtraUserControl, IPartyRecordView
         try
         {
             var available = Math.Max(1, details.ClientSize.Width - details.Padding.Horizontal);
-            var searchWidth = Math.Min(available, LogicalToDeviceUnits(440));
-            if (searchEdit.Width != searchWidth) searchEdit.Width = searchWidth;
             var preferredLabel = _sectionEdits.Select(edit => edit.LabelWidth)
                 .Concat(details.Controls.OfType<LabelControl>()
                     .Where(label => details.GetColumn(label) == 0 && details.GetColumnSpan(label) == 1)
@@ -129,7 +127,6 @@ public sealed partial class PartyRecordPage : XtraUserControl, IPartyRecordView
         details.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         details.Controls.Add(title, 0, row);
         details.Controls.Add(body, 1, row);
-        _recordDisplayRows.Add((title, body));
     }
 
     private static string AddressTitle(PartyAddress address) => address.Source?.FieldName == "orderAddress"

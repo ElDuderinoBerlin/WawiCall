@@ -17,8 +17,6 @@ partial class PartyRecordPage
         scroll = new DevExpress.XtraEditors.XtraScrollableControl();
         details = new TableLayoutPanel();
         pageLayout = new TableLayoutPanel();
-        searchEdit = new DevExpress.XtraEditors.SearchControl();
-        searchStatus = new DevExpress.XtraEditors.LabelControl();
         SuspendLayout();
         scroll.Dock = DockStyle.Fill;
         scroll.AutoScroll = true;
@@ -32,23 +30,10 @@ partial class PartyRecordPage
         details.Margin = Padding.Empty;
         pageLayout.Dock = DockStyle.Fill;
         pageLayout.ColumnCount = 1;
-        pageLayout.RowCount = 3;
+        pageLayout.RowCount = 1;
         pageLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-        pageLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        pageLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         pageLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-        searchEdit.Anchor = AnchorStyles.Left;
-        searchEdit.AccessibleName = "Aktuelle Ansicht durchsuchen";
-        searchEdit.Properties.NullValuePrompt = "Aktuelle Ansicht durchsuchen";
-        searchEdit.Properties.ShowClearButton = true;
-        searchEdit.TextChanged += SearchEdit_TextChanged;
-        searchStatus.Text = "Keine passenden Stammdaten gefunden.";
-        searchStatus.Anchor = AnchorStyles.Left | AnchorStyles.Right;
-        searchStatus.AutoSizeMode = DevExpress.XtraEditors.LabelAutoSizeMode.Vertical;
-        searchStatus.Visible = false;
-        pageLayout.Controls.Add(searchEdit, 0, 0);
-        pageLayout.Controls.Add(searchStatus, 0, 1);
-        pageLayout.Controls.Add(scroll, 0, 2);
+        pageLayout.Controls.Add(scroll, 0, 0);
         Controls.Add(pageLayout);
         Name = "PartyRecordPage";
         ResumeLayout(false);
@@ -57,6 +42,4 @@ partial class PartyRecordPage
     private DevExpress.XtraEditors.XtraScrollableControl scroll;
     private TableLayoutPanel details;
     private TableLayoutPanel pageLayout;
-    private DevExpress.XtraEditors.SearchControl searchEdit;
-    private DevExpress.XtraEditors.LabelControl searchStatus;
 }

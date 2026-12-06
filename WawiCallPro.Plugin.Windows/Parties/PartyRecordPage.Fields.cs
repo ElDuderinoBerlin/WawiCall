@@ -1,5 +1,4 @@
 using DevExpress.XtraEditors;
-using System.Globalization;
 using WawiCallPro.Interfaces.Directory;
 
 namespace WawiCallPro.Plugin.Windows;
@@ -8,8 +7,7 @@ public sealed partial class PartyRecordPage
 {
     private readonly CancellationTokenSource _editingLifetime = new();
     private readonly List<RecordSectionEdit> _sectionEdits = [];
-    private readonly List<(Control Heading, Control Content)> _recordDisplayRows = [];
-    private readonly List<(SimpleButton Header, Control Content, bool Expanded, bool? SearchExpanded)> _additionalSections = [];
+    private readonly Dictionary<SimpleButton, Control> _additionalSections = [];
     private Func<bool> _canWrite = static () => false;
     internal bool HasUnsavedChanges => _sectionEdits.Any(edit => edit.IsDirty);
 
@@ -17,59 +15,11 @@ public sealed partial class PartyRecordPage
 
     private void SectionHeader_Click(object? sender, EventArgs e)
     {
-        var index = _additionalSections.FindIndex(section => section.Header == sender);
-        if (index < 0) return;
-        var section = _additionalSections[index];
-        if (string.IsNullOrWhiteSpace(searchEdit.Text)) section.Expanded = !section.Expanded;
-        else section.SearchExpanded = !(section.SearchExpanded ?? true);
-        _additionalSections[index] = section;
-        UpdateSectionVisibility();
+        if (sender is not SimpleButton header || !_additionalSections.TryGetValue(header, out var content)) return;
+        content.Visible = !content.Visible;
+        header.AccessibleDescription = content.Visible ? "Abschnitt geöffnet" : "Abschnitt geschlossen";
+        header.ToolTip = content.Visible ? "Abschnitt einklappen" : "Abschnitt aufklappen";
     }
-
-    private void UpdateSectionVisibility()
-    {
-        var term = searchEdit.Text.Trim();
-        var searching = term.Length != 0;
-        var hasMatch = false;
-        details.SuspendLayout();
-        try
-        {
-            foreach (var (heading, content) in _recordDisplayRows)
-            {
-                var index = _additionalSections.FindIndex(section => section.Header == heading);
-                var editor = _sectionEdits.Find(edit => edit.Layout == content);
-                var matches = !searching || ContainsSearchText(heading.Text, term)
-                    || (editor?.MatchesSearch(term) ?? ContainsSearchText(content.Text, term));
-                hasMatch |= matches;
-                heading.Visible = matches;
-                var expanded = index < 0 || (searching
-                    ? _additionalSections[index].SearchExpanded ?? true
-                    : _additionalSections[index].Expanded);
-                content.Visible = matches && expanded;
-                if (heading is SimpleButton header)
-                {
-                    header.AccessibleDescription = expanded ? "Abschnitt geöffnet" : "Abschnitt geschlossen";
-                    header.ToolTip = expanded ? "Abschnitt einklappen" : "Abschnitt aufklappen";
-                }
-            }
-            searchStatus.Visible = searching && !hasMatch;
-        }
-        finally { details.ResumeLayout(); }
-    }
-
-    private void SearchEdit_TextChanged(object? sender, EventArgs e)
-    {
-        for (var index = 0; index < _additionalSections.Count; index++)
-        {
-            var section = _additionalSections[index];
-            section.SearchExpanded = null;
-            _additionalSections[index] = section;
-        }
-        UpdateSectionVisibility();
-    }
-
-    private static bool ContainsSearchText(string text, string term) =>
-        CultureInfo.CurrentCulture.CompareInfo.IndexOf(text, term, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0;
 
     public void AddSection(PartyRecordSection section)
     {
@@ -87,7 +37,10 @@ public sealed partial class PartyRecordPage
             header.Appearance.Options.UseTextOptions = true;
             header.Appearance.TextOptions.HAlignment = DevExpress.Utils.HorzAlignment.Near;
             header.Click += SectionHeader_Click;
-            _additionalSections.Add((header, editor.Layout, false, null));
+            _additionalSections.Add(header, editor.Layout);
+            editor.Layout.Visible = false;
+            header.AccessibleDescription = "Abschnitt geschlossen";
+            header.ToolTip = "Abschnitt aufklappen";
             heading = header;
         }
         else
@@ -105,8 +58,6 @@ public sealed partial class PartyRecordPage
         details.Controls.Add(editor.Layout, 0, row + 1);
         details.SetColumnSpan(editor.Layout, 2);
         AlignFields();
-        _recordDisplayRows.Add((heading, editor.Layout));
-        if (section.IsAdditional || searchEdit.Text.Length > 0) UpdateSectionVisibility();
     }
 
     private sealed class RecordSectionEdit
@@ -146,10 +97,6 @@ public sealed partial class PartyRecordPage
         }
 
         internal bool IsDirty => _busy || !_original.SequenceEqual(Draft());
-
-        internal bool MatchesSearch(string term) => _section.Fields.Select((field, index) => (field, index))
-            .Any(item => ContainsSearchText(item.field.Caption, term)
-                || _values[item.index] is not CheckEdit && ContainsSearchText(_values[item.index].Text, term));
 
         internal RecordSectionEdit(PartyRecordSection section, Func<bool> canWrite, CancellationToken token)
         {

@@ -86,22 +86,13 @@ public sealed partial class AppShellTests
             if (width == 650)
             {
                 var header = table.Controls.OfType<SimpleButton>().Single();
-                var search = Field<SearchControl>(view, "searchEdit");
-                var searchStatus = Field<LabelControl>(view, "searchStatus");
                 Assert.IsTrue(header.Visible);
                 Assert.IsFalse(termSection.Visible);
-                Assert.IsFalse(Field<TableLayoutPanel>(view, "pageLayout").Controls.OfType<ToggleSwitch>().Any());
-                search.Text = "netto 10";
-                Assert.IsTrue(header.Visible);
-                Assert.IsTrue(termSection.Visible);
-                Assert.IsFalse(searchStatus.Visible);
-                header.PerformClick();
-                Assert.IsFalse(termSection.Visible);
+                var layout = Field<TableLayoutPanel>(view, "pageLayout");
+                Assert.HasCount(1, layout.Controls);
+                Assert.IsInstanceOfType<XtraScrollableControl>(layout.Controls[0]);
                 header.PerformClick();
                 Assert.IsTrue(termSection.Visible);
-                search.Text = "";
-                Assert.IsFalse(termSection.Visible);
-                header.PerformClick();
                 var choice = termSection.Controls.OfType<ComboBoxEdit>().Single();
                 choice.Text = "Netto 30";
                 header.PerformClick();
@@ -109,17 +100,7 @@ public sealed partial class AppShellTests
                 header.PerformClick();
                 Assert.IsTrue(termSection.Visible);
                 Assert.AreEqual("Netto 30", choice.Text);
-                search.Text = "LIEFERWEG";
-                Assert.IsFalse(termSection.Visible);
                 Assert.IsTrue(table.Controls.OfType<LabelControl>().Any(label => label.Visible && label.Text.Contains("Lieferweg")));
-                Assert.IsFalse(table.Controls.OfType<LabelControl>().Any(label => label.Visible && label.Text == "Geschäftspartner"));
-                Application.DoEvents();
-                var searchOutput = Path.GetFullPath(".artifacts/party-record"); Directory.CreateDirectory(searchOutput);
-                using (var filtered = WawiCallPro.App.Diagnostics.UiAudit.Capture(host))
-                    filtered.Save(Path.Combine(searchOutput, "record-search.png"), System.Drawing.Imaging.ImageFormat.Png);
-                search.Text = "";
-                Assert.IsTrue(termSection.Visible);
-                Assert.AreEqual("Netto 30", choice.Text);
                 termSection.Controls.OfType<TableLayoutPanel>().Single().Controls.OfType<SimpleButton>()
                     .Single(button => button.Text == "Speichern").PerformClick();
                 Assert.IsTrue(termSection.Controls.OfType<LabelControl>().Any(label => label.Text == "30 Tage"));
