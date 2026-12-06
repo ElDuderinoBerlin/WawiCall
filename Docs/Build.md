@@ -165,6 +165,19 @@ temporäres Konfigurationsprofil und unterdrückt die regulären Hintergrunddien
 Verbindungen. Exitcode `0` steht für Erfolg, `2` für ungültige Startargumente und `1` für einen
 Start- oder Renderfehler.
 
+Der Debug-Build mit Test-Hooks kann das aktuelle WawiCallPro-Fenster über die
+vorhandene COM-Steuerung als PNG speichern.
+
+```powershell
+& .\scripts\ComExamples\automation.ps1 -ProductLine Pro -Action view -ViewId window-screenshot
+```
+
+Die Aufnahme liegt im Unterordner `screenshots` des aktiven lokalen App-Profils.
+Ohne Profilüberschreibung ist das für Pro `%LOCALAPPDATA%\WawiCallPro\Pro\screenshots`.
+Jeder Aufruf erzeugt eine eigene Datei. Er erfasst das Hauptfenster mit dem ausgewählten
+Dokument oder den aktiven modalen WawiCallPro-Dialog. Eine Rücknahme entfernt den
+Debug-Befehl, bereits erzeugte PNG-Dateien bleiben im Profil.
+
 Die Diagnosekonsole und die App melden bei fehlender Einrichtung `ConnectionConfigured=false`.
 Seit Phase 2, Punkt 4 kommen `ConfigurationFound` und `ConnectionConfigured` aus einer typisiert validierten
 Startkonfiguration. Ein konfiguriertes Konto ist noch kein Nachweis einer SIP-Registrierung/Netzwerkverbindung.

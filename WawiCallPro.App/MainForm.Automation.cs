@@ -74,6 +74,28 @@ public partial class MainForm
         if (_closing || _workspace is null) throw new AutomationFault(AutomationFailure.Stopping);
         if (request.ActivateOnly) { RestoreFromTray(); return; }
         var id = request.ViewId;
+#if WAWI_APP_TEST_HOOKS
+        if (id == "window-screenshot")
+        {
+            if (request.Company is not null || request.Party is not null || request.ContextJson is not ("" or "{}"))
+                throw new AutomationFault(AutomationFailure.InvalidArgument);
+            try
+            {
+                var window = FindModalWindow() ?? this;
+                var folder = System.IO.Path.Combine(_workspace.Paths.RootDirectory, "screenshots");
+                System.IO.Directory.CreateDirectory(folder);
+                var file = System.IO.Path.Combine(folder, $"window-{DateTime.UtcNow:yyyyMMdd-HHmmssfff}-{Guid.NewGuid():N}.png");
+                using var screenshot = Diagnostics.UiAudit.Capture(window);
+                using var output = new System.IO.FileStream(file, System.IO.FileMode.CreateNew, System.IO.FileAccess.Write);
+                screenshot.Save(output, System.Drawing.Imaging.ImageFormat.Png);
+            }
+            catch (Exception error) when (error is System.IO.IOException or UnauthorizedAccessException or System.Runtime.InteropServices.ExternalException)
+            {
+                throw new AutomationFault(AutomationFailure.ProviderUnavailable);
+            }
+            return;
+        }
+#endif
         var settings = id is "settings" or "plugin" or "number-diagnostics" || id.StartsWith("settings-", StringComparison.Ordinal);
         var modal = FindModalWindow();
         if (modal is not null)

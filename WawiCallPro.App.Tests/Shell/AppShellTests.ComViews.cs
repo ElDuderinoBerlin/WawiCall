@@ -18,6 +18,26 @@ namespace WawiCallPro.App.Tests;
 
 public sealed partial class AppShellTests
 {
+#if WAWI_APP_TEST_HOOKS
+    [TestMethod]
+    public Task AutomationWindowScreenshotWritesPngToTheCurrentProfile() => WithWorkspace(async (workspace, services, _) =>
+    {
+        using var form = new MainForm(workspace.Application, workspace.Configuration, workspace, services.GetRequiredService<AppUiState>());
+        form.PrepareForBackgroundRun();
+        form.Show();
+        form.Navigate("history");
+        var folder = Path.Combine(workspace.Paths.RootDirectory, "screenshots");
+        await Assert.ThrowsExactlyAsync<AutomationFault>(() =>
+            form.PresentAutomationAsync(new("window-screenshot", ContextJson: "{\"callId\":\"ignored\"}"), default));
+        Assert.IsFalse(Directory.Exists(folder));
+        await form.PresentAutomationAsync(new("window-screenshot"), default);
+        using var image = new Bitmap(Directory.GetFiles(folder, "*.png").Single());
+        Assert.AreEqual(form.Size, image.Size);
+        Assert.AreEqual(System.Drawing.Imaging.ImageFormat.Png.Guid, image.RawFormat.Guid);
+        await form.PrepareToCloseAsync();
+    });
+#endif
+
     [TestMethod]
     public Task AutomationBusinessPlaceholdersRenderAtSmallWidthAndLargeFont() => RunStaAsync(() =>
     {
