@@ -1,5 +1,6 @@
 using DevExpress.Utils;
 using DevExpress.XtraEditors;
+using DevExpress.XtraTab;
 using WawiCallPro.App.Views;
 using WawiCallPro.App.Hosting;
 using WawiCallPro.Utilities.Configuration;
@@ -47,6 +48,28 @@ public partial class AppShellTests
                 Assert.AreEqual(1, editor.SelectedIndex);
                 using (var bitmap = WawiCallPro.App.Diagnostics.UiAudit.Capture(settings))
                     bitmap.Save(Path.Combine(output, $"Loopback-{skin}-{size}-scaled.png"), System.Drawing.Imaging.ImageFormat.Png);
+                foreach (var (target, tabName, controlName) in new[]
+                {
+                    ("settings-audio", "audioDevicesTab", "audioSelfTestButton"),
+                    ("settings-audio-levels", "audioLevelsTab", "rtpStartBufferEdit")
+                })
+                {
+                    settings.SelectAutomationTab(target);
+                    var previousHeight = settings.Height;
+                    settings.Height = settings.MinimumSize.Height;
+                    settings.PerformLayout(); Application.DoEvents();
+                    var tab = Field<XtraTabPage>(page, tabName);
+                    if (target == "settings-audio") Assert.IsLessThan(previousHeight, settings.Height);
+                    Assert.IsTrue(tab.VerticalScroll.Visible, tabName);
+                    var lastControl = Field<Control>(page, controlName);
+                    tab.ScrollControlIntoView(lastControl);
+                    Application.DoEvents();
+                    Assert.IsTrue(tab.RectangleToScreen(tab.ClientRectangle).Contains(lastControl.RectangleToScreen(lastControl.ClientRectangle)), controlName);
+                    var footer = Field<TableLayoutPanel>(page, "footer");
+                    Assert.AreEqual(page.ClientSize.Height, footer.Bottom);
+                    using var bitmap = WawiCallPro.App.Diagnostics.UiAudit.Capture(settings);
+                    bitmap.Save(Path.Combine(output, $"{tabName}-{skin}-{size}-minimum.png"), System.Drawing.Imaging.ImageFormat.Png);
+                }
                 await settings.StopAsync();
             }
         }

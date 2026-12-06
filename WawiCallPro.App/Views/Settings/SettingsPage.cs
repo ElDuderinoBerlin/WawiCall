@@ -57,9 +57,17 @@ public partial class SettingsPage : XtraUserControl
     }
     internal int GetMinimumWindowHeight()
     {
-        if (tabs.SelectedTabPage == sipTab || tabs.SelectedTabPage == generalTab || tabs.SelectedTabPage == audioTab) return GetRequiredGeneralHeight();
-        return layout.Padding.Vertical + tabs.Margin.Vertical + generalTab.Top + generalTab.Left + Font.Height * 4
+        var chrome = layout.Padding.Vertical + tabs.Margin.Vertical + generalTab.Top + generalTab.Left
             + footer.MaximumSize.Height + footer.Margin.Vertical;
+        if (tabs.SelectedTabPage == audioTab &&
+            audioPages.SelectedTabPage is { } audioPage && (audioPage == audioDevicesTab || audioPage == audioLevelsTab))
+        {
+            // These pages already scroll independently. Keep the tab headers, footer and a usable viewport.
+            return chrome + audioPage.Top + audioPage.Left + Font.Height * 6;
+        }
+
+        if (tabs.SelectedTabPage == sipTab || tabs.SelectedTabPage == generalTab || tabs.SelectedTabPage == audioTab) return GetRequiredGeneralHeight();
+        return Math.Min(GetRequiredGeneralHeight(), chrome + Font.Height * 4);
     }
     internal int GetRequiredGeneralHeight()
     {
@@ -97,6 +105,7 @@ public partial class SettingsPage : XtraUserControl
         footer.Layout += General_Layout;
         generalLayout.Layout += General_Layout;
         tabs.SelectedPageChanged += SettingsTab_Changed;
+        audioPages.SelectedPageChanged += SettingsTab_Changed;
         speechProviderPages.SelectedPageChanged += SettingsTab_Changed;
         standardSpeechLayout.Layout += General_Layout;
         audioLayout.Layout += General_Layout;

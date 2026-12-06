@@ -51,7 +51,7 @@ public partial class FrmSettings : XtraForm
         _sizingMinimum = true;
         try
         {
-            var height = Math.Min(settingsPage.GetRequiredGeneralHeight(), settingsPage.GetMinimumWindowHeight()) + layout.Padding.Vertical + settingsPage.Margin.Vertical
+            var height = settingsPage.GetMinimumWindowHeight() + layout.Padding.Vertical + settingsPage.Margin.Vertical
                 + Height - ClientSize.Height;
             var area = WindowWorkArea.GetArea(this);
             MinimumSize = WindowWorkArea.LimitMinimum(new Size(LogicalToDeviceUnits(680), height), area);
