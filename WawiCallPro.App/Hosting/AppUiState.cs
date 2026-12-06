@@ -10,6 +10,7 @@ using Microsoft.Win32;
 using WawiCallPro.Utilities.Hosting;
 using WawiCallPro.Utilities.Licensing;
 using WawiCallPro.Utilities.Diagnostics;
+using WawiCallPro.Utilities.Configuration;
 
 namespace WawiCallPro.App.Hosting;
 
@@ -26,6 +27,27 @@ public sealed class AppUiState(ApplicationDescriptor application, StartupExecuti
 
     private string KeyPath { get; } = @"Software\WawiCallPro\" + application.ProductLine + @"\App\v1";
     private bool Enabled => !mode.SuppressNetwork && !mode.IsolatedProfile;
+    private bool _useLegacyFont = true;
+
+    internal static bool HasConfiguredFont(UserSettings user) => user.UiFontConfigured
+        || !string.Equals(user.FontFamily, "Segoe UI", StringComparison.OrdinalIgnoreCase) || user.FontSize != 9F;
+
+    internal void ConfigureTypography(UserSettings user) => _useLegacyFont = !HasConfiguredFont(user);
+
+    internal Font? ReadLegacyFont(UserSettings user)
+    {
+        if (!Enabled || HasConfiguredFont(user)) return null;
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(KeyPath);
+            return ReadSavedFont(key);
+        }
+        catch (Exception error) when (error is System.Security.SecurityException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        { return null; }
+    }
+
+    private static Font? ReadSavedFont(RegistryKey? key) => key?.GetValue("Font") is string text
+        ? new FontConverter().ConvertFromInvariantString(text) as Font : null;
 
     internal bool AttachTabs(XtraTabControl tabs, string name, Func<bool>? canSave = null)
     {
@@ -113,7 +135,7 @@ public sealed class AppUiState(ApplicationDescriptor application, StartupExecuti
         catch (Exception exception) when (exception is System.Security.SecurityException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { }
     }
 
-    private static void ApplyAppearance(Form? form, RegistryKey? key)
+    private void ApplyAppearance(Form? form, RegistryKey? key)
     {
         if (ReadTracking("TrackWindowsAppMode") is { } appMode)
             WindowsFormsSettings.TrackWindowsAppMode = appMode;
@@ -130,7 +152,7 @@ public sealed class AppUiState(ApplicationDescriptor application, StartupExecuti
         if (ReadAccent("AccentColor2") is { } secondAccent)
             WindowsFormsSettings.SetAccentColor2(secondAccent);
 
-        if (key?.GetValue("Font") is string text && new FontConverter().ConvertFromInvariantString(text) is Font font)
+        if (_useLegacyFont && ReadSavedFont(key) is { } font)
         {
             WindowsFormsSettings.DefaultFont = DevExpress.Utils.AppearanceObject.DefaultFont = font;
             if (form is not null) form.Font = font;
@@ -167,7 +189,8 @@ public sealed class AppUiState(ApplicationDescriptor application, StartupExecuti
             key.SetValue("TrackWindowsAccentColor", trackWindowsAccent ? 1 : 0);
             key.SetValue("AccentColor", trackWindowsAccent ? 0 : WindowsFormsSettings.GetAccentColor().ToArgb());
             key.SetValue("AccentColor2", WindowsFormsSettings.GetAccentColor2().ToArgb());
-            key.SetValue("Font", new FontConverter().ConvertToInvariantString(WindowsFormsSettings.DefaultFont) ?? "");
+            if (_useLegacyFont)
+                key.SetValue("Font", new FontConverter().ConvertToInvariantString(WindowsFormsSettings.DefaultFont) ?? "");
             SaveWindow(form, "MainForm");
         }
         catch (Exception exception) when (exception is System.Security.SecurityException or UnauthorizedAccessException or ArgumentException) { }

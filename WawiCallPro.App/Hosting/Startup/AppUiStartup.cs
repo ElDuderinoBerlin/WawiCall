@@ -17,8 +17,17 @@ internal sealed class AppUiStartup(IUiDispatcher dispatcher, ApplicationConfigur
         Apply();
         var settings = configuration.Current.Options.User;
         AppToolTips.SetEnabled(settings.ShowToolTips);
-        WindowsFormsSettings.DefaultFont = AppearanceObject.DefaultFont = new Font(settings.FontFamily, settings.FontSize);
+        ApplyTypography(settings);
     }, cancellationToken).AsTask();
+
+    internal static void ApplyTypography(UserSettings settings) =>
+        WindowsFormsSettings.DefaultFont = AppearanceObject.DefaultFont = CreateFont(settings.FontFamily, settings.FontSize);
+
+    internal static Font CreateFont(string family, float size)
+    {
+        try { return new Font(family, size); }
+        catch (ArgumentException) { return new Font("Segoe UI", size); }
+    }
     internal static void ApplyRenderingPreference(bool directX, Action enableDirectX)
     {
         if (directX) enableDirectX();

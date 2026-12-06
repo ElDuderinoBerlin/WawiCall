@@ -548,13 +548,7 @@ public partial class MainForm : RibbonForm
         MoveToTray();
     }
     private void Tray_DoubleClick(object? sender, EventArgs e) => RestoreFromTray();
-    private void Font_Click(object sender, ItemClickEventArgs e)
-    {
-        using var waiting = new UiWaitCursor(this);
-        using var dialog = new FontDialog { Font = WindowsFormsSettings.DefaultFont, MinSize = 8, MaxSize = 24 };
-        if (dialog.ShowDialog(this) != DialogResult.OK) return;
-        WindowsFormsSettings.DefaultFont = DevExpress.Utils.AppearanceObject.DefaultFont = dialog.Font; Font = dialog.Font; PerformLayout();
-    }
+    private void Font_Click(object sender, ItemClickEventArgs e) => OpenSettings(selectedTab: "settings-appearance");
     private void Reset_Click(object sender, ItemClickEventArgs e)
     {
         _state?.Reset(); WindowState = FormWindowState.Normal; ClientSize = new Size(1240, 780);

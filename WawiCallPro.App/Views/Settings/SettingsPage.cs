@@ -66,7 +66,9 @@ public partial class SettingsPage : XtraUserControl
             return chrome + audioPage.Top + audioPage.Left + Font.Height * 6;
         }
 
-        if (tabs.SelectedTabPage == sipTab || tabs.SelectedTabPage == generalTab || tabs.SelectedTabPage == audioTab) return GetRequiredGeneralHeight();
+        if (tabs.SelectedTabPage == generalTab && generalPages.SelectedTabPage is { } generalPage)
+            return chrome + generalPage.Top + generalPage.Left + Font.Height * 6;
+        if (tabs.SelectedTabPage == sipTab || tabs.SelectedTabPage == audioTab) return GetRequiredGeneralHeight();
         return Math.Min(GetRequiredGeneralHeight(), chrome + Font.Height * 4);
     }
     internal int GetRequiredGeneralHeight()
@@ -105,6 +107,7 @@ public partial class SettingsPage : XtraUserControl
         footer.Layout += General_Layout;
         generalLayout.Layout += General_Layout;
         tabs.SelectedPageChanged += SettingsTab_Changed;
+        generalPages.SelectedPageChanged += SettingsTab_Changed;
         audioPages.SelectedPageChanged += SettingsTab_Changed;
         speechProviderPages.SelectedPageChanged += SettingsTab_Changed;
         standardSpeechLayout.Layout += General_Layout;
@@ -205,7 +208,17 @@ public partial class SettingsPage : XtraUserControl
         Apply(workspace.Configuration.Current);
         LoadAutoStart();
         pluginPage.RefreshCatalog();
-        cacheTab.PageEnabled = workspace.CanUseBusinessDirectory;
+        UpdateCachePages(workspace);
+    }
+
+    private void UpdateCachePages(AppWorkspace workspace)
+    {
+        var canUseDirectory = workspace.CanUseBusinessDirectory;
+        businessCacheTab.PageVisible = workspace.Application.ProductLine == "Pro";
+        cacheTab.PageEnabled = canUseDirectory || businessCacheTab.PageVisible;
+        cacheSourcesTab.PageEnabled = diagnosticsTab.PageEnabled = canUseDirectory;
+        if (!canUseDirectory && businessCacheTab.PageVisible)
+            cachePages.SelectedTabPage = businessCacheTab;
     }
     internal async Task StopAsync()
     {
@@ -266,17 +279,35 @@ public partial class SettingsPage : XtraUserControl
             "settings-wawi" => wawiTab, "settings-hotkeys" => hotkeysTab,
             "settings-sip" or "settings-sip-advanced" => sipTab,
             "settings-database" => databaseTab, "settings-audio" or "settings-audio-levels" => audioTab,
-            "settings-phone-cache" or "settings-cache-sources" or "number-diagnostics" => cacheTab,
-            "settings-phone-matching" or "settings-auto-answer" => phoneHandlingTab,
+            "settings-phone-cache" or "settings-cache-sources" or "settings-customer-cache" or "number-diagnostics" => cacheTab,
+            "settings-phone-matching" or "settings-auto-answer" or "settings-call-window" => phoneHandlingTab,
+            "settings-appearance" => appearanceTab,
             "settings-mail" => mailTab, _ => generalTab
         };
         if (id.StartsWith("settings-sip", StringComparison.Ordinal))
             sipPages.SelectedTabPage = id == "settings-sip-advanced" ? sipAdvanced : sipStandard;
         if (id is "settings-audio" or "settings-audio-levels") audioPages.SelectedTabPage = id == "settings-audio-levels" ? audioLevelsTab : audioDevicesTab;
-        if (id is "settings-phone-cache" or "settings-cache-sources" or "number-diagnostics")
-            cachePages.SelectedTabPage = id == "number-diagnostics" ? diagnosticsTab : cacheSourcesTab;
-        if (id is "settings-phone-matching" or "settings-auto-answer")
-            phoneHandlingPages.SelectedTabPage = id == "settings-phone-matching" ? matchingTab : autoAnswerTab;
+        if (id is "settings-phone-cache" or "settings-cache-sources" or "settings-customer-cache" or "number-diagnostics")
+            cachePages.SelectedTabPage = id switch
+            {
+                "number-diagnostics" => diagnosticsTab,
+                "settings-customer-cache" => businessCacheTab,
+                _ => cacheSourcesTab
+            };
+        if (id is "settings-phone-matching" or "settings-auto-answer" or "settings-call-window")
+            phoneHandlingPages.SelectedTabPage = id switch
+            {
+                "settings-phone-matching" => matchingTab,
+                "settings-auto-answer" => autoAnswerTab,
+                _ => callWindowTab
+            };
+        if (tabs.SelectedTabPage == generalTab)
+            generalPages.SelectedTabPage = id switch
+            {
+                "settings-logging" => loggingTab,
+                "settings-com" => comSettingsTab,
+                _ => startupSettingsTab
+            };
     }
     internal void SelectMailTab() => tabs.SelectedTabPage = mailTab;
     internal DevExpress.XtraTab.XtraTabControl SettingsTabs => tabs;
@@ -309,7 +340,7 @@ public partial class SettingsPage : XtraUserControl
             saveButton.Enabled = importButton.Enabled = exportButton.Enabled = true;
             foreach (DevExpress.XtraTab.XtraTabPage tab in tabs.TabPages) tab.PageEnabled = true;
             functionPluginsTab.PageEnabled = true;
-            cacheTab.PageEnabled = _workspace.CanUseBusinessDirectory;
+            UpdateCachePages(_workspace);
             if (switchPrepared && _afterPluginSwitch is not null) await _afterPluginSwitch();
         }
     }
@@ -322,6 +353,7 @@ public partial class SettingsPage : XtraUserControl
         passwordEdit.Text = "";
         _operation?.Dispose();
         _ringtoneOperation?.Dispose();
+        _fontPreview?.Dispose();
         if (_workspace?.Telephony is not null) _workspace.Telephony.RegistrationChanged -= SipRegistration_Changed;
         if (!_sipUiLifetime.IsCancellationRequested) { _sipUiLifetime.Cancel(); _sipUiLifetime.Dispose(); }
         _state?.Save(cacheView, CacheGridLayoutKey);
@@ -332,6 +364,7 @@ public partial class SettingsPage : XtraUserControl
         _state = state;
         _state?.Restore(cacheView, CacheGridLayoutKey);
         state?.AttachTabs(tabs, "Settings", () => !_stoppingTabs);
+        state?.AttachTabs(generalPages, "Settings.General");
         state?.AttachTabs(pluginPages, "Settings.Plugins");
         state?.AttachTabs(sipPages, "Settings.Sip");
         state?.AttachTabs(audioPages, "Settings.Audio");
@@ -351,6 +384,7 @@ public partial class SettingsPage : XtraUserControl
         var page = tabs.SelectedTabPage;
         if (page is not { PageVisible: true, PageEnabled: true }) return;
         _state?.SaveTab("Settings", page.Name);
+        if (page == generalTab) _state?.SaveTab("Settings.General", generalPages.SelectedTabPage?.Name);
         if (page == pluginTab) _state?.SaveTab("Settings.Plugins", pluginPages.SelectedTabPage?.Name);
         if (page == sipTab) _state?.SaveTab("Settings.Sip", sipPages.SelectedTabPage?.Name);
         if (page == audioTab) _state?.SaveTab("Settings.Audio", audioPages.SelectedTabPage?.Name);
@@ -367,6 +401,7 @@ public partial class SettingsPage : XtraUserControl
         _snapshot = snapshot;
         ApplyPluginConnectionSnapshot(snapshot);
         var options = snapshot.Options;
+        ApplyTypographySettings(options.User);
         notificationsEdit.Checked = options.User.ShowCallNotifications;
         callerWindowAttentionEdit.SelectedIndex = (int)options.User.CallerWindowAttention;
         mainWindowAttentionEdit.SelectedIndex = (int)options.User.MainWindowAttention;
@@ -431,7 +466,7 @@ public partial class SettingsPage : XtraUserControl
             : new RecordingOutputSettings(selectedFormat, recordingFormatEdit.SelectedIndex == 0 ? null : DateTimeOffset.UtcNow);
         var options = old with
         {
-            User = old.User with { LoggingEnabled = loggingEnabledEdit.Checked, ShowCallNotifications = notificationsEdit.Checked, StartMinimized = minimizedEdit.Checked,
+            User = ReadTypographySettings(old.User) with { LoggingEnabled = loggingEnabledEdit.Checked, ShowCallNotifications = notificationsEdit.Checked, StartMinimized = minimizedEdit.Checked,
                 CallerWindowAttention = (IncomingWindowAttention)callerWindowAttentionEdit.SelectedIndex,
                 MainWindowAttention = (IncomingWindowAttention)mainWindowAttentionEdit.SelectedIndex,
                 ShowToolTips = showToolTipsEdit.Checked,
@@ -606,7 +641,7 @@ public partial class SettingsPage : XtraUserControl
         if (initial)
         {
             _initialBindingPending = false;
-            cacheTab.PageEnabled = workspace.CanUseBusinessDirectory;
+            UpdateCachePages(workspace);
             tabs.Enabled = true;
             catalog = pluginPage.RefreshCatalogAsync(token);
         }
@@ -741,7 +776,8 @@ public partial class SettingsPage : XtraUserControl
             RestartRequested?.Invoke(this, EventArgs.Empty);
     }
     private static bool RestartSettingsDiffer(UserSettings first, UserSettings second) =>
-        first.ShowWindowHotkey != second.ShowWindowHotkey || first.DialHotkey != second.DialHotkey
+        first.FontFamily != second.FontFamily || first.FontSize != second.FontSize || first.UiFontConfigured != second.UiFontConfigured
+        || first.ShowWindowHotkey != second.ShowWindowHotkey || first.DialHotkey != second.DialHotkey
         || first.CallerLookupHotkey != second.CallerLookupHotkey || first.HistoryHotkey != second.HistoryHotkey
         || first.MuteMicrophoneHotkey != second.MuteMicrophoneHotkey;
 

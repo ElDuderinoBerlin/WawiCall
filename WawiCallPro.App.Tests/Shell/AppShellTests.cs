@@ -2030,6 +2030,7 @@ public sealed partial class AppShellTests
                 DevExpress.LookAndFeel.UserLookAndFeel.Default.SetSkinStyle(skin);
                 using var font = new Font("Segoe UI", fontSize); WindowsFormsSettings.DefaultFont = AppearanceObject.DefaultFont = font;
                 using var settings = new FrmSettings(workspace); settings.PrepareForBackgroundRun(); settings.Font = font; settings.ClientSize = new(width, height);
+                await settings.PrepareAsync();
                 settings.Show(); Application.DoEvents();
                 settings.MinimumSize = Size.Empty; settings.ClientSize = new(width, height);
                 var page = Field<SettingsPage>(settings, "settingsPage");
@@ -2048,11 +2049,24 @@ public sealed partial class AppShellTests
                 Assert.IsTrue(Field<CheckEdit>(page, "autoStartEdit").Visible);
                 Assert.HasCount(0, page.Controls.Find("autoStartStatus", true));
                 Assert.HasCount(0, page.Controls.Find("generalHint", true));
-                var generalLayout = Field<TableLayoutPanel>(page, "generalLayout");
-                var titleEdit = Field<TextEdit>(page, "callTabTitleEdit");
-                Assert.AreEqual(generalLayout.GetRow(titleEdit) + 1, generalLayout.GetRow(Field<SpinEdit>(page, "partyBusinessCacheEdit")));
+                page.SelectAutomationTab("settings-com");
+                Application.DoEvents();
                 Assert.IsTrue(comTelephony.Visible);
-                Assert.IsTrue(page.SettingsTabs.SelectedTabPage!.ClientRectangle.Contains(comTelephony.Parent!.Bounds));
+                foreach (var (section, editor) in new[]
+                {
+                    ("settings-logging", "logDirectoryEdit"), ("settings-com", "comTelephonyEdit"),
+                    ("settings-call-window", "notificationsEdit"), ("settings-appearance", "fontSizeEdit"),
+                    ("settings-customer-cache", "partyBusinessCacheEdit")
+                })
+                {
+                    if (section == "settings-customer-cache" && workspace.Application.ProductLine != "Pro") continue;
+                    page.SelectAutomationTab(section); settings.PerformLayout(); Application.DoEvents();
+                    var control = page.Controls.Find(editor, true).Single();
+                    Assert.IsTrue(control.Visible && control.Width >= 80, section);
+                    CheckTableBounds(settings);
+                    using var sectionShot = UiAudit.Capture(settings);
+                    sectionShot.Save(Path.Combine(output, $"{section}-{autoStartState}-{width}-{fontSize:0}-{scale:0.0}-{skin}.png"), ImageFormat.Png);
+                }
                 await settings.StopAsync();
             }
         }

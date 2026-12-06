@@ -213,6 +213,7 @@ internal sealed class StartupSplashHost(StartupSplash splash, AppUiState state, 
         Task showing = Task.CompletedTask;
         await dispatcher.InvokeAsync(() =>
         {
+            state.ConfigureTypography(configuration.Current.Options.User);
             state.RestoreAppearance();
             if (!splash.HasStarted && !mode.SuppressNetwork && !mode.ComActivated && !window.Hidden && !configuration.Current.Options.User.StartMinimized)
                 showing = splash.ShowAsync(cancellationToken);
@@ -234,6 +235,8 @@ internal sealed class StartupArchiveProgress(StartupSplash splash, IUiDispatcher
         await dispatcher.InvokeAsync(() =>
         {
             AppUiStartup.Apply();
+            appearance.ConfigureTypography(settings);
+            AppUiStartup.ApplyTypography(settings);
             appearance.RestoreAppearance();
             showing = splash.ShowAsync(token);
         }, token).ConfigureAwait(false);

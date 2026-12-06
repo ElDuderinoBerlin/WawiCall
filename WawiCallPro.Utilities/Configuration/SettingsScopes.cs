@@ -12,6 +12,7 @@ public sealed record UserSettings
 {
     public string FontFamily { get; init; } = "Segoe UI";
     public float FontSize { get; init; } = 9;
+    public bool UiFontConfigured { get; init; }
     public bool ShowStartPage { get; init; } = true;
     public bool LoggingEnabled { get; init; } = true;
     public Microsoft.Extensions.Logging.LogLevel LogLevel { get; init; } = Microsoft.Extensions.Logging.LogLevel.Information;
