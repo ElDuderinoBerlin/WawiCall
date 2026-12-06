@@ -38,7 +38,7 @@ partial class PartyRecordPage
         sections.AnimationType = DevExpress.XtraBars.Navigation.AnimationType.None;
         sections.ExpandItemOnHeaderClick = true;
         sections.ExpandStateChanged += SectionExpansion_Changed;
-        sections.HandleCreated += SectionExpansion_Changed;
+        sections.HandleCreated += RecordLayout_Changed;
         pageLayout.Dock = DockStyle.Fill;
         pageLayout.ColumnCount = 1;
         pageLayout.RowCount = 1;

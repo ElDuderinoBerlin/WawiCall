@@ -162,6 +162,12 @@ public sealed partial class AppShellTests
         var format = invoice.Controls.OfType<ComboBoxEdit>().Single();
         Assert.AreEqual("XRechnung", format.Text);
         Assert.AreEqual(DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor, format.Properties.TextEditStyle);
+        view.AddSection(new("Zahlungsdaten",
+            [new("IBAN", "DE00123456780000000000"), new("Bank", "Testbank"),
+                new("Abweichender Kontoinhaber", "false", Boolean: true), new("Bankleitzahl", "12345678", false),
+                new("Umsatzsteuer-Identifikationsnummer des abweichenden Rechnungsempfängers", "Nur Anzeige", false)],
+            (_, _) => Task.CompletedTask));
+        var payment = Editor("Zahlungsdaten");
         PartyRecordField[] terms =
             [new("Kondition", "Netto 10", Choices: ["Netto 10", "Netto 30"]), new("Zahlungsziel", "10 Tage", false)];
         view.GuardWrites(() => true);
@@ -171,9 +177,29 @@ public sealed partial class AppShellTests
             return Task.CompletedTask;
         }) { SavedFields = () => terms, IsAdditional = true });
         var termSection = Editor("Zahlungskonditionen");
-        foreach (var width in new[] { 650, 930 })
+        var oldFont = WindowsFormsSettings.DefaultFont;
+        var look = DevExpress.LookAndFeel.UserLookAndFeel.Default;
+        var oldSkin = look.ActiveSkinName;
+        var oldPalette = look.ActiveSvgPaletteName;
+        try
         {
-            using var host = new FrmCallerLookup { ClientSize = new Size(width, 630) };
+            VerifyLayout(650, 15F, "Office 2019 Black");
+            VerifyLayout(930, 10F, "The Bezier");
+        }
+        finally
+        {
+            WindowsFormsSettings.DefaultFont = oldFont;
+            if (string.IsNullOrEmpty(oldPalette)) look.SetSkinStyle(oldSkin);
+            else look.SetSkinStyle(oldSkin, oldPalette);
+        }
+        return Task.CompletedTask;
+
+        void VerifyLayout(int width, float fontSize, string skin)
+        {
+            using var font = new Font("Segoe UI", fontSize);
+            WindowsFormsSettings.DefaultFont = font;
+            look.SetSkinStyle(skin);
+            using var host = new FrmCallerLookup { ClientSize = new Size(width, 630), Font = font };
             host.PrepareForBackgroundRun();
             host.Controls.Clear();
             view.Dock = DockStyle.Fill;
@@ -208,8 +234,19 @@ public sealed partial class AppShellTests
             }
             Assert.AreEqual(host.ClientSize.Width, view.Width);
             Assert.IsGreaterThan(500, view.Height);
+            accordion.ExpandElement(Section("Zahlungsdaten"), false);
             Application.DoEvents();
             var geometry = (AccordionControlViewInfo)accordion.GetViewInfo();
+            var paymentHeader = geometry.ElementsInfo.Single(item => item.Element == Section("Zahlungsdaten"));
+            int LeftOf(Control control) => control.PointToScreen(Point.Empty).X;
+            var headerLeft = accordion.PointToScreen(paymentHeader.TextBounds.Location).X;
+            var labels = payment.Controls.OfType<LabelControl>().Where(label => payment.GetColumn(label) == 0).ToArray();
+            Assert.IsTrue(labels.All(label => LeftOf(label) == headerLeft + view.LogicalToDeviceUnits(3)));
+            var input = payment.Controls.OfType<TextEdit>().First();
+            var readOnly = payment.Controls.OfType<LabelControl>().Single(label => label.Text == "12345678");
+            Assert.AreEqual(LeftOf(input), LeftOf(readOnly));
+            Assert.AreEqual(LeftOf(termSection.Controls.OfType<ComboBoxEdit>().Single()), LeftOf(input));
+            Assert.IsGreaterThan(labels[0].Height, labels[^1].Height);
             foreach (var item in geometry.ElementsInfo.Where(item => item.Element.Expanded))
             {
                 var content = item.Element.ContentContainer;
@@ -221,7 +258,6 @@ public sealed partial class AppShellTests
             capture.Save(Path.Combine(folder, $"record-{width}.png"), System.Drawing.Imaging.ImageFormat.Png);
             host.Controls.Remove(view);
         }
-        return Task.CompletedTask;
     });
 
     [TestMethod]

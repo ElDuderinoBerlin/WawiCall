@@ -144,7 +144,7 @@ public sealed partial class PartyRecordPage
 
         internal int LabelWidth => Layout.Controls.OfType<LabelControl>()
             .Where(label => Layout.GetColumn(label) == 0)
-            .Select(label => label.GetPreferredSize(Size.Empty).Width + label.Margin.Horizontal)
+            .Select(label => TextRenderer.MeasureText(label.Text, label.Font).Width + label.Margin.Horizontal)
             .DefaultIfEmpty().Max();
 
         internal void Align(int labelWidth, int valueWidth)
@@ -173,10 +173,26 @@ public sealed partial class PartyRecordPage
             for (var index = 0; index < _inputs.Length; index++)
             {
                 var field = section.Fields[index];
-                Layout.Controls.Add(new LabelControl { Text = field.Caption, Anchor = AnchorStyles.Left }, 0, index);
+                var caption = new LabelControl
+                {
+                    Text = field.Caption,
+                    AutoSizeMode = LabelAutoSizeMode.Vertical,
+                    Anchor = AnchorStyles.Left | AnchorStyles.Right
+                };
+                caption.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
+                Layout.Controls.Add(caption, 0, index);
                 Control value;
                 if (!field.CanWrite || section.Save is null)
-                    value = new LabelControl { Text = field.Value, AutoSizeMode = LabelAutoSizeMode.Vertical };
+                {
+                    var label = new LabelControl
+                    {
+                        Text = field.Value, AutoSizeMode = LabelAutoSizeMode.Vertical,
+                        Padding = new Padding(Layout.LogicalToDeviceUnits(4), 0, 0, 0)
+                    };
+                    label.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
+                    caption.Anchor |= AnchorStyles.Top;
+                    value = label;
+                }
                 else
                 {
                     BaseEdit input = field.Boolean ? new CheckEdit { Text = "", Checked = field.Value == "true" }
@@ -187,7 +203,9 @@ public sealed partial class PartyRecordPage
                     input.EditValueChanged += Input_Changed;
                     value = _inputs[index] = input;
                 }
-                value.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+                value.Anchor = value is LabelControl
+                    ? AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
+                    : AnchorStyles.Left | AnchorStyles.Right;
                 _values[index] = value;
                 Layout.Controls.Add(value, 1, index);
             }

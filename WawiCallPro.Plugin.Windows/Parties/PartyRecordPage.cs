@@ -1,4 +1,5 @@
 using DevExpress.XtraEditors;
+using DevExpress.XtraBars.Navigation;
 using WawiCallPro.Interfaces.Parties;
 
 namespace WawiCallPro.Plugin.Windows;
@@ -53,18 +54,37 @@ public sealed partial class PartyRecordPage : XtraUserControl, IPartyRecordView
         _aligningFields = true;
         try
         {
-            var available = Math.Max(1, details.ClientSize.Width - details.Padding.Horizontal);
+            var headerInset = sections.IsHandleCreated
+                && sections.GetViewInfo() is AccordionControlViewInfo { ElementsInfo.Count: > 0 } view
+                && !view.ElementsInfo[0].TextBounds.IsEmpty
+                ? sections.Left + view.ElementsInfo[0].TextBounds.Left
+                : LogicalToDeviceUnits(16);
+            var available = Math.Max(1, details.ClientSize.Width - details.Padding.Horizontal - headerInset);
+            var captionLeft = headerInset + LogicalToDeviceUnits(3);
+            foreach (var label in details.Controls.OfType<LabelControl>().Where(label => details.GetColumn(label) == 0))
+            {
+                var margin = label.Margin;
+                if (margin.Left != captionLeft)
+                    label.Margin = new Padding(captionLeft, margin.Top, margin.Right, margin.Bottom);
+            }
             var preferredLabel = _sectionEdits.Select(edit => edit.LabelWidth)
                 .Concat(_additionalSections.Values.Prepend(details).SelectMany(rows => rows.Controls.OfType<LabelControl>()
                     .Where(label => rows.GetColumn(label) == 0 && rows.GetColumnSpan(label) == 1)
-                    .Select(label => label.GetPreferredSize(Size.Empty).Width + label.Margin.Horizontal)))
+                    .Select(label => TextRenderer.MeasureText(label.Text, label.Font).Width + label.Margin.Right + LogicalToDeviceUnits(3))))
                 .DefaultIfEmpty().Max();
-            var labelWidth = Math.Max(LogicalToDeviceUnits(132), preferredLabel + LogicalToDeviceUnits(10));
-            if (details.ColumnStyles[0].Width != labelWidth) details.ColumnStyles[0].Width = labelWidth;
+            var labelLimit = Math.Max(1, Math.Min(LogicalToDeviceUnits(200), available * 45 / 100));
+            var labelWidth = Math.Min(labelLimit, Math.Max(LogicalToDeviceUnits(132), preferredLabel + LogicalToDeviceUnits(10)));
+            var mainLabelWidth = headerInset + labelWidth;
+            if (details.ColumnStyles[0].Width != mainLabelWidth) details.ColumnStyles[0].Width = mainLabelWidth;
             var valueWidth = Math.Min(Math.Max(1, available - labelWidth), LogicalToDeviceUnits(440));
             foreach (var edit in _sectionEdits) edit.Align(labelWidth, valueWidth);
-            foreach (var rows in _additionalSections.Values)
+            foreach (var (item, rows) in _additionalSections)
+            {
+                var left = Math.Max(0, headerInset - sections.Left - item.ContentContainer.Left);
+                var padding = new Padding(left, rows.Padding.Top, rows.Padding.Right, rows.Padding.Bottom);
+                if (rows.Padding != padding) rows.Padding = padding;
                 if (rows.ColumnStyles[0].Width != labelWidth) rows.ColumnStyles[0].Width = labelWidth;
+            }
             if (_tagEditor is not null && _tagEditor.MaximumSize.Width != valueWidth)
                 _tagEditor.MaximumSize = new Size(valueWidth, 0);
         }
@@ -131,8 +151,13 @@ public sealed partial class PartyRecordPage : XtraUserControl, IPartyRecordView
     private static void AddRecordRow(TableLayoutPanel target, string heading, string value)
     {
         if (value.Length == 0) return;
-        var title = new LabelControl { Text = heading, Anchor = AnchorStyles.Top | AnchorStyles.Left, Margin = new Padding(3, 5, 16, 5) };
+        var title = new LabelControl
+        {
+            Text = heading, AutoSizeMode = LabelAutoSizeMode.Vertical,
+            Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right, Margin = new Padding(3, 5, 10, 5)
+        };
         title.Appearance.FontStyleDelta = FontStyle.Bold;
+        title.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
         var body = new LabelControl
         {
             Text = value, AutoSizeMode = LabelAutoSizeMode.Vertical,
