@@ -1,4 +1,5 @@
 using DevExpress.XtraEditors;
+using DevExpress.XtraBars.Navigation;
 using WawiCallPro.Interfaces.Directory;
 
 namespace WawiCallPro.Plugin.Windows;
@@ -8,18 +9,15 @@ public sealed partial class PartyRecordPage
     private readonly CancellationTokenSource _editingLifetime = new();
     private readonly List<RecordSectionEdit> _sectionEdits = [];
     private PartyTagsEditor? _tagEditor;
-    private readonly Dictionary<SimpleButton, Control> _additionalSections = [];
+    private readonly Dictionary<AccordionControlElement, TableLayoutPanel> _additionalSections = [];
     private Func<bool> _canWrite = static () => false;
     internal bool HasUnsavedChanges => _tagEditor?.HasUnsavedChanges == true || _sectionEdits.Any(edit => edit.IsDirty);
 
     public void GuardWrites(Func<bool> canWrite) => _canWrite = canWrite;
 
-    private void SectionHeader_Click(object? sender, EventArgs e)
+    private void SectionExpansion_Changed(object? sender, EventArgs e)
     {
-        if (sender is not SimpleButton header || !_additionalSections.TryGetValue(header, out var content)) return;
-        content.Visible = !content.Visible;
-        header.AccessibleDescription = content.Visible ? "Abschnitt geöffnet" : "Abschnitt geschlossen";
-        header.ToolTip = content.Visible ? "Abschnitt einklappen" : "Abschnitt aufklappen";
+        UpdateSectionHeight();
     }
 
     public void AddSection(PartyRecordSection section)
@@ -37,41 +35,84 @@ public sealed partial class PartyRecordPage
             AlignFields();
             return;
         }
+        var target = CreateSectionRows();
+        AddSectionEditor(target, section);
+        AddAccordionSection(section.Caption, target, expanded: false);
+        AlignFields();
+    }
+
+    private void AddSectionEditor(TableLayoutPanel target, PartyRecordSection section)
+    {
         var editor = new RecordSectionEdit(section, () => _canWrite(), _editingLifetime.Token);
         _sectionEdits.Add(editor);
-        Control heading;
-        if (section.IsAdditional)
+        AddFullWidthRow(target, editor.Layout);
+    }
+
+    private static void AddFullWidthRow(TableLayoutPanel target, Control child)
+    {
+        var row = target.RowCount++;
+        target.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        target.Controls.Add(child, 0, row);
+        target.SetColumnSpan(child, 2);
+    }
+
+    private static TableLayoutPanel CreateSectionRows()
+    {
+        var rows = new TableLayoutPanel
         {
-            var header = new SimpleButton
+            ColumnCount = 2,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Dock = DockStyle.Top,
+            Margin = Padding.Empty
+        };
+        rows.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute));
+        rows.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        return rows;
+    }
+
+    private void AddAccordionSection(string caption, TableLayoutPanel content, bool expanded)
+    {
+        var container = new AccordionContentContainer { AutoScroll = false };
+        container.Controls.Add(content);
+        var item = new AccordionControlElement { Text = caption, Style = ElementStyle.Item, ContentContainer = container };
+        _additionalSections.Add(item, content);
+        content.SizeChanged += SectionExpansion_Changed;
+        sections.Controls.Add(container);
+        sections.Elements.Add(item);
+        item.Expanded = expanded;
+        if (sections.Parent is null) AddFullWidthRow(details, sections);
+    }
+
+    private bool _sizingSections;
+
+    private void UpdateSectionHeight()
+    {
+        if (_sizingSections || !sections.IsHandleCreated || sections.IsDisposed || sections.Disposing
+            || sections.ClientSize.Width <= 0) return;
+        _sizingSections = true;
+        try
+        {
+            foreach (var (item, content) in _additionalSections)
             {
-                Text = section.Caption, AutoSize = true, Anchor = AnchorStyles.Top | AnchorStyles.Left,
-                ButtonStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
-            };
-            header.Appearance.FontStyleDelta = FontStyle.Bold;
-            header.Appearance.Options.UseTextOptions = true;
-            header.Appearance.TextOptions.HAlignment = DevExpress.Utils.HorzAlignment.Near;
-            header.Click += SectionHeader_Click;
-            _additionalSections.Add(header, editor.Layout);
-            editor.Layout.Visible = false;
-            header.AccessibleDescription = "Abschnitt geschlossen";
-            header.ToolTip = "Abschnitt aufklappen";
-            heading = header;
+                if (!item.Expanded) continue;
+                var container = item.ContentContainer;
+                var width = Math.Max(1, sections.ClientSize.Width - container.Padding.Horizontal);
+                var height = content.GetPreferredSize(new Size(width, 0)).Height + container.Padding.Vertical;
+                if (container.Height != height) container.Height = height;
+            }
+
+            if (sections.GetViewInfo() is AccordionControlViewInfo { ElementsInfo.Count: > 0 } view)
+            {
+                // Include every expanded section in the shared outer scroll range.
+                var last = view.ElementsInfo[^1];
+                var bottom = last.HeaderBounds.Bottom;
+                if (last.Element.Expanded) bottom += last.Element.ContentContainer.Height;
+                var height = bottom + LogicalToDeviceUnits(2);
+                if (sections.Height != height) sections.Height = height;
+            }
         }
-        else
-        {
-            var label = new LabelControl { Text = section.Caption, Anchor = AnchorStyles.Top | AnchorStyles.Left };
-            label.Appearance.FontStyleDelta = FontStyle.Bold;
-            heading = label;
-        }
-        var row = details.RowCount++;
-        details.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        details.Controls.Add(heading, 0, row);
-        details.SetColumnSpan(heading, 2);
-        details.RowCount++;
-        details.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        details.Controls.Add(editor.Layout, 0, row + 1);
-        details.SetColumnSpan(editor.Layout, 2);
-        AlignFields();
+        finally { _sizingSections = false; }
     }
 
     private sealed class RecordSectionEdit

@@ -2864,8 +2864,8 @@ public sealed partial class AppShellTests
 
             var recordHost = Field<TableLayoutPanel>(page, "recordHost");
             var record = recordHost.Controls.OfType<PartyRecordPage>().Single();
-            var details = Field<TableLayoutPanel>(record, "details");
-            var header = details.Controls.OfType<SimpleButton>().Single();
+            var accordion = Field<AccordionControl>(record, "sections");
+            var header = accordion.Elements.Single(item => item.Text == "Zahlungskonditionen");
             var documentsButton = Field<SimpleButton>(page, "documentsButton");
             var title = Field<LabelControl>(page, "selectionLabel");
             scroll.AutoScrollPosition = Point.Empty;
@@ -2873,10 +2873,10 @@ public sealed partial class AppShellTests
             Assert.IsTrue(scroll.VerticalScroll.Visible);
             Assert.IsFalse(scroll.HorizontalScroll.Visible);
             Assert.IsFalse(page.VerticalScroll.Visible);
-            scroll.ScrollControlIntoView(header);
-            header.PerformClick();
+            scroll.ScrollControlIntoView(accordion);
+            accordion.ExpandElement(header, false);
             Application.DoEvents();
-            Assert.IsTrue(details.Controls.OfType<TableLayoutPanel>().Single().Visible);
+            Assert.IsTrue(header.ContentContainer.Visible);
             Assert.AreSame(Field<TableLayoutPanel>(page, "masterContent"), recordHost.Parent);
             scroll.ScrollControlIntoView(documentsButton);
             Application.DoEvents();

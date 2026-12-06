@@ -109,15 +109,20 @@ public sealed partial class AppShellTests
         };
         using var lease = PartyBusinessViews.CreatePartyRecord(person.Key, [owner, person]);
         var view = (PartyRecordPage)lease.View;
-        var table = Field<TableLayoutPanel>(view, "details");
-        CollectionAssert.AreEquivalent(new[] { "Geschäftspartner", "Rechnungsadresse", "Lieferadresse", "Zusatzanschrift", "Kontakt im Gespräch" },
-            table.Controls.OfType<LabelControl>().Where(label => table.GetColumn(label) == 0).Select(label => label.Text).ToArray());
+        var accordion = Field<AccordionControl>(view, "sections");
+        AccordionControlElement Section(string title) => accordion.Elements.Single(item => item.Text == title);
+        TableLayoutPanel Editor(string title) => Section(title).ContentContainer.Controls.OfType<TableLayoutPanel>()
+            .Single().Controls.OfType<TableLayoutPanel>().Single();
+        var addresses = Section("Anschriften (3)").ContentContainer.Controls.OfType<TableLayoutPanel>().Single();
+        CollectionAssert.AreEqual(new[] { "Rechnungsadresse", "Lieferadresse", "Zusatzanschrift" },
+            addresses.Controls.OfType<LabelControl>().Where(label => addresses.GetColumn(label) == 0).Select(label => label.Text).ToArray());
+        var contacts = Section("Kontaktpersonen (1)").ContentContainer.Controls.OfType<TableLayoutPanel>().Single();
+        Assert.IsTrue(contacts.Controls.OfType<LabelControl>().Any(label => label.Text == "Kontakt im Gespräch"));
         Assert.AreEqual(person.Key, view.SelectedParty?.Key);
-        Assert.HasCount(10, table.Controls.OfType<LabelControl>().ToArray());
         view.AddSection(new("Kontakt bearbeiten",
             [new("Telefon", "030 555 100"), new("Quelle", "Lexware Pro", false), new("Test-Tag", "true", Boolean: true)],
             (_, _) => Task.CompletedTask));
-        var editor = table.Controls.OfType<TableLayoutPanel>().Single();
+        var editor = Editor("Kontakt bearbeiten");
         Assert.AreEqual("030 555 100", editor.Controls.OfType<TextEdit>().Single().Text);
         Assert.IsTrue(editor.Controls.OfType<LabelControl>().Any(label => label.Text == "Lexware Pro"));
         var tag = editor.Controls.OfType<CheckEdit>().Single();
@@ -126,13 +131,13 @@ public sealed partial class AppShellTests
         view.AddSection(new("Freifelder",
             [new("Referenz", ""), new("Freifeld 1", "Nur Anzeige", false)],
             (_, _) => Task.CompletedTask));
-        var freeFields = table.Controls.OfType<TableLayoutPanel>().Last();
+        var freeFields = Editor("Freifelder");
         Assert.AreEqual("Referenz", freeFields.Controls.OfType<TextEdit>().Single().AccessibleName);
         Assert.IsTrue(freeFields.Controls.OfType<LabelControl>().Any(label => label.Text == "Nur Anzeige"));
         view.AddSection(new("Rechnungsstellung",
             [new("Empfänger", "Musterkunde", false), new("Format", "XRechnung", Choices: ["XRechnung", "ZUGFeRD EN 16931"])],
             (_, _) => Task.CompletedTask));
-        var invoice = table.Controls.OfType<TableLayoutPanel>().Last();
+        var invoice = Editor("Rechnungsstellung");
         var format = invoice.Controls.OfType<ComboBoxEdit>().Single();
         Assert.AreEqual("XRechnung", format.Text);
         Assert.AreEqual(DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor, format.Properties.TextEditStyle);
@@ -144,7 +149,7 @@ public sealed partial class AppShellTests
             terms = [terms[0] with { Value = "Netto 30" }, terms[1] with { Value = "30 Tage" }];
             return Task.CompletedTask;
         }) { SavedFields = () => terms, IsAdditional = true });
-        var termSection = table.Controls.OfType<TableLayoutPanel>().Last();
+        var termSection = Editor("Zahlungskonditionen");
         foreach (var width in new[] { 650, 930 })
         {
             using var host = new FrmCallerLookup { ClientSize = new Size(width, 630) };
@@ -157,22 +162,25 @@ public sealed partial class AppShellTests
             host.PerformLayout();
             if (width == 650)
             {
-                var header = table.Controls.OfType<SimpleButton>().Single();
-                Assert.IsTrue(header.Visible);
+                var header = Section("Zahlungskonditionen");
                 Assert.IsFalse(termSection.Visible);
                 var layout = Field<TableLayoutPanel>(view, "pageLayout");
                 Assert.HasCount(1, layout.Controls);
                 Assert.IsInstanceOfType<XtraScrollableControl>(layout.Controls[0]);
-                header.PerformClick();
+                var headerBounds = ((AccordionControlViewInfo)accordion.GetViewInfo()).ElementsInfo
+                    .Single(item => item.Element == header).HeaderBounds;
+                var click = (nint)(((headerBounds.Top + headerBounds.Height / 2) << 16) | (headerBounds.Left + headerBounds.Width / 2));
+                SendHistoryGridMouseMessage(accordion.Handle, 0x0201, 1, click);
+                SendHistoryGridMouseMessage(accordion.Handle, 0x0202, 0, click);
                 Assert.IsTrue(termSection.Visible);
                 var choice = termSection.Controls.OfType<ComboBoxEdit>().Single();
                 choice.Text = "Netto 30";
-                header.PerformClick();
+                accordion.CollapseElement(header, false);
                 Assert.IsFalse(termSection.Visible);
-                header.PerformClick();
+                accordion.ExpandElement(header, false);
                 Assert.IsTrue(termSection.Visible);
                 Assert.AreEqual("Netto 30", choice.Text);
-                Assert.IsTrue(table.Controls.OfType<LabelControl>().Any(label => label.Visible && label.Text.Contains("Lieferweg")));
+                Assert.IsTrue(addresses.Controls.OfType<LabelControl>().Any(label => label.Visible && label.Text.Contains("Lieferweg")));
                 termSection.Controls.OfType<TableLayoutPanel>().Single().Controls.OfType<SimpleButton>()
                     .Single(button => button.Text == "Speichern").PerformClick();
                 Assert.IsTrue(termSection.Controls.OfType<LabelControl>().Any(label => label.Text == "30 Tage"));
@@ -180,6 +188,13 @@ public sealed partial class AppShellTests
             Assert.AreEqual(host.ClientSize.Width, view.Width);
             Assert.IsGreaterThan(500, view.Height);
             Application.DoEvents();
+            var geometry = (AccordionControlViewInfo)accordion.GetViewInfo();
+            foreach (var item in geometry.ElementsInfo.Where(item => item.Element.Expanded))
+            {
+                var content = item.Element.ContentContainer;
+                Assert.IsFalse(content.AutoScroll);
+                Assert.IsGreaterThanOrEqualTo(content.Bottom, accordion.Height, $"Abschnitt {item.Element.Text} ist abgeschnitten.");
+            }
             var folder = Path.GetFullPath(".artifacts/party-record"); Directory.CreateDirectory(folder);
             using var capture = WawiCallPro.App.Diagnostics.UiAudit.Capture(host);
             capture.Save(Path.Combine(folder, $"record-{width}.png"), System.Drawing.Imaging.ImageFormat.Png);

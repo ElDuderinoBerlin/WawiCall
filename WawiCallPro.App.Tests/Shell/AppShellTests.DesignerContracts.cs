@@ -32,7 +32,7 @@ public sealed partial class AppShellTests
             "PhoneNumberDiagnosticsPage", "PluginPage", "SettingsPage", "StartPage", "UcDbStep1DbType", "UcDbStep2Connection",
             "UcDbStep3Migration", "UcConMyPg", "UcConSqlite", "UcConSqlServer", "PartySearchPage", "PluginCompanySettingsPage",
             "PartyBusinessPage", "PartyBusinessListPage", "PartyOpenItemsPage", "PartyOrderPage", "PartyPaymentBehaviorPage",
-            "PartyRevenueTrendPage", "PartyTopArticlesPage", "PartyRecordPage", "PartyMasterDataEditor" }, surfaces.Select(type => type.Name).ToArray(),
+            "PartyRevenueTrendPage", "PartyTopArticlesPage", "PartyRecordPage", "PartyTagsEditor", "PartyMasterDataEditor" }, surfaces.Select(type => type.Name).ToArray(),
             "Neue direkte oder indirekte Oberflächen auch in die Nachweismatrix aufnehmen.");
         var inlineSearchLookups = new HashSet<string>
         {
