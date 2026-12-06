@@ -3044,15 +3044,15 @@ public sealed partial class AppShellTests
                 image.Save(Path.Combine(output, $"caller-{width}-{fontSize:0}-{scale:0.0}-{skin}-{filled}.png"), ImageFormat.Png);
                 if (filled)
                 {
-                    foreach (var tabName in width == 720 ? new[] { "scopeTab", "detailsTab" } : new[] { "detailsTab" })
-                    {
-                        Field<XtraTabControl>(page, "tabs").SelectedTabPage = Field<XtraTabPage>(page, tabName);
-                        form.PerformLayout(); Application.DoEvents();
-                        using var detailImage = UiAudit.Capture(form);
-                        var name = width == 720 ? $"caller-{tabName}.png" : $"caller-{tabName}-{width}-{fontSize:0}-{scale:0.0}-{skin}.png";
-                        detailImage.Save(Path.Combine(output, name), ImageFormat.Png);
-                    }
-                    Field<XtraTabControl>(page, "tabs").SelectedTabPage = Field<XtraTabPage>(page, "resultsTab");
+                    var tabs = Field<XtraTabControl>(page, "tabs");
+                    CollectionAssert.AreEqual(new[] { "resultsTab", "detailsTab", "notesTab" },
+                        tabs.TabPages.Cast<XtraTabPage>().Select(tab => tab.Name).ToArray());
+                    tabs.SelectedTabPage = Field<XtraTabPage>(page, "detailsTab");
+                    form.PerformLayout(); Application.DoEvents();
+                    using var detailImage = UiAudit.Capture(form);
+                    var name = width == 720 ? "caller-detailsTab.png" : $"caller-detailsTab-{width}-{fontSize:0}-{scale:0.0}-{skin}.png";
+                    detailImage.Save(Path.Combine(output, name), ImageFormat.Png);
+                    tabs.SelectedTabPage = Field<XtraTabPage>(page, "resultsTab");
                 }
                 var actions = Field<TableLayoutPanel>(page, "actions");
                 Assert.IsTrue(actions.Right <= page.ClientSize.Width, "Footer buttons exceed the available width.");

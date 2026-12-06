@@ -324,7 +324,6 @@ public partial class CallerLookupPage : XtraUserControl
                 _ => "Auswahl erforderlich"
             };
             ShowStatus(decision.Selection is null ? decisionStatus : selectionLabel.Text + "\n" + decisionStatus, compactStatus);
-            scopeLabel.Text = string.Join("\n", decision.Groups.Select(group => group.Company.DisplayName + ": " + CacheText(group.Company.State)));
         }
         finally { _binding = false; }
         UpdateFocusedDetails();

@@ -168,10 +168,10 @@ public sealed partial class AppShellTests
         });
 
     [TestMethod]
-    [DataRow(false, PhoneSearchCompanyState.CacheMissing, "Cache fehlt")]
-    [DataRow(true, PhoneSearchCompanyState.CacheStale, "Cache veraltet")]
+    [DataRow(false, PhoneSearchCompanyState.CacheMissing)]
+    [DataRow(true, PhoneSearchCompanyState.CacheStale)]
     public Task CallerLookupKeepsAnExplicitChoiceProvisionalWithIncompleteCache(bool seedOldCache,
-        PhoneSearchCompanyState expectedState, string expectedLabel) => WithWorkspace(async (workspace, services, _) =>
+        PhoneSearchCompanyState expectedState) => WithWorkspace(async (workspace, services, _) =>
     {
         await workspace.Database.CreateAndMigrateAsync();
         var companies = await workspace.Directory.GetCompaniesAsync();
@@ -202,7 +202,6 @@ public sealed partial class AppShellTests
         Assert.IsNull(decision.Selection);
         Assert.AreEqual(expectedState, decision.Groups.Single(group => group.Company.Company == companies[1].Key).Company.State);
         Assert.AreEqual("Suchstand unvollständig", page.CompactStatusText);
-        Assert.Contains(companies[1].DisplayName + ": " + expectedLabel, Field<LabelControl>(page, "scopeLabel").Text);
 
         lookup.Show();
         Field<GridView>(page, "view").FocusedRowHandle = 0;
