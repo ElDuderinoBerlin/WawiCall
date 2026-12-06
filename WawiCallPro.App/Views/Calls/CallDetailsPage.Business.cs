@@ -14,8 +14,6 @@ public partial class CallDetailsPage
     private readonly Dictionary<(Control Page, long Revision), Task> _businessLoads = [];
     private readonly Dictionary<PartyKey, Panel> _documentHosts = [];
     private readonly HashSet<PartyKey> _openDocuments = [];
-    private readonly HashSet<PartyKey> _expandedRecordDetails = [];
-    private bool _documentsAvailable;
     private PartyKey? _businessOwner;
     private CallViewContext? _businessContext;
 
@@ -23,7 +21,6 @@ public partial class CallDetailsPage
     {
         _businessOwner = null;
         _businessContext = null;
-        _documentsAvailable = false;
         documentsLayout.Visible = false;
         _restoringCallTab = true;
         try
@@ -91,10 +88,7 @@ public partial class CallDetailsPage
 
     private void BindDocuments(PartyKey owner, bool available)
     {
-        _documentsAvailable = available;
-        var records = _recordView?.View as PartyRecordPage;
-        records?.ShowAdditionalData(available, _expandedRecordDetails.Contains(owner) || _pendingTab == "documents");
-        UpdateDocumentVisibility();
+        documentsLayout.Visible = available;
         if (!available) return;
         if (!_documentHosts.TryGetValue(owner, out var host))
         {
@@ -111,22 +105,9 @@ public partial class CallDetailsPage
         }
         var expanded = _openDocuments.Contains(owner);
         ShowDocuments(expanded);
-        if (expanded || PreloadsBusinessViews) QueueBusinessView(host, owner, "documents");
+        QueueBusinessView(host, owner, "documents");
         UpdateContentExtent();
     }
-
-    private void AdditionalRecordData_Toggled(object? sender, EventArgs e)
-    {
-        if (sender is not PartyRecordPage record || !ReferenceEquals(_recordView?.View, record) || record.Owner?.Key is not { } owner)
-            return;
-        if (record.AdditionalDataExpanded) _expandedRecordDetails.Add(owner);
-        else _expandedRecordDetails.Remove(owner);
-        UpdateDocumentVisibility();
-        UpdateContentExtent();
-    }
-
-    private void UpdateDocumentVisibility() => documentsLayout.Visible = _documentsAvailable
-        && (_recordView?.View is not PartyRecordPage record || record.AdditionalDataExpanded);
 
     private void Documents_Click(object? sender, EventArgs e)
     {

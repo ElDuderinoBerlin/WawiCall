@@ -2360,11 +2360,13 @@ public sealed partial class AppShellTests
             Assert.AreEqual(1, sections[5].Controls.OfType<PartyBusinessListPage>().Count());
             Assert.IsFalse(frame.Pages.OfType<NavigationPage>().Any(tab => tab.Name == "documents"));
             var documentsButton = Field<SimpleButton>(firstPage, "documentsButton");
-            documentsButton.PerformClick();
             var documents = Field<Dictionary<PartyKey, Panel>>(firstPage, "_documentHosts")[customer.Key];
-            Assert.IsTrue(documents.Visible);
+            Assert.IsTrue(documentsButton.Visible);
+            Assert.IsFalse(documents.Visible);
             Assert.HasCount(1, documents.Controls);
             Assert.IsInstanceOfType<PartyBusinessListPage>(documents.Controls[0]);
+            documentsButton.PerformClick();
+            Assert.IsTrue(documents.Visible);
             var captureDirectory = Path.GetFullPath(".artifacts/call-business-tabs");
             Directory.CreateDirectory(captureDirectory);
             using (var picture = UiAudit.Capture(form))
@@ -2701,7 +2703,15 @@ public sealed partial class AppShellTests
         var source = new MasterDataDirectoryFixture(workspace.Directory, owner);
         plugin.ProductLine = contact.Company.ProductLine;
         plugin.MasterData = source;
-        plugin.ViewDescriptors = PartyBusinessViews.Descriptors;
+        plugin.ViewDescriptors = PartyBusinessViews.RecordViews;
+        plugin.CreateAsync = async (id, party, token) => id switch
+        {
+            "master-data" => PartyBusinessViews.CreatePartyRecord(contact,
+                [source.Current.Party, (await workspace.Directory.GetPartyAsync(contact, token))!],
+                [new PartyRecordSection("Zahlungskonditionen", [new("Zahlungsziel", "30 Tage", false)]) { IsAdditional = true }]),
+            "documents" => await PartyBusinessViews.CreateDocumentsAsync(new ConversationDocumentsFixture(workspace.Directory), party, token),
+            _ => await PartyBusinessViews.CreateOrdersAsync(new AcceptanceOrders(owner, new(2026, 12, 4)), party, new(2026, 12, 4), token)
+        };
         using var font = new Font("Segoe UI", fontSize);
         var oldFont = WindowsFormsSettings.DefaultFont;
         var oldAppearance = AppearanceObject.DefaultFont;
@@ -2736,7 +2746,8 @@ public sealed partial class AppShellTests
             host.PerformLayout();
             Application.DoEvents();
             var save = Field<SimpleButton>(editor, "saveButton");
-            page.ScrollControlIntoView(save);
+            var scroll = Field<XtraScrollableControl>(page, "detailsScroll");
+            scroll.ScrollControlIntoView(save);
             Application.DoEvents();
             var saveBounds = page.RectangleToClient(save.RectangleToScreen(save.ClientRectangle));
             Assert.IsTrue(page.ClientRectangle.Contains(saveBounds),
@@ -2751,6 +2762,23 @@ public sealed partial class AppShellTests
             using (var shot = UiAudit.Capture(host))
                 shot.Save(Path.Combine(output, $"master-data-{width}-{fontSize:0}.png"), ImageFormat.Png);
 
+            var recordHost = Field<TableLayoutPanel>(page, "recordHost");
+            var record = recordHost.Controls.OfType<PartyRecordPage>().Single();
+            var details = Field<TableLayoutPanel>(record, "details");
+            var header = details.Controls.OfType<SimpleButton>().Single();
+            var documentsButton = Field<SimpleButton>(page, "documentsButton");
+            scroll.ScrollControlIntoView(header);
+            header.PerformClick();
+            Application.DoEvents();
+            Assert.IsTrue(details.Controls.OfType<TableLayoutPanel>().Single().Visible);
+            Assert.AreSame(Field<TableLayoutPanel>(page, "masterContent"), recordHost.Parent);
+            scroll.ScrollControlIntoView(documentsButton);
+            Application.DoEvents();
+            Assert.IsTrue(scroll.RectangleToScreen(scroll.ClientRectangle)
+                .Contains(documentsButton.RectangleToScreen(documentsButton.ClientRectangle)));
+            using (var shot = UiAudit.Capture(host))
+                shot.Save(Path.Combine(output, $"master-data-sections-{width}-{fontSize:0}.png"), ImageFormat.Png);
+
             save.PerformClick();
             await page.PendingLoads;
             Assert.AreEqual(owner, source.Written);
@@ -2758,6 +2786,18 @@ public sealed partial class AppShellTests
             Assert.IsTrue(editor.Visible);
             Assert.IsFalse(page.HasUnsavedChanges);
             Assert.AreEqual(contact, page.Context!.Party);
+            if (width == 900)
+            {
+                host.Scale(new SizeF(1.5F, 1.5F));
+                Application.DoEvents();
+                scroll.AutoScrollPosition = Point.Empty;
+                var buttons = Field<Dictionary<NavigationPage, CheckButton>>(page, "_viewButtons");
+                var masterButton = buttons.Single(item => item.Key.Name == "masterTab").Value;
+                var notesButton = buttons.Single(item => item.Key.Name == "notesTab").Value;
+                Assert.AreEqual(masterButton.PointToScreen(Point.Empty).X, notesButton.PointToScreen(Point.Empty).X);
+                using var shot = UiAudit.Capture(host);
+                shot.Save(Path.Combine(output, "master-data-scale150.png"), ImageFormat.Png);
+            }
             await page.StopAsync();
         }
         finally

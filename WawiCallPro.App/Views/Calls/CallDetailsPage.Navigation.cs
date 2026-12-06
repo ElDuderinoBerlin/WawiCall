@@ -27,8 +27,12 @@ public partial class CallDetailsPage
                 Text = page.Tag is CallViewContext ? "E-Mails" : page.Caption,
                 AccessibleName = page.Caption,
                 Tag = page,
-                GroupIndex = 1
+                GroupIndex = 1,
+                ButtonStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
             };
+            button.Appearance.FontStyleDelta = FontStyle.Bold;
+            button.AppearancePressed.FontStyleDelta = FontStyle.Bold;
+            button.AppearancePressed.ForeColor = DevExpress.LookAndFeel.DXSkinColors.ForeColors.Information;
             button.Click += ViewButton_Click;
             button.PreviewKeyDown += ViewButton_PreviewKeyDown;
             button.KeyDown += ViewButton_KeyDown;
@@ -46,7 +50,11 @@ public partial class CallDetailsPage
     private void UpdateViewSelection()
     {
         foreach (var (page, button) in _viewButtons)
+        {
             button.Checked = page == tabs.SelectedPage;
+            button.Appearance.ForeColor = button.Checked
+                ? DevExpress.LookAndFeel.DXSkinColors.ForeColors.Information : Color.Empty;
+        }
     }
 
     private void LayoutViewButtons()
@@ -80,7 +88,8 @@ public partial class CallDetailsPage
             foreach (var page in pages)
             {
                 var button = _viewButtons[page];
-                var margin = new Padding(panel.LogicalToDeviceUnits(3));
+                var gap = panel.LogicalToDeviceUnits(4);
+                var margin = new Padding(0, 0, gap, gap);
                 if (button.Margin != margin) button.Margin = margin;
                 var buttonWidth = ToolbarButtonLayoutHelper.GetPreferredSize(button).Width + button.Margin.Horizontal;
                 if (column > 0 && usedWidth + buttonWidth > width)

@@ -10,29 +10,10 @@ public sealed partial class PartyRecordPage
     private readonly List<RecordSectionEdit> _sectionEdits = [];
     private readonly List<(Control Heading, Control Content)> _recordDisplayRows = [];
     private readonly List<(SimpleButton Header, Control Content, bool Expanded, bool? SearchExpanded)> _additionalSections = [];
-    private bool _documentsAvailable;
-    public event EventHandler? AdditionalDataToggled;
-
-    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
-    public bool AdditionalDataExpanded => additionalSwitch.IsOn;
     private Func<bool> _canWrite = static () => false;
     internal bool HasUnsavedChanges => _sectionEdits.Any(edit => edit.IsDirty);
 
     public void GuardWrites(Func<bool> canWrite) => _canWrite = canWrite;
-
-    public void ShowAdditionalData(bool documentsAvailable, bool expanded)
-    {
-        _documentsAvailable = documentsAvailable;
-        additionalSwitch.Visible = _documentsAvailable || _additionalSections.Count > 0;
-        additionalSwitch.IsOn = expanded;
-        UpdateSectionVisibility();
-    }
-
-    private void AdditionalSwitch_Toggled(object? sender, EventArgs e)
-    {
-        UpdateSectionVisibility();
-        AdditionalDataToggled?.Invoke(this, EventArgs.Empty);
-    }
 
     private void SectionHeader_Click(object? sender, EventArgs e)
     {
@@ -56,10 +37,9 @@ public sealed partial class PartyRecordPage
             foreach (var (heading, content) in _recordDisplayRows)
             {
                 var index = _additionalSections.FindIndex(section => section.Header == heading);
-                var available = index < 0 || AdditionalDataExpanded;
                 var editor = _sectionEdits.Find(edit => edit.Layout == content);
-                var matches = available && (!searching || ContainsSearchText(heading.Text, term)
-                    || (editor?.MatchesSearch(term) ?? ContainsSearchText(content.Text, term)));
+                var matches = !searching || ContainsSearchText(heading.Text, term)
+                    || (editor?.MatchesSearch(term) ?? ContainsSearchText(content.Text, term));
                 hasMatch |= matches;
                 heading.Visible = matches;
                 var expanded = index < 0 || (searching
@@ -98,10 +78,16 @@ public sealed partial class PartyRecordPage
         Control heading;
         if (section.IsAdditional)
         {
-            var header = new SimpleButton { Text = section.Caption, AutoSize = true, Anchor = AnchorStyles.Top | AnchorStyles.Left };
+            var header = new SimpleButton
+            {
+                Text = section.Caption, AutoSize = true, Anchor = AnchorStyles.Top | AnchorStyles.Left,
+                ButtonStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
+            };
+            header.Appearance.FontStyleDelta = FontStyle.Bold;
+            header.Appearance.Options.UseTextOptions = true;
+            header.Appearance.TextOptions.HAlignment = DevExpress.Utils.HorzAlignment.Near;
             header.Click += SectionHeader_Click;
             _additionalSections.Add((header, editor.Layout, false, null));
-            additionalSwitch.Visible = true;
             heading = header;
         }
         else
@@ -113,7 +99,12 @@ public sealed partial class PartyRecordPage
         var row = details.RowCount++;
         details.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         details.Controls.Add(heading, 0, row);
-        details.Controls.Add(editor.Layout, 1, row);
+        details.SetColumnSpan(heading, 2);
+        details.RowCount++;
+        details.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        details.Controls.Add(editor.Layout, 0, row + 1);
+        details.SetColumnSpan(editor.Layout, 2);
+        AlignFields();
         _recordDisplayRows.Add((heading, editor.Layout));
         if (section.IsAdditional || searchEdit.Text.Length > 0) UpdateSectionVisibility();
     }
@@ -136,9 +127,23 @@ public sealed partial class PartyRecordPage
 
         internal TableLayoutPanel Layout { get; } = new()
         {
-            ColumnCount = 2, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            ColumnCount = 3, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = Padding.Empty,
             Anchor = AnchorStyles.Left | AnchorStyles.Right
         };
+
+        internal int LabelWidth => Layout.Controls.OfType<LabelControl>()
+            .Where(label => Layout.GetColumn(label) == 0)
+            .Select(label => label.GetPreferredSize(Size.Empty).Width + label.Margin.Horizontal)
+            .DefaultIfEmpty().Max();
+
+        internal void Align(int labelWidth, int valueWidth)
+        {
+            if (Layout.ColumnStyles[0].Width == labelWidth && Layout.ColumnStyles[1].Width == valueWidth) return;
+            Layout.SuspendLayout();
+            Layout.ColumnStyles[0].Width = labelWidth;
+            Layout.ColumnStyles[1].Width = valueWidth;
+            Layout.ResumeLayout();
+        }
 
         internal bool IsDirty => _busy || !_original.SequenceEqual(Draft());
 
@@ -154,7 +159,8 @@ public sealed partial class PartyRecordPage
             _original = section.Fields.Select(field => field.Value).ToArray();
             _inputs = new BaseEdit?[section.Fields.Count];
             _values = new Control[section.Fields.Count];
-            Layout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            Layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute));
+            Layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute));
             Layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
             for (var index = 0; index < _inputs.Length; index++)
             {
@@ -199,7 +205,12 @@ public sealed partial class PartyRecordPage
         private string[] Draft() => _inputs.Select((input, index) => input is CheckEdit check
             ? check.Checked ? "true" : "false" : input?.Text ?? _original[index]).ToArray();
         private void Input_Changed(object? sender, EventArgs e) => UpdateActions();
-        private void UpdateActions() => _save.Enabled = _cancel.Enabled = !_busy && IsDirty;
+        private void UpdateActions()
+        {
+            var dirty = IsDirty;
+            _save.Visible = _cancel.Visible = dirty;
+            _save.Enabled = _cancel.Enabled = !_busy && dirty;
+        }
 
         private void Cancel_Click(object? sender, EventArgs e)
         {

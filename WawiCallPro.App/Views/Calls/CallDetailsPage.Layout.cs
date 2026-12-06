@@ -42,15 +42,6 @@ public partial class CallDetailsPage
             var businessWidth = Math.Max(1, width - businessLayout.Padding.Horizontal);
             height += businessLayout.Padding.Vertical + selectionLabel.GetPreferredSize(new Size(businessWidth, 0)).Height
                 + selectionLabel.Margin.Vertical;
-            if (_editingMasterData)
-            {
-                var editorWidth = Math.Max(1, businessWidth - masterEditor.Margin.Horizontal);
-                var editorSize = new Size(0, masterEditor.GetContentHeight(editorWidth));
-                if (masterEditor.MinimumSize != editorSize) masterEditor.MinimumSize = editorSize;
-                height += editorSize.Height + masterEditor.Margin.Vertical + Font.Height * 6;
-            }
-            if (documentsLayout.Visible)
-                height += documentsLayout.GetPreferredSize(new Size(businessWidth, 0)).Height + documentsLayout.Margin.Vertical;
         }
         foreach (Control control in layout.Controls)
         {

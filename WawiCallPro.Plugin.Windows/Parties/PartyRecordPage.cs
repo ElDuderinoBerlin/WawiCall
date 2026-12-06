@@ -5,7 +5,67 @@ namespace WawiCallPro.Plugin.Windows;
 
 public sealed partial class PartyRecordPage : XtraUserControl, IPartyRecordView
 {
-    public PartyRecordPage() => InitializeComponent();
+    public PartyRecordPage()
+    {
+        InitializeComponent();
+        SetStyle(ControlStyles.OptimizedDoubleBuffer, true);
+        details.SizeChanged += RecordLayout_Changed;
+        FontChanged += RecordLayout_Changed;
+        DpiChangedAfterParent += RecordLayout_Changed;
+    }
+
+    public void UseHostScrolling()
+    {
+        if (details.Parent == pageLayout) return;
+        SuspendLayout();
+        pageLayout.SuspendLayout();
+        try
+        {
+            pageLayout.Controls.Remove(scroll);
+            pageLayout.Controls.Add(details, 0, 2);
+            scroll.Dispose();
+            pageLayout.RowStyles[2].SizeType = SizeType.AutoSize;
+            pageLayout.AutoSize = true;
+            pageLayout.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            pageLayout.Dock = DockStyle.Top;
+            AutoSize = true;
+            AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        }
+        finally
+        {
+            pageLayout.ResumeLayout();
+            ResumeLayout();
+        }
+    }
+
+    private bool _aligningFields;
+
+    private void RecordLayout_Changed(object? sender, EventArgs e) => AlignFields();
+
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public int LabelColumnWidth => (int)details.ColumnStyles[0].Width;
+
+    private void AlignFields()
+    {
+        if (_aligningFields || IsDisposed) return;
+        _aligningFields = true;
+        try
+        {
+            var available = Math.Max(1, details.ClientSize.Width - details.Padding.Horizontal);
+            var searchWidth = Math.Min(available, LogicalToDeviceUnits(440));
+            if (searchEdit.Width != searchWidth) searchEdit.Width = searchWidth;
+            var preferredLabel = _sectionEdits.Select(edit => edit.LabelWidth)
+                .Concat(details.Controls.OfType<LabelControl>()
+                    .Where(label => details.GetColumn(label) == 0 && details.GetColumnSpan(label) == 1)
+                    .Select(label => label.GetPreferredSize(Size.Empty).Width + label.Margin.Horizontal))
+                .DefaultIfEmpty().Max();
+            var labelWidth = Math.Max(LogicalToDeviceUnits(132), preferredLabel + LogicalToDeviceUnits(10));
+            if (details.ColumnStyles[0].Width != labelWidth) details.ColumnStyles[0].Width = labelWidth;
+            var valueWidth = Math.Min(Math.Max(1, available - labelWidth), LogicalToDeviceUnits(440));
+            foreach (var edit in _sectionEdits) edit.Align(labelWidth, valueWidth);
+        }
+        finally { _aligningFields = false; }
+    }
 
     private void StopEditing()
     {
@@ -50,6 +110,7 @@ public sealed partial class PartyRecordPage : XtraUserControl, IPartyRecordView
             foreach (var section in sections.Where(section => section.ContactId is null)) AddSection(section);
         }
         finally { details.ResumeLayout(); }
+        AlignFields();
     }
 
     private void Add(string heading, string value)

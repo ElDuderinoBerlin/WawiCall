@@ -34,21 +34,36 @@ public partial class CallDetailsPage
                     return;
                 }
                 previous = _recordView;
-                previous?.View.Hide();
-                _recordView = handle;
-                _recordViewSelection = operation.Context.Party;
-                unpublished = null;
                 if (control is PartyRecordPage record)
                 {
+                    record.UseHostScrolling();
                     record.GuardWrites(() => !_stopping.IsCancellationRequested && workspace.CanUseBusinessDirectory
                         && Context?.Party == page.SelectedParty?.Key);
-                    record.ShowAdditionalData(_documentsAvailable, record.Owner?.Key is { } owner && _expandedRecordDetails.Contains(owner));
-                    record.AdditionalDataToggled += AdditionalRecordData_Toggled;
                 }
-                detailsLabel.Visible = false;
-                control.Dock = DockStyle.Fill;
-                detailsScroll.Controls.Add(control);
-                control.BringToFront();
+                control.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+                control.Margin = Padding.Empty;
+                var scrollOffset = detailsScroll.AutoScrollPosition;
+                detailsScroll.SuspendLayout();
+                masterContent.SuspendLayout();
+                recordHost.SuspendLayout();
+                try
+                {
+                    if (previous is not null) recordHost.Controls.Remove(previous.View);
+                    detailsLabel.Visible = false;
+                    recordHost.Controls.Add(control, 0, 0);
+                    if (control is PartyRecordPage embedded) masterEditor.AlignWithRecord(embedded.LabelColumnWidth);
+                    _recordView = handle;
+                    _recordViewSelection = operation.Context.Party;
+                    unpublished = null;
+                }
+                finally
+                {
+                    recordHost.ResumeLayout();
+                    masterContent.ResumeLayout();
+                    detailsScroll.ResumeLayout();
+                }
+                if (previous is not null)
+                    detailsScroll.AutoScrollPosition = new Point(-scrollOffset.X, -scrollOffset.Y);
             })) return null;
             return page;
         }
@@ -62,9 +77,11 @@ public partial class CallDetailsPage
     private void ClearPartyRecord()
     {
         if (_recordView is not { } active) return;
-        active.View.Hide();
+        recordHost.Controls.Remove(active.View);
+        detailsScroll.AutoScrollPosition = Point.Empty;
         _recordView = null;
         _recordViewSelection = null;
+        masterEditor.AlignWithRecord(0);
         detailsLabel.Visible = true;
         TrackLoad(active.DisposeAsync().AsTask());
     }

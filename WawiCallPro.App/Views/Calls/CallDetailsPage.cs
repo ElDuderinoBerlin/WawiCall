@@ -79,6 +79,7 @@ public partial class CallDetailsPage : XtraUserControl
         {
             UiButtonSizing.Apply(chooseButton, reloadButton);
             LayoutViewButtons();
+            if (_recordView?.View is PartyRecordPage record) masterEditor.AlignWithRecord(record.LabelColumnWidth);
             UpdateContentExtent();
         }
         finally { _arranging = false; }
@@ -241,7 +242,6 @@ public partial class CallDetailsPage : XtraUserControl
         var overviewLoads = Task.CompletedTask;
         try
         {
-            statusLabel.Text = "Details werden für " + context.CompanyName + " · " + context.PartyName + " geladen …";
             if (_recordView is null && _acceptedDecision is { } decision)
             {
                 var cached = workspace.PhoneSearch.GetCachedRecord(context.Party, decision.IndexGeneration);

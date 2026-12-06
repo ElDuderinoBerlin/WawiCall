@@ -4,6 +4,7 @@ using DevExpress.XtraBars.Navigation;
 using DevExpress.XtraEditors;
 using DevExpress.XtraGrid.Views.Grid;
 using DevExpress.XtraGrid.Views.Grid.ViewInfo;
+using DevExpress.XtraEditors.Controls;
 using WawiCallPro.App.Views;
 using WawiCallPro.Interfaces.Directory;
 using WawiCallPro.Interfaces.Parties;
@@ -84,15 +85,13 @@ public sealed partial class AppShellTests
             host.PerformLayout();
             if (width == 650)
             {
-                var additional = Field<ToggleSwitch>(view, "additionalSwitch");
                 var header = table.Controls.OfType<SimpleButton>().Single();
                 var search = Field<SearchControl>(view, "searchEdit");
                 var searchStatus = Field<LabelControl>(view, "searchStatus");
-                Assert.IsFalse(header.Visible);
+                Assert.IsTrue(header.Visible);
+                Assert.IsFalse(termSection.Visible);
+                Assert.IsFalse(Field<TableLayoutPanel>(view, "pageLayout").Controls.OfType<ToggleSwitch>().Any());
                 search.Text = "netto 10";
-                Assert.IsTrue(searchStatus.Visible);
-                Assert.IsFalse(header.Visible);
-                additional.IsOn = true;
                 Assert.IsTrue(header.Visible);
                 Assert.IsTrue(termSection.Visible);
                 Assert.IsFalse(searchStatus.Visible);
@@ -105,9 +104,9 @@ public sealed partial class AppShellTests
                 header.PerformClick();
                 var choice = termSection.Controls.OfType<ComboBoxEdit>().Single();
                 choice.Text = "Netto 30";
-                additional.IsOn = false;
+                header.PerformClick();
                 Assert.IsFalse(termSection.Visible);
-                additional.IsOn = true;
+                header.PerformClick();
                 Assert.IsTrue(termSection.Visible);
                 Assert.AreEqual("Netto 30", choice.Text);
                 search.Text = "LIEFERWEG";
@@ -211,6 +210,12 @@ public sealed partial class AppShellTests
 
         var frame = Field<NavigationFrame>(page, "tabs");
         var viewButtons = Field<Dictionary<NavigationPage, CheckButton>>(page, "_viewButtons");
+        var navigation = Field<PanelControl>(page, "viewNavigation");
+        var masterButton = viewButtons.Single(item => item.Key.Name == "masterTab").Value;
+        var notesButton = viewButtons.Single(item => item.Key.Name == "notesTab").Value;
+        Assert.AreEqual(BorderStyles.NoBorder, navigation.BorderStyle);
+        Assert.AreEqual(BorderStyles.NoBorder, masterButton.ButtonStyle);
+        Assert.AreEqual(masterButton.PointToScreen(Point.Empty).X, notesButton.PointToScreen(Point.Empty).X);
         var orderButton = viewButtons.Single(item => item.Key.Name == "orders").Value;
         orderButton.PerformClick();
         await page.PendingLoads;
