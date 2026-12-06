@@ -98,7 +98,7 @@
         <WawiVersionMajor>0</WawiVersionMajor>
     <WawiVersionMinor>1</WawiVersionMinor>
     <Version>$(WawiVersionMajor).$(WawiVersionMinor).0</Version>
-        <DevExpressVersion>26.1.6</DevExpressVersion>
+        <DevExpressVersion>26.1.7</DevExpressVersion>
         <WawiLicenseRequired Condition="'$(WawiLicenseRequired)' == '' and '$(Configuration)' == 'Debug'">false</WawiLicenseRequired>
         <WawiLicenseRequired Condition="'$(WawiLicenseRequired)' == ''">$(LicenseCheckEnabled)</WawiLicenseRequired>
         <WawiIncludeBuildLexwareClientKeyDefault Condition="'$(WawiIncludeBuildLexwareClientKeyDefault)' == ''">$(WawiApplyBuildLexwareClientKeyDefault)</WawiIncludeBuildLexwareClientKeyDefault>
