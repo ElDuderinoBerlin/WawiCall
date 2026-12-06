@@ -2685,51 +2685,109 @@ public sealed partial class AppShellTests
     }
 
     [TestMethod]
-    public Task SelectedBusinessAreaShowsLoadAndErrorAndCanRetry() => WithWorkspace(async (workspace, services, plugin) =>
+    [DataRow(1140, 10F, 1F, "The Bezier")]
+    [DataRow(720, 15F, 1.5F, "Office 2019 Black")]
+    public Task SelectedBusinessAreaShowsLoadAndErrorAndCanRetry(int width, float fontSize, float scale, string skin) =>
+        WithWorkspace(async (workspace, services, plugin) =>
     {
-        await SeedCallerCachesAsync(workspace, services);
-        using var page = new CallDetailsPage();
-        page.Bind(workspace, await CreateWorkspaceCallAsync(services));
-        var decision = await BuildWorkspaceDecisionAsync(workspace);
-        await page.AcceptAsync(workspace.CallerDecisions.Choose(decision, decision.Groups[0].Candidates[0].Party), default);
-        await page.PendingLoads;
-
-        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        plugin.CreateAsync = async (_, _, _) =>
+        AppUiStartup.Apply();
+        var look = DevExpress.LookAndFeel.UserLookAndFeel.Default;
+        var oldSkin = look.ActiveSkinName;
+        var oldPalette = look.ActiveSvgPaletteName;
+        var oldFont = WindowsFormsSettings.DefaultFont;
+        var oldAppearance = AppearanceObject.DefaultFont;
+        using var font = new Font("Segoe UI", fontSize);
+        try
         {
-            await release.Task;
-            throw new InvalidOperationException("Internal test detail");
-        };
-        SelectCallBusinessArea(page, "orders");
-        var frame = Field<NavigationFrame>(page, "tabs");
-        Assert.AreEqual("orders", frame.SelectedPage.Name);
-        await WaitForDialStateAsync(() => frame.SelectedPage.Controls.OfType<LabelControl>().Any());
-        var message = frame.SelectedPage.Controls.OfType<LabelControl>().Single();
-        Assert.Contains("wird geladen", message.Text);
-        release.SetResult();
-        await page.PendingLoads;
-        Assert.Contains("konnte nicht geladen werden", message.Text);
-        Assert.DoesNotContain("Internal test detail", message.Text);
+            look.SetSkinStyle(skin);
+            WindowsFormsSettings.DefaultFont = AppearanceObject.DefaultFont = font;
+            await SeedCallerCachesAsync(workspace, services);
+            using var host = new XtraForm { ClientSize = new Size(width, 630), Font = font, Opacity = 0, ShowInTaskbar = false };
+            using var page = new CallDetailsPage { Dock = DockStyle.Fill };
+            plugin.ViewDescriptors = PartyBusinessViews.Descriptors;
+            host.Controls.Add(page);
+            host.Show();
+            if (scale != 1F) host.Scale(new SizeF(scale, scale));
+            page.Bind(workspace, await CreateWorkspaceCallAsync(services));
+            var decision = await BuildWorkspaceDecisionAsync(workspace);
+            var masterRelease = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            ((TestDirectory)workspace.Directory).ReadParty = async (party, token) =>
+            {
+                await masterRelease.Task.WaitAsync(token);
+                return new Party { Key = party, DisplayName = "Testkunde" };
+            };
+            await page.AcceptAsync(workspace.CallerDecisions.Choose(decision, decision.Groups[0].Candidates.Single(candidate => candidate.Party.Kind == PartyKind.Customer).Party), default);
+            var masterProgress = Field<DevExpress.XtraWaitForm.ProgressPanel>(page, "masterLoadProgress");
+            try { Assert.IsTrue(masterProgress.Visible); }
+            finally { masterRelease.TrySetResult(); }
+            await page.PendingLoads;
+            Assert.IsFalse(masterProgress.Visible);
 
-        var retry = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        plugin.CreateAsync = async (id, party, _) =>
+            var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            plugin.CreateAsync = async (_, _, token) =>
+            {
+                await release.Task.WaitAsync(token);
+                throw new InvalidOperationException("Internal test detail");
+            };
+            SelectCallBusinessArea(page, "orders");
+            var frame = Field<NavigationFrame>(page, "tabs");
+            var ordersPage = frame.SelectedPage;
+            Assert.AreEqual("orders", ordersPage.Name);
+            await WaitForDialStateAsync(() => ordersPage.Controls.OfType<DevExpress.XtraWaitForm.ProgressPanel>().Any());
+            var progress = ordersPage.Controls.OfType<DevExpress.XtraWaitForm.ProgressPanel>().Single();
+            Assert.IsTrue(progress.Visible);
+            Assert.AreEqual(ordersPage.DisplayRectangle, progress.Bounds);
+            Assert.Contains("werden geladen", progress.Caption);
+            var captureDirectory = Path.Combine(RenderOutput(), "call-loading");
+            Directory.CreateDirectory(captureDirectory);
+            using (var picture = UiAudit.Capture(host))
+                picture.Save(Path.Combine(captureDirectory, $"orders-loading-{width}.png"), ImageFormat.Png);
+
+            SelectCallBusinessArea(page, "master-data");
+            Assert.IsFalse(progress.Visible);
+            Assert.AreEqual("masterTab", frame.SelectedPage.Name);
+            SelectCallBusinessArea(page, "orders");
+            Assert.IsTrue(progress.Visible);
+            release.SetResult();
+            await page.PendingLoads;
+            Assert.IsTrue(progress.IsDisposed);
+            var message = ordersPage.Controls.OfType<LabelControl>().Single();
+            Assert.Contains("konnte nicht geladen werden", message.Text);
+            Assert.DoesNotContain("Internal test detail", message.Text);
+
+            var retry = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            plugin.CreateAsync = async (_, party, token) =>
+            {
+                await retry.Task.WaitAsync(token);
+                return await PartyBusinessViews.CreateOrdersAsync(new AcceptanceOrders(party, new(2026, 12, 4)),
+                    party, new(2026, 12, 4), token);
+            };
+            SelectCallBusinessArea(page, "master-data");
+            SelectCallBusinessArea(page, "orders");
+            await WaitForDialStateAsync(() => ordersPage.Controls.OfType<DevExpress.XtraWaitForm.ProgressPanel>().Any());
+            var retryProgress = ordersPage.Controls.OfType<DevExpress.XtraWaitForm.ProgressPanel>().Single();
+            SelectCallBusinessArea(page, "master-data");
+            retry.SetResult();
+            await page.PendingLoads;
+            Assert.AreEqual("masterTab", frame.SelectedPage.Name);
+            Assert.IsFalse(ordersPage.Visible);
+            var orders = (PartyOrderPage)ordersPage.Controls[0];
+            Assert.IsTrue(retryProgress.IsDisposed);
+            SelectCallBusinessArea(page, "orders");
+            Assert.AreSame(ordersPage, frame.SelectedPage);
+            Assert.IsTrue(message.IsDisposed);
+            Assert.AreEqual(3, Field<DevExpress.XtraGrid.Views.Grid.GridView>(orders, "masterView").DataRowCount);
+            using (var picture = UiAudit.Capture(host))
+                picture.Save(Path.Combine(captureDirectory, $"orders-loaded-{width}.png"), ImageFormat.Png);
+            await page.StopAsync();
+        }
+        finally
         {
-            await retry.Task;
-            return plugin.CreateView(id, party);
-        };
-        SelectCallBusinessArea(page, "master-data");
-        SelectCallBusinessArea(page, "orders");
-        var ordersPage = frame.SelectedPage;
-        SelectCallBusinessArea(page, "master-data");
-        retry.SetResult();
-        await page.PendingLoads;
-        Assert.AreEqual("masterTab", frame.SelectedPage.Name);
-        Assert.IsFalse(ordersPage.Visible);
-        Assert.AreSame(plugin.CreatedControls.Single(), ordersPage.Controls[0]);
-        SelectCallBusinessArea(page, "orders");
-        Assert.AreSame(ordersPage, frame.SelectedPage);
-        Assert.IsTrue(message.IsDisposed);
-        await page.StopAsync();
+            WindowsFormsSettings.DefaultFont = oldFont;
+            AppearanceObject.DefaultFont = oldAppearance;
+            if (string.IsNullOrEmpty(oldPalette)) look.SetSkinStyle(oldSkin);
+            else look.SetSkinStyle(oldSkin, oldPalette);
+        }
     });
 
     [TestMethod]

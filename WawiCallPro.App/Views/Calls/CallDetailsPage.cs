@@ -1,4 +1,5 @@
 using DevExpress.XtraEditors;
+using DevExpress.XtraWaitForm;
 using DevExpress.XtraBars.Navigation;
 
 using WawiCallPro.App.Hosting;
@@ -204,6 +205,7 @@ public partial class CallDetailsPage : XtraUserControl
         if (context is null)
         {
             if (previousParty is not null) AssignmentCleared?.Invoke(this);
+            masterLoadProgress.Visible = false;
             UpdateOpenAssociation(_lookupStatus);
             detailsLabel.Text = "";
             ClearPartyRecord();
@@ -226,6 +228,7 @@ public partial class CallDetailsPage : XtraUserControl
         if (_scope?.Current is not { } context || _stopTask is not null) return;
         if (_loadingContext == context && _currentLoad is { IsCompleted: false }) return;
         _loadingContext = context;
+        masterLoadProgress.Visible = _recordView is null;
         _currentLoad = LoadAsync();
         TrackLoad(_currentLoad);
     }
@@ -280,6 +283,7 @@ public partial class CallDetailsPage : XtraUserControl
                     selectionLabel.Text = context.CompanyName + " · " + owner.DisplayName;
                 TabTitleChanged?.Invoke(this);
                 if (!hasRecordView) ShowMasterPreview(owner);
+                masterLoadProgress.Visible = false;
                 if (owner is null)
                 {
                     ResetBusinessNavigation();
@@ -322,6 +326,10 @@ public partial class CallDetailsPage : XtraUserControl
             try { await operation.PublishAsync(workspace.Dispatcher, () => statusLabel.Text = PageOperation.Describe(exception)); }
             catch (OperationCanceledException) when (operation.CancellationToken.IsCancellationRequested) { }
         }
+        finally
+        {
+            if (!IsDisposed && _loadingContext == context) masterLoadProgress.Visible = false;
+        }
     }
 
     private void ReportRecordDisplayed(string id)
@@ -340,16 +348,31 @@ public partial class CallDetailsPage : XtraUserControl
         var traceState = BusinessViewTraceState.Cancelled;
         trace?.ReportView(conversation, id, BusinessViewTraceState.Requested);
         IPluginViewHandle? handle = null;
+        ProgressPanel? progress = null;
         try
         {
-            if (!await operation.PublishAsync(workspace.Dispatcher, () => ShowBusinessMessage(page, "Fachansicht wird geladen …"))) return;
+            if (!await operation.PublishAsync(workspace.Dispatcher, () =>
+            {
+                foreach (var previous in page.Controls.Cast<Control>()
+                    .Where(control => control is ProgressPanel or LabelControl).ToArray()) previous.Dispose();
+                progress = new ProgressPanel
+                {
+                    AccessibleName = page is NavigationPage navigation ? navigation.Caption + " wird geladen" : "Dokumente werden geladen",
+                    Caption = "Daten werden geladen …",
+                    ContentAlignment = ContentAlignment.MiddleCenter,
+                    AutoHeight = false,
+                    Dock = DockStyle.Fill,
+                    ShowDescription = false
+                };
+                page.Controls.Add(progress);
+                progress.BringToFront();
+            })) return;
             handle = await workspace.Views.OpenAsync(id, owner, operation.CancellationToken);
             var transferred = false;
             if (await operation.PublishAsync(workspace.Dispatcher, () =>
             {
                 if (_views.ContainsKey(page)) return;
                 var view = handle.View;
-                var messages = page.Controls.Cast<Control>().ToArray();
                 page.SuspendLayout();
                 try
                 {
@@ -368,12 +391,13 @@ public partial class CallDetailsPage : XtraUserControl
                         payments.AttachLayout(paymentState.Restore, paymentState.Save);
                     if (view is PartyRevenueTrendPage revenue && _tabState is { } revenueState)
                         revenue.AttachLayout(revenueState.Restore, revenueState.Save);
-                    foreach (var message in messages) message.Dispose();
                     view.Visible = true;
                     _views.Add(page, handle);
                     transferred = true;
                 }
                 finally { page.ResumeLayout(); }
+                progress?.Dispose();
+                progress = null;
                 if (page.Visible) page.Invalidate(invalidateChildren: true);
             }) && transferred)
             {
@@ -386,6 +410,8 @@ public partial class CallDetailsPage : XtraUserControl
             traceState = BusinessViewTraceState.Failed;
             await operation.PublishAsync(workspace.Dispatcher, () =>
             {
+                progress?.Dispose();
+                progress = null;
                 if (!_views.ContainsKey(page))
                     ShowBusinessMessage(page, "Fachansicht konnte nicht geladen werden. " + PageOperation.Describe(error)
                         + (PreloadsBusinessViews ? " Zum Wiederholen „Neu laden“ wählen."
@@ -394,6 +420,7 @@ public partial class CallDetailsPage : XtraUserControl
         }
         finally
         {
+            progress?.Dispose();
             trace?.ReportView(conversation, id, traceState);
             if (handle is not null) await handle.DisposeAsync();
         }

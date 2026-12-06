@@ -50,6 +50,7 @@ public partial class CallDetailsPage
                 {
                     if (previous is not null) recordHost.Controls.Remove(previous.View);
                     detailsLabel.Visible = false;
+                    masterLoadProgress.Visible = false;
                     recordHost.Controls.Add(control, 0, 0);
                     if (control is PartyRecordPage embedded) masterEditor.AlignWithRecord(embedded.LabelColumnWidth);
                     _recordView = handle;
