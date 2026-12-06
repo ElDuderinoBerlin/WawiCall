@@ -50,10 +50,11 @@ public partial class CallDetailsPage
 
     private void UpdateViewSelection()
     {
-        var accent = WindowsFormsSettings.GetAccentColor();
+        // The active skin palette resolves the custom or Windows accent to its rendered primary color.
+        var accent = DXSkinColorHelper.GetDXSkinColor(DXSkinColors.FillColors.Primary,
+            LookAndFeel.ActiveSkinName, LookAndFeel.ActiveSvgPaletteName);
         if (accent.IsEmpty)
-            accent = DXSkinColorHelper.GetDXSkinColor(DXSkinColors.FillColors.Primary,
-                LookAndFeel.ActiveSkinName, LookAndFeel.ActiveSvgPaletteName);
+            accent = WindowsFormsSettings.GetAccentColor();
         foreach (var (page, button) in _viewButtons)
         {
             var selected = page == tabs.SelectedPage;

@@ -42,7 +42,7 @@ Die SVGs sind schematische Skizzen mit fiktiven Daten. Die LxOutlook-Beispiele v
 ## Phase 1 · Leiste und Gesprächswechsel
 
 - [x] ✅ Native Leiste aus `PanelControl`, `TableLayoutPanel` und `CheckButton` eingebaut. Ein `NavigationFrame` zeigt den aktiven Inhalt. Kleine und große Fenster, Zustände ohne und mit Zuordnung sowie heller und dunkler Skin im Hintergrund gerendert.
-- [x] ✅ View-Leiste und Gesprächsaktionen beginnen bündig. Die Leiste und die inaktiven Schaltflächen bleiben rahmenlos. Die aktive View verwendet die Akzentfarbe des aktuellen DevExpress-Skins und übernimmt Farbwechsel im laufenden Fenster.
+- [x] ✅ View-Leiste und Gesprächsaktionen beginnen bündig. Die Leiste und die inaktiven Schaltflächen bleiben rahmenlos. Die aktive View übernimmt die aufgelöste Primärfarbe der DevExpress-Skinpalette wie die Hauptnavigation. Der Bezier-Test vergleicht sie mit der gerenderten Navigationsfarbe nach einem Akzentwechsel.
 - [x] ✅ Ganze Segmente brechen bei knappem Platz um. Renderprobe mit 420 px Fensterbreite und 16 pt prüft mehrere Zeilen und die vollständige Sichtbarkeit der Buttons. Unpassende Views werden ausgeblendet und die Bestellansicht bei Lieferanten passend benannt.
 - [x] ✅ Pfeiltasten schalten im Hintergrundtest die aktive View und erhalten deren Zustand. Der Umbruchtest prüft dieselben Button-Instanzen in visueller Tab-Reihenfolge.
 - [ ] Fokus beim physischen Monitorwechsel nativ abnehmen. Die drei Statistiksegmente setzen die in Phase 5 beschriebenen Plugin-Fähigkeiten voraus.

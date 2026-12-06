@@ -97,18 +97,37 @@ public sealed partial class AppShellTests
                 var buttons = Field<Dictionary<NavigationPage, CheckButton>>(callPage, "_viewButtons");
                 var master = Field<NavigationPage>(callPage, "masterTab");
                 var notes = Field<NavigationPage>(callPage, "notesTab");
+                var callOutput = Path.Combine(RenderOutput(), "call-accent");
+                Directory.CreateDirectory(callOutput);
+                look.SetSkinStyle("The Bezier");
+                var darkMagenta = Color.FromArgb(128, 0, 160);
+                WindowsFormsSettings.SetAccentColor(darkMagenta);
+                Application.DoEvents();
+                var navigation = Field<AccordionControl>(form, "navigation");
+                var home = Field<AccordionControlElement>(form, "homeNav");
+                var homeView = ((AccordionControlViewInfo)navigation.GetViewInfo()).ElementsInfo.Single(info => info.Element == home);
+                using (var navShot = new Bitmap(navigation.Width, navigation.Height))
+                {
+                    navigation.DrawToBitmap(navShot, navigation.ClientRectangle);
+                    var renderedAccent = navShot.GetPixel(homeView.HeaderBounds.Right - navigation.LogicalToDeviceUnits(8),
+                        homeView.HeaderBounds.Top + homeView.HeaderBounds.Height / 2);
+                    Assert.AreNotEqual(darkMagenta.ToArgb(), renderedAccent.ToArgb());
+                    Assert.AreEqual(ReadPaletteAccent().ToArgb(), renderedAccent.ToArgb());
+                    AssertSelection(master, notes, renderedAccent);
+                }
+                using (var picture = UiAudit.Capture(callHost))
+                    picture.Save(Path.Combine(callOutput, "custom-accent-bezier.png"));
+                WindowsFormsSettings.SetAccentColor(Color.Empty);
                 look.SetSkinStyle("Basic", "Blue Dark");
                 AssertSelection(master, notes, ReadPaletteAccent());
                 WindowsFormsSettings.SetAccentColor(Color.DeepPink);
                 Application.DoEvents();
-                AssertSelection(master, notes, Color.DeepPink);
-                var callOutput = Path.Combine(RenderOutput(), "call-accent");
-                Directory.CreateDirectory(callOutput);
+                AssertSelection(master, notes, ReadPaletteAccent());
                 using (var picture = UiAudit.Capture(callHost))
                     picture.Save(Path.Combine(callOutput, "custom-accent-dark.png"));
 
                 callPage.ChooseCallView(notes);
-                AssertSelection(notes, master, Color.DeepPink);
+                AssertSelection(notes, master, ReadPaletteAccent());
                 WindowsFormsSettings.SetAccentColor(Color.Empty);
                 look.SetSkinStyle("Office 2019 Black");
                 AssertSelection(notes, master, ReadPaletteAccent());
