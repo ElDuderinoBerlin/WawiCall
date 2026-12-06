@@ -2935,7 +2935,8 @@ public sealed partial class AppShellTests
                 var buttons = Field<Dictionary<NavigationPage, CheckButton>>(page, "_viewButtons");
                 var masterButton = buttons.Single(item => item.Key.Name == "masterTab").Value;
                 var notesButton = buttons.Single(item => item.Key.Name == "notesTab").Value;
-                Assert.AreEqual(masterButton.PointToScreen(Point.Empty).X, notesButton.PointToScreen(Point.Empty).X);
+                Assert.AreSame(masterButton.Parent, notesButton.Parent);
+                Assert.IsGreaterThan(masterButton.PointToScreen(Point.Empty).X, notesButton.PointToScreen(Point.Empty).X);
                 using var shot = UiAudit.Capture(host);
                 shot.Save(Path.Combine(output, "master-data-scale150.png"), ImageFormat.Png);
             }

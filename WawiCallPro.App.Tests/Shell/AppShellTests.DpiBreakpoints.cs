@@ -58,6 +58,26 @@ public sealed partial class AppShellTests
             var original = VisibleRailButtons();
             var originalSizes = original.Select(button => button.Size).ToArray();
             Assert.AreEqual(1, VisibleRailRows().Length);
+            CollectionAssert.AreEqual(new[] { "Notizen", "E-Mails" }, original.TakeLast(2).Select(button => button.Text).ToArray());
+            var railInset = host.ClientSize.Width - rail.ClientSize.Width;
+            var totalWidth = original.Sum(button => button.Width + button.Margin.Horizontal);
+            host.ClientSize = new Size(railInset + totalWidth - 1, 700);
+            Application.DoEvents();
+            Assert.HasCount(2, VisibleRailRows());
+            Assert.AreSame(original[0].Parent, buttons[notes].Parent);
+            Assert.AreNotSame(buttons[notes].Parent, original[^1].Parent);
+            host.ClientSize = new Size(railInset + totalWidth, 700);
+            Application.DoEvents();
+            Assert.HasCount(1, VisibleRailRows());
+
+            var sendKey = typeof(Control).GetMethod("OnKeyDown", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            sendKey.Invoke(original[^3], [new KeyEventArgs(Keys.Right)]);
+            Assert.AreSame(notes, frame.SelectedPage);
+            sendKey.Invoke(buttons[notes], [new KeyEventArgs(Keys.Right)]);
+            Assert.AreSame(original[^1].Tag, frame.SelectedPage);
+            sendKey.Invoke(original[^1], [new KeyEventArgs(Keys.Left)]);
+            Assert.AreSame(notes, frame.SelectedPage);
+            draft.Select(4, 7);
             var focus = original[^1];
             page.ActiveControl = focus;
             focus.Focus();

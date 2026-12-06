@@ -11,18 +11,16 @@ public partial class CallDetailsPage
 {
     private readonly Dictionary<NavigationPage, CheckButton> _viewButtons = [];
     private readonly List<TableLayoutPanel> _viewButtonRows = [];
-    private readonly List<TableLayoutPanel> _conversationButtonRows = [];
     private NavigationPage[] _visibleViews = [];
-    private NavigationPage[] _visibleConversationViews = [];
     private bool _placingViewButtons;
     private bool _viewButtonLayoutQueued;
 
     private void RefreshViewButtons()
     {
-        var available = tabs.Pages.OfType<NavigationPage>().Where(page => page.PageVisible).ToArray();
-        _visibleViews = available.Where(page => page != notesTab && page.Tag is not CallViewContext).ToArray();
-        _visibleConversationViews = available.Except(_visibleViews).ToArray();
-        foreach (var page in available)
+        // The frame owns the pages. Keep the conversation pages after the plugin's views on the shared rail.
+        _visibleViews = tabs.Pages.OfType<NavigationPage>().Where(page => page.PageVisible)
+            .OrderBy(page => page == notesTab || page.Tag is CallViewContext).ToArray();
+        foreach (var page in _visibleViews)
         {
             if (_viewButtons.ContainsKey(page)) continue;
             var button = new CheckButton
@@ -43,7 +41,7 @@ public partial class CallDetailsPage
             button.SizeChanged += ViewButton_SizeChanged;
         }
         foreach (var (page, button) in _viewButtons)
-            button.Visible = available.Contains(page);
+            button.Visible = _visibleViews.Contains(page);
         UpdateViewSelection();
         LayoutViewButtons();
     }
@@ -94,7 +92,6 @@ public partial class CallDetailsPage
             var inset = viewNavigation.ClientSize.Width - viewNavigation.DisplayRectangle.Width;
             width = Math.Max(1, width - inset);
             PlaceViewButtons(viewButtons, _viewButtonRows, _visibleViews, width);
-            PlaceViewButtons(conversationButtons, _conversationButtonRows, _visibleConversationViews, width);
         }
         finally { _placingViewButtons = false; }
         if (focused is { Focused: false, CanFocus: true } && host is not null
@@ -177,20 +174,19 @@ public partial class CallDetailsPage
     private void ViewButton_KeyDown(object? sender, KeyEventArgs e)
     {
         if (sender is not CheckButton { Tag: NavigationPage page } || e.Modifiers != Keys.None) return;
-        var group = Array.IndexOf(_visibleViews, page) >= 0 ? _visibleViews : _visibleConversationViews;
-        var current = Array.IndexOf(group, page);
+        var current = Array.IndexOf(_visibleViews, page);
         if (current < 0) return;
         var next = e.KeyCode switch
         {
             Keys.Home => 0,
-            Keys.End => group.Length - 1,
-            Keys.Left or Keys.Up => (current + group.Length - 1) % group.Length,
-            Keys.Right or Keys.Down => (current + 1) % group.Length,
+            Keys.End => _visibleViews.Length - 1,
+            Keys.Left or Keys.Up => (current + _visibleViews.Length - 1) % _visibleViews.Length,
+            Keys.Right or Keys.Down => (current + 1) % _visibleViews.Length,
             _ => -1
         };
         if (next < 0) return;
         e.Handled = true;
-        ChooseCallView(group[next]);
-        _viewButtons[group[next]].Focus();
+        ChooseCallView(_visibleViews[next]);
+        _viewButtons[_visibleViews[next]].Focus();
     }
 }

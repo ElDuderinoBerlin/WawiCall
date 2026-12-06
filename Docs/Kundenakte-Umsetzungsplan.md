@@ -1,6 +1,6 @@
 # Gesprächsakte mit nativen DevExpress-Views
 
-Der Gesprächs-Tab im Hauptfenster erhält unmittelbar unter seinem Titel eine Leiste für die Kunden-Views. Jede Schaltfläche zeigt genau eine View des aktiven Wawi-Plugins. Für Kunden lautet die Reihenfolge **Stammdaten · Aufträge · Top-Artikel · Offene Posten · Zahlungsverhalten · Umsatzentwicklung · Projekte**. Es gibt keinen Sammeltab „Fachbereiche“. Notizen und E-Mails bleiben daneben als Gesprächsfunktionen erreichbar, außerhalb der sieben Segmente der Kundenleiste.
+Der Gesprächs-Tab im Hauptfenster erhält unmittelbar unter seinem Titel eine gemeinsame Ansichtsleiste. Für Kunden lautet die Reihenfolge **Stammdaten · Aufträge · Top-Artikel · Offene Posten · Zahlungsverhalten · Umsatzentwicklung · Projekte · Notizen · E-Mails**, soweit die jeweilige Ansicht verfügbar ist. Die Schaltflächen bleiben in dieser Reihenfolge und füllen die verfügbare Breite vor dem Zeilenumbruch.
 
 Die SVGs sind schematische Skizzen mit fiktiven Daten. Die LxOutlook-Beispiele veranschaulichen die Gliederung und die Auswahl der aktiven View. WawiCallPro verwendet dafür native WinForms- und DevExpress-Controls im aktiven Skin. [Bisheriger Umsetzungsplan](Anruf-Fachbereiche-Plan.md)
 
@@ -45,6 +45,7 @@ Die SVGs sind schematische Skizzen mit fiktiven Daten. Die LxOutlook-Beispiele v
 - [x] ✅ View-Leiste und Gesprächsaktionen beginnen bündig. Die Leiste und die inaktiven Schaltflächen bleiben rahmenlos. Die aktive View übernimmt die aufgelöste Primärfarbe der DevExpress-Skinpalette wie die Hauptnavigation. Der Bezier-Test vergleicht sie mit der gerenderten Navigationsfarbe nach einem Akzentwechsel.
 - [x] ✅ Ganze Segmente brechen bei knappem Platz um. Renderprobe mit 420 px Fensterbreite und 16 pt prüft mehrere Zeilen und die vollständige Sichtbarkeit der Buttons. Unpassende Views werden ausgeblendet und die Bestellansicht bei Lieferanten passend benannt.
 - [x] ✅ Pfeiltasten schalten im Hintergrundtest die aktive View und erhalten deren Zustand. Der Umbruchtest prüft dieselben Button-Instanzen in visueller Tab-Reihenfolge.
+- [x] ✅ Notizen und E-Mails in die gemeinsame Leiste aufnehmen. Der Umbruchtest prüft die exakte Breite für eine Zeile, nur E-Mails in der Folgezeile und den Wechsel per Pfeiltasten zwischen Plugin- und Gesprächsansichten.
 - [ ] Fokus beim physischen Monitorwechsel nativ abnehmen. Die drei Statistiksegmente setzen die in Phase 5 beschriebenen Plugin-Fähigkeiten voraus.
 - [x] ✅ Tab-Wechsel und Zuordnung nach der folgenden Übergangstabelle umgesetzt. Hintergrundtests prüfen Einzeltreffer, Doppelklick und direkte Auswahl bei Mehrfachtreffern, Cache-Aktualisierung, View-Erhalt und verworfene asynchrone Ergebnisse. „Gespräch öffnen“ stellt aus der Historie die gespeicherte Zuordnung und die globale View wieder her und öffnet dieselbe Gesprächs-ID nur einmal.
 

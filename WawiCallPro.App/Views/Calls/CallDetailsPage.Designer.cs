@@ -24,7 +24,6 @@ partial class CallDetailsPage
         reloadButton = new DevExpress.XtraEditors.SimpleButton();
         viewNavigation = new DevExpress.XtraEditors.PanelControl();
         viewButtons = new System.Windows.Forms.TableLayoutPanel();
-        conversationButtons = new System.Windows.Forms.TableLayoutPanel();
         tabs = new DevExpress.XtraBars.Navigation.NavigationFrame();
         masterTab = new DevExpress.XtraBars.Navigation.NavigationPage();
         masterTab.Name = "masterTab";
@@ -42,9 +41,8 @@ partial class CallDetailsPage
         layout.Dock = System.Windows.Forms.DockStyle.Fill;
         layout.Padding = new System.Windows.Forms.Padding(8);
         layout.ColumnCount = 1;
-        layout.RowCount = 8;
+        layout.RowCount = 7;
         layout.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F));
-        layout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
         layout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
         layout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
         layout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
@@ -158,10 +156,6 @@ partial class CallDetailsPage
         viewButtons.AutoSize = true;
         viewButtons.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
         viewButtons.Dock = System.Windows.Forms.DockStyle.Top;
-        conversationButtons.AutoSize = true;
-        conversationButtons.Margin = System.Windows.Forms.Padding.Empty;
-        conversationButtons.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
-        conversationButtons.Dock = System.Windows.Forms.DockStyle.Top;
         actions.AutoSize = true;
         actions.Dock = System.Windows.Forms.DockStyle.Fill;
         actions.ColumnCount = 3;
@@ -205,11 +199,10 @@ partial class CallDetailsPage
         layout.Controls.Add(callLabel, 0, 0);
         layout.Controls.Add(callControls, 0, 1);
         layout.Controls.Add(viewNavigation, 0, 2);
-        layout.Controls.Add(conversationButtons, 0, 3);
-        layout.Controls.Add(tabs, 0, 4);
-        layout.Controls.Add(viewLoadProgress, 0, 5);
-        layout.Controls.Add(statusLabel, 0, 6);
-        layout.Controls.Add(actions, 0, 7);
+        layout.Controls.Add(tabs, 0, 3);
+        layout.Controls.Add(viewLoadProgress, 0, 4);
+        layout.Controls.Add(statusLabel, 0, 5);
+        layout.Controls.Add(actions, 0, 6);
         Controls.Add(layout);
         AutoScroll = true;
         AutoScaleDimensions = new System.Drawing.SizeF(7F, 14F);
@@ -231,7 +224,6 @@ partial class CallDetailsPage
     private DevExpress.XtraEditors.SimpleButton reloadButton;
     private DevExpress.XtraEditors.PanelControl viewNavigation;
     private System.Windows.Forms.TableLayoutPanel viewButtons;
-    private System.Windows.Forms.TableLayoutPanel conversationButtons;
     private DevExpress.XtraBars.Navigation.NavigationFrame tabs;
     private DevExpress.XtraBars.Navigation.NavigationPage masterTab;
     private System.Windows.Forms.TableLayoutPanel masterContent;
