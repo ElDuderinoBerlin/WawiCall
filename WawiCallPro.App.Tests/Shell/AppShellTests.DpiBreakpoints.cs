@@ -1,10 +1,35 @@
 using WawiCallPro.App.Hosting;
 using WawiCallPro.App.Views;
+using DevExpress.XtraEditors;
 
 namespace WawiCallPro.App.Tests;
 
 public sealed partial class AppShellTests
 {
+    [TestMethod]
+    public Task DynamicallyAddedPluginButtonsUseTheHostNativeHeightAndInsets() => RunStaAsync(() =>
+    {
+        using var pluginView = new Panel();
+        UiButtonSizing.Attach(pluginView, useNativeHeight: true);
+        using var actions = new TableLayoutPanel { ColumnCount = 2 };
+        pluginView.Controls.Add(actions);
+        using var save = new SimpleButton { Text = "Änderungen speichern" };
+        using var cancel = new SimpleButton { Text = "Abbrechen" };
+        actions.Controls.Add(save, 0, 0);
+        actions.Controls.Add(cancel, 1, 0);
+
+        Assert.AreEqual(save.Size, cancel.Size);
+        var initialWidth = save.Width;
+        using var larger = new Font("Segoe UI", 18F);
+        save.Font = cancel.Font = larger;
+        Assert.AreEqual(save.Size, cancel.Size);
+        Assert.IsGreaterThan(initialWidth, save.Width);
+        Assert.AreEqual(Math.Max(save.CalcBestSize().Height, TextRenderer.MeasureText(save.Text, save.Font).Height), save.Height);
+        Assert.AreEqual(save.LogicalToDeviceUnits(12), save.Padding.Left);
+        Assert.AreEqual(cancel.LogicalToDeviceUnits(12), cancel.Padding.Right);
+        return Task.CompletedTask;
+    });
+
     [TestMethod]
     [DataRow(96)]
     [DataRow(120)]

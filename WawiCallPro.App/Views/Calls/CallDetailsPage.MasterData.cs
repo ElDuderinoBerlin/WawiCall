@@ -40,6 +40,7 @@ public partial class CallDetailsPage
                     record.GuardWrites(() => !_stopping.IsCancellationRequested && workspace.CanUseBusinessDirectory
                         && Context?.Party == page.SelectedParty?.Key);
                 }
+                UiButtonSizing.Attach(control, useNativeHeight: true);
                 control.Anchor = AnchorStyles.Left | AnchorStyles.Right;
                 control.Margin = Padding.Empty;
                 var scrollOffset = detailsScroll.AutoScrollPosition;

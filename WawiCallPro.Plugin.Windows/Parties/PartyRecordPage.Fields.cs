@@ -125,6 +125,11 @@ public sealed partial class PartyRecordPage
         private string[] _original;
         private readonly SimpleButton _save = new() { Text = "Speichern" };
         private readonly SimpleButton _cancel = new() { Text = "Abbrechen" };
+        private readonly TableLayoutPanel _actions = new()
+        {
+            ColumnCount = 2, RowCount = 1, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Anchor = AnchorStyles.Left, Margin = Padding.Empty
+        };
         private readonly LabelControl _status = new()
         {
             AutoSizeMode = LabelAutoSizeMode.Vertical, Anchor = AnchorStyles.Left | AnchorStyles.Right
@@ -148,6 +153,7 @@ public sealed partial class PartyRecordPage
             Layout.SuspendLayout();
             Layout.ColumnStyles[0].Width = labelWidth;
             Layout.ColumnStyles[1].Width = valueWidth;
+            UpdateActionLayout();
             Layout.ResumeLayout();
         }
 
@@ -186,14 +192,38 @@ public sealed partial class PartyRecordPage
                 Layout.Controls.Add(value, 1, index);
             }
             if (_inputs.All(input => input is null)) return;
-            var actions = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Anchor = AnchorStyles.Left };
-            actions.Controls.Add(_save, 0, 0);
-            actions.Controls.Add(_cancel, 1, 0);
-            Layout.Controls.Add(actions, 1, _inputs.Length);
+            _actions.Controls.Add(_save, 0, 0);
+            _actions.Controls.Add(_cancel, 1, 0);
+            Layout.Controls.Add(_actions, 1, _inputs.Length);
             Layout.Controls.Add(_status, 1, _inputs.Length + 1);
             _save.Click += Save_Click;
             _cancel.Click += Cancel_Click;
+            _save.SizeChanged += Action_SizeChanged;
+            _cancel.SizeChanged += Action_SizeChanged;
+            Layout.DpiChangedAfterParent += Action_SizeChanged;
             UpdateActions();
+        }
+
+        private void Action_SizeChanged(object? sender, EventArgs e) => UpdateActionLayout();
+
+        private void UpdateActionLayout()
+        {
+            if (_actions.Parent is null) return;
+            var margin = new Padding(0, Layout.LogicalToDeviceUnits(8), 0, 0);
+            if (_actions.Margin != margin) _actions.Margin = margin;
+            var width = Layout.ColumnStyles[1].Width;
+            var combinedWidth = _save.Width + _save.Margin.Horizontal + _cancel.Width + _cancel.Margin.Horizontal;
+            var wrap = combinedWidth > width;
+            var position = wrap ? new TableLayoutPanelCellPosition(0, 1) : new TableLayoutPanelCellPosition(1, 0);
+            if (_actions.GetCellPosition(_cancel).Equals(position)) return;
+            _actions.SuspendLayout();
+            try
+            {
+                if (wrap) _actions.RowCount = 2;
+                _actions.SetCellPosition(_cancel, position);
+                if (!wrap) _actions.RowCount = 1;
+            }
+            finally { _actions.ResumeLayout(); }
         }
 
         private static ComboBoxEdit CreateChoice(IReadOnlyList<string> choices)

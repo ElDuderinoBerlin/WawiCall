@@ -2808,7 +2808,9 @@ public sealed partial class AppShellTests
         {
             "master-data" => PartyBusinessViews.CreatePartyRecord(contact,
                 [source.Current.Party, (await workspace.Directory.GetPartyAsync(contact, token))!],
-                [new PartyRecordSection("Zahlungskonditionen", [new("Zahlungsziel", "30 Tage", false)]) { IsAdditional = true }]),
+                [new PartyRecordSection("Zahlungskonditionen",
+                    [new("Zahlungsziel", "30 Tage", false), new("Vermerk", "")], (_, _) => Task.CompletedTask)
+                    { IsAdditional = true }]),
             "documents" => await PartyBusinessViews.CreateDocumentsAsync(new ConversationDocumentsFixture(workspace.Directory), party, token),
             _ => await PartyBusinessViews.CreateOrdersAsync(new AcceptanceOrders(owner, new(2026, 12, 4)), party, new(2026, 12, 4), token)
         };
@@ -2877,6 +2879,30 @@ public sealed partial class AppShellTests
             accordion.ExpandElement(header, false);
             Application.DoEvents();
             Assert.IsTrue(header.ContentContainer.Visible);
+            var terms = header.ContentContainer.Controls.OfType<TableLayoutPanel>().Single()
+                .Controls.OfType<TableLayoutPanel>().Single();
+            var remark = terms.Controls.OfType<TextEdit>().Single();
+            remark.Text = "Entwurf";
+            var termButtons = terms.Controls.OfType<TableLayoutPanel>().Single().Controls.OfType<SimpleButton>().ToArray();
+            Assert.AreEqual(termButtons[0].Size, termButtons[1].Size);
+            Assert.AreEqual(termButtons.Max(button => Math.Max(button.CalcBestSize().Height,
+                TextRenderer.MeasureText(button.Text, button.Font).Height)), termButtons[0].Height);
+            foreach (var button in termButtons)
+                Assert.AreEqual(button.LogicalToDeviceUnits(12), button.Padding.Left);
+            scroll.ScrollControlIntoView(termButtons[1]);
+            Application.DoEvents();
+            var viewport = scroll.RectangleToScreen(scroll.ClientRectangle);
+            using (var shot = UiAudit.Capture(host))
+                shot.Save(Path.Combine(output, $"master-data-plugin-buttons-{width}-{fontSize:0}.png"), ImageFormat.Png);
+            var inputBottom = remark.RectangleToScreen(remark.ClientRectangle).Bottom;
+            foreach (var button in termButtons)
+            {
+                var buttonBounds = button.RectangleToScreen(button.ClientRectangle);
+                Assert.IsTrue(viewport.Contains(buttonBounds), $"{button.Text} liegt bei {buttonBounds} außerhalb von {viewport}.");
+                Assert.IsGreaterThanOrEqualTo(inputBottom, buttonBounds.Top, $"{button.Text} überdeckt die Eingabe.");
+            }
+            termButtons.Single(button => button.Text == "Abbrechen").PerformClick();
+            Assert.AreEqual("", remark.Text);
             Assert.AreSame(Field<TableLayoutPanel>(page, "masterContent"), recordHost.Parent);
             scroll.ScrollControlIntoView(documentsButton);
             Application.DoEvents();

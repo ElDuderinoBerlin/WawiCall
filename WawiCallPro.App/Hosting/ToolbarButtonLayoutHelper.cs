@@ -13,16 +13,19 @@ internal static class ToolbarButtonLayoutHelper
     private static readonly ConditionalWeakTable<TableLayoutPanel, object> IndependentWidthRows = new();
     [ThreadStatic] private static bool _resizing;
 
-    internal static void Attach(Control owner)
+    internal static void Attach(Control owner) => Attach(owner, useNativeHeight: false);
+
+    internal static void Attach(Control owner, bool useNativeHeight)
     {
         if (Owners.TryGetValue(owner, out _)) return;
         Owners.Add(owner, new object());
-        foreach (Control child in owner.Controls) Attach(child);
+        if (useNativeHeight && owner is SimpleButton button) UseNativeHeight(button);
+        foreach (Control child in owner.Controls) Attach(child, useNativeHeight);
         ApplyContainer(owner);
         owner.ControlAdded += (_, e) =>
         {
             if (e.Control is null) return;
-            Attach(e.Control);
+            Attach(e.Control, useNativeHeight);
             ApplyContainer(owner);
         };
     }
@@ -35,7 +38,8 @@ internal static class ToolbarButtonLayoutHelper
             var buttons = owner.Controls.OfType<SimpleButton>().ToArray();
             if (buttons.Length > 0) Apply(buttons);
         }
-        else if (owner is SimpleButton button && !Buttons.TryGetValue(button, out _)) Apply(button);
+        else if (owner is SimpleButton button && (!Buttons.TryGetValue(button, out var binding) || binding.Group is null))
+            Apply(button);
     }
 
     internal static void UseIndependentWidths(TableLayoutPanel row) => IndependentWidthRows.GetValue(row, static _ => new object());

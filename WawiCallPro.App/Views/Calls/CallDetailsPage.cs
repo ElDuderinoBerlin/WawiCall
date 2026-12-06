@@ -378,6 +378,7 @@ public partial class CallDetailsPage : XtraUserControl
             {
                 if (_views.ContainsKey(page)) return;
                 var view = handle.View;
+                UiButtonSizing.Attach(view, useNativeHeight: true);
                 page.SuspendLayout();
                 try
                 {
