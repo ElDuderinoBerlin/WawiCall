@@ -61,7 +61,7 @@ Die SVGs sind schematische Skizzen mit fiktiven Daten. Die LxOutlook-Beispiele v
 | --- | --- | --- |
 | Neuer Anruf mit genau einem Treffer | Treffer automatisch übernehmen, Gesprächs-Tab aktivieren und passende Kundendaten sofort laden | Stammdaten |
 | Neuer Anruf mit mehreren Treffern | Auswahl im Anrufdialog. Im Gesprächs-Tab eine kompakte Auswahl nur anbieten, solange die Zuordnung offen ist | Bis zur Wahl Zuordnungsstatus |
-| Doppelklick auf eine Trefferzeile im Anrufdialog oder Auswahl im Gesprächs-Tab | Zuordnung sofort speichern und denselben Gesprächs-Tab im Hauptfenster aktivieren. Nach Erfolg Auswahl in beiden Wegen abschließen, ohne zweiten Auswahlschritt | Stammdaten des gewählten Treffers |
+| Doppelklick auf eine Trefferzeile im Anrufdialog oder Auswahl im Gesprächs-Tab | Zuordnung sofort speichern und denselben Gesprächs-Tab im Hauptfenster auswählen. Die Auswahl im Anrufdialog belässt den Windows-Fokus beim Dialog | Stammdaten des gewählten Treffers |
 | Wechsel zu einem bereits geöffneten Gespräch | Laufende oder gespeicherte Zuordnung beibehalten | Letzte View dieses Gesprächs einschließlich Filter und Auswahl |
 | Wiederöffnen eines zugeordneten Gesprächs aus der Historie | Gespeicherten Mandanten, Geschäftspartner und Kontakt verwenden | Letzte ausdrücklich gewählte globale View, sofern das Plugin sie anbietet. Sonst Stammdaten |
 | Cache-Aktualisierung | Offene Ergebnisse aktualisieren. Eine vorhandene manuelle Zuordnung bleibt bis zur ausdrücklichen Änderung erhalten | Aktive View und Eingaben bleiben erhalten |

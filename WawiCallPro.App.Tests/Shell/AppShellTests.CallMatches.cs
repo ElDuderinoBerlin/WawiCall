@@ -336,6 +336,7 @@ public sealed partial class AppShellTests
         var endedAt = call.StateChangedAtUtc.AddSeconds(1);
         await form.ObserveCallAsync(call with { Revision = 1, State = CallState.Ended, StateChangedAtUtc = endedAt,
             EndedAtUtc = endedAt, EndReason = CallEndReason.Missed });
+        Assert.IsTrue(form.MoveToTray());
         var match = lookup.Page.Decision!.Groups.SelectMany(group => group.Candidates)
             .First(candidate => candidate.Party.Kind == PartyKind.Customer);
         var grid = Field<GridView>(lookup.Page, "view");
@@ -349,6 +350,7 @@ public sealed partial class AppShellTests
         var details = (CallDetailsPage)form.GetActiveDocumentView()!;
         Assert.AreEqual("masterTab", Field<NavigationFrame>(details, "tabs").SelectedPage.Name);
         Assert.IsFalse(Field<LookUpEdit>(details, "choiceEdit").Visible);
+        Assert.IsFalse(form.Visible);
         Assert.IsTrue(lookup.Visible);
         await form.PrepareToCloseAsync();
     });

@@ -105,10 +105,8 @@ public partial class MainForm
     private void Call_AssignmentAccepted(CallDetailsPage page)
     {
         if (_closing || !_callPages.TryGetValue(page.Call.Id, out var item)) return;
+        // Select the conversation inside the main window without taking focus from the call dialog.
         ActivateDocument(item.Document);
-        if (!_backgroundRun && FindCallLookup(page.Call.Id) is { IsHandleCreated: true } lookup
-            && Quantarix.Windows.Win32.User32.GetForegroundWindow() == lookup.Handle)
-            RestoreFromTray();
     }
     private void RefreshCallTabTitles()
     {
@@ -173,9 +171,7 @@ public partial class MainForm
             {
                 if (_closing || lookup.CallId != callId || page.Context?.Party != party
                     || !_callPages.TryGetValue(callId, out var item)) return;
-                if (!_backgroundRun && !ReferenceEquals(RestoreFromTray(activate: false), this)) return;
                 ActivateDocument(item.Document);
-                if (!_backgroundRun) _incomingMainWindowAttention.BringToFront(this);
             };
             lookup.Page.StatusChanged += (sender, _) =>
             {
