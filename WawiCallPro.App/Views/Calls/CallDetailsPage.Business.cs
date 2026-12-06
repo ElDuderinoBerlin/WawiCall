@@ -12,6 +12,7 @@ public partial class CallDetailsPage
         ["orders", "purchases", "top-items", "open-items", "payment-behavior", "revenue-trend", "projects"];
     private readonly Dictionary<(PartyKey Owner, string Id), NavigationPage> _businessPages = [];
     private readonly Dictionary<(Control Page, long Revision), Task> _businessLoads = [];
+    private readonly HashSet<(Control Page, long Revision)> _activeBusinessLoads = [];
     private readonly Dictionary<PartyKey, Panel> _documentHosts = [];
     private readonly HashSet<PartyKey> _openDocuments = [];
     private PartyKey? _businessOwner;
@@ -29,6 +30,7 @@ public partial class CallDetailsPage
         }
         finally { _restoringCallTab = false; }
         RefreshViewButtons();
+        RefreshViewLoadProgress();
     }
 
     private void ShowBusinessNavigation(PartyKey owner, IEnumerable<PluginViewDescriptor> descriptors)
@@ -79,11 +81,17 @@ public partial class CallDetailsPage
             SelectCallTab(restored);
         }
 
-        if (PreloadsBusinessViews)
-            foreach (var descriptor in available)
-                QueueBusinessView(_businessPages[(owner, descriptor.Id)], owner, descriptor.Id);
-        BindDocuments(owner, supported.Any(view => view.Id == "documents"));
         LoadSelectedBusinessTab();
+        BindDocuments(owner, supported.Any(view => view.Id == "documents"));
+    }
+
+    private Task PreloadBusinessViews(PartyKey owner, long revision)
+    {
+        foreach (var (key, page) in _businessPages)
+            if (key.Owner == owner && page.PageVisible)
+                QueueBusinessView(page, owner, key.Id);
+
+        return Task.WhenAll(_businessLoads.Where(load => load.Key.Revision == revision).Select(load => load.Value));
     }
 
     private void BindDocuments(PartyKey owner, bool available)
@@ -123,6 +131,7 @@ public partial class CallDetailsPage
     {
         documentsPanel.Visible = expanded;
         documentsButton.Text = expanded ? "Dokumente ausblenden" : "Dokumente";
+        RefreshViewLoadProgress();
     }
 
     private void LoadSelectedBusinessTab()

@@ -1,5 +1,4 @@
 using DevExpress.XtraEditors;
-using DevExpress.XtraWaitForm;
 using DevExpress.XtraBars.Navigation;
 
 using WawiCallPro.App.Hosting;
@@ -25,6 +24,7 @@ public partial class CallDetailsPage : XtraUserControl
     private Task _pendingLoads = Task.CompletedTask;
     private CallViewContext? _loadingContext;
     private Task? _currentLoad;
+    private bool _masterDataLoading;
     private readonly Dictionary<Control, IPluginViewHandle> _views = [];
     private IPluginViewHandle? _recordView;
     private PartyKey? _recordViewSelection;
@@ -89,6 +89,9 @@ public partial class CallDetailsPage : XtraUserControl
             UiButtonSizing.Apply(chooseButton, reloadButton);
             QueueViewButtonLayout();
             if (_recordView?.View is PartyRecordPage record) masterEditor.AlignWithRecord(record.LabelColumnWidth);
+            var progressRow = layout.RowStyles[layout.GetRow(viewLoadProgress)];
+            var progressHeight = LogicalToDeviceUnits(5);
+            if (progressRow.Height != progressHeight) progressRow.Height = progressHeight;
             UpdateContentExtent();
         }
         finally { _arranging = false; }
@@ -212,7 +215,7 @@ public partial class CallDetailsPage : XtraUserControl
         if (context is null)
         {
             if (previousParty is not null) AssignmentCleared?.Invoke(this);
-            masterLoadProgress.Visible = false;
+            SetMasterDataLoading(false);
             UpdateOpenAssociation(_lookupStatus);
             detailsLabel.Text = "";
             ClearPartyRecord();
@@ -235,7 +238,7 @@ public partial class CallDetailsPage : XtraUserControl
         if (_scope?.Current is not { } context || _stopTask is not null) return;
         if (_loadingContext == context && _currentLoad is { IsCompleted: false }) return;
         _loadingContext = context;
-        masterLoadProgress.Visible = _recordView is null;
+        SetMasterDataLoading(true);
         _currentLoad = LoadAsync();
         TrackLoad(_currentLoad);
     }
@@ -290,7 +293,6 @@ public partial class CallDetailsPage : XtraUserControl
                     selectionLabel.Text = context.CompanyName + " · " + owner.DisplayName;
                 TabTitleChanged?.Invoke(this);
                 if (!hasRecordView) ShowMasterPreview(owner);
-                masterLoadProgress.Visible = false;
                 if (owner is null)
                 {
                     ResetBusinessNavigation();
@@ -303,15 +305,16 @@ public partial class CallDetailsPage : XtraUserControl
                 if (!await operation.PublishAsync(workspace.Dispatcher, () =>
                 {
                     ShowBusinessNavigation(owner.Key, plugin.Views);
-                    if (PreloadsBusinessViews)
-                        overviewLoads = Task.WhenAll(_businessLoads.Where(load => load.Key.Revision == context.Revision)
-                            .Select(load => load.Value));
                     statusLabel.Text = _acceptedDecision?.Selection?.IsProvisional == true ? "Vorläufige Zuordnung" : "";
                 })) return;
                 if (plugin.SupportsMasterDataEditing && workspace.PartyMasterData is { } access
                     && workspace.CanUseBusinessDirectory)
                     await OpenMasterEditorAsync(operation, access, owner.Key);
+                // Pro serializes its API requests. Automatic overview loads should queue after the editable record.
+                if (PreloadsBusinessViews && !await operation.PublishAsync(workspace.Dispatcher,
+                    () => overviewLoads = PreloadBusinessViews(owner.Key, context.Revision))) return;
             }
+            if (!IsDisposed && _loadingContext == context) SetMasterDataLoading(false);
             if (workspace.Mail is not null)
             {
                 MailPage? mail = null;
@@ -335,8 +338,37 @@ public partial class CallDetailsPage : XtraUserControl
         }
         finally
         {
-            if (!IsDisposed && _loadingContext == context) masterLoadProgress.Visible = false;
+            if (!IsDisposed && _loadingContext == context) SetMasterDataLoading(false);
         }
+    }
+
+    private void SetMasterDataLoading(bool loading)
+    {
+        _masterDataLoading = loading;
+        RefreshViewLoadProgress();
+    }
+
+    private void RefreshViewLoadProgress()
+    {
+        if (viewLoadProgress is null || IsDisposed) return;
+        var selected = tabs.SelectedPage;
+        var masterSelected = selected == masterTab;
+        var message = "";
+        if (Context is { } context)
+        {
+            if (masterSelected && _masterDataLoading)
+                message = "Stammdaten werden geladen";
+            else if (masterSelected && _businessOwner is { } owner && _openDocuments.Contains(owner)
+                && _documentHosts.TryGetValue(owner, out var documents)
+                && _activeBusinessLoads.Contains((documents, context.Revision)))
+                message = "Dokumente werden geladen";
+            else if (selected is not null && _activeBusinessLoads.Contains((selected, context.Revision)))
+                message = "Ansicht „" + selected.Caption + "“ wird geladen";
+        }
+        var loading = message.Length > 0;
+        viewLoadProgress.AccessibleName = message;
+        viewLoadProgress.Properties.Stopped = !loading;
+        viewLoadProgress.Visible = loading;
     }
 
     private void ReportRecordDisplayed(string id)
@@ -355,24 +387,15 @@ public partial class CallDetailsPage : XtraUserControl
         var traceState = BusinessViewTraceState.Cancelled;
         trace?.ReportView(conversation, id, BusinessViewTraceState.Requested);
         IPluginViewHandle? handle = null;
-        ProgressPanel? progress = null;
+        var progressKey = (page, operation.Context.Revision);
         try
         {
             if (!await operation.PublishAsync(workspace.Dispatcher, () =>
             {
                 foreach (var previous in page.Controls.Cast<Control>()
-                    .Where(control => control is ProgressPanel or LabelControl).ToArray()) previous.Dispose();
-                progress = new ProgressPanel
-                {
-                    AccessibleName = page is NavigationPage navigation ? navigation.Caption + " wird geladen" : "Dokumente werden geladen",
-                    Caption = "Daten werden geladen …",
-                    ContentAlignment = ContentAlignment.MiddleCenter,
-                    AutoHeight = false,
-                    Dock = DockStyle.Fill,
-                    ShowDescription = false
-                };
-                page.Controls.Add(progress);
-                progress.BringToFront();
+                    .OfType<LabelControl>().ToArray()) previous.Dispose();
+                _activeBusinessLoads.Add(progressKey);
+                RefreshViewLoadProgress();
             })) return;
             handle = await workspace.Views.OpenAsync(id, owner, operation.CancellationToken);
             var transferred = false;
@@ -404,8 +427,6 @@ public partial class CallDetailsPage : XtraUserControl
                     transferred = true;
                 }
                 finally { page.ResumeLayout(); }
-                progress?.Dispose();
-                progress = null;
                 if (page.Visible) page.Invalidate(invalidateChildren: true);
             }) && transferred)
             {
@@ -418,8 +439,6 @@ public partial class CallDetailsPage : XtraUserControl
             traceState = BusinessViewTraceState.Failed;
             await operation.PublishAsync(workspace.Dispatcher, () =>
             {
-                progress?.Dispose();
-                progress = null;
                 if (!_views.ContainsKey(page))
                     ShowBusinessMessage(page, "Fachansicht konnte nicht geladen werden. " + PageOperation.Describe(error)
                         + (PreloadsBusinessViews ? " Zum Wiederholen „Neu laden“ wählen."
@@ -428,7 +447,7 @@ public partial class CallDetailsPage : XtraUserControl
         }
         finally
         {
-            progress?.Dispose();
+            if (_activeBusinessLoads.Remove(progressKey)) RefreshViewLoadProgress();
             trace?.ReportView(conversation, id, traceState);
             if (handle is not null) await handle.DisposeAsync();
         }
@@ -445,6 +464,7 @@ public partial class CallDetailsPage : XtraUserControl
         if (_recordView is { } recordView) await recordView.DisposeAsync();
         _recordView = null;
         _businessLoads.Clear();
+        _activeBusinessLoads.Clear();
         _mailViews.Clear();
         foreach (var handle in _views.Values) await handle.DisposeAsync();
         _views.Clear();

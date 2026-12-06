@@ -2717,11 +2717,20 @@ public sealed partial class AppShellTests
                 return new Party { Key = party, DisplayName = "Testkunde" };
             };
             await page.AcceptAsync(workspace.CallerDecisions.Choose(decision, decision.Groups[0].Candidates.Single(candidate => candidate.Party.Kind == PartyKind.Customer).Party), default);
-            var masterProgress = Field<DevExpress.XtraWaitForm.ProgressPanel>(page, "masterLoadProgress");
-            try { Assert.IsTrue(masterProgress.Visible); }
+            var frame = Field<NavigationFrame>(page, "tabs");
+            var progress = Field<MarqueeProgressBarControl>(page, "viewLoadProgress");
+            try
+            {
+                Assert.IsTrue(progress.Visible);
+                Assert.AreEqual("Stammdaten werden geladen", progress.AccessibleName);
+                Assert.AreEqual(frame.Bottom + frame.Margin.Bottom, progress.Top);
+                Assert.AreEqual((int)Math.Round(page.LogicalToDeviceUnits(5) * scale, MidpointRounding.AwayFromZero), progress.Height);
+                Assert.IsFalse(progress.Properties.ShowTitle);
+                Assert.IsFalse(progress.Properties.Stopped);
+            }
             finally { masterRelease.TrySetResult(); }
             await page.PendingLoads;
-            Assert.IsFalse(masterProgress.Visible);
+            Assert.IsFalse(progress.Visible);
 
             var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             plugin.CreateAsync = async (_, _, token) =>
@@ -2730,14 +2739,12 @@ public sealed partial class AppShellTests
                 throw new InvalidOperationException("Internal test detail");
             };
             SelectCallBusinessArea(page, "orders");
-            var frame = Field<NavigationFrame>(page, "tabs");
             var ordersPage = frame.SelectedPage;
             Assert.AreEqual("orders", ordersPage.Name);
-            await WaitForDialStateAsync(() => ordersPage.Controls.OfType<DevExpress.XtraWaitForm.ProgressPanel>().Any());
-            var progress = ordersPage.Controls.OfType<DevExpress.XtraWaitForm.ProgressPanel>().Single();
-            Assert.IsTrue(progress.Visible);
-            Assert.AreEqual(ordersPage.DisplayRectangle, progress.Bounds);
-            Assert.Contains("werden geladen", progress.Caption);
+            await WaitForDialStateAsync(() => progress.Visible);
+            Assert.AreEqual("Ansicht „Aufträge“ wird geladen", progress.AccessibleName);
+            Assert.IsEmpty(ordersPage.Controls);
+            var loadingFrameBounds = frame.Bounds;
             var captureDirectory = Path.Combine(RenderOutput(), "call-loading");
             Directory.CreateDirectory(captureDirectory);
             using (var picture = UiAudit.Capture(host))
@@ -2750,7 +2757,9 @@ public sealed partial class AppShellTests
             Assert.IsTrue(progress.Visible);
             release.SetResult();
             await page.PendingLoads;
-            Assert.IsTrue(progress.IsDisposed);
+            Assert.IsFalse(progress.Visible);
+            Assert.IsTrue(progress.Properties.Stopped);
+            Assert.AreEqual(loadingFrameBounds, frame.Bounds);
             var message = ordersPage.Controls.OfType<LabelControl>().Single();
             Assert.Contains("konnte nicht geladen werden", message.Text);
             Assert.DoesNotContain("Internal test detail", message.Text);
@@ -2764,15 +2773,14 @@ public sealed partial class AppShellTests
             };
             SelectCallBusinessArea(page, "master-data");
             SelectCallBusinessArea(page, "orders");
-            await WaitForDialStateAsync(() => ordersPage.Controls.OfType<DevExpress.XtraWaitForm.ProgressPanel>().Any());
-            var retryProgress = ordersPage.Controls.OfType<DevExpress.XtraWaitForm.ProgressPanel>().Single();
+            await WaitForDialStateAsync(() => progress.Visible);
             SelectCallBusinessArea(page, "master-data");
             retry.SetResult();
             await page.PendingLoads;
             Assert.AreEqual("masterTab", frame.SelectedPage.Name);
             Assert.IsFalse(ordersPage.Visible);
             var orders = (PartyOrderPage)ordersPage.Controls[0];
-            Assert.IsTrue(retryProgress.IsDisposed);
+            Assert.IsFalse(progress.Visible);
             SelectCallBusinessArea(page, "orders");
             Assert.AreSame(ordersPage, frame.SelectedPage);
             Assert.IsTrue(message.IsDisposed);

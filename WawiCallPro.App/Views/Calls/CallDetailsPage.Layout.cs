@@ -14,6 +14,7 @@ public partial class CallDetailsPage
         UpdateViewSelection();
         tabs.SelectedPage?.Invalidate(invalidateChildren: true);
         if (!_restoringCallTab) LoadSelectedBusinessTab();
+        RefreshViewLoadProgress();
     }
 
     protected override void OnLayout(LayoutEventArgs e)
@@ -35,7 +36,8 @@ public partial class CallDetailsPage
         var choiceWidth = Math.Min(31 * Font.Height, Math.Max(1, actions.GetColumnWidths().FirstOrDefault() - choiceEdit.Margin.Horizontal));
         if (actions.ClientSize.Width > 0 && choiceEdit.Width != choiceWidth) choiceEdit.Width = choiceWidth;
         var height = layout.Padding.Vertical + tabs.Margin.Vertical
-            + WawiCallPro.App.Hosting.DpiLayoutMetrics.FontThreshold(88, tabs.Font.SizeInPoints, DeviceDpi);
+            + WawiCallPro.App.Hosting.DpiLayoutMetrics.FontThreshold(88, tabs.Font.SizeInPoints, DeviceDpi)
+            + LogicalToDeviceUnits(5);
         if (tabs.SelectedPage == masterTab)
         {
             var documentHeight = WawiCallPro.App.Hosting.DpiLayoutMetrics.FontThreshold(180, Font.SizeInPoints, DeviceDpi);
@@ -43,7 +45,7 @@ public partial class CallDetailsPage
         }
         foreach (Control control in layout.Controls)
         {
-            if (ReferenceEquals(control, tabs) || !control.Visible) continue;
+            if (ReferenceEquals(control, tabs) || ReferenceEquals(control, viewLoadProgress) || !control.Visible) continue;
             height += control.GetPreferredSize(new Size(Math.Max(1, width - control.Margin.Horizontal), 0)).Height
                 + control.Margin.Vertical;
         }
