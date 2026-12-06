@@ -27,9 +27,11 @@ partial class FrmCallerLookup
         layout.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F));
         layout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
         layout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100F));
-        callControls.Dock = System.Windows.Forms.DockStyle.Fill;
+        callControls.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
+        callControls.Margin = System.Windows.Forms.Padding.Empty;
         callControls.Visible = false;
         callerPage.Dock = System.Windows.Forms.DockStyle.Fill;
+        callerPage.Margin = System.Windows.Forms.Padding.Empty;
         layout.Controls.Add(callControls, 0, 0);
         layout.Controls.Add(callerPage, 0, 1);
         Controls.Add(layout);

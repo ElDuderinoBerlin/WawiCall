@@ -66,8 +66,13 @@ public partial class FrmCallerLookup : XtraForm
             callControls.Dispose();
             callerPage.StatusChanged -= CallerPage_StatusChanged;
             callerPage.Dispose();
-            callControls = new CallControlPanel { Dock = DockStyle.Fill, Visible = false };
-            callerPage = new CallerLookupPage { Dock = DockStyle.Fill };
+            callControls = new CallControlPanel
+            {
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+                Margin = Padding.Empty,
+                Visible = false
+            };
+            callerPage = new CallerLookupPage { Dock = DockStyle.Fill, Margin = Padding.Empty };
             callerPage.Bind(_workspace!, _state);
             callerPage.StatusChanged += CallerPage_StatusChanged;
             _callStatus = "";

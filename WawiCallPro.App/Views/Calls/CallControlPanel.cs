@@ -28,6 +28,9 @@ public partial class CallControlPanel : XtraUserControl
 
     public CallControlPanel() : this(null) { }
 
+    public override Size GetPreferredSize(Size proposedSize) =>
+        layout.GetPreferredSize(new Size(proposedSize.Width, 0));
+
     internal CallControlPanel(Func<bool>? confirmRecordingConsent)
     {
         InitializeComponent();
@@ -113,6 +116,7 @@ public partial class CallControlPanel : XtraUserControl
         var sideBySide = audioColumns * audioSlot + keysPerRow * keyWidth + gap <= available;
         var keyColumn = sideBySide ? audioColumns : 0;
         var keyRow = sideBySide ? 0 : rowsAboveKeypad;
+        var keypadMoved = layout.GetRow(dtmfOne) != keyRow;
 
         _arrangingControls = true;
         layout.SuspendLayout();
@@ -152,6 +156,7 @@ public partial class CallControlPanel : XtraUserControl
             try { layout.ResumeLayout(true); }
             finally { _arrangingControls = false; }
         }
+        if (keypadMoved) Parent?.PerformLayout(this, nameof(PreferredSize));
     }
 
     private bool CanSendDtmf => !_disposed && _stopTask is null && !_lifetime.IsCancellationRequested

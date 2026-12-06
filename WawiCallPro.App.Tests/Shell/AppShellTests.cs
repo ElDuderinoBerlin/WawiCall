@@ -1573,10 +1573,23 @@ public sealed partial class AppShellTests
                 var panel = Field<CallControlPanel>(dialog, "callControls"); panel.Bind(new CommandTelephony { Current = call }, call);
                 dialog.Show(); if (scale != 1F) dialog.Scale(new SizeF(scale, scale));
                 dialog.PerformLayout(); Application.DoEvents(); CheckTableBounds(dialog);
+                if (width == 900)
+                {
+                    dialog.ClientSize = new Size(600, 720);
+                    dialog.PerformLayout(); Application.DoEvents();
+                    dialog.ClientSize = new Size(1100, 780);
+                    dialog.PerformLayout(); Application.DoEvents();
+                }
                 var answer = Field<SimpleButton>(panel, "answerButton");
                 Assert.AreEqual(answer.Size, Field<SimpleButton>(panel, "endButton").Size);
                 Assert.AreEqual(answer.Size, Field<SimpleButton>(panel, "holdButton").Size);
                 Assert.IsTrue(panel.Bottom <= dialog.ClientSize.Height);
+                var controls = Field<TableLayoutPanel>(panel, "layout");
+                var bottom = controls.Controls.Cast<Control>().Where(control => control.Visible)
+                    .Max(control => control.PointToScreen(new Point(0, control.Height)).Y);
+                var resultsTop = dialog.Page.PointToScreen(Point.Empty).Y;
+                Assert.IsLessThanOrEqualTo((int)Math.Ceiling((font.Height + dialog.LogicalToDeviceUnits(10)) * scale), resultsTop - bottom,
+                    $"Unexpected blank area between call controls and matches at {dialog.ClientSize}, {state}.");
                 using var shot = UiAudit.Capture(dialog); shot.Save(Path.Combine(output, $"controls-{width}-{size:0}-{scale:0.0}-{skin}-{state}.png"), ImageFormat.Png);
                 await dialog.StopAsync();
             }
