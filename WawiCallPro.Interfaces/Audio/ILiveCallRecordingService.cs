@@ -1,6 +1,6 @@
 namespace WawiCallPro.Interfaces.Audio;
 
-public enum LiveRecordingState { Idle, Starting, Recording, Stopping, Completed, Failed }
+public enum LiveRecordingState { Idle, Starting, Recording, Stopping, Completed, Failed, NotSaved }
 
 public enum LiveRecordingFailure { Cancelled, SignalMissing, InputFailed, StorageFailed, Unavailable, Unexpected }
 

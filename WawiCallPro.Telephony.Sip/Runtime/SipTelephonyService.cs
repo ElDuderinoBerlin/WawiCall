@@ -352,7 +352,7 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
             if (ringing.Incoming is null) throw new TelephonyException("NotIncoming");
             await EnqueueAsync(() => StopRingtoneAsync(ringing)).ConfigureAwait(false);
             agent = GetAgent(callId, CallState.Ringing);
-            agent.Media = _media.Create(_account!, _devices);
+            agent.Media = CreateCallMedia();
             using var registration = cancellationToken.Register(() => agent.UserAgent.Hangup());
             if (!await agent.UserAgent.Answer(agent.Incoming, agent.Media.Session).ConfigureAwait(false)) throw new TelephonyException("AnswerFailed");
             agent.Media.ApplyPlaybackSettings();
@@ -604,7 +604,7 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
     {
         try
         {
-            agent.Media = _media.Create(_account!, _devices);
+            agent.Media = CreateCallMedia();
             using var password = _secrets.Unprotect(_account!.Password!, SipAccountOptions.PasswordPurpose);
             var descriptor = new SIPCallDescriptor(_account.Username, password.Reveal(), target, Address(_account.Username!).ToString(), target,
                 null, null, _account.AuthenticationUsername ?? _account.Username, SIPCallDirection.Out, SDP.SDP_MIME_CONTENTTYPE, null, null);

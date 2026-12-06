@@ -11,6 +11,9 @@ public sealed partial class SipTelephonyService : ILiveCallRecordingService
     public LiveRecordingSnapshot GetRecording(Guid callId) => _recordingStates.GetValueOrDefault(callId)
         ?? new(callId, null, LiveRecordingState.Idle);
 
+    private ISipMediaSession CreateCallMedia() =>
+        _media.Create(_account!, _devices with { SaveRecordingOnCallEnd = _configuration.SaveRecordingOnCallEnd });
+
     public async Task StartLiveRecordingAsync(Guid callId, CancellationToken cancellationToken = default)
     {
         Task? start = null;
@@ -84,13 +87,13 @@ public sealed partial class SipTelephonyService : ILiveCallRecordingService
         await _commands.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            if (GetRecording(callId).State is LiveRecordingState.Completed or LiveRecordingState.Idle) return;
+            if (GetRecording(callId).State is LiveRecordingState.Completed or LiveRecordingState.Idle or LiveRecordingState.NotSaved) return;
             if (_calls.TryGetValue(callId, out var call) && call.State is CallState.Ended or CallState.Failed
                 && GetRecording(callId).State == LiveRecordingState.Failed) return;
             var agent = GetAgent(callId);
             await EnqueueAsync(async () =>
             {
-                if (GetRecording(callId) is { State: LiveRecordingState.Completed } or
+                if (GetRecording(callId) is { State: LiveRecordingState.Completed or LiveRecordingState.NotSaved } or
                     { State: LiveRecordingState.Failed, Failure: LiveRecordingFailure.Cancelled }) return;
                 cancellationToken.ThrowIfCancellationRequested();
                 if (agent.Media is not ISipLiveRecordingMediaSession media) throw new TelephonyException("RecordingUnavailable");

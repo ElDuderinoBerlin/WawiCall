@@ -257,6 +257,11 @@ und keine Ende-zu-Ende-Audioqualität.
 
 ## Aufnahmequelle: RTP oder CSCore-Loopback (21.11.2026)
 
+Unter **Einstellungen → Audio → Aufnahme** ist **Aufnahme beim Auflegen automatisch speichern**
+standardmäßig aktiv. Die Option gilt ab dem nächsten Gespräch für manuell und automatisch gestartete
+Aufnahmen. Bei ausgeschalteter Option speichert **Aufnahme stoppen** die Aufnahme während des
+Gesprächs. Beim Auflegen wird eine dann noch laufende Aufnahme nicht ins Archiv übernommen.
+
 Unter **Einstellungen → Audio → Geräte → Aufnahmequelle** stehen zwei Möglichkeiten bereit:
 
 | Auswahl | Empfangene Aufnahmeseite | Eigene Aufnahmeseite |

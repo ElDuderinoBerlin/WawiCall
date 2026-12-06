@@ -216,6 +216,7 @@ public partial class CallControlPanel : XtraUserControl
             LiveRecordingState.Recording => "Aufnahme läuft · beide Gesprächsseiten",
             LiveRecordingState.Stopping => "Aufnahme wird abgeschlossen …",
             LiveRecordingState.Completed => "Aufnahme gespeichert.",
+            LiveRecordingState.NotSaved => "Aufnahme beim Gesprächsende nicht gespeichert.",
             LiveRecordingState.Failed => WawiCallPro.Utilities.Operations.LiveRecordingMessages.Failure(snapshot?.Failure),
             _ => "Keine Aufnahme"
         };
@@ -345,6 +346,7 @@ public partial class CallControlPanel : XtraUserControl
                 LiveRecordingState.Recording => "Aufnahme läuft",
                 LiveRecordingState.Stopping => "Speichert Aufnahme",
                 LiveRecordingState.Completed => "Aufnahme gespeichert",
+                LiveRecordingState.NotSaved => "Aufnahme nicht gespeichert",
                 LiveRecordingState.Failed => "Aufnahmefehler",
                 _ => ""
             };

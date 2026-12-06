@@ -52,6 +52,7 @@ public sealed class LiveRecordingMediaSession(ISipPcmMediaSession inner, IDuplex
     public IConversationPcmSource PcmSource => inner.PcmSource;
     public void ApplyPlaybackSettings() => inner.ApplyPlaybackSettings();
     public LiveRecordingSnapshot RecordingStatus => Volatile.Read(ref _status);
+    internal bool SaveRecordingOnCallEnd { get; init; } = true;
     public event EventHandler<LiveRecordingChangedEventArgs>? RecordingChanged;
     private void SetStatus(LiveRecordingState state, LiveRecordingFailure? failure = null)
     {
@@ -239,8 +240,30 @@ public sealed class LiveRecordingMediaSession(ISipPcmMediaSession inner, IDuplex
     private async Task DisposeCoreAsync()
     {
         await _commands.WaitAsync().ConfigureAwait(false);
-        try { try { await StopCoreAsync().ConfigureAwait(false); } finally { await _legacy.DisposeAsync().ConfigureAwait(false); } }
+        try { try { await EndRecordingOnMediaCloseAsync().ConfigureAwait(false); } finally { await _legacy.DisposeAsync().ConfigureAwait(false); } }
         finally { _commands.Release(); await _watch.ConfigureAwait(false); _closing.Dispose(); }
+    }
+
+    private async Task EndRecordingOnMediaCloseAsync()
+    {
+        if (_recording is not { } recording) return;
+        if (SaveRecordingOnCallEnd || recording.State == PcmRecordingState.Failed)
+        {
+            await StopCoreAsync().ConfigureAwait(false);
+            return;
+        }
+
+        try
+        {
+            await recording.DisposeAsync().ConfigureAwait(false);
+            SetStatus(LiveRecordingState.NotSaved);
+        }
+        catch (Exception error)
+        {
+            SetStatus(LiveRecordingState.Failed, ClassifyFailure(error));
+            throw;
+        }
+        finally { _recording = null; ReleaseWavePath(); }
     }
 }
 
@@ -269,5 +292,8 @@ public sealed class LivePersistedSipMediaSessionFactory(WindowsSipMediaSessionFa
     }
 
     public ISipMediaSession Create(SipAccountOptions account, AudioDeviceSettings devices) =>
-        new LiveRecordingMediaSession((ISipPcmMediaSession)media.Create(account, devices), recordings, live, paths, _calls, _clock, _companies);
+        new LiveRecordingMediaSession((ISipPcmMediaSession)media.Create(account, devices), recordings, live, paths, _calls, _clock, _companies)
+        {
+            SaveRecordingOnCallEnd = devices.SaveRecordingOnCallEnd
+        };
 }

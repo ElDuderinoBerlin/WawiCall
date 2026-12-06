@@ -415,6 +415,34 @@ public sealed class LiveRecordingTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task WithAutoSaveDisabledOnlyManualStopPublishesRecording(bool stopManually)
+    {
+        using var fixture = new Fixture();
+        var native = new NativeMedia(fixture.Source);
+        var paths = new ApplicationPaths(new ConfigurationLocation(fixture.Root));
+        Directory.CreateDirectory(paths.RecordingsDirectory);
+        await using var media = new LiveRecordingMediaSession(native, fixture.Persisted, fixture.Factory, paths)
+        {
+            SaveRecordingOnCallEnd = false
+        };
+        var start = media.StartLiveAsync(Guid.NewGuid(), CancellationToken.None);
+        fixture.Source.Send(1000, 100);
+        fixture.Source.Receive(1, 2000, 200);
+        await start;
+        fixture.Clock.Advance(40);
+
+        if (stopManually) await media.StopLiveAsync(CancellationToken.None);
+        await media.DisposeAsync();
+
+        Assert.AreEqual(stopManually ? LiveRecordingState.Completed : LiveRecordingState.NotSaved, media.RecordingStatus.State);
+        Assert.AreEqual(stopManually, Directory.EnumerateFiles(paths.RecordingsDirectory, "*.wav").Any());
+        Assert.AreEqual(0, fixture.Source.Subscribers);
+        Assert.AreEqual(1, native.Disposals);
+    }
+
+    [TestMethod]
     public async Task MediaCloseCancelsAnUnprimedStartBeforeReleasingNativeResources()
     {
         using var fixture = new Fixture(); var native = new NativeMedia(fixture.Source);

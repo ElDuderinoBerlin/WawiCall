@@ -307,6 +307,7 @@ public sealed class PlaybackLoopbackTests
         await File.WriteAllTextAsync(location.FilePath, """{"formatVersion":11,"settings":{"devices":{"playbackDeviceId":"synthetic-render"}}}""");
         var before = await store.LoadAsync();
         Assert.AreEqual(RecordingReceiveSource.Rtp, before.Options.Devices.RecordingReceiveSource);
+        Assert.IsTrue(before.Options.Devices.SaveRecordingOnCallEnd);
         await store.SaveAsync(before.Options with { Devices = before.Options.Devices with { RecordingReceiveSource = RecordingReceiveSource.PlaybackLoopback } }, before);
         var after = await store.LoadAsync();
         Assert.AreEqual(ConfigurationFormat.CurrentVersion, after.FormatVersion);

@@ -28,6 +28,7 @@ public sealed class ApplicationConfigurationService : IHostedService
     private ConfigurationSnapshot? _current;
     private bool _allowComTelephony;
     private bool _hasSipAccount;
+    private bool _saveRecordingOnCallEnd = true;
     private UserSettings _userSettings = new();
     private PartyBusinessCachePolicy _businessCache = PartyBusinessCachePolicy.Disabled;
     private string _incomingPhoneRegion = new IncomingCallSettings().DefaultRegion;
@@ -39,6 +40,7 @@ public sealed class ApplicationConfigurationService : IHostedService
     public ConversationDeviceSelection ConversationDevices => Volatile.Read(ref _conversationDevices);
     public bool AllowComTelephony => Volatile.Read(ref _allowComTelephony);
     public bool HasSipAccount => Volatile.Read(ref _hasSipAccount);
+    public bool SaveRecordingOnCallEnd => Volatile.Read(ref _saveRecordingOnCallEnd);
     public UserSettings UserSettings => Volatile.Read(ref _userSettings);
     internal PartyBusinessCachePolicy BusinessCache => Volatile.Read(ref _businessCache);
     public string IncomingPhoneRegion => Volatile.Read(ref _incomingPhoneRegion);
@@ -81,7 +83,9 @@ public sealed class ApplicationConfigurationService : IHostedService
         Volatile.Write(ref _current, current with { Options = current.Options with { Erp = settings } });
         Interlocked.Increment(ref _erpRevision);
     }
-    private void ApplyConversationDevices(AudioDeviceSettings devices) =>
+    private void ApplyConversationDevices(AudioDeviceSettings devices)
+    {
+        Volatile.Write(ref _saveRecordingOnCallEnd, devices.SaveRecordingOnCallEnd);
         Volatile.Write(ref _conversationDevices, new(devices.CaptureDeviceId, devices.PlaybackDeviceId)
         {
             CaptureName = devices.CaptureDeviceName,
@@ -94,6 +98,7 @@ public sealed class ApplicationConfigurationService : IHostedService
             PlaybackBufferMilliseconds = devices.PlaybackBufferMilliseconds,
             RtpStartBufferMilliseconds = devices.RtpStartBufferMilliseconds
         });
+    }
 
     public Task StopAsync(CancellationToken cancellationToken)
     {

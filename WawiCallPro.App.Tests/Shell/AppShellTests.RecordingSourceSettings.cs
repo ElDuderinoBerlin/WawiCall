@@ -40,6 +40,22 @@ public partial class AppShellTests
                 await page.ReloadAsync();
                 Assert.AreEqual(1, editor.SelectedIndex);
                 Assert.AreEqual(RecordingReceiveSource.PlaybackLoopback, (await workspace.Settings.LoadAsync()).Options.Devices.RecordingReceiveSource);
+                settings.SelectAutomationTab("settings-audio-levels");
+                var saveOnCallEnd = Field<CheckEdit>(page, "saveRecordingOnCallEndEdit");
+                Assert.IsTrue(saveOnCallEnd.Checked);
+                saveOnCallEnd.Checked = false;
+                Assert.IsTrue(page.HasUnsavedChanges());
+                await page.SaveAsync(CancellationToken.None);
+                await page.ReloadAsync();
+                Assert.IsFalse(saveOnCallEnd.Checked);
+                Assert.IsFalse((await workspace.Settings.LoadAsync()).Options.Devices.SaveRecordingOnCallEnd);
+                saveOnCallEnd.Checked = true;
+                await page.SaveAsync(CancellationToken.None);
+                settings.PerformLayout(); Application.DoEvents(); CheckTableBounds(settings);
+                var recordingOutput = Path.Combine(RenderOutput(), "recording-source"); Directory.CreateDirectory(recordingOutput);
+                using (var bitmap = WawiCallPro.App.Diagnostics.UiAudit.Capture(settings))
+                    bitmap.Save(Path.Combine(recordingOutput, $"AutoSave-{skin}-{size}.png"), System.Drawing.Imaging.ImageFormat.Png);
+                settings.SelectAutomationTab("settings-audio");
                 settings.PerformLayout(); Application.DoEvents(); CheckTableBounds(settings);
                 var output = Path.Combine(RenderOutput(), "recording-source"); Directory.CreateDirectory(output);
                 using (var bitmap = WawiCallPro.App.Diagnostics.UiAudit.Capture(settings))

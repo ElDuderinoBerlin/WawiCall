@@ -68,7 +68,9 @@ public sealed partial class SipRuntimeTests
         await UntilAsync(() => fixture.Runtime.GetCalls().Any(call => call.State == CallState.Ringing));
         var id = fixture.Runtime.GetCalls().Single().Id;
         await Assert.ThrowsAsync<TelephonyException>(() => fixture.Runtime.StartLiveRecordingAsync(id));
+        await fixture.SetRecordingAutoSaveAsync(false);
         await fixture.Runtime.AnswerAsync(id); Assert.IsTrue(await outgoing.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.IsFalse(fixture.Media.LastRecordingAutoSave);
         Assert.IsNotNull(media);
         await Assert.ThrowsAsync<TelephonyException>(() => fixture.Runtime.StartLiveRecordingAsync(Guid.NewGuid()));
         var changes = new List<LiveRecordingState>(); fixture.Runtime.RecordingChanged += (_, e) => changes.Add(e.Snapshot.State);

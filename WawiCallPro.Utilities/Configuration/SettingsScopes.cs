@@ -109,6 +109,7 @@ public sealed record AudioDeviceSettings
     public int RtpStartBufferMilliseconds { get; init; } = 60;
     public bool MicrophoneMuted { get; init; }
     public bool RecordConnectedCallsAutomatically { get; init; }
+    public bool SaveRecordingOnCallEnd { get; init; } = true;
     public RecordingReceiveSource RecordingReceiveSource { get; init; } = RecordingReceiveSource.Rtp;
     public AnnouncementAudioSettings Announcements { get; init; } = new();
     public override string ToString() => nameof(AudioDeviceSettings);
