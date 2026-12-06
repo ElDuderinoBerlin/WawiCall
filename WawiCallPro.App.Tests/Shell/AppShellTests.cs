@@ -2767,6 +2767,12 @@ public sealed partial class AppShellTests
             var details = Field<TableLayoutPanel>(record, "details");
             var header = details.Controls.OfType<SimpleButton>().Single();
             var documentsButton = Field<SimpleButton>(page, "documentsButton");
+            var title = Field<LabelControl>(page, "selectionLabel");
+            scroll.AutoScrollPosition = Point.Empty;
+            var titleAtTop = title.PointToScreen(Point.Empty).Y;
+            Assert.IsTrue(scroll.VerticalScroll.Visible);
+            Assert.IsFalse(scroll.HorizontalScroll.Visible);
+            Assert.IsFalse(page.VerticalScroll.Visible);
             scroll.ScrollControlIntoView(header);
             header.PerformClick();
             Application.DoEvents();
@@ -2776,6 +2782,7 @@ public sealed partial class AppShellTests
             Application.DoEvents();
             Assert.IsTrue(scroll.RectangleToScreen(scroll.ClientRectangle)
                 .Contains(documentsButton.RectangleToScreen(documentsButton.ClientRectangle)));
+            Assert.IsLessThan(titleAtTop, title.PointToScreen(Point.Empty).Y);
             using (var shot = UiAudit.Capture(host))
                 shot.Save(Path.Combine(output, $"master-data-sections-{width}-{fontSize:0}.png"), ImageFormat.Png);
 
