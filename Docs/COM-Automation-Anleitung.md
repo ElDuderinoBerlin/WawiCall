@@ -56,6 +56,14 @@ die aktuelle Ausgabe. Schlägt die Registrierung nach dem Austausch fehl, stellt
 bisherigen Apphost wieder her. Alte Generationen erst nach dem Ende aller betreffenden Prozesse entfernen
 und dabei die aktive Pro-Generation aus `Pro/.wawi-debug-com-active` erhalten.
 
+Für reguläre UI- und Test-Builds ohne COM-Prüfung unterdrückt `-p:WawiRegisterDebugCom=false` die
+zusätzliche COM-Generation. Die vorhandene Registrierung startet weiterhin den bisherigen COM-Stand.
+Der Schalter kann ebenso an `dotnet test` übergeben werden.
+
+```powershell
+dotnet build .\WawiCallPro.App\WawiCallPro.App.csproj -c Debug -p:LexwareProductLine=Pro -p:WawiRegisterDebugCom=false
+```
+
 Eine bisherige Debug-Registrierung aus demselben Repository kann das Skript übernehmen. Eine Registrierung
 aus einer anderen Installation bleibt geschützt. `-PrepareOnly` erstellt die separate Ausgabe ohne
 Registrierung. Zum gezielten Entfernen die zuletzt registrierte EXE mit `/unregserver /user` aufrufen.

@@ -310,6 +310,9 @@ Quellen: [WinForms Coding Style](https://github.com/dotnet/winforms/blob/main/do
 
 ### COM-Automation
 
+- Bei regulären UI- und Test-Builds ohne COM-Prüfung `-p:WawiRegisterDebugCom=false` setzen.
+  Die normale Debug-Ausgabe wird gebaut, während die registrierte COM-Generation erhalten bleibt.
+  Für eine COM-Prüfung mit dem neuen Stand die COM-Ausgabe ausdrücklich mitbauen oder registrieren.
 - COM-Server ausschließlich benutzerbezogen unter `HKCU\Software\Classes` registrieren.
   Nur eigene CLSID-/ProgID-/LocalServer32-Einträge verwenden; keine Maschinenvariante und kein
   Ausweichen auf HKLM. Keine TLB oder zusätzlichen Interface-/Automation-Proxy-Metadaten registrieren,
