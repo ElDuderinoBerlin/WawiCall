@@ -69,7 +69,12 @@ public partial class CallDetailsPage : XtraUserControl
         FontChanged += Layout_Changed; SizeChanged += Layout_Changed;
         layout.SizeChanged += Layout_Changed;
         var appearance = LookAndFeel; appearance.StyleChanged += Layout_Changed;
-        Disposed += (_, _) => appearance.StyleChanged -= Layout_Changed;
+        appearance.StyleChanged += ViewAppearance_Changed;
+        Disposed += (_, _) =>
+        {
+            appearance.StyleChanged -= Layout_Changed;
+            appearance.StyleChanged -= ViewAppearance_Changed;
+        };
         RefreshViewButtons();
     }
     private bool _arranging;

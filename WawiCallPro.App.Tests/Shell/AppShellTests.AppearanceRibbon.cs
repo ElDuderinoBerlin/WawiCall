@@ -4,11 +4,13 @@ using DevExpress.Utils;
 using DevExpress.Utils.Colors;
 using DevExpress.Utils.Drawing.Helpers;
 using DevExpress.XtraBars;
+using DevExpress.XtraBars.Navigation;
 using DevExpress.XtraBars.Ribbon;
 using DevExpress.XtraEditors;
 using Microsoft.Win32;
 using WawiCallPro.App.Diagnostics;
 using WawiCallPro.App.Hosting;
+using WawiCallPro.App.Views;
 
 namespace WawiCallPro.App.Tests;
 
@@ -86,6 +88,42 @@ public sealed partial class AppShellTests
             Assert.IsFalse(track.Checked);
             Assert.IsTrue(WindowsFormsSettings.GetAccentColor().IsEmpty);
             Assert.IsTrue(WindowsFormsSettings.GetAccentColor2().IsEmpty);
+
+            using (var callHost = new XtraForm { ClientSize = new Size(640, 380), ShowInTaskbar = false, Opacity = 0 })
+            using (var callPage = new CallDetailsPage { Dock = DockStyle.Fill })
+            {
+                callHost.Controls.Add(callPage);
+                callHost.Show();
+                var buttons = Field<Dictionary<NavigationPage, CheckButton>>(callPage, "_viewButtons");
+                var master = Field<NavigationPage>(callPage, "masterTab");
+                var notes = Field<NavigationPage>(callPage, "notesTab");
+                look.SetSkinStyle("Basic", "Blue Dark");
+                AssertSelection(master, notes, ReadPaletteAccent());
+                WindowsFormsSettings.SetAccentColor(Color.DeepPink);
+                Application.DoEvents();
+                AssertSelection(master, notes, Color.DeepPink);
+                var callOutput = Path.Combine(RenderOutput(), "call-accent");
+                Directory.CreateDirectory(callOutput);
+                using (var picture = UiAudit.Capture(callHost))
+                    picture.Save(Path.Combine(callOutput, "custom-accent-dark.png"));
+
+                callPage.ChooseCallView(notes);
+                AssertSelection(notes, master, Color.DeepPink);
+                WindowsFormsSettings.SetAccentColor(Color.Empty);
+                look.SetSkinStyle("Office 2019 Black");
+                AssertSelection(notes, master, ReadPaletteAccent());
+
+                void AssertSelection(NavigationPage selected, NavigationPage inactive, Color accent)
+                {
+                    Assert.IsFalse(accent.IsEmpty);
+                    Assert.IsTrue(buttons[selected].Checked);
+                    Assert.AreEqual(accent, buttons[selected].Appearance.ForeColor);
+                    Assert.AreEqual(accent, buttons[selected].AppearancePressed.ForeColor);
+                    Assert.IsFalse(buttons[inactive].Checked);
+                    Assert.IsTrue(buttons[inactive].Appearance.ForeColor.IsEmpty);
+                    Assert.IsTrue(buttons[inactive].AppearancePressed.ForeColor.IsEmpty);
+                }
+            }
 
             var ribbon = Field<RibbonControl>(form, "ribbon");
             ribbon.SelectedPage = Field<RibbonPage>(form, "settingsRibbon");

@@ -1,3 +1,5 @@
+using DevExpress.LookAndFeel;
+using DevExpress.Utils.Colors;
 using DevExpress.XtraBars.Navigation;
 using DevExpress.XtraEditors;
 using WawiCallPro.App.Hosting;
@@ -27,12 +29,10 @@ public partial class CallDetailsPage
                 Text = page.Tag is CallViewContext ? "E-Mails" : page.Caption,
                 AccessibleName = page.Caption,
                 Tag = page,
-                GroupIndex = 1,
                 ButtonStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
             };
             button.Appearance.FontStyleDelta = FontStyle.Bold;
             button.AppearancePressed.FontStyleDelta = FontStyle.Bold;
-            button.AppearancePressed.ForeColor = DevExpress.LookAndFeel.DXSkinColors.ForeColors.Information;
             button.Click += ViewButton_Click;
             button.PreviewKeyDown += ViewButton_PreviewKeyDown;
             button.KeyDown += ViewButton_KeyDown;
@@ -49,13 +49,21 @@ public partial class CallDetailsPage
 
     private void UpdateViewSelection()
     {
+        var accent = WindowsFormsSettings.GetAccentColor();
+        if (accent.IsEmpty)
+            accent = DXSkinColorHelper.GetDXSkinColor(DXSkinColors.FillColors.Primary,
+                LookAndFeel.ActiveSkinName, LookAndFeel.ActiveSvgPaletteName);
         foreach (var (page, button) in _viewButtons)
         {
-            button.Checked = page == tabs.SelectedPage;
-            button.Appearance.ForeColor = button.Checked
-                ? DevExpress.LookAndFeel.DXSkinColors.ForeColors.Information : Color.Empty;
+            var selected = page == tabs.SelectedPage;
+            button.Checked = selected;
+            var color = selected ? accent : Color.Empty;
+            button.Appearance.ForeColor = color;
+            button.AppearancePressed.ForeColor = color;
         }
     }
+
+    private void ViewAppearance_Changed(object? sender, EventArgs e) => UpdateViewSelection();
 
     private void LayoutViewButtons()
     {
