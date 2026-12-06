@@ -18,12 +18,28 @@ public sealed partial class PartyOrderPage : XtraUserControl
     internal event Action<int?>? RevenueCurrencyChanged;
     internal event Action? RevenueFilterChanged;
 
-    public PartyOrderPage() => InitializeComponent();
+    public PartyOrderPage()
+    {
+        InitializeComponent();
+        layout.SizeChanged += Layout_SizeChanged;
+        Layout_SizeChanged(layout, EventArgs.Empty);
+    }
+
+    private void Layout_SizeChanged(object? sender, EventArgs e)
+    {
+        var width = layout.ClientSize.Width - layout.Padding.Horizontal;
+        foreach (var label in new[] { periodLabel, masterCaption, detailCaption })
+        {
+            var available = new Size(Math.Max(1, width - label.Margin.Horizontal), 0);
+            if (label.MaximumSize != available) label.MaximumSize = available;
+        }
+    }
 
     internal void BindOrders(ImmutableArray<PartyOrder> orders, PartyKind role, DateOnly from, DateOnly before)
     {
         _layoutKey = "PartyOrders-v1";
         masterCaption.Text = role == PartyKind.Customer ? "Auftragsbestätigungen" : "Bestellungen";
+        masterCaption.Visible = masterGrid.Visible = !orders.IsEmpty;
         detailCaption.Visible = detailGrid.Visible = false;
         layout.RowStyles[2].Height = 100;
         layout.RowStyles[4].SizeType = SizeType.AutoSize;

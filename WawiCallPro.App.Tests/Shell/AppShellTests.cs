@@ -2694,11 +2694,23 @@ public sealed partial class AppShellTests
         Assert.Contains("konnte nicht geladen werden", message.Text);
         Assert.DoesNotContain("Internal test detail", message.Text);
 
-        plugin.CreateAsync = null;
+        var retry = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        plugin.CreateAsync = async (id, party, _) =>
+        {
+            await retry.Task;
+            return plugin.CreateView(id, party);
+        };
         SelectCallBusinessArea(page, "master-data");
         SelectCallBusinessArea(page, "orders");
+        var ordersPage = frame.SelectedPage;
+        SelectCallBusinessArea(page, "master-data");
+        retry.SetResult();
         await page.PendingLoads;
-        Assert.AreSame(plugin.CreatedControls.Single(), frame.SelectedPage.Controls[0]);
+        Assert.AreEqual("masterTab", frame.SelectedPage.Name);
+        Assert.IsFalse(ordersPage.Visible);
+        Assert.AreSame(plugin.CreatedControls.Single(), ordersPage.Controls[0]);
+        SelectCallBusinessArea(page, "orders");
+        Assert.AreSame(ordersPage, frame.SelectedPage);
         Assert.IsTrue(message.IsDisposed);
         await page.StopAsync();
     });

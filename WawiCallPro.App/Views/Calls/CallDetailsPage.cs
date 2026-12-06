@@ -346,24 +346,33 @@ public partial class CallDetailsPage : XtraUserControl
             if (await operation.PublishAsync(workspace.Dispatcher, () =>
             {
                 if (_views.ContainsKey(page)) return;
-                var host = page;
-                foreach (var message in host.Controls.Cast<Control>().ToArray()) message.Dispose();
-                handle.View.Dock = DockStyle.Fill;
-                host.Controls.Add(handle.View);
-                if (handle.View is PartyOrderPage orders && _tabState is { } state)
-                    orders.AttachLayout(state.Restore, state.Save);
-                if (handle.View is PartyTopArticlesPage articles && _tabState is { } articleState)
-                    articles.AttachLayout(articleState.Restore, articleState.Save);
-                if (page.Name == "projects" && handle.View is PartyBusinessListPage projects && _tabState is { } projectState)
-                    projects.AttachLayout(projectState.Restore, projectState.Save);
-                if (handle.View is PartyOpenItemsPage openItems && _tabState is { } openItemState)
-                    openItems.AttachLayout(openItemState.Restore, openItemState.Save);
-                if (handle.View is PartyPaymentBehaviorPage payments && _tabState is { } paymentState)
-                    payments.AttachLayout(paymentState.Restore, paymentState.Save);
-                if (handle.View is PartyRevenueTrendPage revenue && _tabState is { } revenueState)
-                    revenue.AttachLayout(revenueState.Restore, revenueState.Save);
-                _views.Add(page, handle);
-                transferred = true;
+                var view = handle.View;
+                var messages = page.Controls.Cast<Control>().ToArray();
+                page.SuspendLayout();
+                try
+                {
+                    view.Visible = false;
+                    view.Dock = DockStyle.Fill;
+                    page.Controls.Add(view);
+                    if (view is PartyOrderPage orders && _tabState is { } state)
+                        orders.AttachLayout(state.Restore, state.Save);
+                    if (view is PartyTopArticlesPage articles && _tabState is { } articleState)
+                        articles.AttachLayout(articleState.Restore, articleState.Save);
+                    if (page.Name == "projects" && view is PartyBusinessListPage projects && _tabState is { } projectState)
+                        projects.AttachLayout(projectState.Restore, projectState.Save);
+                    if (view is PartyOpenItemsPage openItems && _tabState is { } openItemState)
+                        openItems.AttachLayout(openItemState.Restore, openItemState.Save);
+                    if (view is PartyPaymentBehaviorPage payments && _tabState is { } paymentState)
+                        payments.AttachLayout(paymentState.Restore, paymentState.Save);
+                    if (view is PartyRevenueTrendPage revenue && _tabState is { } revenueState)
+                        revenue.AttachLayout(revenueState.Restore, revenueState.Save);
+                    foreach (var message in messages) message.Dispose();
+                    view.Visible = true;
+                    _views.Add(page, handle);
+                    transferred = true;
+                }
+                finally { page.ResumeLayout(); }
+                if (page.Visible) page.Invalidate(invalidateChildren: true);
             }) && transferred)
             {
                 handle = null;

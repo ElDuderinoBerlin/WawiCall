@@ -12,6 +12,7 @@ public partial class CallDetailsPage
         }
         finally { layout.ResumeLayout(); }
         UpdateViewSelection();
+        tabs.Invalidate(invalidateChildren: true);
         if (!_restoringCallTab) LoadSelectedBusinessTab();
     }
 

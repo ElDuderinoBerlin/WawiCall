@@ -54,6 +54,8 @@ public sealed partial class AppShellTests
                 CheckTableBounds(page);
                 var master = ((GridControl)page.Controls.Find("masterGrid", true).Single()).MainView as GridView;
                 Assert.AreEqual(source.Orders.Length, master!.DataRowCount);
+                Assert.AreEqual(!source.Orders.IsEmpty, master.GridControl.Visible);
+                Assert.AreEqual(!source.Orders.IsEmpty, Field<LabelControl>(page, "masterCaption").Visible);
                 Assert.AreEqual((party, day.AddMonths(-12), day.AddDays(1)), source.LastRequest);
                 if (!source.Orders.IsEmpty)
                 {
