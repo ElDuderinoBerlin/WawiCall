@@ -193,7 +193,12 @@ public partial class MainForm
             using var json = JsonDocument.Parse(request.ContextJson.Length == 0 ? "{}" : request.ContextJson);
             if (!json.RootElement.TryGetProperty("callId", out var value) || !Guid.TryParseExact(value.GetString(), "D", out var callId) || callId == Guid.Empty) throw new AutomationFault(AutomationFailure.InvalidArgument);
             var historyCompany = id == "history-call" ? request.Company ?? throw new AutomationFault(AutomationFailure.AccessDenied) : null;
-            if (historyCompany is null && _callPages.TryGetValue(callId, out var active)) { ActivateDocument(active.Document); return; }
+            if (historyCompany is null && _callPages.TryGetValue(callId, out var active))
+            {
+                if (active.Document is { } assigned) ActivateDocument(assigned);
+                else Navigate("history");
+                return;
+            }
             var key = historyCompany is null ? "call:" + callId.ToString("D")
                 : "history-call:" + JsonSerializer.Serialize(historyCompany) + ":" + callId.ToString("D");
             if (_documents.TryGetValue(key, out var existing)) { ActivateDocument(existing); return; }

@@ -7,6 +7,9 @@ using DevExpress.XtraEditors;
 using Microsoft.Extensions.DependencyInjection;
 using WawiCallPro.App.Hosting;
 using WawiCallPro.App.Views;
+using WawiCallPro.Interfaces.History;
+using WawiCallPro.Interfaces.Telephony;
+using WawiCallPro.Telephony.Sip;
 using WawiCallPro.Utilities.Hosting;
 
 namespace WawiCallPro.App.Tests;
@@ -53,20 +56,57 @@ public sealed partial class AppShellTests
     });
 
     [TestMethod]
-    public Task ViewHistoryDoesNotRecordUnvisitedBackgroundCallTabs() => WithWorkspace(async (workspace, services, plugin) =>
+    public Task UnassignedCallsStayInTheHistoryGridWithoutOpeningATab() => WithWorkspace(async (workspace, services, plugin) =>
     {
         await SeedCallerCachesAsync(workspace, services);
         var snapshot = await workspace.Settings.LoadAsync(); await workspace.Settings.SaveAsync(snapshot.Options with { User = snapshot.Options.User with { ShowCallNotifications = false } }, snapshot);
         using var form = new MainForm(workspace.Application, workspace.Configuration, workspace, services.GetRequiredService<AppUiState>());
         form.PrepareForBackgroundRun(); form.Show(); var home = form.GetActiveDocumentView();
-        var call = await CreateWorkspaceCallAsync(services); await form.ObserveCallAsync(call);
+        var call = await services.GetRequiredService<ICallJournal>().BeginAsync(CommandCall() with
+        {
+            Revision = 0,
+            State = CallState.Created,
+            RemoteAddress = new(NumberPresentation.Available, "+493098765432")
+        });
+        await form.ObserveCallAsync(call);
         var back = Field<BarButtonItem>(form, "navigateBackItem"); var forward = Field<BarButtonItem>(form, "navigateForwardItem");
         Assert.AreSame(home, form.GetActiveDocumentView()); Assert.IsFalse(back.Enabled); Assert.IsFalse(forward.Enabled);
-        var callPage = Field<Dictionary<Guid, (BaseDocument Document, CallDetailsPage Page)>>(form, "_callPages")[call.Id];
-        Field<DevExpress.XtraBars.Docking2010.Views.Tabbed.TabbedView>(form, "tabbedView").Controller.Activate(callPage.Document);
-        Assert.AreSame(callPage.Page, form.GetActiveDocumentView()); Assert.IsTrue(back.Enabled);
-        back.PerformClick(); Assert.AreSame(home, form.GetActiveDocumentView()); forward.PerformClick(); Assert.AreSame(callPage.Page, form.GetActiveDocumentView());
+        var tabs = Field<DevExpress.XtraBars.Docking2010.Views.Tabbed.TabbedView>(form, "tabbedView");
+        Assert.HasCount(1, tabs.Documents);
+        Assert.IsNull(form.PhoneWindows<FrmCallerLookup>().Single().Page.Decision?.Selection);
+        form.Navigate("history");
+        var history = (HistoryPage)form.GetActiveDocumentView()!;
+        await history.ShowCallAsync(call.Id, default);
+        Assert.IsTrue(history.OpenSelectedDetails());
+        Assert.IsFalse(Field<SimpleButton>(history, "openConversationButton").Enabled);
+        await form.OpenHistoricalConversationAsync(call.Id);
+        Assert.AreSame(history, form.GetActiveDocumentView());
+        Assert.HasCount(2, tabs.Documents);
+        var persistence = services.GetRequiredService<ISipCallPersistence>();
+        var ringing = await persistence.SaveAsync(call with
+        {
+            Revision = 1, State = CallState.Ringing, StateChangedAtUtc = call.StartedAtUtc.AddSeconds(1)
+        });
+        var endedAt = ringing.StateChangedAtUtc.AddSeconds(1);
+        var ended = await persistence.SaveAsync(ringing with
+        {
+            Revision = 2, State = CallState.Ended, StateChangedAtUtc = endedAt,
+            EndedAtUtc = endedAt, EndReason = CallEndReason.Missed
+        });
+        await form.ObserveCallAsync(ended);
+        Assert.IsEmpty(form.PhoneWindows<FrmCallerLookup>());
         await form.PrepareToCloseAsync();
+        using var restarted = new MainForm(workspace.Application, workspace.Configuration, workspace, services.GetRequiredService<AppUiState>());
+        restarted.PrepareForBackgroundRun(); restarted.Show();
+        restarted.Navigate("history");
+        var restartedHistory = (HistoryPage)restarted.GetActiveDocumentView()!;
+        await InvokeActionAsync(restartedHistory, "Refresh_Click");
+        var grid = Field<DevExpress.XtraGrid.Views.Grid.GridView>(restartedHistory, "view");
+        Assert.IsTrue(grid.IsDataRow(grid.LocateByValue("Id", call.Id)));
+        await restarted.OpenHistoricalConversationAsync(call.Id);
+        Assert.IsInstanceOfType<HistoryPage>(restarted.GetActiveDocumentView());
+        Assert.HasCount(2, Field<DevExpress.XtraBars.Docking2010.Views.Tabbed.TabbedView>(restarted, "tabbedView").Documents);
+        await restarted.PrepareToCloseAsync();
     });
 
     [TestMethod]

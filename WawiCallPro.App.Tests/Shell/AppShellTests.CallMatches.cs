@@ -328,13 +328,18 @@ public sealed partial class AppShellTests
         form.PrepareForBackgroundRun();
         form.Show();
         form.Navigate("history");
+        var history = form.GetActiveDocumentView();
+        var tabs = Field<DevExpress.XtraBars.Docking2010.Views.Tabbed.TabbedView>(form, "tabbedView");
         var call = await CreateWorkspaceCallAsync(services);
         await form.ObserveCallAsync(call);
+        Assert.AreSame(history, form.GetActiveDocumentView());
+        Assert.HasCount(2, tabs.Documents);
         var lookup = form.PhoneWindows<FrmCallerLookup>().Single(window => window.CallId == call.Id);
         lookup.Show();
         var endedAt = call.StateChangedAtUtc.AddSeconds(1);
         await form.ObserveCallAsync(call with { Revision = 1, State = CallState.Ended, StateChangedAtUtc = endedAt,
             EndedAtUtc = endedAt, EndReason = CallEndReason.Missed });
+        Assert.HasCount(2, tabs.Documents);
         Assert.IsTrue(form.MoveToTray());
         var match = lookup.Page.Decision!.Groups.SelectMany(group => group.Candidates)
             .First(candidate => candidate.Party.Kind == PartyKind.Customer);
@@ -347,6 +352,7 @@ public sealed partial class AppShellTests
         await WaitForOperationAsync(lookup.Page);
         await WaitForDialStateAsync(() => form.GetActiveDocumentView() is CallDetailsPage { Context.Party: { } key } && key == match.Party);
         var details = (CallDetailsPage)form.GetActiveDocumentView()!;
+        Assert.HasCount(3, tabs.Documents);
         Assert.AreEqual("masterTab", Field<NavigationFrame>(details, "tabs").SelectedPage.Name);
         Assert.IsFalse(Field<LookUpEdit>(details, "choiceEdit").Visible);
         Assert.IsFalse(form.Visible);

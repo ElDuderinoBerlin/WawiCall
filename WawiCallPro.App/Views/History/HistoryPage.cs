@@ -95,7 +95,7 @@ public partial class HistoryPage : XtraUserControl
 
     private void OpenConversation_Click(object? sender, EventArgs e)
     {
-        if (!_stopping && _selected is { } id && view.GetFocusedRow() is HistoryRow row && row.Id == id)
+        if (openConversationButton.Enabled && _selected is { } id && view.GetFocusedRow() is HistoryRow row && row.Id == id)
             _conversationRequested?.Invoke(id);
     }
 
@@ -411,7 +411,7 @@ public partial class HistoryPage : XtraUserControl
         var row = view.GetFocusedRow() as HistoryRow;
         var current = notes is not null && row?.Id == notes.CallId;
         _selected = current ? notes!.StoredCall?.Id : null;
-        openConversationButton.Enabled = !_stopping && _selected.HasValue;
+        openConversationButton.Enabled = !_stopping && _selected.HasValue && notes!.StoredParties.Any(party => party.IsSelected);
         noteEdit.Properties.ReadOnly = _stopping || !current || notes!.IsBusy || notes.IsStopping;
         saveNoteButton.Enabled = !noteEdit.Properties.ReadOnly && _selected.HasValue && !string.IsNullOrWhiteSpace(notes!.Draft);
         statusLabel.Text = current ? notes!.Status : "Wählen Sie ein Gespräch aus.";

@@ -1154,8 +1154,11 @@ public sealed partial class AppShellTests
             using var form = new MainForm(workspace.Application, workspace.Configuration, workspace, services.GetRequiredService<AppUiState>());
             form.PrepareForBackgroundRun(); form.Show(); Application.DoEvents();
             var call = await CreateWorkspaceCallAsync(services); await form.ObserveCallAsync(call);
-            var entry = Field<Dictionary<Guid, (DevExpress.XtraBars.Docking2010.Views.BaseDocument Document, CallDetailsPage Page)>>(form, "_callPages")[call.Id];
             var popup = form.PhoneWindows<FrmCallerLookup>().Single();
+            var decision = popup.Page.Decision!;
+            var pages = Field<Dictionary<Guid, (DevExpress.XtraBars.Docking2010.Views.BaseDocument Document, CallDetailsPage Page)>>(form, "_callPages");
+            await pages[call.Id].Page.AcceptAsync(workspace.CallerDecisions.Choose(decision, decision.Groups[0].Candidates[0].Party), default);
+            var entry = pages[call.Id];
             // Even an already-ended UI snapshot must not override the live service's current state.
             await form.ObserveCallAsync(call with { Revision = call.Revision + 1, State = CallState.Ended });
             telephony.Current = call with { State = state };
@@ -1199,9 +1202,12 @@ public sealed partial class AppShellTests
             using var form = new MainForm(workspace.Application, workspace.Configuration, workspace, services.GetRequiredService<AppUiState>());
             form.PrepareForBackgroundRun(); form.Show(); Application.DoEvents();
             var first = await CreateWorkspaceCallAsync(services); await form.ObserveCallAsync(first);
-            var second = await CreateWorkspaceCallAsync(services); await form.ObserveCallAsync(second);
             var pages = Field<Dictionary<Guid, (DevExpress.XtraBars.Docking2010.Views.BaseDocument Document, CallDetailsPage Page)>>(form, "_callPages");
-            var closedPage = pages[first.Id].Page; var activePage = pages[second.Id].Page;
+            var closedPage = pages[first.Id].Page;
+            var decision = form.PhoneWindows<FrmCallerLookup>().Single(window => window.CallId == first.Id).Page.Decision!;
+            await closedPage.AcceptAsync(workspace.CallerDecisions.Choose(decision, decision.Groups[0].Candidates[0].Party), default);
+            var second = await CreateWorkspaceCallAsync(services); await form.ObserveCallAsync(second);
+            var activePage = pages[second.Id].Page;
             telephony.Current = second with { State = CallState.Connected };
             await (Task)typeof(MainForm).GetMethod("CloseDocumentAsync", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(form, [pages[first.Id].Document])!;
             Assert.IsTrue(closedPage.IsDisposed); Assert.IsFalse(activePage.IsDisposed); Assert.IsFalse(activePage.Notes.IsStopping);
@@ -1349,13 +1355,10 @@ public sealed partial class AppShellTests
         popup.Close(); await WaitForDialStateAsync(() => popup.IsDisposed);
         Assert.IsTrue(page.HasUnsavedNotes);
         await form.ObserveCallAsync(call with { Revision = call.Revision + 1, State = CallState.Ended });
-        Assert.IsTrue(page.HasUnsavedNotes);
+        Assert.IsTrue(page.IsDisposed);
         var otherCall = await CreateWorkspaceCallAsync(services); await form.ObserveCallAsync(otherCall);
         var other = Field<Dictionary<Guid, (DevExpress.XtraBars.Docking2010.Views.BaseDocument Document, CallDetailsPage Page)>>(form, "_callPages")[otherCall.Id].Page;
         Assert.AreEqual("", other.Notes.Draft);
-        var document = Field<Dictionary<Guid, (DevExpress.XtraBars.Docking2010.Views.BaseDocument Document, CallDetailsPage Page)>>(form, "_callPages")[call.Id].Document;
-        await (Task)typeof(MainForm).GetMethod("CloseDocumentAsync", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(form, [document])!;
-        Assert.IsTrue(page.IsDisposed);
         Assert.AreEqual("Nach Gesprächsende speichern · Ä 电话", (await workspace.History.GetCallAsync(call.Id))!.Notes.Single().Text);
         Assert.IsTrue((await workspace.History.GetCallAsync(otherCall.Id))!.Notes.IsEmpty);
         using var reopened = workspace.CallNotes.Create(call.Id); await reopened.LoadAsync(); Assert.HasCount(1, reopened.Notes);
@@ -2441,6 +2444,20 @@ public sealed partial class AppShellTests
             var incomingWindow = form.PhoneWindows<FrmCallerLookup>().Single(window => window.CallId == second.Id);
             Assert.IsTrue(incomingWindow.Visible);
             Assert.AreEqual(FormWindowState.Minimized, incomingWindow.WindowState);
+
+            var tabs = Field<DevExpress.XtraBars.Docking2010.Views.Tabbed.TabbedView>(form, "tabbedView");
+            Assert.HasCount(4, tabs.Documents);
+            await ReplaceMatchCacheAsync(services, company.Key, []);
+            var withoutMatch = await BuildWorkspaceDecisionAsync(workspace);
+            Assert.IsNull(withoutMatch.Selection);
+            await secondPage.AcceptAsync(withoutMatch, default);
+            Assert.HasCount(3, tabs.Documents);
+            Assert.IsFalse(secondPage.IsDisposed);
+            Assert.IsNull((await workspace.History.GetCallAsync(second.Id))!.Parties.SingleOrDefault(party => party.IsSelected));
+            await ReplaceMatchCacheAsync(services, company.Key, [customer]);
+            await secondPage.AcceptAsync(await BuildWorkspaceDecisionAsync(workspace), default);
+            Assert.AreSame(secondPage, form.GetActiveDocumentView());
+            Assert.HasCount(4, tabs.Documents);
             await form.PrepareToCloseAsync();
         }
         finally { workspace.BusinessCacheTrace = null; state.Reset(); }

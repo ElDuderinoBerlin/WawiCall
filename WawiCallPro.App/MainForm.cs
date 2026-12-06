@@ -311,7 +311,7 @@ public partial class MainForm : RibbonForm
         foreach (var audio in OwnedForms.OfType<FrmAudioConvert>()) await audio.StopAsync();
         foreach (var audio in OwnedForms.OfType<FrmAudioMix>()) await audio.StopAsync();
         foreach (var announcements in OwnedForms.OfType<FrmAnnouncements>()) await announcements.StopAsync();
-        foreach (var call in _callPages.Values) await call.Page.StopAsync();
+        foreach (var call in _callPages.Values.ToArray()) await call.Page.StopAsync();
         await PendingCallUpdates;
         foreach (var setup in OwnedForms.OfType<FrmDatabaseSetup>()) await setup.StopAsync();
         await ClosePluginPagesAsync();
@@ -469,7 +469,17 @@ public partial class MainForm : RibbonForm
         foreach (var host in _documents.Values.Select(document => document.Control).OfType<Panel>())
             foreach (var history in host.Controls.OfType<HistoryPage>())
                 history.SavePendingNotes();
-        foreach (var call in _callPages.Values.ToArray()) await CloseDocumentAsync(call.Document);
+        foreach (var call in _callPages.Values.ToArray())
+        {
+            if (call.Document is { } document) await CloseDocumentAsync(document);
+            else
+            {
+                var lookups = PhoneWindows<FrmCallerLookup>().Where(form => form.CallId == call.Page.Call.Id).ToArray();
+                foreach (var lookup in lookups) await lookup.StopAsync();
+                await ReleaseUnassignedCallAsync(call.Page.Call.Id);
+                foreach (var lookup in lookups) lookup.Close();
+            }
+        }
         if (_workspace is not null) await _workspace.Companies.SelectAsync(null);
         await ClosePluginPagesAsync();
         await StopPluginShellAsync();
@@ -569,7 +579,13 @@ public partial class MainForm : RibbonForm
         recordingInventoryItem.ImageOptions.SvgImage = RibbonIconHelper.Load("DatabaseCheck");
         sipConnectItem.ImageOptions.SvgImage = RibbonIconHelper.Load("SipConnect");
     }
-    private void DisposePage() { UnbindPhoneCacheActivity(); DisposeCompanyRestore(); DisposePluginShell(); DisposeMailOperation(); DisposePartyOpening(); UnbindTelephony(); DisposePhoneWindows(); tray.Visible = false; tray.Dispose(); _operation?.Dispose(); }
+    private void DisposePage()
+    {
+        UnbindPhoneCacheActivity(); DisposeCompanyRestore(); DisposePluginShell(); DisposeMailOperation(); DisposePartyOpening();
+        UnbindTelephony(); DisposePhoneWindows();
+        foreach (var call in _callPages.Values.Where(call => call.Document is null)) call.Page.Dispose();
+        tray.Visible = false; tray.Dispose(); _operation?.Dispose();
+    }
     internal Control? GetActiveDocumentView() => (tabbedView.ActiveDocument ?? _lastDocument)?.Control is Panel { Controls.Count: > 0 } host ? host.Controls[0] : null;
     private void ActivateDocument(BaseDocument document)
     {

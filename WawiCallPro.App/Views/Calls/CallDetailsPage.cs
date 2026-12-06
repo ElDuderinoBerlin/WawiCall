@@ -37,6 +37,7 @@ public partial class CallDetailsPage : XtraUserControl
     internal event Action<CallDetailsPage>? ChooseRequested;
     internal event Action<CallDetailsPage>? TabTitleChanged;
     internal event Action<CallDetailsPage>? AssignmentAccepted;
+    internal event Action<CallDetailsPage>? AssignmentCleared;
     private string? _tabOwnerName;
 
     internal string FormatTabTitle(string pattern)
@@ -202,6 +203,7 @@ public partial class CallDetailsPage : XtraUserControl
         ResetBusinessNavigation();
         if (context is null)
         {
+            if (previousParty is not null) AssignmentCleared?.Invoke(this);
             UpdateOpenAssociation(_lookupStatus);
             detailsLabel.Text = "";
             ClearPartyRecord();

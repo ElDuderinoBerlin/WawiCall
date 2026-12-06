@@ -9,7 +9,7 @@ namespace WawiCallPro.App;
 
 public partial class MainForm
 {
-    private readonly Dictionary<Guid, (BaseDocument Document, CallDetailsPage Page)> _callPages = [];
+    private readonly Dictionary<Guid, (BaseDocument? Document, CallDetailsPage Page)> _callPages = [];
     private readonly HashSet<Guid> _callNotificationsHandled = [];
     private readonly HashSet<Guid> _callsDrawingMainWindowAttention = [];
     private readonly IncomingCallWindowAttention _incomingMainWindowAttention = new();
@@ -47,31 +47,45 @@ public partial class MainForm
             foreach (var lookup in PhoneWindows<FrmCallerLookup>().Where(form => form.CallId == call.Id).ToArray())
             {
                 lookup.ObserveCall(existing.Page.Call);
-                if (existing.Page.Call.State is CallState.Ended or CallState.Failed) await lookup.CompleteCallAsync(call.Id);
+                if (current.State is not (CallState.Ended or CallState.Failed)) continue;
+                await lookup.CompleteCallAsync(call.Id);
+                if (!lookup.Visible && lookup.CallId == call.Id && existing.Page.Context is null) lookup.Dispose();
             }
             await ShowCallNotificationAsync(existing.Page);
+            if (current.State is CallState.Ended or CallState.Failed && FindCallLookup(current.Id) is null)
+                await ReleaseUnassignedCallAsync(current.Id);
             return;
         }
         if (call.State is CallState.Ended or CallState.Failed) return;
-        var previous = tabbedView.ActiveDocument ?? _lastDocument;
-        var (_, page) = AddCallDocument(call);
-        if (previous is not null) ActivateDocument(previous);
+        var page = TrackCall(call);
         await OpenCallLookupAsync(page, true);
     }
 
-    private (BaseDocument Document, CallDetailsPage Page) AddCallDocument(CallSnapshot call, bool restoreSavedView = false)
+    private CallDetailsPage TrackCall(CallSnapshot call, bool restoreSavedView = false)
     {
-        var page = new CallDetailsPage();
+        var page = new CallDetailsPage { Dock = DockStyle.Fill };
         page.Bind(_workspace!, call);
         page.ConfigureTabPersistence(_state, restoreSavedView);
         page.ChooseRequested += Call_ChooseRequested;
-        var host = new Panel { Dock = DockStyle.Fill }; page.Dock = DockStyle.Fill; host.Controls.Add(page);
-        var document = tabbedView.AddDocument(host);
-        _callPages.Add(call.Id, (document, page));
+        _callPages.Add(call.Id, (null, page));
         page.TabTitleChanged += RefreshCallTabTitle;
         page.AssignmentAccepted += Call_AssignmentAccepted;
-        RefreshCallTabTitle(page);
-        return (document, page);
+        page.AssignmentCleared += Call_AssignmentCleared;
+        return page;
+    }
+
+    private async Task ReleaseUnassignedCallAsync(Guid callId)
+    {
+        if (!_callPages.TryGetValue(callId, out var item) || item.Document is not null) return;
+        try { await item.Page.StopAsync(); }
+        finally
+        {
+            if (_callPages.TryGetValue(callId, out var current) && current.Page == item.Page)
+            {
+                _callPages.Remove(callId);
+                item.Page.Dispose();
+            }
+        }
     }
 
     private async void History_ConversationRequested(Guid callId)
@@ -86,28 +100,55 @@ public partial class MainForm
         if (_closing || _workspace is null) return;
         if (_callPages.TryGetValue(callId, out var existing))
         {
-            ActivateDocument(existing.Document);
+            if (existing.Document is { } document) ActivateDocument(document);
             return;
         }
         var history = await _workspace.History.GetCallAsync(callId);
-        if (_closing || IsDisposed || history?.Call.Id != callId) return;
+        if (_closing || IsDisposed || history?.Call.Id != callId || !history.Parties.Any(party => party.IsSelected)) return;
         if (_callPages.TryGetValue(callId, out existing))
         {
-            ActivateDocument(existing.Document);
+            if (existing.Document is { } document) ActivateDocument(document);
             return;
         }
-        var (document, page) = AddCallDocument(history.Call, restoreSavedView: true);
-        await page.RestoreFromHistoryAsync(history);
-        if (!_closing && _callPages.TryGetValue(callId, out var current) && current.Page == page)
-            ActivateDocument(document);
+        var page = TrackCall(history.Call, restoreSavedView: true);
+        try
+        {
+            await page.RestoreFromHistoryAsync(history);
+            Call_AssignmentAccepted(page);
+        }
+        finally { await ReleaseUnassignedCallAsync(callId); }
     }
 
     private void Call_AssignmentAccepted(CallDetailsPage page)
     {
-        if (_closing || !_callPages.TryGetValue(page.Call.Id, out var item)) return;
+        if (_closing || IsDisposed || page.IsDisposed || page.Context is null
+            || !_callPages.TryGetValue(page.Call.Id, out var item) || item.Page != page) return;
+        var document = item.Document;
+        if (document is null)
+        {
+            var host = new Panel { Dock = DockStyle.Fill };
+            host.Controls.Add(page);
+            document = tabbedView.AddDocument(host);
+            _callPages[page.Call.Id] = (document, page);
+            RefreshCallTabTitle(page);
+        }
         // Select the conversation inside the main window without taking focus from the call dialog.
-        ActivateDocument(item.Document);
+        ActivateDocument(document);
     }
+
+    private void Call_AssignmentCleared(CallDetailsPage page)
+    {
+        if (!_callPages.TryGetValue(page.Call.Id, out var item) || item.Page != page
+            || item.Document is not { Control: Panel host } document) return;
+        _callPages[page.Call.Id] = (null, page);
+        host.Controls.Remove(page);
+        if (ReferenceEquals(_lastDocument, document)) _lastDocument = null;
+        _viewHistory.Remove(document);
+        tabbedView.RemoveDocument(host);
+        host.Dispose();
+        UpdateViewNavigation();
+    }
+
     private void RefreshCallTabTitles()
     {
         foreach (var (_, page) in _callPages.Values) RefreshCallTabTitle(page);
@@ -115,9 +156,10 @@ public partial class MainForm
 
     private void RefreshCallTabTitle(CallDetailsPage page)
     {
-        if (_workspace is null || !_callPages.TryGetValue(page.Call.Id, out var item)) return;
-        item.Document.Caption = page.FormatTabTitle(_workspace.Configuration.UserSettings.CallTabTitle);
-        if (item.Document is DevExpress.XtraBars.Docking2010.Views.Tabbed.Document tab)
+        if (_workspace is null || page.Context is null || !_callPages.TryGetValue(page.Call.Id, out var item)
+            || item.Document is not { } document) return;
+        document.Caption = page.FormatTabTitle(_workspace.Configuration.UserSettings.CallTabTitle);
+        if (document is DevExpress.XtraBars.Docking2010.Views.Tabbed.Document tab)
         {
             var title = page.FormatTabTitle("{Kunde} · {Mandant} · {Rufnummer}");
             tab.Tooltip = title + Environment.NewLine + page.Call.StartedAtUtc.LocalDateTime.ToString("g");
@@ -159,6 +201,7 @@ public partial class MainForm
                 reusable = candidates.LastOrDefault();
         }
         var lookup = reusable ?? CreateCallerDialog();
+        var previousCallId = reusable?.CallId;
         if (_backgroundRun) lookup.PrepareForBackgroundRun();
         var opacity = lookup.Opacity;
         if (reusable is not null) lookup.Opacity = 0;
@@ -169,9 +212,7 @@ public partial class MainForm
             var callId = page.Call.Id;
             lookup.Page.CandidateAccepted += party =>
             {
-                if (_closing || lookup.CallId != callId || page.Context?.Party != party
-                    || !_callPages.TryGetValue(callId, out var item)) return;
-                ActivateDocument(item.Document);
+                if (lookup.CallId == callId && page.Context?.Party == party) Call_AssignmentAccepted(page);
             };
             lookup.Page.StatusChanged += (sender, _) =>
             {
@@ -180,7 +221,11 @@ public partial class MainForm
                 if (caller.Decision?.Selection is null) page.UpdateOpenAssociation(caller.CompactStatusText);
             };
             lookup.BindNotes(page.Notes);
-            if (reusable is null) TrackPhoneWindow(lookup);
+            if (reusable is null)
+            {
+                TrackPhoneWindow(lookup);
+                lookup.FormClosed += CallLookup_Closed;
+            }
             if (incoming) await ShowCallNotificationAsync(page);
             else
             {
@@ -193,6 +238,7 @@ public partial class MainForm
         {
             if (reusable is not null && !lookup.IsDisposed) lookup.Opacity = opacity;
         }
+        if (previousCallId is { } endedCallId) await ReleaseUnassignedCallAsync(endedCallId);
         if (incoming) await Task.Yield();
         if (_closing || page.IsDisposed || lookup.IsDisposed || lookup.CallId != page.Call.Id) return;
         if (page.Call.State is CallState.Ended or CallState.Failed)
@@ -203,6 +249,15 @@ public partial class MainForm
         await lookup.Page.SearchAsync();
         await page.Notes.LoadAsync();
     }
+
+    private async void CallLookup_Closed(object? sender, FormClosedEventArgs e)
+    {
+        if (_closing || Disposing || sender is not FrmCallerLookup { CallId: { } callId }
+            || !_callPages.TryGetValue(callId, out var item) || item.Page.Call.State is not (CallState.Ended or CallState.Failed)) return;
+        try { await ReleaseUnassignedCallAsync(callId); }
+        catch (Exception exception) { if (!IsDisposed) connectionLabel.Text = PageOperation.Describe(exception); }
+    }
+
     private Task ShowCallNotificationAsync(CallDetailsPage page)
     {
         if (_closing || page.IsDisposed || page.Call.Direction != CallDirection.Incoming || page.Call.State != CallState.Ringing

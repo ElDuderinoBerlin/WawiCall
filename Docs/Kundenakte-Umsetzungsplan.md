@@ -60,13 +60,16 @@ Die SVGs sind schematische Skizzen mit fiktiven Daten. Die LxOutlook-Beispiele v
 | Auslöser | Hauptfenster und Zuordnung | Angezeigte View |
 | --- | --- | --- |
 | Neuer Anruf mit genau einem Treffer | Treffer automatisch übernehmen, Gesprächs-Tab aktivieren und passende Kundendaten sofort laden | Stammdaten |
-| Neuer Anruf mit mehreren Treffern | Auswahl im Anrufdialog. Im Gesprächs-Tab eine kompakte Auswahl nur anbieten, solange die Zuordnung offen ist | Bis zur Wahl Zuordnungsstatus |
-| Doppelklick auf eine Trefferzeile im Anrufdialog oder Auswahl im Gesprächs-Tab | Zuordnung sofort speichern und denselben Gesprächs-Tab im Hauptfenster auswählen. Die Auswahl im Anrufdialog belässt den Windows-Fokus beim Dialog | Stammdaten des gewählten Treffers |
+| Neuer Anruf mit mehreren Treffern | Auswahl im Anrufdialog. Der Gesprächs-Tab öffnet erst nach der Zuordnung | Gesprächshistorie führt den Anruf auch bei offener Auswahl |
+| Anruf ohne Treffer oder gespeicherte Zuordnung | Gespräch in der Historie aufführen | Gesprächshistorie |
+| Doppelklick auf eine Trefferzeile im Anrufdialog | Zuordnung sofort speichern und den Gesprächs-Tab im Hauptfenster auswählen. Die Auswahl im Anrufdialog belässt den Windows-Fokus beim Dialog | Stammdaten des gewählten Treffers |
 | Wechsel zu einem bereits geöffneten Gespräch | Laufende oder gespeicherte Zuordnung beibehalten | Letzte View dieses Gesprächs einschließlich Filter und Auswahl |
 | Wiederöffnen eines zugeordneten Gesprächs aus der Historie | Gespeicherten Mandanten, Geschäftspartner und Kontakt verwenden | Letzte ausdrücklich gewählte globale View, sofern das Plugin sie anbietet. Sonst Stammdaten |
 | Cache-Aktualisierung | Offene Ergebnisse aktualisieren. Eine vorhandene manuelle Zuordnung bleibt bis zur ausdrücklichen Änderung erhalten | Aktive View und Eingaben bleiben erhalten |
 
-Nur ein ausdrücklicher Klick oder eine Tastaturauswahl auf der Leiste speichert den globalen View-Schlüssel benutzerbezogen und dauerhaft. Die automatische Anzeige von Stammdaten überschreibt ihn nicht. Klicks vom Anrufdialog aktivieren das Hauptfenster einmalig. Wenn der Speichervorgang scheitert, bleibt die Auswahl im Anrufdialog erhalten und zeigt den Fehler. Für dieselbe Gesprächs-ID wird genau ein Haupt-Tab verwendet.
+Nur ein ausdrücklicher Klick oder eine Tastaturauswahl auf der Leiste speichert den globalen View-Schlüssel benutzerbezogen und dauerhaft. Die automatische Anzeige von Stammdaten überschreibt ihn nicht. Wenn der Speichervorgang scheitert, bleibt die Auswahl im Anrufdialog erhalten und zeigt den Fehler. Für dieselbe zugeordnete Gesprächs-ID wird genau ein Haupt-Tab verwendet.
+
+- [x] ✅ Anruf-Tab an eine gültige Zuordnung binden. Nicht zugeordnete Anrufe bleiben in der Gesprächshistorie.
 
 ## Phase 2 · Plugin-Verträge und Darstellungszustände
 
