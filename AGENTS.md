@@ -280,6 +280,11 @@ Quellen: [WinForms Coding Style](https://github.com/dotnet/winforms/blob/main/do
 
 ### Bündige Eingabefelder in Dialogen
 
+- Eingabefelder in Formularen, Dialogen und Views inhaltlich passend bemessen. Auch bei breiten
+  Fenstern gewöhnliche Text-, Auswahl- und Zahlenfelder auf eine angemessene Maximalbreite begrenzen
+  und links an der gemeinsamen Eingabespalte ausrichten. Bei knapper Fläche dürfen sie mit dem Layout
+  schrumpfen. Breiten aus Eingabeart, Schrift und DPI ableiten. Die gesamte verfügbare Breite nur nutzen,
+  wenn die Aufgabe des Controls sie erfordert, etwa bei einem editorfüllenden Dokumententwurf.
 - Die Anrufzuordnung verwendet kompakte, zusammenhängende Aktionszeilen in einem
   `TableLayoutPanel`. Gesprächs-, Aufnahme- und Suchstatus stehen in der Statusleiste
   am unteren Fensterrand. Bei einem gebundenen Anruf steht die Rufnummer im Fenstertitel.
