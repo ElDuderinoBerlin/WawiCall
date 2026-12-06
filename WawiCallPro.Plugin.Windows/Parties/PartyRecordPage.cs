@@ -61,6 +61,8 @@ public sealed partial class PartyRecordPage : XtraUserControl, IPartyRecordView
             if (details.ColumnStyles[0].Width != labelWidth) details.ColumnStyles[0].Width = labelWidth;
             var valueWidth = Math.Min(Math.Max(1, available - labelWidth), LogicalToDeviceUnits(440));
             foreach (var edit in _sectionEdits) edit.Align(labelWidth, valueWidth);
+            if (_tagEditor is not null && _tagEditor.MaximumSize.Width != valueWidth)
+                _tagEditor.MaximumSize = new Size(valueWidth, 0);
         }
         finally { _aligningFields = false; }
     }
@@ -88,6 +90,7 @@ public sealed partial class PartyRecordPage : XtraUserControl, IPartyRecordView
             Add("Geschäftspartner", Lines(owner.DisplayName,
                 string.IsNullOrWhiteSpace(owner.Number) ? null : "Nummer " + owner.Number,
                 owner.IsInactive ? "Inaktiv" : null, Communications(owner.Phones, owner.Emails.Select(email => email.OriginalValue).Append(owner.Email))));
+            foreach (var section in sections.Where(section => section.Tags is not null)) AddSection(section);
             foreach (var address in owner.Addresses)
                 Add(AddressTitle(address), FormatAddress(address));
             var people = contacts.OrderByDescending(contact => contact.Key == selected.Key)
@@ -105,7 +108,7 @@ public sealed partial class PartyRecordPage : XtraUserControl, IPartyRecordView
                     Communications(contact.Phones, contact.Emails.Select(email => email.OriginalValue).Append(contact.Email)),
                     Lines(contact.Addresses.Select(FormatAddress).ToArray())));
             }
-            foreach (var section in sections.Where(section => section.ContactId is null)) AddSection(section);
+            foreach (var section in sections.Where(section => section.ContactId is null && section.Tags is null)) AddSection(section);
         }
         finally { details.ResumeLayout(); }
         AlignFields();

@@ -203,21 +203,25 @@ public sealed class LexwarePlugin(
         try
         {
             var (tags, baseline) = await directory.ReadRecordTagsAsync(owner, token);
-            if (tags.Length == 0) return new("Tags", [new("Katalog", "Keine Tags vorhanden.", false)]);
-            var fields = tags.Select(tag => new PartyRecordField(tag.Name ?? $"Tag {tag.Id}",
-                baseline.Contains(tag.Id) ? "true" : "false", Boolean: true)).ToArray();
-            return new("Tags", fields, async (draft, ct) =>
+            return new("Tags", [])
             {
-                var changes = tags.Where((tag, index) => draft[index] == "true").Select(tag => tag.Id).ToHashSet();
-                await directory.SaveRecordTagsAsync(owner, baseline, changes, revision, ct);
-                baseline = changes;
-            });
+                Tags = new(tags.Select(ToRecordTag).ToArray(), baseline, async (desired, ct) =>
+                {
+                    var changes = desired.ToHashSet();
+                    await directory.SaveRecordTagsAsync(owner, baseline, changes, revision, ct);
+                    baseline = changes;
+                }, async (name, ct) => ToRecordTag(await directory.WriteRecordSectionAsync(owner, revision,
+                    (source, cancellation) => source.CreateRecordTagAsync(owner, name, cancellation), ct)))
+            };
         }
         catch (Exception error) when (error is ProAdapterException or System.Text.Json.JsonException or InvalidOperationException)
         {
             return new("Tags", [new("Verfügbarkeit", "Der Tag-Katalog ist in dieser Lexware-Verbindung nicht verfügbar.", false)]);
         }
     }
+
+    private static PartyRecordTag ToRecordTag(Quantarix.Lexware.APIService.Models.Tag tag) =>
+        new(tag.Id, tag.Name ?? $"Tag {tag.Id}", tag.TagColor?.Color);
 
     public IPluginSettingsView CreateConnectionSettings(IPluginConnectionEditContext context)
     {

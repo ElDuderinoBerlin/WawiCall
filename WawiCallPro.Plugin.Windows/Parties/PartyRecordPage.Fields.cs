@@ -7,9 +7,10 @@ public sealed partial class PartyRecordPage
 {
     private readonly CancellationTokenSource _editingLifetime = new();
     private readonly List<RecordSectionEdit> _sectionEdits = [];
+    private PartyTagsEditor? _tagEditor;
     private readonly Dictionary<SimpleButton, Control> _additionalSections = [];
     private Func<bool> _canWrite = static () => false;
-    internal bool HasUnsavedChanges => _sectionEdits.Any(edit => edit.IsDirty);
+    internal bool HasUnsavedChanges => _tagEditor?.HasUnsavedChanges == true || _sectionEdits.Any(edit => edit.IsDirty);
 
     public void GuardWrites(Func<bool> canWrite) => _canWrite = canWrite;
 
@@ -23,6 +24,19 @@ public sealed partial class PartyRecordPage
 
     public void AddSection(PartyRecordSection section)
     {
+        if (section.Tags is { } tags)
+        {
+            var title = new LabelControl { Text = section.Caption, Anchor = AnchorStyles.Top | AnchorStyles.Left };
+            title.Appearance.FontStyleDelta = FontStyle.Bold;
+            _tagEditor = new PartyTagsEditor { Anchor = AnchorStyles.Left | AnchorStyles.Right };
+            _tagEditor.Bind(tags, () => _canWrite(), _editingLifetime.Token);
+            var tagRow = details.RowCount++;
+            details.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            details.Controls.Add(title, 0, tagRow);
+            details.Controls.Add(_tagEditor, 1, tagRow);
+            AlignFields();
+            return;
+        }
         var editor = new RecordSectionEdit(section, () => _canWrite(), _editingLifetime.Token);
         _sectionEdits.Add(editor);
         Control heading;

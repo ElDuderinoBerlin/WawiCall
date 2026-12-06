@@ -5,6 +5,7 @@ using DevExpress.XtraEditors;
 using DevExpress.XtraGrid.Views.Grid;
 using DevExpress.XtraGrid.Views.Grid.ViewInfo;
 using DevExpress.XtraEditors.Controls;
+using WawiCallPro.App.Hosting;
 using WawiCallPro.App.Views;
 using WawiCallPro.Interfaces.Directory;
 using WawiCallPro.Interfaces.Parties;
@@ -14,6 +15,77 @@ namespace WawiCallPro.App.Tests;
 
 public sealed partial class AppShellTests
 {
+    [TestMethod]
+    [DataRow(550, 15F, 1F, "Office 2019 Black")]
+    [DataRow(550, 15F, 1.5F, "Office 2019 Black")]
+    [DataRow(1020, 10F, 1F, "The Bezier")]
+    public Task RecordTagsShowAssignedChipsAndCreateAndSaveInline(int width, float fontSize, float scale, string skin) => RunStaAsync(async () =>
+    {
+        AppUiStartup.Apply();
+        var look = DevExpress.LookAndFeel.UserLookAndFeel.Default;
+        var oldSkin = look.ActiveSkinName;
+        var oldPalette = look.ActiveSvgPaletteName;
+        var oldFont = WindowsFormsSettings.DefaultFont;
+        using var font = new Font("Segoe UI", fontSize);
+        try
+        {
+            look.SetSkinStyle(skin);
+            WindowsFormsSettings.DefaultFont = font;
+            var company = new WawiCallPro.Interfaces.Companies.CompanyKey(
+                WawiCallPro.Interfaces.Companies.LexwareProductLine.Pro, "fixture", "1");
+            var owner = new Party { Key = new(company, PartyKind.Customer, "1"), DisplayName = "Testkunde" };
+            IReadOnlySet<int> saved = new HashSet<int> { 2, 3 };
+            var created = "";
+            var section = new PartyRecordSection("Tags", [])
+            {
+                Tags = new([new(1, "Katalogeintrag", null), new(2, "Neukunde", "#049991"), new(3, "Rahmenvertrag", "#F49E09")],
+                    saved, (ids, _) => { saved = ids; return Task.CompletedTask; },
+                    (name, _) => { created = name; return Task.FromResult(new PartyRecordTag(4, name, null)); })
+            };
+            using var lease = PartyBusinessViews.CreatePartyRecord(owner.Key, [owner], [section]);
+            var page = (PartyRecordPage)lease.View;
+            page.GuardWrites(() => true);
+            using var host = new XtraForm { ClientSize = new Size(width, 420), Font = font, Opacity = 0, ShowInTaskbar = false };
+            page.Dock = DockStyle.Fill;
+            host.Controls.Add(page);
+            host.Show();
+            if (scale != 1F) host.Scale(new SizeF(scale, scale));
+            var edit = page.Controls.Find("tagsEdit", true).OfType<TokenEdit>().Single();
+            int[] Selection() => edit.SelectedItems.Cast<TokenEditToken>().Select(token => (int)token.Value).Order().ToArray();
+            CollectionAssert.AreEqual(new[] { 2, 3 }, Selection());
+            Assert.AreEqual(3, edit.Properties.Tokens.Count);
+            Assert.IsFalse(page.Controls.Find("tagsEdit", true).Single().Bounds.IsEmpty);
+            if (width > 900) Assert.IsLessThan(width / 2, edit.Width);
+            edit.RemoveItem(2);
+            edit.SelectItem(1);
+            var cancel = page.Controls.Find("cancelButton", true).OfType<SimpleButton>().Single();
+            Assert.IsTrue(cancel.Visible && cancel.Enabled);
+            cancel.PerformClick();
+            CollectionAssert.AreEqual(new[] { 2, 3 }, Selection());
+
+            var name = page.Controls.Find("nameEdit", true).OfType<TextEdit>().Single();
+            name.Text = "  Neu im Gespräch  ";
+            page.Controls.Find("createButton", true).OfType<SimpleButton>().Single().PerformClick();
+            await WaitForDialStateAsync(() => Selection().Contains(4));
+            Assert.AreEqual("Neu im Gespräch", created);
+            CollectionAssert.AreEqual(new[] { 2, 3 }, saved.Order().ToArray());
+            edit.RemoveItem(3);
+            page.Controls.Find("saveButton", true).OfType<SimpleButton>().Single().PerformClick();
+            await WaitForDialStateAsync(() => saved.Contains(4));
+            CollectionAssert.AreEqual(new[] { 2, 4 }, saved.Order().ToArray());
+            var output = Path.Combine(RenderOutput(), "record-tags");
+            Directory.CreateDirectory(output);
+            using var picture = WawiCallPro.App.Diagnostics.UiAudit.Capture(host);
+            picture.Save(Path.Combine(output, $"tag-chips-{width}-{scale:0.0}.png"), System.Drawing.Imaging.ImageFormat.Png);
+        }
+        finally
+        {
+            WindowsFormsSettings.DefaultFont = oldFont;
+            if (string.IsNullOrEmpty(oldPalette)) look.SetSkinStyle(oldSkin);
+            else look.SetSkinStyle(oldSkin, oldPalette);
+        }
+    });
+
     [TestMethod]
     public Task PluginRecordShowsAddressesAndContactsWithReadOnlyLabels() => RunStaAsync(() =>
     {

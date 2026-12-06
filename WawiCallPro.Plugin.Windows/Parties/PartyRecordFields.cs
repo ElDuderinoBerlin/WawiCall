@@ -15,4 +15,13 @@ public sealed record PartyRecordSection(
 {
     public bool IsAdditional { get; init; }
     public Func<IReadOnlyList<PartyRecordField>>? SavedFields { get; init; }
+    public PartyRecordTags? Tags { get; init; }
 }
+
+public sealed record PartyRecordTag(int Id, string Name, string? Color);
+
+public sealed record PartyRecordTags(
+    IReadOnlyList<PartyRecordTag> Catalog,
+    IReadOnlySet<int> Assigned,
+    Func<IReadOnlySet<int>, CancellationToken, Task> Save,
+    Func<string, CancellationToken, Task<PartyRecordTag>> Create);

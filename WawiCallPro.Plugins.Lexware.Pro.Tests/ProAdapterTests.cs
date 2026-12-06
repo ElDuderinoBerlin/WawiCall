@@ -161,9 +161,16 @@ public sealed class ProAdapterTests
     public async Task RecordTagsUseCatalogIdsAndVerifyBothChanges()
     {
         var assigned = new HashSet<int> { 4 };
+        var creations = 0;
         var handler = new ScriptedHandler((request, _) =>
         {
             if (IsLogin(request)) return Task.FromResult(Json("""{"data":{"token":"opaque-token"}}"""));
+            if (request.Query.Contains("createTag", StringComparison.Ordinal))
+            {
+                Assert.Contains("name: \"Neu\"", request.Query);
+                creations++;
+                return Task.FromResult(Json("""{"data":{"result":{"value":{"id":9,"name":"Neu"},"errors":[]}}}"""));
+            }
             if (request.Query.Contains("addTagsToCustomer", StringComparison.Ordinal))
             {
                 Assert.Contains("customerId: 11", request.Query);
@@ -177,12 +184,18 @@ public sealed class ProAdapterTests
             }
             else if (request.Query.Contains("party:", StringComparison.Ordinal))
                 return Task.FromResult(Json(JsonSerializer.Serialize(new { data = new { party = new { id = 11, tags = assigned.Select(id => new { id }) } } })));
-            else return Task.FromResult(Json("""{"data":{"tags":[{"id":4,"name":"Alt"},{"id":9,"name":"Neu"}]}}"""));
+            else return Task.FromResult(Json(creations == 0 ? """{"data":{"tags":[{"id":4,"name":"Alt"}]}}"""
+                : """{"data":{"tags":[{"id":4,"name":"Alt"},{"id":9,"name":"Neu"}]}}"""));
             return Task.FromResult(Json("""{"data":{"result":{"value":{"id":11},"errors":[]}}}"""));
         });
         await using var provider = Build(handler);
         var directory = provider.GetRequiredService<ProBusinessDirectory>();
         var owner = new PartyKey(new(LexwareProductLine.Pro, "isolated-installation", "2"), PartyKind.Customer, "11");
+        var create = typeof(ProBusinessDirectory).GetMethod("CreateRecordTagAsync",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        await (Task)create.Invoke(directory, [owner, "Neu", CancellationToken.None])!;
+        await (Task)create.Invoke(directory, [owner, "neu", CancellationToken.None])!;
+        Assert.AreEqual(1, creations);
         var method = typeof(ProBusinessDirectory).GetMethod("SaveRecordTagsAsync",
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
         await (Task)method.Invoke(directory, [owner, new HashSet<int> { 4 }, new HashSet<int> { 9 }, CancellationToken.None])!;
