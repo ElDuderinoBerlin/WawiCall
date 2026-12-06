@@ -118,19 +118,18 @@ public sealed partial class AppShellTests
                             $"Clipped mail checkbox {name}: {check.Text} in {check.Width}");
                     }
                     var scroll = Field<XtraScrollableControl>(mail, "connectionScroll"); var contents = Field<TableLayoutPanel>(mail, "connectionLayout");
-                    var hint = Field<LabelControl>(mail, "applicationScopeHint");
+                    var appAuthentication = Field<CheckEdit>(mail, "applicationEdit");
+                    Assert.HasCount(0, mail.Controls.Find("applicationScopeHint", true));
+                    Assert.AreEqual(provider == (int)MailProviderKind.Microsoft365, appAuthentication.Visible);
                     if (provider == (int)MailProviderKind.Microsoft365)
                     {
-                        Assert.Contains("RBAC for Applications", hint.Text);
-                        Assert.Contains("Mandantenweites Mail.Read", hint.Text);
-                        Assert.IsTrue(hint.Visible);
-                        Assert.IsTrue(hint.Height >= hint.CalcBestSize().Height, "The Exchange scope notice must wrap without clipping.");
+                        Assert.Contains("RBAC for Applications", appAuthentication.ToolTip);
+                        Assert.Contains("Mandantenweites Mail.Read", appAuthentication.ToolTip);
                     }
-                    else Assert.IsFalse(hint.Visible);
                     Assert.IsTrue(scroll.AutoScrollMinSize.Height >= contents.Height);
                     if (variant.Font == 16F)
                     {
-                        scroll.ScrollControlIntoView(hint.Visible ? hint : Field<LabelControl>(mail, "hintLabel")); form.PerformLayout();
+                        scroll.ScrollControlIntoView(Field<LabelControl>(mail, "hintLabel")); form.PerformLayout();
                         using var lower = WawiCallPro.App.Diagnostics.UiAudit.Capture(form); lower.Save(Path.Combine(output, $"mail-settings-{provider}-scroll.png"), ImageFormat.Png);
                     }
                     Field<XtraTabControl>(mail, "detailsTabs").SelectedTabPage = Field<XtraTabPage>(mail, "foldersTab");

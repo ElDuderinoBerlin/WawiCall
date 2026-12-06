@@ -141,7 +141,6 @@ public partial class MailSettingsPage : XtraUserControl
         var outlook = providerEdit.SelectedIndex == 0; var microsoft = providerEdit.SelectedIndex == 1;
         clientLabel.Visible = clientEdit.Visible = !outlook;
         tenantLabel.Visible = tenantEdit.Visible = applicationEdit.Visible = microsoft;
-        applicationScopeHint.Visible = microsoft && applicationEdit.Checked;
         mailboxLabel.Visible = mailboxEdit.Visible = secretLabel.Visible = secretEdit.Visible = microsoft && applicationEdit.Checked;
         storeLabel.Visible = storeEdit.Visible = storesButton.Visible = outlook;
         googleButton.Visible = providerEdit.SelectedIndex == 2;
@@ -300,12 +299,9 @@ public partial class MailSettingsPage : XtraUserControl
             cacheLayout.SetCellPosition(cacheDaysLabel, wrapCache ? new(0, 1) : new(1, 0));
             cacheLayout.SetCellPosition(cacheDaysEdit, wrapCache ? new(1, 1) : new(2, 0));
             cacheLayout.ResumeLayout(true);
-            foreach (var hint in new[] { applicationScopeHint, hintLabel })
-            {
-                var hintWidth = Math.Max(1, connectionLayout.ClientSize.Width - connectionLayout.Padding.Horizontal - hint.Margin.Horizontal);
-                var hintHeight = hint.GetPreferredSize(new(hintWidth, 0)).Height;
-                if (hint.MinimumSize.Height != hintHeight) hint.MinimumSize = new(0, hintHeight);
-            }
+            var hintWidth = Math.Max(1, connectionLayout.ClientSize.Width - connectionLayout.Padding.Horizontal - hintLabel.Margin.Horizontal);
+            var hintHeight = hintLabel.GetPreferredSize(new(hintWidth, 0)).Height;
+            if (hintLabel.MinimumSize.Height != hintHeight) hintLabel.MinimumSize = new(0, hintHeight);
             var scrollSize = new Size(0, connectionLayout.Height + connectionLayout.Margin.Vertical);
             if (connectionScroll.AutoScrollMinSize != scrollSize) connectionScroll.AutoScrollMinSize = scrollSize;
             MinimumSize = new Size(0, GetRequiredHeight());
