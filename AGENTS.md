@@ -345,6 +345,11 @@ Quellen: [WinForms Coding Style](https://github.com/dotnet/winforms/blob/main/do
 
 ### Zentraler Einstellungsdialog
 
+- Einstellungsdialoge kompakt halten. Keine dauerhaft sichtbaren Erklärungstexte, redundanten Hinweise oder
+  Vorschauzeilen, die eigenen Platz zwischen Einstellungen belegen. Kurze Bedienhinweise bei Bedarf als
+  Tooltip am zugehörigen Control hinterlegen. Validierungsfehler und notwendiges Statusfeedback direkt am
+  betroffenen Control oder über die vorhandene Statusmeldung anzeigen.
+
 - Wawi-spezifische Einstellungen möglichst als vollständige, designerfähige UserControls im jeweiligen
   Plugin implementieren und über optionale Plugin-Interfaces samt Titel bereitstellen. Der Host bettet
   die komplette View ein und verwaltet Navigation, Lebensdauer sowie das gemeinsame Speichern; keine

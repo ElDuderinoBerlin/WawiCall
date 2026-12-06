@@ -1021,7 +1021,7 @@ public sealed partial class AppShellTests
         registry.FailWrite = true;
         await Assert.ThrowsAsync<AutoStartException>(() => page.SaveAsync(CancellationToken.None));
         Assert.IsTrue(Field<CheckEdit>(page, "autoStartEdit").Checked); Assert.IsFalse((await workspace.Settings.LoadAsync()).Options.User.ShowCallNotifications);
-        StringAssert.Contains(Field<LabelControl>(page, "autoStartStatus").Text, "nicht geändert");
+        StringAssert.Contains(Field<CheckEdit>(page, "autoStartEdit").ErrorText, "nicht geändert");
         registry.FailWrite = false; await page.SaveAsync(CancellationToken.None);
         Assert.IsTrue(workspace.AutoStart.Read().Enabled);
         await settings.StopAsync();
@@ -1038,7 +1038,9 @@ public sealed partial class AppShellTests
         Assert.AreEqual(0, registry.Writes); Assert.AreEqual(0, registry.Deletes);
         registry.FailRead = false; registry.Command = "foreign-command-sentinel"; await page.ReloadAsync();
         Assert.IsFalse(Field<CheckEdit>(page, "autoStartEdit").Enabled);
-        Assert.DoesNotContain("sentinel", Field<LabelControl>(page, "autoStartStatus").Text);
+        var error = Field<CheckEdit>(page, "autoStartEdit").ErrorText;
+        Assert.Contains("anderen Startpfad", error);
+        Assert.DoesNotContain("sentinel", error);
         await page.SaveAsync(CancellationToken.None); Assert.AreEqual("foreign-command-sentinel", registry.Command);
         await settings.StopAsync();
     });
@@ -2044,10 +2046,11 @@ public sealed partial class AppShellTests
                 CheckTableBounds(settings);
                 Assert.HasCount(0, page.Controls.Find("directXEdit", true));
                 Assert.IsTrue(Field<CheckEdit>(page, "autoStartEdit").Visible);
-                Assert.IsTrue(Field<LabelControl>(page, "autoStartStatus").Bottom <= Field<TableLayoutPanel>(page, "generalLayout").ClientSize.Height,
-                    "The autostart status must fit without a scrollbar.");
-                Assert.IsTrue(Field<LabelControl>(page, "generalHint").Bottom <= Field<TableLayoutPanel>(page, "generalLayout").ClientSize.Height,
-                    "The general settings hint must fit without a scrollbar.");
+                Assert.HasCount(0, page.Controls.Find("autoStartStatus", true));
+                Assert.HasCount(0, page.Controls.Find("generalHint", true));
+                var generalLayout = Field<TableLayoutPanel>(page, "generalLayout");
+                var titleEdit = Field<TextEdit>(page, "callTabTitleEdit");
+                Assert.AreEqual(generalLayout.GetRow(titleEdit) + 1, generalLayout.GetRow(Field<SpinEdit>(page, "partyBusinessCacheEdit")));
                 Assert.IsTrue(comTelephony.Visible);
                 Assert.IsTrue(page.SettingsTabs.SelectedTabPage!.ClientRectangle.Contains(comTelephony.Parent!.Bounds));
                 await settings.StopAsync();

@@ -56,9 +56,9 @@ public sealed partial class AppShellTests
                 dialog.SettingsTabs.SelectedTabPage = Field<XtraTabPage>(page, "generalTab");
                 var general = Field<XtraTabPage>(page, "generalTab");
                 var contents = Field<TableLayoutPanel>(page, "generalLayout");
-                var hint = Field<LabelControl>(page, "generalHint");
-                general.ScrollControlIntoView(hint); Application.DoEvents();
-                Assert.IsTrue(hint.RectangleToScreen(hint.ClientRectangle).Bottom <= general.RectangleToScreen(general.ClientRectangle).Bottom + 1);
+                var cache = Field<SpinEdit>(page, "partyBusinessCacheEdit");
+                general.ScrollControlIntoView(cache); Application.DoEvents();
+                Assert.IsTrue(cache.RectangleToScreen(cache.ClientRectangle).Bottom <= general.RectangleToScreen(general.ClientRectangle).Bottom + 1);
                 Assert.IsTrue(contents.Height <= general.ClientSize.Height || general.VerticalScroll.Visible);
                 Assert.AreEqual(@"C:\DPI-Test\Logs", input.Text, "Layout and tab changes must preserve user input.");
                 using var bottom = WawiCallPro.App.Diagnostics.UiAudit.Capture(dialog);

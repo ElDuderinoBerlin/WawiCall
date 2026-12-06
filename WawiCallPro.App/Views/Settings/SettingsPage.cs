@@ -645,7 +645,7 @@ public partial class SettingsPage : XtraUserControl
         _autoStartState = _workspace.AutoStart.Read();
         autoStartEdit.Checked = _autoStartState.Enabled;
         autoStartEdit.Enabled = _autoStartState.CanChange;
-        autoStartStatus.Text = _autoStartState.Status;
+        autoStartEdit.ErrorText = _autoStartState.CanChange ? "" : _autoStartState.Status;
     }
 
     private sealed class CacheCompanyRow(CompanyKey key, string mandant, bool selected, bool fromSource = true)
@@ -679,7 +679,7 @@ public partial class SettingsPage : XtraUserControl
                 try { _autoStartState = _workspace.AutoStart.Set(startWithWindows, _autoStartState); }
                 catch (AutoStartException exception)
                 {
-                    autoStartStatus.Text = exception.Message;
+                    autoStartEdit.ErrorText = exception.Message;
                     throw new AutoStartException("Allgemeine Einstellungen gespeichert. " + exception.Message);
                 }
                 LoadAutoStart();
@@ -750,24 +750,7 @@ public partial class SettingsPage : XtraUserControl
     private void CallTabTitle_Changed(object? sender, EventArgs e)
     {
         var pattern = callTabTitleEdit.Text.Trim();
-        var valid = CallTabTitlePattern.IsValid(pattern);
-        callTabTitleEdit.ErrorText = valid ? "" : CallTabTitlePattern.ValidationMessage;
-        var date = new DateTime(2026, 12, 3, 11, 44, 0, DateTimeKind.Local);
-        var call = new WawiCallPro.Interfaces.Telephony.CallSnapshot
-        {
-            Id = Guid.Empty,
-            Revision = 0,
-            State = WawiCallPro.Interfaces.Telephony.CallState.Ringing,
-            Direction = WawiCallPro.Interfaces.Telephony.CallDirection.Incoming,
-            StartedAtUtc = date.ToUniversalTime(),
-            StateChangedAtUtc = date.ToUniversalTime(),
-            LocalAddress = new(WawiCallPro.Interfaces.Telephony.NumberPresentation.Unknown),
-            RemoteAddress = new(WawiCallPro.Interfaces.Telephony.NumberPresentation.Available, "03012345678")
-        };
-        callTabTitlePreview.Text = valid
-            ? "Mit Zuordnung: " + CallTabTitlePattern.Format(pattern, call, "Petra König", "Musterfirma", "Kontaktperson")
-                + Environment.NewLine + "Ohne Zuordnung: " + CallTabTitlePattern.Format(pattern, call)
-            : CallTabTitlePattern.ValidationMessage;
+        callTabTitleEdit.ErrorText = CallTabTitlePattern.IsValid(pattern) ? "" : CallTabTitlePattern.ValidationMessage;
     }
 
     private void CallTabTitleReset_Click(object? sender, EventArgs e) => callTabTitleEdit.Text = CallTabTitlePattern.Default;
