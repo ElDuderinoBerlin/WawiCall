@@ -134,26 +134,57 @@ public sealed class CscorePlaybackCaptureFactory(TimeProvider clock) : IPlayback
     }
 }
 
-/// <summary>Uses the device frame counter after its first QPC anchor; arrival scheduling does not move samples.</summary>
+/// <summary>Anchors the device counter to QPC and converts its positions to PCM frames.</summary>
 public sealed class PlaybackPacketTimeline(int sampleRate, long referenceQpc, TimeSpan referenceOffset)
 {
+    private static readonly int[] AudioClockRates =
+        [8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000, 64000, 88200, 96000, 176400, 192000];
     private bool _started;
-    private long _firstDevice, _firstQpc, _lastQpc, _end;
+    private long _firstDevice, _firstQpc, _lastQpc;
+    private Int128 _endFrame;
+    private int? _deviceRate;
+
     public TimeSpan Map(long devicePosition, long qpc, int frames, bool discontinuity)
     {
         if (sampleRate is < 8000 or > 192000 || frames is < 1 || frames > sampleRate / 2 || devicePosition < 0 || qpc <= 0
-            || _started && (discontinuity || devicePosition < _end || qpc < _lastQpc))
+            || _started && (discontinuity || devicePosition < _firstDevice || qpc < _lastQpc))
             throw new PcmRecordingException(PcmRecordingFailure.TimelineConflict);
         if (!_started) { _firstDevice = devicePosition; _firstQpc = qpc; _started = true; }
-        var elapsed = (Int128)(devicePosition - _firstDevice) * TimeSpan.TicksPerSecond / sampleRate;
+        var deviceOffset = devicePosition - _firstDevice;
+        if (_endFrame > 0 && _deviceRate is null)
+            _deviceRate = ConfirmTransportRate(deviceOffset, qpc - _firstQpc);
+        var deviceRate = _deviceRate ?? sampleRate;
+        var frameOffset = ((Int128)deviceOffset * sampleRate + deviceRate / 2) / deviceRate;
+        if (frameOffset < _endFrame) throw new PcmRecordingException(PcmRecordingFailure.TimelineConflict);
+
+        var elapsed = frameOffset * TimeSpan.TicksPerSecond / sampleRate;
         if (Int128.Abs((Int128)qpc - _firstQpc - elapsed) > TimeSpan.FromMilliseconds(50).Ticks)
             throw new PcmRecordingException(PcmRecordingFailure.TimelineConflict);
         var ticks = (Int128)referenceOffset.Ticks + _firstQpc - referenceQpc + elapsed;
         if (ticks < -TimeSpan.FromSeconds(2).Ticks || ticks + (Int128)frames * TimeSpan.TicksPerSecond / sampleRate > TimeSpan.FromHours(8).Ticks)
             throw new PcmRecordingException(PcmRecordingFailure.TimelineConflict);
-        _end = checked(devicePosition + frames);
+        _endFrame = frameOffset + frames;
         _lastQpc = qpc;
         return TimeSpan.FromTicks((long)ticks);
+    }
+
+    private int ConfirmTransportRate(long deviceOffset, long qpcElapsed)
+    {
+        // A Bluetooth endpoint can return mix-rate PCM while its position counts transport samples.
+        // QPC must corroborate one full packet, and the step must correspond to a known audio rate.
+        var firstPacketFrames = (int)_endFrame;
+        if (deviceOffset == firstPacketFrames || deviceOffset == 0) return sampleRate;
+        var rateNumerator = (Int128)deviceOffset * sampleRate;
+        foreach (var rate in AudioClockRates)
+        {
+            if (rateNumerator != (long)firstPacketFrames * rate) continue;
+
+            var packetTicks = (long)firstPacketFrames * TimeSpan.TicksPerSecond / sampleRate;
+            var unscaledTicks = deviceOffset * TimeSpan.TicksPerSecond / sampleRate;
+            var tolerance = Math.Min(TimeSpan.TicksPerMillisecond * 2, Math.Abs(packetTicks - unscaledTicks) / 4);
+            return Math.Abs(qpcElapsed - packetTicks) <= tolerance ? rate : sampleRate;
+        }
+        return sampleRate;
     }
 }
 

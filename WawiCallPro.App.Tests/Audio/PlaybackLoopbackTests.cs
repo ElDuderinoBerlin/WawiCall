@@ -77,6 +77,41 @@ public sealed class PlaybackLoopbackTests
     }
 
     [TestMethod]
+    public void DeviceClockNormalizesSonyTransportPositionsAndPreservesPacketGaps()
+    {
+        var timeline = new PlaybackPacketTimeline(48000, 100_000_000, TimeSpan.Zero);
+        Assert.AreEqual(TimeSpan.Zero, timeline.Map(1000, 100_000_000, 480, true));
+
+        for (var packet = 1; packet <= 2000; packet++)
+        {
+            var elapsed = TimeSpan.FromMilliseconds(packet * 10);
+            Assert.AreEqual(elapsed, timeline.Map(1000 + packet * 160, 100_000_000 + elapsed.Ticks + 8_000, 480, false));
+        }
+
+        Assert.AreEqual(TimeSpan.FromMilliseconds(20_020), timeline.Map(321320, 300_200_000, 480, false));
+        Assert.Throws<PcmRecordingException>(() => timeline.Map(321400, 300_300_000, 480, false));
+    }
+
+    [TestMethod]
+    [DataRow(44100, 160, 441)]
+    [DataRow(16000, 480, 160)]
+    public void DeviceClockNormalizesTransportRatesAboveAndBelowTheMixRate(int mixRate, int deviceStep, int frames)
+    {
+        var timeline = new PlaybackPacketTimeline(mixRate, 100_000_000, TimeSpan.Zero);
+        timeline.Map(1000, 100_000_000, frames, false);
+        Assert.AreEqual(TimeSpan.FromMilliseconds(10), timeline.Map(1000 + deviceStep, 100_100_000, frames, false));
+        Assert.AreEqual(TimeSpan.FromMilliseconds(30), timeline.Map(1000 + 3 * deviceStep, 100_300_000, frames, false));
+    }
+
+    [TestMethod]
+    public void DeviceClockRejectsAShortStepWithoutMatchingQpc()
+    {
+        var timeline = new PlaybackPacketTimeline(48000, 100_000_000, TimeSpan.Zero);
+        timeline.Map(1000, 100_000_000, 480, false);
+        Assert.Throws<PcmRecordingException>(() => timeline.Map(1160, 100_033_333, 480, false));
+    }
+
+    [TestMethod]
     [DataRow("overlap")]
     [DataRow("discontinuity")]
     [DataRow("clock")]
