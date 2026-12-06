@@ -134,7 +134,8 @@ public sealed class ProAdapterTests
             if (request.Query.StartsWith("mutation", StringComparison.Ordinal))
             {
                 Assert.Contains(mutation, request.Query);
-                Assert.Contains($"{entity}Id: 11, contactPerson: {{ id: 25, phone1: \"0200\" }}", request.Query);
+                Assert.Contains("data: { id: 11, contactPerson: { id: 25, phone1: \"0200\" } }", request.Query);
+                Assert.Contains($"party: {entity} {{ id }}", request.Query);
                 fields["phone1"] = "0200";
                 return Task.FromResult(Json("""{"data":{"updated":{"party":{"id":11},"errors":[]}}}"""));
             }

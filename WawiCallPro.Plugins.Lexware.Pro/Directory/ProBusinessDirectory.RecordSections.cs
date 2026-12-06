@@ -36,7 +36,8 @@ public sealed partial class ProBusinessDirectory
 
         var entity = RecordEntity(owner);
         await WriteRecordSectionAsync(owner, "update" + EntityTitle(entity) + "ContactPerson",
-            $"contactPerson: {{ id: {contactId.ToString(CultureInfo.InvariantCulture)}, {values} }}", token).ConfigureAwait(false);
+            $"contactPerson: {{ id: {contactId.ToString(CultureInfo.InvariantCulture)}, {values} }}",
+            token, identityField: "id").ConfigureAwait(false);
         var saved = await ReadContactFieldsAsync(owner, token).ConfigureAwait(false);
         if (!saved.TryGetValue(contactId, out var result) || !result.SequenceEqual(changes))
             throw new ProAdapterException(ProFailure.InvalidResponse);
