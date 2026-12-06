@@ -326,6 +326,13 @@ function Test-Edition([string]$Edition) {
                 if ($after) {
                     Finish-DebugBuild (Start-DebugBuild Restore) 'restore.log'
                     $restored = Get-Registration $Edition
+                    $restoredAssembly = Get-RegisteredAssembly $restored
+                    $restoredGeneration = (Get-Item -LiteralPath $restoredAssembly).Directory.Parent
+                    $generations = @(Get-ChildItem -LiteralPath $restoredGeneration.Parent.FullName -Directory |
+                        Where-Object Name -CMatch '^[a-f0-9]{32}$')
+                    if ($generations.Count -ne 1 -or $generations[0].FullName -ne $restoredGeneration.FullName) {
+                        throw 'An idle COM refresh did not remove the obsolete generations.'
+                    }
                 }
             } finally {
                 [ordered]@{

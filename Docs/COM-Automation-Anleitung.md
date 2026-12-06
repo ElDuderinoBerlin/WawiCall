@@ -53,8 +53,10 @@ ersten Start von diesem Pfad erneut abfragen. Weitere Pro-Builds verwenden dense
 Bei identischen Dateien wird die vorhandene Generation weiterverwendet. Laufende Server und ihre
 Clients behalten ihre Generation. Nach dem regulären Prozessende startet der nächste Kaltstart
 die aktuelle Ausgabe. Schlägt die Registrierung nach dem Austausch fehl, stellt das Skript den
-bisherigen Apphost wieder her. Alte Generationen erst nach dem Ende aller betreffenden Prozesse entfernen
-und dabei die aktive Pro-Generation aus `Pro/.wawi-debug-com-active` erhalten.
+bisherigen Apphost wieder her. Der Build-Task entfernt vor dem Kopieren alte Generationen der
+betroffenen Edition. Er behält die registrierte Ausgabe bis zur erfolgreichen Veröffentlichung und
+räumt danach erneut auf. Solange ein COM-Debug-Prozess dieser Edition läuft, bleibt dessen Ausgabe
+erhalten. Der nächste COM-Build nach Prozessende räumt die alten Generationen auf.
 
 Für reguläre UI- und Test-Builds ohne COM-Prüfung unterdrückt `-p:WawiRegisterDebugCom=false` die
 zusätzliche COM-Generation. Die vorhandene Registrierung startet weiterhin den bisherigen COM-Stand.

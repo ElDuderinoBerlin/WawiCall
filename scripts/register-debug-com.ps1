@@ -29,12 +29,64 @@ function Get-RegisteredDebugExecutable([string]$BuildDirectory) {
         $prog = $root.OpenSubKey("Software\Classes\$progId")
         if (-not $prog) { return }
         try {
-            if ($prog.GetValue('WawiCallPro.InstallationRoot') -ne $BuildDirectory -or
+            if (($BuildDirectory -and $prog.GetValue('WawiCallPro.InstallationRoot') -ne $BuildDirectory) -or
                 $prog.GetValue('WawiCallPro.ProductLine') -ne $ProductLine -or
                 $prog.GetValue('WawiCallPro.RegistrationSchema') -ne '1') { return }
             return $prog.GetValue('WawiCallPro.OwnerExecutable')
         } finally { $prog.Dispose() }
     } finally { $root.Dispose() }
+}
+
+function Remove-ObsoleteGenerations([string]$RegisteredExecutable) {
+    if ($PrepareOnly -or -not (Test-Path -LiteralPath $editionRoot -PathType Container)) { return }
+
+    $root = Get-Item -LiteralPath $editionRoot -Force
+    foreach ($directory in $root, $root.Parent, $root.Parent.Parent, $root.Parent.Parent.Parent) {
+        if ($directory.Attributes.HasFlag([IO.FileAttributes]::ReparsePoint)) {
+            Write-Warning 'COM-Debug-Bereinigung übersprungen. Der Ausgabepfad enthält einen Dateisystem-Verweis.'
+            return
+        }
+    }
+
+    $prefix = $root.FullName + [IO.Path]::DirectorySeparatorChar
+    foreach ($process in Get-Process -Name $name -ErrorAction SilentlyContinue) {
+        try {
+            if ($process.HasExited) { continue }
+            $executable = $process.Path
+            # A running stable host can still use any earlier generation.
+            if (-not $executable -or $executable.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) { return }
+        } catch [System.ComponentModel.Win32Exception] {
+            return
+        } finally { $process.Dispose() }
+    }
+
+    $keep = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    if ($RegisteredExecutable -and $RegisteredExecutable.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) {
+        $relative = [IO.Path]::GetRelativePath($root.FullName, $RegisteredExecutable)
+        $firstSegment = ($relative -split '\\', 2)[0]
+        if ($firstSegment -cmatch '^[a-f0-9]{32}$') { $null = $keep.Add($firstSegment) }
+    }
+    if ($ProductLine -eq 'Pro' -and [IO.File]::Exists($stableHost)) {
+        # The executable is authoritative if publication succeeded but writing the marker failed.
+        $hostImage = [Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes($stableHost))
+        $embedded = [regex]::Match($hostImage, '(?<id>[a-f0-9]{32})\\[^\\\x00]+\\' + [regex]::Escape("$name.dll") + '\x00')
+        if (-not $embedded.Success) {
+            Write-Warning 'COM-Debug-Bereinigung übersprungen. Die aktive Generation konnte nicht ermittelt werden.'
+            return
+        }
+        $null = $keep.Add($embedded.Groups['id'].Value)
+    }
+
+    foreach ($candidate in Get-ChildItem -LiteralPath $root.FullName -Directory -Force) {
+        if ($candidate.Name -cnotmatch '^[a-f0-9]{32}$' -or $keep.Contains($candidate.Name) -or
+            $candidate.Attributes.HasFlag([IO.FileAttributes]::ReparsePoint)) { continue }
+        $candidatePath = (Resolve-Path -LiteralPath $candidate.FullName).ProviderPath
+        if (-not [string]::Equals([IO.Path]::GetDirectoryName($candidatePath), $root.FullName,
+            [StringComparison]::OrdinalIgnoreCase)) { throw 'COM-Debug-Bereinigung verweigert einen Pfad außerhalb der Edition.' }
+        try { Remove-Item -LiteralPath $candidatePath -Recurse -Force -ErrorAction Stop }
+        catch [System.IO.IOException] { Write-Warning "COM-Debug-Generation $($candidate.Name) ist belegt und bleibt vorerst erhalten." }
+        catch [System.UnauthorizedAccessException] { Write-Warning "COM-Debug-Generation $($candidate.Name) konnte nicht entfernt werden." }
+    }
 }
 
 function Copy-CompletedBuild([string]$Source, [string]$Destination, [string]$RegisteredExecutable) {
@@ -138,6 +190,7 @@ function Deploy-DebugBuild {
         if ((Split-Path -Parent $source) -ne (Join-Path $app 'bin\Debug')) { return }
         $registered = Get-RegisteredDebugExecutable $source
         if (-not $registered) { return }
+        Remove-ObsoleteGenerations $registered
         $framework = Split-Path -Leaf $source
         $previous = $registered
         if ($ProductLine -eq 'Pro') {
@@ -156,6 +209,7 @@ function Deploy-DebugBuild {
         }
         if (-not (Copy-CompletedBuild $source (Join-Path $output $framework) $previous)) { return }
     } else {
+        Remove-ObsoleteGenerations (Get-RegisteredDebugExecutable)
         Push-Location $repository
         try {
             & dotnet build (Join-Path $app 'WawiCallPro.App.csproj') -c Debug --nologo `
@@ -176,14 +230,15 @@ function Deploy-DebugBuild {
     if ($PrepareOnly) { return $executable.FullName }
     if ($ProductLine -eq 'Pro') {
         $hostImage = if ($refresh) { $PreparedHost } else { Join-Path $output 'WawiDebugComHost.exe' }
-        return (Publish-ProDebugHost $hostImage)
+        $registeredExecutable = Publish-ProDebugHost $hostImage
+    } else {
+        Register-DebugHost $executable.FullName
+        $registeredExecutable = $executable.FullName
     }
-
-    Register-DebugHost $executable.FullName
-    return $executable.FullName
+    Remove-ObsoleteGenerations $registeredExecutable
+    return $registeredExecutable
 }
 
-if ($ProductLine -ne 'Pro') { Deploy-DebugBuild; return }
 $rootHash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($editionRoot.ToUpperInvariant())))
 $publishLock = [Threading.Mutex]::new($false, "Local\WawiCallPro.DebugCom.$rootHash")
 $ownsLock = $false
