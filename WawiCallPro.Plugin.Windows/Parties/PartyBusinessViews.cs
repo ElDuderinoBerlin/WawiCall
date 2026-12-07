@@ -127,6 +127,16 @@ public static class PartyBusinessViews
         catch { page.Dispose(); throw; }
     }
 
+    public static async Task<IPluginViewLease> CreateSubscriptionTemplatesAsync(IPartySubscriptionTemplateSource source, PartyKey party,
+        CancellationToken token)
+    {
+        var result = await source.ReadSubscriptionTemplatesAsync(party, token);
+        token.ThrowIfCancellationRequested();
+        var page = new PartyOrderPage();
+        try { page.BindSubscriptionTemplates(result); return new Lease(page); }
+        catch { page.Dispose(); throw; }
+    }
+
     /// <summary>Shows projects resolved by the source or a reason why no association could be made.</summary>
     public static async Task<IPluginViewLease> CreateProjectsAsync(IPartyProjectSource? source, PartyKey party, DateOnly today, CancellationToken token)
     {

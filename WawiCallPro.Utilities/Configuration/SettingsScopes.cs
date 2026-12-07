@@ -27,6 +27,7 @@ public sealed record UserSettings
     public bool UseCustomerViewArrowNavigation { get; init; } = true;
     public bool ShowCustomerListSearch { get; init; }
     public bool ShowCustomerTags { get; init; } = true;
+    public bool ShowSubscriptionTemplates { get; init; }
     public int PartyBusinessCacheMinutes { get; init; }
     public PartyChartPreferences ChartPreferences { get; init; } = new();
     public IncomingWindowAttention CallerWindowAttention { get; init; } = IncomingWindowAttention.Foreground;

@@ -426,6 +426,8 @@ public partial class SettingsPage : XtraUserControl
         customerViewArrowNavigationEdit.Checked = options.User.UseCustomerViewArrowNavigation;
         customerListSearchEdit.Checked = options.User.ShowCustomerListSearch;
         customerTagsEdit.Checked = options.User.ShowCustomerTags;
+        subscriptionTemplatesEdit.Checked = options.User.ShowSubscriptionTemplates;
+        subscriptionTemplatesEdit.Visible = _workspace?.Application.ProductLine == "Pro";
         partyBusinessCacheEdit.Value = options.User.PartyBusinessCacheMinutes;
         partyBusinessCacheLabel.Visible = partyBusinessCacheEdit.Visible = partyBusinessCachePreset.Visible =
             _workspace?.Application.ProductLine == "Pro";
@@ -492,6 +494,7 @@ public partial class SettingsPage : XtraUserControl
                 UseCustomerViewArrowNavigation = customerViewArrowNavigationEdit.Checked,
                 ShowCustomerListSearch = customerListSearchEdit.Checked,
                 ShowCustomerTags = customerTagsEdit.Checked,
+                ShowSubscriptionTemplates = subscriptionTemplatesEdit.Checked,
                 PartyBusinessCacheMinutes = decimal.ToInt32(partyBusinessCacheEdit.Value),
                 ChartPreferences = ReadChartPreferences(),
                 AllowComTelephony = comTelephonyEdit.Checked,

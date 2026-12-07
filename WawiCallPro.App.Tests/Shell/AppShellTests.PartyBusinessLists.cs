@@ -1,10 +1,12 @@
 using DevExpress.LookAndFeel;
+using DevExpress.XtraBars.Navigation;
 using DevExpress.XtraCharts;
 using DevExpress.XtraEditors;
 using DevExpress.XtraGrid;
 using DevExpress.XtraGrid.Views.Grid;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using WawiCallPro.App.Hosting;
+using WawiCallPro.App.Views;
 using WawiCallPro.Interfaces.Companies;
 using WawiCallPro.Interfaces.Directory;
 using WawiCallPro.Interfaces.Parties;
@@ -14,6 +16,96 @@ namespace WawiCallPro.App.Tests;
 
 public sealed partial class AppShellTests
 {
+    [TestMethod]
+    public Task SubscriptionTemplatesAreOptionalAndLoadPositionsOnOpening() => WithWorkspace(async (workspace, services, plugin) =>
+    {
+        await SeedCallerCachesAsync(workspace, services);
+        var decision = await BuildWorkspaceDecisionAsync(workspace);
+        var party = decision.Groups[0].Candidates.First(candidate => candidate.Party.Kind == PartyKind.Customer).Party;
+        var source = new SubscriptionTemplatesFixture(new([new("ABO-1", new(2026, 1, 1), null, false, 119m, 978,
+            [new("1", 10, "A-1", "Wartung", "Stk", 2m)])]));
+        plugin.ViewDescriptors = [new("subscriptions", "Abo-Vorlagen")];
+        plugin.CreateAsync = (_, key, token) => PartyBusinessViews.CreateSubscriptionTemplatesAsync(source, key, token);
+
+        using var host = new XtraForm { ClientSize = new Size(720, 550), Opacity = 0, ShowInTaskbar = false };
+        host.Show();
+        using var disabled = await OpenRecordAsync();
+        Assert.IsFalse(Field<NavigationFrame>(disabled, "tabs").Pages.OfType<NavigationPage>().Any(tab => tab.Name == "subscriptions"));
+        await disabled.StopAsync();
+        host.Controls.Remove(disabled);
+
+        using var settings = new FrmSettings(workspace);
+        settings.PrepareForBackgroundRun();
+        await settings.PrepareAsync();
+        var settingsPage = Field<SettingsPage>(settings, "settingsPage");
+        var enabled = Field<CheckEdit>(settingsPage, "subscriptionTemplatesEdit");
+        Assert.IsFalse(enabled.Checked);
+        enabled.Checked = true;
+        await settingsPage.SaveAsync(default);
+        settingsPage.Apply(await workspace.Settings.LoadAsync());
+        Assert.IsTrue(enabled.Checked);
+        await settings.StopAsync();
+
+        using var shown = await OpenRecordAsync();
+        shown.BringToFront();
+        var subscriptionTab = Field<NavigationFrame>(shown, "tabs").Pages.OfType<NavigationPage>().Single(tab => tab.Name == "subscriptions");
+        Assert.IsTrue(subscriptionTab.PageVisible);
+        Assert.AreEqual(0, source.ReadCount);
+        shown.ChooseCallView(subscriptionTab);
+        await shown.PendingLoads;
+        Assert.AreEqual(1, source.ReadCount);
+        Assert.AreEqual(party, source.RequestedParty);
+        var view = subscriptionTab.Controls.OfType<PartyOrderPage>().Single();
+        var list = Field<GridView>(view, "masterView");
+        Assert.AreEqual("ABO-1", list.GetRowCellValue(0, "Number"));
+        Assert.AreEqual("Offen", list.GetRowCellValue(0, "Status"));
+        list.FocusedRowHandle = 0;
+        list.ExpandMasterRow(0, 0);
+        Assert.IsTrue(list.GetMasterRowExpanded(0));
+        Assert.AreEqual("Wartung", view.ReadFocusedOrderPositions().Single().Description);
+        host.PerformLayout();
+        Application.DoEvents();
+        CheckTableBounds(shown);
+        var output = Path.Combine(RenderOutput(), "party-business-lists");
+        Directory.CreateDirectory(output);
+        using var shot = WawiCallPro.App.Diagnostics.UiAudit.Capture(host);
+        shot.Save(Path.Combine(output, "subscription-templates.png"));
+        await shown.StopAsync();
+
+        using var empty = await PartyBusinessViews.CreateSubscriptionTemplatesAsync(new SubscriptionTemplatesFixture(new([])), party, default);
+        host.Controls.Remove(shown);
+        empty.View.Dock = DockStyle.Fill;
+        host.Controls.Add(empty.View);
+        host.PerformLayout();
+        Assert.IsFalse(Field<GridControl>(empty.View, "masterGrid").Visible);
+        Assert.AreEqual("Keine Abo-Vorlagen vorhanden.", Field<LabelControl>(empty.View, "periodLabel").Text);
+        CheckTableBounds(empty.View);
+
+        async Task<CallDetailsPage> OpenRecordAsync()
+        {
+            var page = new CallDetailsPage { Dock = DockStyle.Fill };
+            host.Controls.Add(page);
+            page.Bind(workspace, await CreateWorkspaceCallAsync(services));
+            await page.AcceptAsync(workspace.CallerDecisions.Choose(decision, party), default);
+            await page.PendingLoads;
+            return page;
+        }
+    });
+
+    private sealed class SubscriptionTemplatesFixture(PartyBusinessList<PartySubscriptionTemplate> result) : IPartySubscriptionTemplateSource
+    {
+        internal int ReadCount { get; private set; }
+        internal PartyKey? RequestedParty { get; private set; }
+
+        public Task<PartyBusinessList<PartySubscriptionTemplate>> ReadSubscriptionTemplatesAsync(PartyKey party, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            ReadCount++;
+            RequestedParty = party;
+            return Task.FromResult(result);
+        }
+    }
+
     [TestMethod]
     public Task PurchasesDistinguishSourceUnavailableEmptyAndFilledInBackground() => RunStaAsync(async () =>
     {

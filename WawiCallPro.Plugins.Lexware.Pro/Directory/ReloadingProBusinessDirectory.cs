@@ -11,7 +11,7 @@ namespace WawiCallPro.Plugins.Lexware.Pro;
 public sealed class ReloadingProBusinessDirectory(IPluginConnectionConfiguration? configuration, IProDirectoryFactory factory,
     ProBusinessDirectory fallback) : IPartyMasterDataDirectory, IPartyRecordDirectory, IPartyDocumentSource,
         IBusinessDirectoryConnectionState, IPartyOrderSource, IPartyPurchaseSource, IPartyProjectSource, IPartyArticleRevenueSource,
-        IPartyOpenItemSource, IPartyPaymentBehaviorSource, IPartyRevenueTrendSource, IAsyncDisposable
+        IPartyOpenItemSource, IPartyPaymentBehaviorSource, IPartyRevenueTrendSource, IPartySubscriptionTemplateSource, IAsyncDisposable
 {
     private readonly SemaphoreSlim _gate = new(1);
     private readonly ProPartyBusinessCache _businessCache = new(TimeProvider.System);
@@ -135,6 +135,19 @@ public sealed class ReloadingProBusinessDirectory(IPluginConnectionConfiguration
         catch (ProAdapterException error) when (error.Failure is ProFailure.InvalidResponse or ProFailure.ApiUnavailable or ProFailure.PermissionDenied)
         {
             return new([], "Lexware Pro konnte die Projektdaten nicht bereitstellen. API-Verbindung und Freigabe prüfen.") { IsComplete = false };
+        }
+    }
+
+    public async Task<PartyBusinessList<PartySubscriptionTemplate>> ReadSubscriptionTemplatesAsync(PartyKey party, CancellationToken token)
+    {
+        try
+        {
+            return await Read(directory => ((IPartySubscriptionTemplateSource)directory).ReadSubscriptionTemplatesAsync(party, token), token)
+                .ConfigureAwait(false);
+        }
+        catch (ProAdapterException error) when (error.Failure is ProFailure.InvalidResponse or ProFailure.ApiUnavailable or ProFailure.PermissionDenied)
+        {
+            return new([], "Abo-Vorlagen konnten nicht gelesen werden. Lexware-Pro-API ab 5.00, Verbindung und Freigabe prüfen.") { IsComplete = false };
         }
     }
 

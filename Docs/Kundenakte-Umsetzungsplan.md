@@ -247,7 +247,9 @@ Die EUR-Gesamtsumme offener Posten beträgt **376,00 €**. Das Zahlungsbeispiel
 - [x] ✅ **Darstellung → Kundenakte → Kundenakte öffnen mit** speichert die Startansicht pro Benutzer. Beim Wiederöffnen hat die zuletzt ausdrücklich gewählte verfügbare Ansicht Vorrang. Falls weder die letzte Ansicht noch die eingestellte Startansicht verfügbar sind, öffnet die Kundenakte die Stammdaten. Die Hintergrundprüfung deckt Speichern und Laden der Einstellung, neue Zuordnung, Wiederöffnen und die Rückfallreihenfolge ab.
 - [x] ✅ Unter **Darstellung → Kundenakte** die Pfeiltastennavigation ein- und ausschalten und die eingebaute Suchleiste für neu geöffnete Fachlisten dauerhaft anzeigen. Die Pfeiltasten bleiben standardmäßig aktiv. Die Suchleiste öffnet sich standardmäßig bei Bedarf über Strg+F. Offene Listen und ihre Suchtexte bleiben beim View-Wechsel erhalten.
 - [x] ✅ **Darstellung → Kundenakte → Tags anzeigen** ist standardmäßig aktiv. Die Einstellung blendet die Tags in offenen und neu geöffneten Stammdaten ein oder aus. Offene Tag-Entwürfe bleiben im vorhandenen Editor erhalten. Der Hintergrundtest prüft Speicherung, Sichtbarkeit und Entwurfserhalt.
-- [ ] Eine Ansichtsoption für Abo-Vorlagen erst mit einer unterstützten Datenquelle und einer zugehörigen Ansicht anbieten.
+- [x] ✅ **Darstellung → Kundenakte → Abo-Vorlagen anzeigen** blendet die Ansicht für neu geöffnete Pro-Kundenakten ein. Die Option ist standardmäßig ausgeschaltet. Die Auftragsliste und die Vorlagen behalten getrennte Spaltenlayouts.
+  - Das Desktop-GraphQL-Schema 5.00 bietet die lesende Abfrage `subscriptionTemplates`; in 4.07 fehlt sie. Der Quantarix-Lexware-API-Client liest erst beim Öffnen der Ansicht unter dem Token des expliziten Mandanten. Der Filter verwendet die Kunden- oder Lieferantennummer; die Antwort muss auch die zugehörige ID bestätigen. Beginn, Ende, Status, Bruttobetrag und Positionen stammen aus der Vorlage.
+  - Isolierte Tests prüfen beide Rollen, Mandantengrenze, leere Treffer, nicht verfügbare Schnittstelle und aufklappbare Positionen. Eine Prüfung mit realen Abo-Vorlagen eines Pro-Mandanten steht aus.
 
 ## Phase 7 · Abnahme und Nachweise
 

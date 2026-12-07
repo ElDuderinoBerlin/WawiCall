@@ -11,7 +11,7 @@ namespace WawiCallPro.App.Views;
 public partial class CallDetailsPage
 {
     private static readonly string[] BusinessOrder =
-        ["orders", "purchases", "top-items", "open-items", "payment-behavior", "revenue-trend", "projects"];
+        ["orders", "purchases", "subscriptions", "top-items", "open-items", "payment-behavior", "revenue-trend", "projects"];
     private readonly Dictionary<(PartyKey Owner, string Id), NavigationPage> _businessPages = [];
     private readonly Dictionary<(Control Page, long Revision), Task> _businessLoads = [];
     private readonly HashSet<(Control Page, long Revision)> _activeBusinessLoads = [];
@@ -41,7 +41,8 @@ public partial class CallDetailsPage
         _businessOwner = owner;
         _businessContext = Context;
         var supported = descriptors.Where(view => !view.IsPlaceholder
-            && (view.OwnerKind is null || view.OwnerKind == owner.Kind)).ToArray();
+            && (view.OwnerKind is null || view.OwnerKind == owner.Kind)
+            && (view.Id != "subscriptions" || _workspace?.Configuration.UserSettings.ShowSubscriptionTemplates == true)).ToArray();
         var available = supported.Where(view => view.Id is not ("master-data" or "documents")
             && (view.Id != "purchases" || owner.Kind == PartyKind.Supplier))
             .OrderBy(view =>
@@ -111,7 +112,7 @@ public partial class CallDetailsPage
     private Task PreloadBusinessViews(PartyKey owner, long revision)
     {
         foreach (var (key, page) in _businessPages)
-            if (key.Owner == owner && page.PageVisible)
+            if (key.Owner == owner && page.PageVisible && key.Id != "subscriptions")
                 QueueBusinessView(page, owner, key.Id);
 
         return Task.WhenAll(_businessLoads.Where(load => load.Key.Revision == revision).Select(load => load.Value));

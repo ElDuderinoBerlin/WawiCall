@@ -1800,6 +1800,56 @@ public sealed class ProAdapterTests
         Assert.HasCount(2, handler.Requests.Where(request => request.Query.Contains("projects(where:", StringComparison.Ordinal)).ToArray());
     }
 
+    [TestMethod]
+    public async Task SubscriptionTemplatesFilterByPartyAndDistinguishOlderApisFromEmptyLists()
+    {
+        var response = """
+            {"data":{"subscriptionTemplates":[{"id":11,"orderNumber":"ABO-1","customerNumber":"00042",
+                "customer":{"id":1},"subscriptionBegin":"2026-01-01","subscriptionClosed":0,"sumGrossTotal":119,"currency":978,
+                "positions":[{"orderLinePositionNumber":"1","itemNumber":"A-1","itemName":"Wartung","quantity":2,"sumNetAfterDiscount":100}]}]}}
+            """;
+        var handler = new ScriptedHandler((request, _) =>
+        {
+            if (IsLogin(request)) return Task.FromResult(Json("""{"data":{"token":"opaque-token"}}"""));
+            if (request.Query.Contains("party:", StringComparison.Ordinal))
+                return Task.FromResult(Json("{\"data\":{\"party\":" +
+                    (request.Query.Contains("supplier(", StringComparison.Ordinal) ? PartySupplier : PartyCustomer) + "}}"));
+            return Task.FromResult(Json(response));
+        });
+        await using var provider = Build(handler);
+        var source = (IPartySubscriptionTemplateSource)provider.GetRequiredService<IBusinessDirectory>();
+        var company = new CompanyKey(LexwareProductLine.Pro, "isolated-installation", "7");
+        var customer = new PartyKey(company, PartyKind.Customer, "1");
+        var result = await source.ReadSubscriptionTemplatesAsync(customer, default);
+        Assert.IsTrue(result.IsComplete, result.Message);
+        var template = result.Items.Single();
+        Assert.AreEqual("ABO-1", template.Number);
+        Assert.AreEqual(new DateOnly(2026, 1, 1), template.StartsOn);
+        Assert.AreEqual(119m, template.GrossTotal);
+        Assert.AreEqual("A-1", template.Positions.Single().ArticleNumber);
+        StringAssert.Contains(handler.Requests.Last().Query, "customerNumber: { eq: \"00042\" }");
+        Assert.AreEqual("7", handler.Requests.Last().Headers["CompanyId"]);
+
+        var supplier = new PartyKey(new(LexwareProductLine.Pro, "isolated-installation", "8"), PartyKind.Supplier, "1");
+        response = response.Replace("customer", "supplier", StringComparison.Ordinal);
+        Assert.HasCount(1, (await source.ReadSubscriptionTemplatesAsync(supplier, default)).Items);
+        StringAssert.Contains(handler.Requests.Last().Query, "supplierNumber: { eq: \"00042\" }");
+        Assert.AreEqual("8", handler.Requests.Last().Headers["CompanyId"]);
+        response = response.Replace("\"supplier\":{\"id\":1}", "\"supplier\":{\"id\":2}", StringComparison.Ordinal);
+        var foreign = await source.ReadSubscriptionTemplatesAsync(supplier, default);
+        Assert.IsFalse(foreign.IsComplete);
+        Assert.IsEmpty(foreign.Items);
+
+        response = """{"data":{"subscriptionTemplates":[]}}""";
+        var empty = await source.ReadSubscriptionTemplatesAsync(customer, default);
+        Assert.IsTrue(empty.IsComplete);
+        Assert.IsEmpty(empty.Items);
+        response = """{"errors":[{"message":"The field subscriptionTemplates does not exist on the type Query."}]}""";
+        var unsupported = await source.ReadSubscriptionTemplatesAsync(customer, default);
+        Assert.IsFalse(unsupported.IsComplete);
+        StringAssert.Contains(unsupported.Message!, "ab 5.00");
+    }
+
     private static ScriptedHandler AddressHandler(string record) => new((request, _) => Task.FromResult(IsLogin(request)
         ? Json("""{"data":{"token":"opaque-token"}}""")
         : Json(request.Query.Contains("party:", StringComparison.Ordinal) ? "{\"data\":{\"party\":" + record + "}}" : "{\"data\":{\"parties\":[" + record + "]}}")));

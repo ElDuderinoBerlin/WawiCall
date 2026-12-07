@@ -49,7 +49,8 @@ public sealed class LexwarePlugin(
 
     private static readonly IReadOnlyList<PluginViewDescriptor> ProRecordViews = Array.AsReadOnly(
         PartyBusinessViews.RecordViews.Select(view => view.Id is "open-items" or "payment-behavior" or "revenue-trend"
-            ? view with { IsPlaceholder = false, OwnerKind = PartyKind.Customer } : view).ToArray());
+            ? view with { IsPlaceholder = false, OwnerKind = PartyKind.Customer } : view)
+            .Append(new PluginViewDescriptor("subscriptions", "Abo-Vorlagen")).ToArray());
 
     public IReadOnlyList<PluginViewDescriptor> GetViews() => ProRecordViews;
 
@@ -64,6 +65,12 @@ public sealed class LexwarePlugin(
     public Task<IPluginViewLease> CreateViewAsync(string id, PartyKey party, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        if (id == "subscriptions")
+        {
+            if (!_configured || party.Company.ProductLine != ProductLine || directory is not IPartySubscriptionTemplateSource subscriptions)
+                throw new InvalidOperationException("Plugin context is not available.");
+            return PartyBusinessViews.CreateSubscriptionTemplatesAsync(subscriptions, party, cancellationToken);
+        }
         if (id == "open-items")
         {
             if (!_configured || party.Company.ProductLine != ProductLine || party.Kind != PartyKind.Customer

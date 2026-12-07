@@ -50,6 +50,14 @@ public sealed partial class PartyOrderPage : XtraUserControl
         AddColumn(masterView, nameof(PartyOrder.Status), "Status", 125);
         AddColumn(masterView, nameof(PartyOrder.GrossTotal), "Betrag brutto", 110);
         AddColumn(masterView, nameof(PartyOrder.CurrencyNumber), "Währung", 80);
+        ConfigureEmbeddedPositions();
+        masterGrid.DataSource = new BindingList<OrderRow>(orders.Select(order => new OrderRow(order)).ToList());
+        masterGrid.ForceInitialize();
+        UpdateDetail();
+    }
+
+    private void ConfigureEmbeddedPositions()
+    {
         AddColumn(orderPositionsView, nameof(PartyOrderPosition.Number), "Pos.", 55);
         AddColumn(orderPositionsView, nameof(PartyOrderPosition.ArticleNumber), "Artikel-Nr.", 100);
         AddColumn(orderPositionsView, nameof(PartyOrderPosition.Description), "Bezeichnung", 190);
@@ -59,9 +67,27 @@ public sealed partial class PartyOrderPage : XtraUserControl
         AddColumn(orderPositionsView, nameof(PartyOrderPosition.UnitPrice), "Einzelpreis", 95);
         AddColumn(orderPositionsView, nameof(PartyOrderPosition.NetLineTotal), "Zeilensumme netto", 110);
         masterView.OptionsDetail.EnableMasterViewMode = true;
-        masterGrid.DataSource = new BindingList<OrderRow>(orders.Select(order => new OrderRow(order)).ToList());
+    }
+
+    internal void BindSubscriptionTemplates(PartyBusinessList<PartySubscriptionTemplate> result)
+    {
+        _layoutKey = "PartySubscriptionTemplates-v1";
+        masterCaption.Text = "Abo-Vorlagen";
+        masterCaption.Visible = masterGrid.Visible = !result.Items.IsEmpty;
+        detailCaption.Visible = detailGrid.Visible = false;
+        layout.RowStyles[2].Height = 100;
+        layout.RowStyles[4].SizeType = SizeType.AutoSize;
+        periodLabel.Text = result.Message ?? (result.Items.IsEmpty ? "Keine Abo-Vorlagen vorhanden." : "");
+        periodLabel.Visible = periodLabel.Text.Length != 0;
+        AddColumn(masterView, nameof(SubscriptionTemplateRow.Number), "Vorlagennummer", 130);
+        AddColumn(masterView, nameof(SubscriptionTemplateRow.StartsOn), "Abo-Beginn", 115);
+        AddColumn(masterView, nameof(SubscriptionTemplateRow.EndsOn), "Abo-Ende", 115);
+        AddColumn(masterView, nameof(SubscriptionTemplateRow.Status), "Status", 105);
+        AddColumn(masterView, nameof(SubscriptionTemplateRow.GrossTotal), "Betrag brutto", 110);
+        AddColumn(masterView, nameof(SubscriptionTemplateRow.CurrencyNumber), "Währung", 80);
+        ConfigureEmbeddedPositions();
+        masterGrid.DataSource = new BindingList<SubscriptionTemplateRow>(result.Items.Select(item => new SubscriptionTemplateRow(item)).ToList());
         masterGrid.ForceInitialize();
-        UpdateDetail();
     }
 
     internal void BindTopArticles(ImmutableArray<PartyTopArticle> articles, DateOnly from, DateOnly before)
@@ -187,11 +213,16 @@ public sealed partial class PartyOrderPage : XtraUserControl
 
     /// <summary>Returns the selected order's positions even when its detail row is collapsed.</summary>
     public IReadOnlyList<PartyOrderPosition> ReadFocusedOrderPositions() =>
-        masterView.GetFocusedRow() is OrderRow row ? row.Positions : [];
+        masterView.GetFocusedRow() switch
+        {
+            OrderRow order => order.Positions,
+            SubscriptionTemplateRow template => template.Positions,
+            _ => []
+        };
 
     private void MasterView_KeyDown(object sender, KeyEventArgs e)
     {
-        if (e.KeyData != Keys.Enter || masterView.GetFocusedRow() is not OrderRow { Positions.Count: > 0 }) return;
+        if (e.KeyData != Keys.Enter || ReadFocusedOrderPositions().Count == 0) return;
         var row = masterView.FocusedRowHandle;
         if (masterView.GetMasterRowExpanded(row)) masterView.CollapseMasterRow(row);
         else masterView.ExpandMasterRow(row, 0);
@@ -222,5 +253,16 @@ public sealed partial class PartyOrderPage : XtraUserControl
         public decimal? GrossTotal => order.GrossTotal;
         public int? CurrencyNumber => order.CurrencyNumber;
         public List<PartyOrderPosition> Positions { get; } = order.Positions.ToList();
+    }
+
+    private sealed class SubscriptionTemplateRow(PartySubscriptionTemplate template)
+    {
+        public string? Number => template.Number;
+        public DateOnly? StartsOn => template.StartsOn;
+        public DateOnly? EndsOn => template.EndsOn;
+        public string? Status => template.Closed switch { true => "Abgeschlossen", false => "Offen", _ => null };
+        public decimal? GrossTotal => template.GrossTotal;
+        public int? CurrencyNumber => template.CurrencyNumber;
+        public List<PartyOrderPosition> Positions { get; } = template.Positions.ToList();
     }
 }
