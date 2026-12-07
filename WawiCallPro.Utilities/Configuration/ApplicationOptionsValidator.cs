@@ -23,6 +23,8 @@ public sealed class ApplicationOptionsValidator(ISecretProtector secrets)
             if (!Enum.IsDefined(user.LogLevel)) issues.Add(new("user.logLevel", "Ein gültiges Log-Level auswählen."));
             if (!CallTabTitlePattern.IsValid(user.CallTabTitle))
                 issues.Add(new("user.callTabTitle", CallTabTitlePattern.ValidationMessage));
+            if (!Enum.IsDefined(user.CustomerStartView))
+                issues.Add(new("user.customerStartView", "Eine gültige Startansicht für die Kundenakte auswählen."));
             if (user.PartyBusinessCacheMinutes < 0)
                 issues.Add(new("user.partyBusinessCacheMinutes", "Die Cache-Dauer für Fachbereiche muss mindestens 0 Minuten betragen."));
             if (user.ChartPreferences is not { } charts || !Enum.IsDefined(charts.Palette) || !Enum.IsDefined(charts.Legend)

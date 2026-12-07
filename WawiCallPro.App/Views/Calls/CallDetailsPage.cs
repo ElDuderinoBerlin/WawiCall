@@ -121,17 +121,31 @@ public partial class CallDetailsPage : XtraUserControl
     internal void ConfigureTabPersistence(AppUiState? state, bool restoreSaved)
     {
         _tabState = state;
-        if (state is null || !restoreSaved) return;
-        var saved = state.ReadTab("CallDetails.View");
-        var legacyTab = saved is null ? state.ReadTab("CallDetails") : null;
-        _pendingTab = saved is not null ? saved
-            : legacyTab is null or "masterTab" ? state.ReadTab("CallDetails.Business") : legacyTab;
+        if (!restoreSaved) return;
+        var saved = state?.ReadTab("CallDetails.View");
+        var legacyTab = saved is null ? state?.ReadTab("CallDetails") : null;
+        _pendingTab = saved ?? (legacyTab is null or "masterTab" ? state?.ReadTab("CallDetails.Business") : legacyTab)
+            ?? PreferredCallView;
         if (_pendingTab == "notesTab")
         {
             _pendingTab = null;
             SelectCallTab(notesTab);
         }
     }
+
+    private string PreferredCallView => _workspace?.Configuration.UserSettings.CustomerStartView switch
+    {
+        CustomerStartView.Orders => "orders",
+        CustomerStartView.Purchases => "purchases",
+        CustomerStartView.TopArticles => "top-items",
+        CustomerStartView.OpenItems => "open-items",
+        CustomerStartView.PaymentBehavior => "payment-behavior",
+        CustomerStartView.RevenueTrend => "revenue-trend",
+        CustomerStartView.Projects => "projects",
+        CustomerStartView.Notes => "notesTab",
+        CustomerStartView.Mail => "partyMail",
+        _ => "masterTab"
+    };
 
     private void AddContextTab(NavigationPage page)
     {
@@ -228,8 +242,13 @@ public partial class CallDetailsPage : XtraUserControl
         var candidate = decision.Groups.SelectMany(group => group.Candidates).FirstOrDefault(hit => hit.Party == context.Party);
         var number = candidate?.OwnerNumber ?? candidate?.Number;
         if (_recordView is null) detailsLabel.Text = string.IsNullOrWhiteSpace(number) ? "" : "Nummer " + number;
-        _pendingTab = null;
-        SelectCallTab(masterTab);
+        _pendingTab = previousParty is null ? PreferredCallView : null;
+        if (_pendingTab == "notesTab")
+        {
+            _pendingTab = null;
+            SelectCallTab(notesTab);
+        }
+        else SelectCallTab(masterTab);
         AssignmentAccepted?.Invoke(this);
         QueueLoad();
     }

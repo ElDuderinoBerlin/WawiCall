@@ -147,6 +147,8 @@ partial class SettingsPage
         callTabTitleLabel = new DevExpress.XtraEditors.LabelControl();
         callTabTitleEdit = new DevExpress.XtraEditors.TextEdit();
         callTabTitleReset = new DevExpress.XtraEditors.SimpleButton();
+        customerStartViewLabel = new DevExpress.XtraEditors.LabelControl();
+        customerStartViewEdit = new DevExpress.XtraEditors.ImageComboBoxEdit();
         partyBusinessCacheLabel = new DevExpress.XtraEditors.LabelControl();
         partyBusinessCacheEdit = new DevExpress.XtraEditors.SpinEdit();
         partyBusinessCachePreset = new DevExpress.XtraEditors.SimpleButton();
@@ -670,11 +672,12 @@ partial class SettingsPage
         appearanceLayout.Dock = System.Windows.Forms.DockStyle.Top;
         appearanceLayout.MaximumSize = new System.Drawing.Size(620, 0);
         appearanceLayout.ColumnCount = 3;
-        appearanceLayout.RowCount = 4;
+        appearanceLayout.RowCount = 5;
         appearanceLayout.Padding = new System.Windows.Forms.Padding(6);
         appearanceLayout.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.AutoSize));
         appearanceLayout.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F));
         appearanceLayout.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.AutoSize));
+        appearanceLayout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
         appearanceLayout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
         appearanceLayout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
         appearanceLayout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
@@ -942,6 +945,34 @@ partial class SettingsPage
         appearanceLayout.Controls.Add(callTabTitleLabel, 0, 3);
         appearanceLayout.Controls.Add(callTabTitleEdit, 1, 3);
         appearanceLayout.Controls.Add(callTabTitleReset, 2, 3);
+        customerStartViewLabel.Name = "customerStartViewLabel";
+        customerStartViewLabel.Text = "Kundenakte öffnen mit";
+        customerStartViewLabel.Anchor = System.Windows.Forms.AnchorStyles.Left;
+        customerStartViewLabel.Margin = new System.Windows.Forms.Padding(4, 6, 12, 6);
+        customerStartViewLabel.Appearance.FontStyleDelta = System.Drawing.FontStyle.Bold;
+        customerStartViewLabel.Appearance.Options.UseFont = true;
+        customerStartViewEdit.Name = "customerStartViewEdit";
+        customerStartViewEdit.AccessibleName = "Startansicht der Kundenakte";
+        customerStartViewEdit.ToolTip = "Beim Wiederöffnen hat die zuletzt gewählte verfügbare Ansicht Vorrang.";
+        customerStartViewEdit.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
+        customerStartViewEdit.Margin = new System.Windows.Forms.Padding(4, 6, 4, 6);
+        customerStartViewEdit.MaximumSize = new System.Drawing.Size(300, 0);
+        customerStartViewEdit.Properties.TextEditStyle = DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor;
+        customerStartViewEdit.Properties.Items.AddRange(new DevExpress.XtraEditors.Controls.ImageComboBoxItem[] {
+            new DevExpress.XtraEditors.Controls.ImageComboBoxItem("Stammdaten", WawiCallPro.Utilities.Configuration.CustomerStartView.MasterData),
+            new DevExpress.XtraEditors.Controls.ImageComboBoxItem("Aufträge / Bestellungen", WawiCallPro.Utilities.Configuration.CustomerStartView.Orders),
+            new DevExpress.XtraEditors.Controls.ImageComboBoxItem("Einkäufe", WawiCallPro.Utilities.Configuration.CustomerStartView.Purchases),
+            new DevExpress.XtraEditors.Controls.ImageComboBoxItem("Top-Artikel", WawiCallPro.Utilities.Configuration.CustomerStartView.TopArticles),
+            new DevExpress.XtraEditors.Controls.ImageComboBoxItem("Offene Posten", WawiCallPro.Utilities.Configuration.CustomerStartView.OpenItems),
+            new DevExpress.XtraEditors.Controls.ImageComboBoxItem("Zahlungsverhalten", WawiCallPro.Utilities.Configuration.CustomerStartView.PaymentBehavior),
+            new DevExpress.XtraEditors.Controls.ImageComboBoxItem("Umsatzentwicklung", WawiCallPro.Utilities.Configuration.CustomerStartView.RevenueTrend),
+            new DevExpress.XtraEditors.Controls.ImageComboBoxItem("Projekte", WawiCallPro.Utilities.Configuration.CustomerStartView.Projects),
+            new DevExpress.XtraEditors.Controls.ImageComboBoxItem("Notizen", WawiCallPro.Utilities.Configuration.CustomerStartView.Notes),
+            new DevExpress.XtraEditors.Controls.ImageComboBoxItem("E-Mails", WawiCallPro.Utilities.Configuration.CustomerStartView.Mail) });
+        customerStartViewEdit.EditValue = WawiCallPro.Utilities.Configuration.CustomerStartView.MasterData;
+        appearanceLayout.Controls.Add(customerStartViewLabel, 0, 4);
+        appearanceLayout.Controls.Add(customerStartViewEdit, 1, 4);
+        appearanceLayout.SetColumnSpan(customerStartViewEdit, 2);
         partyBusinessCacheLabel.Text = "Cache-Dauer (Min.)";
         partyBusinessCacheLabel.Anchor = System.Windows.Forms.AnchorStyles.Left;
         partyBusinessCacheLabel.Appearance.FontStyleDelta = System.Drawing.FontStyle.Bold;
@@ -2604,6 +2635,8 @@ partial class SettingsPage
     private DevExpress.XtraEditors.LabelControl callTabTitleLabel;
     private DevExpress.XtraEditors.TextEdit callTabTitleEdit;
     private DevExpress.XtraEditors.SimpleButton callTabTitleReset;
+    private DevExpress.XtraEditors.LabelControl customerStartViewLabel;
+    private DevExpress.XtraEditors.ImageComboBoxEdit customerStartViewEdit;
     private DevExpress.XtraEditors.LabelControl partyBusinessCacheLabel;
     private DevExpress.XtraEditors.SpinEdit partyBusinessCacheEdit;
     private DevExpress.XtraEditors.SimpleButton partyBusinessCachePreset;

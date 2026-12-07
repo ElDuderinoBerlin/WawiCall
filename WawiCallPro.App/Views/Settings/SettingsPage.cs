@@ -417,6 +417,7 @@ public partial class SettingsPage : XtraUserControl
         incomingCallToastEdit.Checked = options.User.ShowIncomingCallToasts;
         showToolTipsEdit.Checked = options.User.ShowToolTips;
         callTabTitleEdit.Text = options.User.CallTabTitle;
+        customerStartViewEdit.EditValue = options.User.CustomerStartView;
         partyBusinessCacheEdit.Value = options.User.PartyBusinessCacheMinutes;
         partyBusinessCacheLabel.Visible = partyBusinessCacheEdit.Visible = partyBusinessCachePreset.Visible =
             _workspace?.Application.ProductLine == "Pro";
@@ -479,6 +480,7 @@ public partial class SettingsPage : XtraUserControl
                 MainWindowAttention = (IncomingWindowAttention)mainWindowAttentionEdit.SelectedIndex,
                 ShowToolTips = showToolTipsEdit.Checked,
                 CallTabTitle = callTabTitleEdit.Text.Trim(),
+                CustomerStartView = customerStartViewEdit.EditValue is CustomerStartView startView ? startView : old.User.CustomerStartView,
                 PartyBusinessCacheMinutes = decimal.ToInt32(partyBusinessCacheEdit.Value),
                 ChartPreferences = ReadChartPreferences(),
                 AllowComTelephony = comTelephonyEdit.Checked,

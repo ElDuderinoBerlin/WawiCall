@@ -7,6 +7,7 @@ using WawiCallPro.Utilities.Security;
 namespace WawiCallPro.Utilities.Configuration;
 
 public enum IncomingWindowAttention { None, Foreground, TaskbarFlash }
+public enum CustomerStartView { MasterData, Orders, Purchases, TopArticles, OpenItems, PaymentBehavior, RevenueTrend, Projects, Notes, Mail }
 
 /// <summary>Local user's preferences. PreferredCompany is a preference, not proof of a selectable/active company.</summary>
 public sealed record UserSettings
@@ -22,6 +23,7 @@ public sealed record UserSettings
     public CompanyKey? PreferredCompany { get; init; }
     public bool ShowCallNotifications { get; init; } = true;
     public string CallTabTitle { get; init; } = CallTabTitlePattern.Default;
+    public CustomerStartView CustomerStartView { get; init; }
     public int PartyBusinessCacheMinutes { get; init; }
     public PartyChartPreferences ChartPreferences { get; init; } = new();
     public IncomingWindowAttention CallerWindowAttention { get; init; } = IncomingWindowAttention.Foreground;

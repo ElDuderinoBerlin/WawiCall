@@ -75,14 +75,35 @@ public partial class CallDetailsPage
             _restoringCallTab = false;
         }
         RefreshViewButtons();
-        if (_pendingTab is { } saved && _businessPages.TryGetValue((owner, saved), out var restored) && restored.PageVisible)
+        var hasDocuments = supported.Any(view => view.Id == "documents");
+        if (_pendingTab is { } pending && (pending != "documents" || !hasDocuments))
         {
             _pendingTab = null;
-            SelectCallTab(restored);
+            if (!TryOpenInitialView(owner, pending) && !TryOpenInitialView(owner, PreferredCallView))
+                SelectCallTab(masterTab);
         }
-
         LoadSelectedBusinessTab();
-        BindDocuments(owner, supported.Any(view => view.Id == "documents"));
+        BindDocuments(owner, hasDocuments);
+    }
+
+    private bool TryOpenInitialView(PartyKey owner, string id)
+    {
+        var page = id switch
+        {
+            "masterTab" => masterTab,
+            "notesTab" => notesTab,
+            "partyMail" => tabs.Pages.OfType<NavigationPage>()
+                .FirstOrDefault(mail => mail.Name == id && mail.Tag is CallViewContext context && context.Party == Context?.Party),
+            _ => _businessPages.GetValueOrDefault((owner, id))
+        };
+        if (page is { PageVisible: true })
+        {
+            SelectCallTab(page);
+            return true;
+        }
+        if (id != "partyMail" || _workspace?.Mail is null) return false;
+        _pendingTab = id;
+        return true;
     }
 
     private Task PreloadBusinessViews(PartyKey owner, long revision)

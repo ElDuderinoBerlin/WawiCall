@@ -60,15 +60,15 @@ Die SVGs sind schematische Skizzen mit fiktiven Daten. Die LxOutlook-Beispiele v
 
 | Auslöser | Hauptfenster und Zuordnung | Angezeigte View |
 | --- | --- | --- |
-| Neuer Anruf mit genau einem Treffer | Treffer automatisch übernehmen, Gesprächs-Tab aktivieren und passende Kundendaten sofort laden | Stammdaten |
+| Neuer Anruf mit genau einem Treffer | Treffer automatisch übernehmen, Gesprächs-Tab aktivieren und passende Kundendaten sofort laden | Konfigurierte Startansicht, sonst Stammdaten |
 | Neuer Anruf mit mehreren Treffern | Auswahl im Anrufdialog. Der Gesprächs-Tab öffnet erst nach der Zuordnung | Gesprächshistorie führt den Anruf auch bei offener Auswahl |
 | Anruf ohne Treffer oder gespeicherte Zuordnung | Gespräch in der Historie aufführen | Gesprächshistorie |
-| Doppelklick auf eine Trefferzeile im Anrufdialog | Zuordnung sofort speichern und den Gesprächs-Tab im Hauptfenster auswählen. Die Auswahl im Anrufdialog belässt den Windows-Fokus beim Dialog | Stammdaten des gewählten Treffers |
+| Doppelklick auf eine Trefferzeile im Anrufdialog | Zuordnung sofort speichern und den Gesprächs-Tab im Hauptfenster auswählen. Die Auswahl im Anrufdialog belässt den Windows-Fokus beim Dialog | Bei der ersten Zuordnung die verfügbare Startansicht, bei einer neuen Zuordnung im selben Gespräch die Stammdaten des gewählten Treffers |
 | Wechsel zu einem bereits geöffneten Gespräch | Laufende oder gespeicherte Zuordnung beibehalten | Letzte View dieses Gesprächs einschließlich Filter und Auswahl |
-| Wiederöffnen eines zugeordneten Gesprächs aus der Historie | Gespeicherten Mandanten, Geschäftspartner und Kontakt verwenden | Letzte ausdrücklich gewählte globale View, sofern das Plugin sie anbietet. Sonst Stammdaten |
+| Wiederöffnen eines zugeordneten Gesprächs aus der Historie | Gespeicherten Mandanten, Geschäftspartner und Kontakt verwenden | Letzte ausdrücklich gewählte globale View, sofern verfügbar. Danach verfügbare Startansicht und Stammdaten als Rückfall |
 | Cache-Aktualisierung | Offene Ergebnisse aktualisieren. Eine vorhandene manuelle Zuordnung bleibt bis zur ausdrücklichen Änderung erhalten | Aktive View und Eingaben bleiben erhalten |
 
-Nur ein ausdrücklicher Klick oder eine Tastaturauswahl auf der Leiste speichert den globalen View-Schlüssel benutzerbezogen und dauerhaft. Die automatische Anzeige von Stammdaten überschreibt ihn nicht. Wenn der Speichervorgang scheitert, bleibt die Auswahl im Anrufdialog erhalten und zeigt den Fehler. Für dieselbe zugeordnete Gesprächs-ID wird genau ein Haupt-Tab verwendet.
+Nur ein ausdrücklicher Klick oder eine Tastaturauswahl auf der Leiste speichert den globalen View-Schlüssel benutzerbezogen und dauerhaft. Die automatisch gewählte Startansicht überschreibt ihn nicht. Wenn der Speichervorgang scheitert, bleibt die Auswahl im Anrufdialog erhalten und zeigt den Fehler. Für dieselbe zugeordnete Gesprächs-ID wird genau ein Haupt-Tab verwendet.
 
 - [x] ✅ Anruf-Tab an eine gültige Zuordnung binden. Nicht zugeordnete Anrufe bleiben in der Gesprächshistorie.
 
@@ -244,7 +244,8 @@ Die EUR-Gesamtsumme offener Posten beträgt **376,00 €**. Das Zahlungsbeispiel
   - Acht gezielte Desktop-Tests prüfen die Auswahl in beide Richtungen, den Wechsel zwischen hellem und dunklem Skin mit aktiver Markierung, die Darstellungsoptionen, leere Ansichten sowie den Drilldown in einer Ansicht mit 150 Artikeln und langen Bezeichnungen. Lange Artikelnamen bleiben über den Zellenhinweis oder eine breitere Spalte lesbar.
 - [x] ✅ Unter **Darstellung → Kundendiagramme** Palette (Theme, Fachlich, Pastell, Kontrast), Legende, Animationen, Tooltips und Vorgaben für die Umsatzentwicklung (Monat/Quartal, Netto/Brutto, Linie/Fläche/Balken) lokal speichern. Die gemeinsame Chart-Bindung übernimmt die Vorgaben beim Öffnen einer Plugin-View. Bei automatischer Legende gelten die bisherigen Vorgaben je Diagramm. Die Umsatzeinstellungen ändern weder Datenquelle noch Mandant.
   - Der isolierte Desktop-Test speichert die Vorgaben und lädt anschließend über den Plugin-Zugriff eine Umsatzansicht für einen expliziten Kunden. Er prüft den Bruttowert im Quartal, Balken, Kontrastpalette, ausgeblendete Legende, abgeschaltete Tooltips und Animation. Die Einstellungsseite wird bei großer Schrift, simuliertem 150-%-Layout und hellem sowie dunklem Skin gerendert.
-- [ ] Weitere lokale Ansichtsoptionen wie Startansicht, Suchfeld, Pfeiltasten, Tags und Abo-Vorlagen nur für tatsächlich unterstützte Funktionen anbieten. Den zuletzt verwendeten Bereich beim Wiederöffnen weiter berücksichtigen.
+- [x] ✅ **Darstellung → Oberfläche → Kundenakte öffnen mit** speichert die Startansicht pro Benutzer. Beim Wiederöffnen hat die zuletzt ausdrücklich gewählte verfügbare Ansicht Vorrang. Falls weder die letzte Ansicht noch die eingestellte Startansicht verfügbar sind, öffnet die Kundenakte die Stammdaten. Die Hintergrundprüfung deckt Speichern und Laden der Einstellung, neue Zuordnung, Wiederöffnen und die Rückfallreihenfolge ab.
+- [ ] Weitere lokale Ansichtsoptionen wie Suchfeld, Pfeiltasten, Tags und Abo-Vorlagen nur für tatsächlich unterstützte Funktionen anbieten.
 
 ## Phase 7 · Abnahme und Nachweise
 

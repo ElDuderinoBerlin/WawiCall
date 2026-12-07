@@ -2055,7 +2055,7 @@ public sealed partial class AppShellTests
                 foreach (var (section, editor) in new[]
                 {
                     ("settings-logging", "logDirectoryEdit"), ("settings-com", "comTelephonyEdit"),
-                    ("settings-call-window", "notificationsEdit"), ("settings-appearance", "fontSizeEdit"),
+                    ("settings-call-window", "notificationsEdit"), ("settings-appearance", "customerStartViewEdit"),
                     ("settings-customer-cache", "partyBusinessCacheEdit")
                 })
                 {
@@ -2481,10 +2481,29 @@ public sealed partial class AppShellTests
     });
 
     [TestMethod]
-    public Task EndedConversationAllowsExplicitInlineSelectionAndKeepsNoteAndContactInHistory() => WithWorkspace(async (workspace, services, plugin) =>
+    [DataRow("orders", CustomerStartView.TopArticles, "orders")]
+    [DataRow("open-items", CustomerStartView.TopArticles, "top-items")]
+    [DataRow("notesTab", CustomerStartView.TopArticles, "notesTab")]
+    [DataRow(null, CustomerStartView.TopArticles, "top-items")]
+    [DataRow(null, CustomerStartView.OpenItems, "masterTab")]
+    public Task EndedConversationAllowsExplicitInlineSelectionAndKeepsNoteAndContactInHistory(
+        string? savedView, CustomerStartView startView, string expectedReopen) => WithWorkspace(async (workspace, services, plugin) =>
     {
         await SeedCallerCachesAsync(workspace, services);
         plugin.ViewDescriptors = PartyBusinessViews.Descriptors;
+        using (var settings = new FrmSettings(workspace))
+        {
+            settings.PrepareForBackgroundRun();
+            await settings.PrepareAsync();
+            var settingsPage = Field<SettingsPage>(settings, "settingsPage");
+            var startViewEdit = Field<ImageComboBoxEdit>(settingsPage, "customerStartViewEdit");
+            Assert.AreEqual(CustomerStartView.MasterData, startViewEdit.EditValue);
+            startViewEdit.EditValue = startView;
+            await settingsPage.SaveAsync(default);
+            settingsPage.Apply(await workspace.Settings.LoadAsync());
+            Assert.AreEqual(startView, startViewEdit.EditValue);
+            await settings.StopAsync();
+        }
         var call = await CreateWorkspaceCallAsync(services);
         var persistence = services.GetRequiredService<ISipCallPersistence>();
         var ringing = await persistence.SaveAsync(call with { Revision = 1, State = CallState.Ringing, StateChangedAtUtc = call.StateChangedAtUtc.AddSeconds(1) });
@@ -2511,6 +2530,8 @@ public sealed partial class AppShellTests
         Assert.IsFalse(edit.Visible);
         await page.PendingLoads;
         Assert.IsTrue(Field<NavigationFrame>(page, "tabs").Pages.Cast<NavigationPage>().Any(tab => tab.Name == "orders" && tab.PageVisible));
+        Assert.AreEqual(startView == CustomerStartView.TopArticles ? "top-items" : "masterTab",
+            Field<NavigationFrame>(page, "tabs").SelectedPage.Name);
         page.Notes.SetDraft("G1 Testnotiz");
         await page.Notes.SaveAsync();
         await page.StopAsync();
@@ -2525,7 +2546,7 @@ public sealed partial class AppShellTests
             @"Software\WawiCallPro.Tests\CallTabs\" + Guid.NewGuid().ToString("N"));
         try
         {
-            state.SaveTab("CallDetails.View", "orders");
+            state.SaveTab("CallDetails.View", savedView);
             using var form = new MainForm(workspace.Application, workspace.Configuration, workspace, state);
             form.PrepareForBackgroundRun();
             form.Show();
@@ -2538,7 +2559,8 @@ public sealed partial class AppShellTests
             var reopened = (CallDetailsPage)form.GetActiveDocumentView()!;
             await reopened.PendingLoads;
             Assert.AreEqual(contact.Party, reopened.Context?.Party);
-            Assert.AreEqual("orders", Field<NavigationFrame>(reopened, "tabs").SelectedPage.Name);
+            Assert.AreEqual(expectedReopen, Field<NavigationFrame>(reopened, "tabs").SelectedPage.Name);
+            Assert.AreEqual(savedView, state.ReadTab("CallDetails.View"));
             await reopened.Notes.LoadAsync();
             Assert.AreEqual("G1 Testnotiz", reopened.Notes.Notes.Single().Text);
             form.Navigate("history");
