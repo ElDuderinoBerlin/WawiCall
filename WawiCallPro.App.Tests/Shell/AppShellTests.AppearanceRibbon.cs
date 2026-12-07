@@ -136,11 +136,10 @@ public sealed partial class AppShellTests
                 {
                     Assert.IsFalse(accent.IsEmpty);
                     Assert.IsTrue(buttons[selected].Checked);
-                    Assert.AreEqual(accent, buttons[selected].Appearance.ForeColor);
-                    Assert.AreEqual(accent, buttons[selected].AppearancePressed.ForeColor);
+                    Assert.AreEqual(accent, buttons[selected].Appearance.BackColor);
+                    Assert.IsTrue(buttons[selected].Appearance.ForeColor.IsEmpty);
                     Assert.IsFalse(buttons[inactive].Checked);
-                    Assert.IsTrue(buttons[inactive].Appearance.ForeColor.IsEmpty);
-                    Assert.IsTrue(buttons[inactive].AppearancePressed.ForeColor.IsEmpty);
+                    Assert.IsTrue(buttons[inactive].Appearance.BackColor.IsEmpty);
                 }
             }
 

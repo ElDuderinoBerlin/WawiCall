@@ -18,7 +18,8 @@ public sealed partial class AppShellTests
     public Task ConversationViewRailReflowsWithoutLosingSelectionFocusOrDraft() => WithWorkspace(async (workspace, services, plugin) =>
     {
         await SeedCallerCachesAsync(workspace, services);
-        plugin.ViewDescriptors = PartyBusinessViews.Descriptors.Select(view => view with { IsPlaceholder = false }).ToArray();
+        plugin.ViewDescriptors = PartyBusinessViews.Descriptors.Select(view => view with { IsPlaceholder = false })
+            .Append(new PluginViewDescriptor("subscriptions", "Abo-Vorlagen")).ToArray();
         var decision = await BuildWorkspaceDecisionAsync(workspace);
         var party = decision.Groups[0].Candidates.Single(candidate => candidate.Party.Kind == PartyKind.Customer).Party;
         var look = UserLookAndFeel.Default;
@@ -57,8 +58,10 @@ public sealed partial class AppShellTests
             Application.DoEvents();
             var original = VisibleRailButtons();
             var originalSizes = original.Select(button => button.Size).ToArray();
+            var expectedCaptions = new[] { "Stammdaten", "Aufträge", "Top-Artikel", "Offene Posten", "Zahlungsverhalten",
+                "Umsatzentwicklung", "Projekte", "Notizen", "E-Mails" };
             Assert.AreEqual(1, VisibleRailRows().Length);
-            CollectionAssert.AreEqual(new[] { "Notizen", "E-Mails" }, original.TakeLast(2).Select(button => button.Text).ToArray());
+            CollectionAssert.AreEqual(expectedCaptions, original.Select(button => button.Text).ToArray());
             var railInset = host.ClientSize.Width - rail.ClientSize.Width;
             var totalWidth = original.Sum(button => button.Width + button.Margin.Horizontal);
             host.ClientSize = new Size(railInset + totalWidth - 1, 700);
@@ -130,6 +133,20 @@ public sealed partial class AppShellTests
             host.ClientSize = new Size(480, 700);
             CheckLayout("combined-change", 2);
             Assert.AreEqual(1, rowChanges, "Die Leiste soll erst mit den endgültigen Größen umgebrochen werden.");
+
+            var snapshot = await workspace.Settings.LoadAsync();
+            await workspace.Settings.SaveAsync(snapshot.Options with
+            {
+                User = snapshot.Options.User with { ShowSubscriptionTemplates = true }
+            }, snapshot);
+            var master = Field<NavigationPage>(page, "masterTab");
+            page.ChooseCallView(master);
+            Field<SimpleButton>(page, "reloadButton").PerformClick();
+            await page.PendingLoads;
+            Application.DoEvents();
+            CollectionAssert.AreEqual(expectedCaptions.Take(2).Append("Abo-Vorlagen").Concat(expectedCaptions.Skip(2)).ToArray(),
+                VisibleRailButtons().Select(button => button.Text).ToArray());
+            Assert.AreSame(buttons[master], VisibleRailButtons().Single(button => button.Checked));
             await page.StopAsync();
 
             TableLayoutPanel[] VisibleRailRows() => rail.Controls.OfType<TableLayoutPanel>().Where(row => row.Visible)
@@ -144,7 +161,7 @@ public sealed partial class AppShellTests
                 if (minimumRows == 1) Assert.HasCount(1, rows, stage);
                 CollectionAssert.AreEqual(original, VisibleRailButtons(), stage);
                 Assert.AreSame(notes, frame.SelectedPage, stage);
-                Assert.IsTrue(buttons[notes].Checked, stage);
+                Assert.AreSame(buttons[notes], VisibleRailButtons().Single(button => button.Checked), stage);
                 Assert.AreEqual(text, draft.Text, stage);
                 Assert.AreEqual(text, page.Notes.Draft, stage);
                 if (checkNavigationFocus)
@@ -157,8 +174,20 @@ public sealed partial class AppShellTests
                     var bounds = rail.RectangleToClient(button.RectangleToScreen(button.ClientRectangle));
                     Assert.IsTrue(rail.ClientRectangle.Contains(bounds), $"{stage} · {button.Text} liegt bei {bounds} außerhalb von {rail.ClientRectangle}.");
                 }
+                var gap = rail.LogicalToDeviceUnits(4);
+                foreach (var row in rows)
+                {
+                    var entries = row.Controls.OfType<CheckButton>().Where(button => button.Visible)
+                        .OrderBy(button => button.Left).ToArray();
+                    Assert.AreEqual(0, entries[0].Left, stage);
+                    foreach (var (left, right) in entries.Zip(entries.Skip(1)))
+                        Assert.AreEqual(gap, right.Left - left.Right, $"{stage} · {left.Text} / {right.Text}");
+                }
+                foreach (var (upper, lower) in rows.Zip(rows.Skip(1)))
+                    Assert.AreEqual(gap, lower.Top - upper.Bottom + upper.Controls.OfType<CheckButton>()
+                        .Max(button => button.Margin.Bottom), stage);
                 Assert.IsTrue(frame.Top >= navigation.Bottom, stage);
-                if (stage is "dark" or "wide-again" or "scale-200")
+                if (stage is "large-font" or "dark" or "wide-again" or "scale-200")
                 {
                     using var picture = UiAudit.Capture(host);
                     picture.Save(Path.Combine(output, $"rail-{stage}.png"), ImageFormat.Png);

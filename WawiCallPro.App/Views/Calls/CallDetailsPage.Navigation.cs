@@ -17,9 +17,10 @@ public partial class CallDetailsPage
 
     private void RefreshViewButtons()
     {
-        // The frame owns the pages. Keep the conversation pages after the plugin's views on the shared rail.
+        // A view first offered after a reload may be appended to the frame after the other pages.
         _visibleViews = tabs.Pages.OfType<NavigationPage>().Where(page => page.PageVisible)
-            .OrderBy(page => page == notesTab || page.Tag is CallViewContext).ToArray();
+            .OrderBy(page => page == masterTab ? -1 : page == notesTab ? BusinessOrder.Length + 1
+                : page.Tag is CallViewContext ? BusinessOrder.Length + 2 : BusinessViewOrder(page.Name)).ToArray();
         foreach (var page in _visibleViews)
         {
             if (_viewButtons.ContainsKey(page)) continue;
@@ -48,7 +49,7 @@ public partial class CallDetailsPage
 
     private void UpdateViewSelection()
     {
-        // The active skin palette resolves the custom or Windows accent to its rendered primary color.
+        // Let the skin choose the caption color for the accent background, including the checked state.
         var accent = DXSkinColorHelper.GetDXSkinColor(DXSkinColors.FillColors.Primary,
             LookAndFeel.ActiveSkinName, LookAndFeel.ActiveSvgPaletteName);
         if (accent.IsEmpty)
@@ -57,9 +58,7 @@ public partial class CallDetailsPage
         {
             var selected = page == tabs.SelectedPage;
             button.Checked = selected;
-            var color = selected ? accent : Color.Empty;
-            button.Appearance.ForeColor = color;
-            button.AppearancePressed.ForeColor = color;
+            button.Appearance.BackColor = selected ? accent : Color.Empty;
         }
     }
 
