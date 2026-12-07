@@ -153,6 +153,7 @@ partial class SettingsPage
         customerStartViewEdit = new DevExpress.XtraEditors.ImageComboBoxEdit();
         customerViewArrowNavigationEdit = new DevExpress.XtraEditors.CheckEdit();
         customerListSearchEdit = new DevExpress.XtraEditors.CheckEdit();
+        customerTagsEdit = new DevExpress.XtraEditors.CheckEdit();
         partyBusinessCacheLabel = new DevExpress.XtraEditors.LabelControl();
         partyBusinessCacheEdit = new DevExpress.XtraEditors.SpinEdit();
         partyBusinessCachePreset = new DevExpress.XtraEditors.SimpleButton();
@@ -696,10 +697,11 @@ partial class SettingsPage
         customerViewLayout.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
         customerViewLayout.Dock = System.Windows.Forms.DockStyle.Top;
         customerViewLayout.ColumnCount = 2;
-        customerViewLayout.RowCount = 3;
+        customerViewLayout.RowCount = 4;
         customerViewLayout.Padding = new System.Windows.Forms.Padding(6);
         customerViewLayout.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.AutoSize));
         customerViewLayout.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F));
+        customerViewLayout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
         customerViewLayout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
         customerViewLayout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
         customerViewLayout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
@@ -1012,6 +1014,16 @@ partial class SettingsPage
         customerListSearchEdit.Properties.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
         customerViewLayout.Controls.Add(customerListSearchEdit, 0, 2);
         customerViewLayout.SetColumnSpan(customerListSearchEdit, 2);
+        customerTagsEdit.Name = "customerTagsEdit";
+        customerTagsEdit.Text = "Tags anzeigen";
+        customerTagsEdit.ToolTip = "Blendet Tags in den Stammdaten ein oder aus. Offene Tag-Entwürfe bleiben erhalten.";
+        customerTagsEdit.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
+        customerTagsEdit.Margin = new System.Windows.Forms.Padding(4, 6, 4, 6);
+        customerTagsEdit.Properties.AutoHeight = true;
+        customerTagsEdit.Properties.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
+        customerTagsEdit.Checked = true;
+        customerViewLayout.Controls.Add(customerTagsEdit, 0, 3);
+        customerViewLayout.SetColumnSpan(customerTagsEdit, 2);
         partyBusinessCacheLabel.Text = "Cache-Dauer (Min.)";
         partyBusinessCacheLabel.Anchor = System.Windows.Forms.AnchorStyles.Left;
         partyBusinessCacheLabel.Appearance.FontStyleDelta = System.Drawing.FontStyle.Bold;
@@ -2680,6 +2692,7 @@ partial class SettingsPage
     private DevExpress.XtraEditors.ImageComboBoxEdit customerStartViewEdit;
     private DevExpress.XtraEditors.CheckEdit customerViewArrowNavigationEdit;
     private DevExpress.XtraEditors.CheckEdit customerListSearchEdit;
+    private DevExpress.XtraEditors.CheckEdit customerTagsEdit;
     private DevExpress.XtraEditors.LabelControl partyBusinessCacheLabel;
     private DevExpress.XtraEditors.SpinEdit partyBusinessCacheEdit;
     private DevExpress.XtraEditors.SimpleButton partyBusinessCachePreset;

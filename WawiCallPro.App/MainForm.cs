@@ -452,6 +452,10 @@ public partial class MainForm : RibbonForm
         settings.ConfigureLayoutPersistence(_state);
         settings.FormClosed += MailSettingsClosed;
         settings.FormClosed += CompanySettings_Closed;
+        settings.FormClosed += (_, _) =>
+        {
+            foreach (var call in _callPages.Values) call.Page.RefreshTagVisibility();
+        };
         settings.CallTabTitleSaved += (_, _) => RefreshCallTabTitles();
         if (_audioDevices is not null) settings.ConfigureAudioDevices(_audioDevices);
         settings.ConfigureAnnouncementSpeech(ResolveCloudAnnouncementSpeech);

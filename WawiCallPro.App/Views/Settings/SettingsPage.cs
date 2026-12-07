@@ -425,6 +425,7 @@ public partial class SettingsPage : XtraUserControl
         customerStartViewEdit.EditValue = options.User.CustomerStartView;
         customerViewArrowNavigationEdit.Checked = options.User.UseCustomerViewArrowNavigation;
         customerListSearchEdit.Checked = options.User.ShowCustomerListSearch;
+        customerTagsEdit.Checked = options.User.ShowCustomerTags;
         partyBusinessCacheEdit.Value = options.User.PartyBusinessCacheMinutes;
         partyBusinessCacheLabel.Visible = partyBusinessCacheEdit.Visible = partyBusinessCachePreset.Visible =
             _workspace?.Application.ProductLine == "Pro";
@@ -490,6 +491,7 @@ public partial class SettingsPage : XtraUserControl
                 CustomerStartView = customerStartViewEdit.EditValue is CustomerStartView startView ? startView : old.User.CustomerStartView,
                 UseCustomerViewArrowNavigation = customerViewArrowNavigationEdit.Checked,
                 ShowCustomerListSearch = customerListSearchEdit.Checked,
+                ShowCustomerTags = customerTagsEdit.Checked,
                 PartyBusinessCacheMinutes = decimal.ToInt32(partyBusinessCacheEdit.Value),
                 ChartPreferences = ReadChartPreferences(),
                 AllowComTelephony = comTelephonyEdit.Checked,

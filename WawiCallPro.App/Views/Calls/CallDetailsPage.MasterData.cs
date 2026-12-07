@@ -9,6 +9,13 @@ public partial class CallDetailsPage
 {
     private bool _editingMasterData;
 
+    internal void RefreshTagVisibility()
+    {
+        if (_workspace is not { } workspace || _recordView?.View is not PartyRecordPage record) return;
+        record.ShowTags(workspace.Configuration.UserSettings.ShowCustomerTags);
+        UpdateContentExtent();
+    }
+
     private async Task<IPartyRecordView?> LoadPartyRecordAsync(ICallViewOperation operation)
     {
         if (_recordView is { HasUnsavedChanges: true, View: IPartyRecordView draft }) return draft;
@@ -36,6 +43,7 @@ public partial class CallDetailsPage
                 previous = _recordView;
                 if (control is PartyRecordPage record)
                 {
+                    record.ShowTags(workspace.Configuration.UserSettings.ShowCustomerTags);
                     record.UseHostScrolling();
                     record.GuardWrites(() => !_stopping.IsCancellationRequested && workspace.CanUseBusinessDirectory
                         && Context?.Party == page.SelectedParty?.Key);

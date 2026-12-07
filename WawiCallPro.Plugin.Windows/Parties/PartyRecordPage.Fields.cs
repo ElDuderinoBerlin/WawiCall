@@ -9,11 +9,20 @@ public sealed partial class PartyRecordPage
     private readonly CancellationTokenSource _editingLifetime = new();
     private readonly List<RecordSectionEdit> _sectionEdits = [];
     private PartyTagsEditor? _tagEditor;
+    private LabelControl? _tagTitle;
     private readonly Dictionary<AccordionControlElement, TableLayoutPanel> _additionalSections = [];
     private Func<bool> _canWrite = static () => false;
     internal bool HasUnsavedChanges => _tagEditor?.HasUnsavedChanges == true || _sectionEdits.Any(edit => edit.IsDirty);
 
     public void GuardWrites(Func<bool> canWrite) => _canWrite = canWrite;
+
+    public void ShowTags(bool visible)
+    {
+        if (_tagTitle is not { } title || _tagEditor is not { } editor) return;
+        details.SuspendLayout();
+        try { title.Visible = editor.Visible = visible; }
+        finally { details.ResumeLayout(); }
+    }
 
     private void SectionExpansion_Changed(object? sender, EventArgs e)
     {
@@ -24,13 +33,13 @@ public sealed partial class PartyRecordPage
     {
         if (section.Tags is { } tags)
         {
-            var title = new LabelControl { Text = section.Caption, Anchor = AnchorStyles.Top | AnchorStyles.Left };
-            title.Appearance.FontStyleDelta = FontStyle.Bold;
+            _tagTitle = new LabelControl { Text = section.Caption, Anchor = AnchorStyles.Top | AnchorStyles.Left };
+            _tagTitle.Appearance.FontStyleDelta = FontStyle.Bold;
             _tagEditor = new PartyTagsEditor { Anchor = AnchorStyles.Left | AnchorStyles.Right };
             _tagEditor.Bind(tags, () => _canWrite(), _editingLifetime.Token);
             var tagRow = details.RowCount++;
             details.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            details.Controls.Add(title, 0, tagRow);
+            details.Controls.Add(_tagTitle, 0, tagRow);
             details.Controls.Add(_tagEditor, 1, tagRow);
             AlignFields();
             return;

@@ -246,7 +246,8 @@ Die EUR-Gesamtsumme offener Posten beträgt **376,00 €**. Das Zahlungsbeispiel
   - Der isolierte Desktop-Test speichert die Vorgaben und lädt anschließend über den Plugin-Zugriff eine Umsatzansicht für einen expliziten Kunden. Er prüft den Bruttowert im Quartal, Balken, Kontrastpalette, ausgeblendete Legende, abgeschaltete Tooltips und Animation. Die Einstellungsseite wird bei großer Schrift, simuliertem 150-%-Layout und hellem sowie dunklem Skin gerendert.
 - [x] ✅ **Darstellung → Kundenakte → Kundenakte öffnen mit** speichert die Startansicht pro Benutzer. Beim Wiederöffnen hat die zuletzt ausdrücklich gewählte verfügbare Ansicht Vorrang. Falls weder die letzte Ansicht noch die eingestellte Startansicht verfügbar sind, öffnet die Kundenakte die Stammdaten. Die Hintergrundprüfung deckt Speichern und Laden der Einstellung, neue Zuordnung, Wiederöffnen und die Rückfallreihenfolge ab.
 - [x] ✅ Unter **Darstellung → Kundenakte** die Pfeiltastennavigation ein- und ausschalten und die eingebaute Suchleiste für neu geöffnete Fachlisten dauerhaft anzeigen. Die Pfeiltasten bleiben standardmäßig aktiv. Die Suchleiste öffnet sich standardmäßig bei Bedarf über Strg+F. Offene Listen und ihre Suchtexte bleiben beim View-Wechsel erhalten.
-- [ ] Weitere lokale Ansichtsoptionen wie Tags und Abo-Vorlagen nur für tatsächlich unterstützte Funktionen anbieten.
+- [x] ✅ **Darstellung → Kundenakte → Tags anzeigen** ist standardmäßig aktiv. Die Einstellung blendet die Tags in offenen und neu geöffneten Stammdaten ein oder aus. Offene Tag-Entwürfe bleiben im vorhandenen Editor erhalten. Der Hintergrundtest prüft Speicherung, Sichtbarkeit und Entwurfserhalt.
+- [ ] Eine Ansichtsoption für Abo-Vorlagen erst mit einer unterstützten Datenquelle und einer zugehörigen Ansicht anbieten.
 
 ## Phase 7 · Abnahme und Nachweise
 

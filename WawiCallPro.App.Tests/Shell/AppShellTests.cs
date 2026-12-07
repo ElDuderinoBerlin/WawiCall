@@ -2056,7 +2056,7 @@ public sealed partial class AppShellTests
                 {
                     ("settings-logging", "logDirectoryEdit"), ("settings-com", "comTelephonyEdit"),
                     ("settings-call-window", "notificationsEdit"), ("settings-appearance", "fontSizeEdit"),
-                    ("settings-customer-view", "customerListSearchEdit"),
+                    ("settings-customer-view", "customerTagsEdit"),
                     ("settings-customer-cache", "partyBusinessCacheEdit")
                 })
                 {

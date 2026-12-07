@@ -16,6 +16,71 @@ namespace WawiCallPro.App.Tests;
 public sealed partial class AppShellTests
 {
     [TestMethod]
+    public Task CustomerTagVisibilityKeepsTheEditorAndItsDraft() => WithWorkspace(async (workspace, services, plugin) =>
+    {
+        await SeedCallerCachesAsync(workspace, services);
+        var decision = await BuildWorkspaceDecisionAsync(workspace);
+        var key = decision.Groups[0].Candidates.First(candidate => candidate.Party.Kind == PartyKind.Customer).Party;
+        var customer = new Party { Key = key, DisplayName = "Testkunde" };
+        var tagWrites = 0;
+        var section = new PartyRecordSection("Tags", [])
+        {
+            Tags = new([new(1, "Neukunde", null)], new HashSet<int> { 1 }, [],
+                (_, _) => { tagWrites++; return Task.CompletedTask; }, (_, _, _) => throw new InvalidOperationException())
+        };
+        plugin.ViewDescriptors = [new("master-data", "Stammdaten") { ProvidesPartyRecordView = true }];
+        plugin.CreateAsync = (_, party, _) => Task.FromResult(PartyBusinessViews.CreatePartyRecord(party, [customer], [section]));
+        var selection = workspace.CallerDecisions.Choose(decision, key);
+
+        using var host = new Form { Opacity = 0, ShowInTaskbar = false };
+        using var page = new CallDetailsPage { Dock = DockStyle.Fill };
+        host.Controls.Add(page);
+        page.Bind(workspace, await CreateWorkspaceCallAsync(services));
+        host.Show();
+        await page.AcceptAsync(selection, default);
+        await page.PendingLoads;
+        var tokens = page.Controls.Find("tagsEdit", true).OfType<TokenEdit>().Single();
+        var draft = page.Controls.Find("nameEdit", true).OfType<TextEdit>().Single();
+        var record = Field<TableLayoutPanel>(page, "recordHost").Controls.OfType<PartyRecordPage>().Single();
+        var title = Field<LabelControl>(record, "_tagTitle");
+        Assert.IsTrue(tokens.Visible && title.Visible);
+        draft.Text = "Tag-Entwurf";
+        Assert.IsTrue(page.HasUnsavedChanges);
+
+        using var settings = new FrmSettings(workspace);
+        settings.PrepareForBackgroundRun();
+        await settings.PrepareAsync();
+        var settingsPage = Field<SettingsPage>(settings, "settingsPage");
+        var showTags = Field<CheckEdit>(settingsPage, "customerTagsEdit");
+        Assert.IsTrue(showTags.Checked);
+        showTags.Checked = false;
+        await settingsPage.SaveAsync(default);
+        settingsPage.Apply(await workspace.Settings.LoadAsync());
+        Assert.IsFalse(showTags.Checked);
+        page.RefreshTagVisibility();
+        Assert.IsFalse(tokens.Visible || title.Visible);
+        Assert.IsTrue(page.HasUnsavedChanges);
+
+        using var second = new CallDetailsPage { Dock = DockStyle.Fill };
+        host.Controls.Add(second);
+        second.Bind(workspace, await CreateWorkspaceCallAsync(services));
+        await second.AcceptAsync(selection, default);
+        await second.PendingLoads;
+        var secondTokens = second.Controls.Find("tagsEdit", true).OfType<TokenEdit>().Single();
+        Assert.IsFalse(secondTokens.Visible);
+        showTags.Checked = true;
+        await settingsPage.SaveAsync(default);
+        page.RefreshTagVisibility();
+        second.RefreshTagVisibility();
+        Assert.IsTrue(tokens.Visible && title.Visible && secondTokens.Visible);
+        Assert.AreEqual("Tag-Entwurf", draft.Text);
+        Assert.AreEqual(0, tagWrites);
+        await settings.StopAsync();
+        await page.StopAsync();
+        await second.StopAsync();
+    });
+
+    [TestMethod]
     [DataRow(550, 15F, 1F, "Office 2019 Black")]
     [DataRow(550, 15F, 1.5F, "Office 2019 Black")]
     [DataRow(1020, 10F, 1F, "The Bezier")]
