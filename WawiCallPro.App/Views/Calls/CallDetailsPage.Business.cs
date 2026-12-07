@@ -1,5 +1,7 @@
 using DevExpress.XtraEditors;
 using DevExpress.XtraBars.Navigation;
+using DevExpress.XtraGrid;
+using DevExpress.XtraGrid.Views.Grid;
 using WawiCallPro.Interfaces.Parties;
 using WawiCallPro.Interfaces.PhoneNumbers;
 using WawiCallPro.Plugin.Windows;
@@ -192,5 +194,15 @@ public partial class CallDetailsPage
                 AccessibleRole = AccessibleRole.StaticText
             });
         if (page.Controls[0] is LabelControl label) label.Text = message;
+    }
+
+    private static void ShowBusinessListSearch(Control control)
+    {
+        if (control is GridControl { MainView: GridView view })
+        {
+            view.OptionsFind.AlwaysVisible = true;
+            return;
+        }
+        foreach (Control child in control.Controls) ShowBusinessListSearch(child);
     }
 }

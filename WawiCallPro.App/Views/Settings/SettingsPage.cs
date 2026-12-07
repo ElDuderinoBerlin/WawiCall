@@ -284,7 +284,7 @@ public partial class SettingsPage : XtraUserControl
             "settings-database" => databaseTab, "settings-audio" or "settings-audio-levels" => audioTab,
             "settings-phone-cache" or "settings-cache-sources" or "settings-customer-cache" or "number-diagnostics" => cacheTab,
             "settings-phone-matching" or "settings-auto-answer" or "settings-call-window" => phoneHandlingTab,
-            "settings-appearance" or "settings-customer-charts" => appearanceTab,
+            "settings-appearance" or "settings-customer-view" or "settings-customer-charts" => appearanceTab,
             "settings-mail" => mailTab, _ => generalTab
         };
         if (id.StartsWith("settings-sip", StringComparison.Ordinal))
@@ -312,7 +312,12 @@ public partial class SettingsPage : XtraUserControl
                 _ => startupSettingsTab
             };
         if (tabs.SelectedTabPage == appearanceTab)
-            appearancePages.SelectedTabPage = id == "settings-customer-charts" ? chartPreferencesTab : displayPreferencesTab;
+            appearancePages.SelectedTabPage = id switch
+            {
+                "settings-customer-view" => customerViewTab,
+                "settings-customer-charts" => chartPreferencesTab,
+                _ => displayPreferencesTab
+            };
     }
     internal void SelectMailTab() => tabs.SelectedTabPage = mailTab;
     internal DevExpress.XtraTab.XtraTabControl SettingsTabs => tabs;
@@ -418,6 +423,8 @@ public partial class SettingsPage : XtraUserControl
         showToolTipsEdit.Checked = options.User.ShowToolTips;
         callTabTitleEdit.Text = options.User.CallTabTitle;
         customerStartViewEdit.EditValue = options.User.CustomerStartView;
+        customerViewArrowNavigationEdit.Checked = options.User.UseCustomerViewArrowNavigation;
+        customerListSearchEdit.Checked = options.User.ShowCustomerListSearch;
         partyBusinessCacheEdit.Value = options.User.PartyBusinessCacheMinutes;
         partyBusinessCacheLabel.Visible = partyBusinessCacheEdit.Visible = partyBusinessCachePreset.Visible =
             _workspace?.Application.ProductLine == "Pro";
@@ -481,6 +488,8 @@ public partial class SettingsPage : XtraUserControl
                 ShowToolTips = showToolTipsEdit.Checked,
                 CallTabTitle = callTabTitleEdit.Text.Trim(),
                 CustomerStartView = customerStartViewEdit.EditValue is CustomerStartView startView ? startView : old.User.CustomerStartView,
+                UseCustomerViewArrowNavigation = customerViewArrowNavigationEdit.Checked,
+                ShowCustomerListSearch = customerListSearchEdit.Checked,
                 PartyBusinessCacheMinutes = decimal.ToInt32(partyBusinessCacheEdit.Value),
                 ChartPreferences = ReadChartPreferences(),
                 AllowComTelephony = comTelephonyEdit.Checked,

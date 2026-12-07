@@ -24,6 +24,8 @@ public sealed record UserSettings
     public bool ShowCallNotifications { get; init; } = true;
     public string CallTabTitle { get; init; } = CallTabTitlePattern.Default;
     public CustomerStartView CustomerStartView { get; init; }
+    public bool UseCustomerViewArrowNavigation { get; init; } = true;
+    public bool ShowCustomerListSearch { get; init; }
     public int PartyBusinessCacheMinutes { get; init; }
     public PartyChartPreferences ChartPreferences { get; init; } = new();
     public IncomingWindowAttention CallerWindowAttention { get; init; } = IncomingWindowAttention.Foreground;

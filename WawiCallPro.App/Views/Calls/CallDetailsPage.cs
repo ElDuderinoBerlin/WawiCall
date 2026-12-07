@@ -441,6 +441,8 @@ public partial class CallDetailsPage : XtraUserControl
                         payments.AttachLayout(paymentState.Restore, paymentState.Save);
                     if (view is PartyRevenueTrendPage revenue && _tabState is { } revenueState)
                         revenue.AttachLayout(revenueState.Restore, revenueState.Save);
+                    if (workspace.Configuration.UserSettings.ShowCustomerListSearch)
+                        ShowBusinessListSearch(view);
                     view.Visible = true;
                     _views.Add(page, handle);
                     transferred = true;

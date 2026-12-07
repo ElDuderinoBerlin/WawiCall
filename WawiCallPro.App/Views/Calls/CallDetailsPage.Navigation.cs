@@ -165,15 +165,17 @@ public partial class CallDetailsPage
         UpdateViewSelection();
     }
 
-    private static void ViewButton_PreviewKeyDown(object? sender, PreviewKeyDownEventArgs e)
+    private bool UseViewArrowNavigation => _workspace?.Configuration.UserSettings.UseCustomerViewArrowNavigation ?? true;
+
+    private void ViewButton_PreviewKeyDown(object? sender, PreviewKeyDownEventArgs e)
     {
-        if (e.KeyCode is Keys.Left or Keys.Right or Keys.Up or Keys.Down or Keys.Home or Keys.End)
+        if (UseViewArrowNavigation && e.KeyCode is Keys.Left or Keys.Right or Keys.Up or Keys.Down or Keys.Home or Keys.End)
             e.IsInputKey = true;
     }
 
     private void ViewButton_KeyDown(object? sender, KeyEventArgs e)
     {
-        if (sender is not CheckButton { Tag: NavigationPage page } || e.Modifiers != Keys.None) return;
+        if (!UseViewArrowNavigation || sender is not CheckButton { Tag: NavigationPage page } || e.Modifiers != Keys.None) return;
         var current = Array.IndexOf(_visibleViews, page);
         if (current < 0) return;
         var next = e.KeyCode switch

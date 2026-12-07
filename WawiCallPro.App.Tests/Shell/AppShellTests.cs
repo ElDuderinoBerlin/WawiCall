@@ -2055,7 +2055,8 @@ public sealed partial class AppShellTests
                 foreach (var (section, editor) in new[]
                 {
                     ("settings-logging", "logDirectoryEdit"), ("settings-com", "comTelephonyEdit"),
-                    ("settings-call-window", "notificationsEdit"), ("settings-appearance", "customerStartViewEdit"),
+                    ("settings-call-window", "notificationsEdit"), ("settings-appearance", "fontSizeEdit"),
+                    ("settings-customer-view", "customerListSearchEdit"),
                     ("settings-customer-cache", "partyBusinessCacheEdit")
                 })
                 {
@@ -2382,7 +2383,9 @@ public sealed partial class AppShellTests
                 + Field<LabelControl>(firstPage, "statusLabel").Text);
             Assert.AreEqual(2, source.ReadCount);
             var orders = sections[0].Controls.OfType<PartyOrderPage>().Single();
-            Assert.AreEqual(3, Field<DevExpress.XtraGrid.Views.Grid.GridView>(orders, "masterView").DataRowCount);
+            var firstOrders = Field<DevExpress.XtraGrid.Views.Grid.GridView>(orders, "masterView");
+            Assert.AreEqual(3, firstOrders.DataRowCount);
+            Assert.IsFalse(firstOrders.OptionsFind.AlwaysVisible);
             Assert.IsTrue(sections.All(section => section.PageVisible && section.Controls.Count == 1));
             Assert.AreEqual((customer.Key, today), openItems.LastRequest);
             Assert.IsInstanceOfType<PartyOpenItemsPage>(sections[2].Controls[0]);
@@ -2413,13 +2416,50 @@ public sealed partial class AppShellTests
             Assert.IsTrue(documents.Visible);
             SelectCallBusinessArea(firstPage, "orders");
             Assert.AreEqual("orders", state.ReadTab("CallDetails.View"));
+            using (var settings = new FrmSettings(workspace))
+            {
+                settings.PrepareForBackgroundRun();
+                await settings.PrepareAsync();
+                var settingsPage = Field<SettingsPage>(settings, "settingsPage");
+                var search = Field<CheckEdit>(settingsPage, "customerListSearchEdit");
+                var arrows = Field<CheckEdit>(settingsPage, "customerViewArrowNavigationEdit");
+                Assert.IsFalse(search.Checked);
+                Assert.IsTrue(arrows.Checked);
+                search.Checked = true;
+                arrows.Checked = false;
+                await settingsPage.SaveAsync(default);
+                settingsPage.Apply(await workspace.Settings.LoadAsync());
+                Assert.IsTrue(search.Checked);
+                Assert.IsFalse(arrows.Checked);
+                await settings.StopAsync();
+            }
+            Assert.IsFalse(firstOrders.OptionsFind.AlwaysVisible, "Geöffnete Listen behalten ihre Suchleiste.");
             form.Navigate("history");
             var second = await CreateWorkspaceCallAsync(services);
             await form.ObserveCallAsync(second);
             var secondPage = (CallDetailsPage)form.GetActiveDocumentView()!;
             Assert.AreEqual(second.Id, secondPage.Call.Id);
             await secondPage.PendingLoads;
-            Assert.AreEqual("masterTab", Field<NavigationFrame>(secondPage, "tabs").SelectedPage.Name);
+            var secondFrame = Field<NavigationFrame>(secondPage, "tabs");
+            Assert.AreEqual("masterTab", secondFrame.SelectedPage.Name);
+            var secondOrdersTab = secondFrame.Pages.OfType<NavigationPage>().Single(tab => tab.Name == "orders");
+            var secondOrders = secondOrdersTab.Controls.OfType<PartyOrderPage>().Single();
+            var secondOrdersView = Field<DevExpress.XtraGrid.Views.Grid.GridView>(secondOrders, "masterView");
+            Assert.IsTrue(secondOrdersView.OptionsFind.AlwaysVisible);
+            var master = (NavigationPage)secondFrame.SelectedPage;
+            secondFrame.SelectedPage = secondOrdersTab;
+            Application.DoEvents();
+            Assert.IsTrue(secondOrdersView.IsFindPanelVisible);
+            secondOrdersView.ApplyFindFilter("G1");
+            secondFrame.SelectedPage = master;
+            secondFrame.SelectedPage = secondOrdersTab;
+            Assert.AreEqual("G1", secondOrdersView.FindFilterText);
+            secondFrame.SelectedPage = master;
+            var masterButton = Field<Dictionary<NavigationPage, CheckButton>>(secondPage, "_viewButtons")[master];
+            var arrow = new KeyEventArgs(Keys.Right);
+            typeof(Control).GetMethod("OnKeyDown", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(masterButton, [arrow]);
+            Assert.IsFalse(arrow.Handled);
+            Assert.AreSame(master, secondFrame.SelectedPage);
             Assert.AreEqual("orders", state.ReadTab("CallDetails.View"));
             form.Navigate("history");
             typeof(MainForm).GetMethod("NavigateBack_Click", BindingFlags.Instance | BindingFlags.NonPublic)!
