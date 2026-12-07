@@ -249,7 +249,10 @@ Die EUR-Gesamtsumme offener Posten beträgt **376,00 €**. Das Zahlungsbeispiel
 - [x] ✅ **Darstellung → Kundenakte → Tags anzeigen** ist standardmäßig aktiv. Die Einstellung blendet die Tags in offenen und neu geöffneten Stammdaten ein oder aus. Offene Tag-Entwürfe bleiben im vorhandenen Editor erhalten. Der Hintergrundtest prüft Speicherung, Sichtbarkeit und Entwurfserhalt.
 - [x] ✅ **Darstellung → Kundenakte → Abo-Vorlagen anzeigen** blendet die Ansicht für neu geöffnete Pro-Kundenakten ein. Die Option ist standardmäßig ausgeschaltet. Die Auftragsliste und die Vorlagen behalten getrennte Spaltenlayouts.
   - Das Desktop-GraphQL-Schema 5.00 bietet die lesende Abfrage `subscriptionTemplates`; in 4.07 fehlt sie. Der Quantarix-Lexware-API-Client liest erst beim Öffnen der Ansicht unter dem Token des expliziten Mandanten. Der Filter verwendet die Kunden- oder Lieferantennummer; die Antwort muss auch die zugehörige ID bestätigen. Beginn, Ende, Status, Bruttobetrag und Positionen stammen aus der Vorlage.
-  - Isolierte Tests prüfen beide Rollen, Mandantengrenze, leere Treffer, nicht verfügbare Schnittstelle und aufklappbare Positionen. Eine Prüfung mit realen Abo-Vorlagen eines Pro-Mandanten steht aus.
+  - Isolierte Tests prüfen beide Rollen, Mandantengrenze, leere Treffer, nicht verfügbare Schnittstelle und aufklappbare Positionen.
+- [x] ✅ **Live-Abgleich der Abo-Vorlagen in der Musterfirma (07.12.2026).** „Abo-Vorlagen anzeigen“ im lokalen Pro-Profil aktiviert und durch erneutes Laden der Konfiguration bestätigt. Der Quantarix-Lexware-API-Client lieferte für die Musterfirma eine Vorlage. Dieselbe Vorlage erschien nach kundenspezifischem Abruf für Kunde `10001` im nativen Abo-Vorlagen-Grid des Pro-Debug-Builds `0.1.0.898`. Die Prüfung lief mit dem Original-Control in einem unsichtbaren WinForms-Testfenster.
+  - Vorlage `1` beginnt am 01.06.2017. Ein Enddatum ist in Lexware und im Grid unbelegt. Der Lexware-Status `subscriptionClosed = 0` erscheint als „Offen“. Der Bruttobetrag stimmt mit **62,78 EUR** überein.
+  - Die Vorlage ließ sich auf- und zuklappen. Das Detailgrid zeigte eine Position mit Artikel-Nr. `1`, `100 Stück` und **52,76 EUR netto**. Positionsnummer, Bezeichnung, Menge, Einheit, Einzelpreis und Nettozeilensumme wurden mit der Lexware-Antwort abgeglichen.
 
 ## Phase 7 · Abnahme und Nachweise
 
