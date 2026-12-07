@@ -136,19 +136,23 @@ public sealed partial class AppShellTests
             new("R-1", "Rechnung", june, 978, PartyRevenueSeries.OpenBalances, null, 69),
             new("R-2", "Rechnung", june, 840, PartyRevenueSeries.Sales, 35, 40)
         ], today);
+        var many = result with { Documents = [.. Enumerable.Range(1, 240).Select(index =>
+            new PartyRevenueTrendDocument($"R-{index:D3}", "Rechnung", today.AddDays(-index),
+                978, PartyRevenueSeries.Sales, 100, 119))] };
         try
         {
-            foreach (var (skin, width, fontSize, scale, empty) in new[]
+            foreach (var (skin, width, fontSize, scale, empty, extensive) in new[]
             {
-                ("Basic", 990, 10F, 1F, false),
-                ("Office 2019 Black", 480, 14F, 1.5F, false),
-                ("Office 2019 Black", 480, 14F, 1.5F, true)
+                ("Basic", 990, 10F, 1F, false, false),
+                ("Office 2019 Black", 480, 14F, 1.5F, false, false),
+                ("Office 2019 Black", 480, 14F, 1.5F, true, false),
+                ("Office 2019 Black", 480, 14F, 1.5F, false, true)
             })
             {
                 appearance.SetSkinStyle(skin);
                 using var font = new Font("Segoe UI", fontSize);
                 WindowsFormsSettings.DefaultFont = DevExpress.Utils.AppearanceObject.DefaultFont = font;
-                var source = new RevenueTrendFixture(empty ? result with { Documents = [] } : result);
+                var source = new RevenueTrendFixture(empty ? result with { Documents = [] } : extensive ? many : result);
                 using var lease = await PartyBusinessViews.CreateRevenueTrendAsync(source, party, today, default);
                 Assert.AreEqual((party, today.AddMonths(-12), today.AddDays(1)), source.LastRequest);
                 var page = lease.View;
@@ -172,12 +176,28 @@ public sealed partial class AppShellTests
                 var until = (DateEdit)page.Controls.Find("toEdit", true).Single();
                 Assert.AreEqual(today.ToDateTime(TimeOnly.MinValue), until.DateTime);
                 var grid = (GridView)((GridControl)page.Controls.Find("revenueTrendGrid", true).Single()).MainView;
+                if (width == 990)
+                {
+                    var filters = Field<TableLayoutPanel>(page, "filters");
+                    Assert.IsLessThan(page.ClientSize.Width * 2 / 3, filters.Width);
+                    Assert.AreEqual(chart.Left, filters.Left);
+                }
                 if (empty)
                 {
                     Assert.IsFalse(chart.Visible);
                     Assert.IsFalse(chartType.Visible);
                     Assert.AreEqual(0, grid.DataRowCount);
                     StringAssert.Contains(page.Controls.Find("revenueTrendStatus", true).Single().Text, "Keine Belege");
+                }
+                else if (extensive)
+                {
+                    Assert.IsTrue(chart.Visible);
+                    Assert.AreEqual(240, grid.DataRowCount);
+                    Assert.AreEqual(24000d, chart.Series[0].Points.Cast<SeriesPoint>().Sum(point => point.Values[0]));
+                    PressChartKey(chart, Keys.Home);
+                    Assert.IsTrue(grid.DataRowCount is > 0 and < 240);
+                    PressChartKey(chart, Keys.Escape);
+                    Assert.AreEqual(240, grid.DataRowCount);
                 }
                 else
                 {
@@ -230,7 +250,7 @@ public sealed partial class AppShellTests
                 }
                 using var bitmap = new Bitmap(page.Width, page.Height);
                 page.DrawToBitmap(bitmap, new Rectangle(Point.Empty, page.Size));
-                bitmap.Save(Path.Combine(output, $"revenue-trend-{width}-{empty}.png"));
+                bitmap.Save(Path.Combine(output, $"revenue-trend-{width}-{(extensive ? "many" : empty.ToString())}.png"));
                 if (!empty && scale == 1F)
                 {
                     var binding = Field<object>(page, "_chartBinding");

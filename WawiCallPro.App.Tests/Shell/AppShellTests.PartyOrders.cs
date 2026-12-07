@@ -32,13 +32,16 @@ public sealed partial class AppShellTests
                 "Wasserfester Markierstift für Kabel und raue Oberflächen, mit austauschbarer Spitze", "Stück", 4)]),
             new(2, "A-002", day.AddDays(-2), [new("1", 2, "ART-02", "Papier", "Pack", 2)])
         ]);
+        var many = new TestOrderSource([.. rows.Orders, .. Enumerable.Range(3, 238).Select(index =>
+            rows.Orders[0] with { Id = index, Number = $"A-{index:D3}" })]);
         try
         {
             foreach (var (skin, width, fontSize, scale, source) in new[]
             {
                 ("Basic", 640, 10F, 1F, rows),
                 ("Office 2019 Black", 390, 15F, 1.5F, rows),
-                ("Office 2019 Black", 390, 15F, 1.5F, new TestOrderSource([]))
+                ("Office 2019 Black", 390, 15F, 1.5F, new TestOrderSource([])),
+                ("Office 2019 Black", 390, 15F, 1.5F, many)
             })
             {
                 appearance.SetSkinStyle(skin);

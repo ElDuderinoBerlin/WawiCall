@@ -33,6 +33,15 @@ public sealed partial class PartyRevenueTrendPage : XtraUserControl, IPartyChart
         _chartBinding = new(chart, ActivateChartKey, showLegend: true, keyOf: point =>
             point.Tag is ValueTuple<string, string> key && _pointRows.TryGetValue(key, out var rows) && rows.Length > 0 ? key : null);
         view.FocusedRowObjectChanged += View_FocusedRowObjectChanged;
+        FontChanged += FilterMetricsChanged;
+        DpiChangedAfterParent += FilterMetricsChanged;
+        FilterMetricsChanged(this, EventArgs.Empty);
+    }
+
+    private void FilterMetricsChanged(object? sender, EventArgs e)
+    {
+        var maximumWidth = Font.Height * 34;
+        filters.MaximumSize = new Size(maximumWidth, 0);
     }
 
     internal void Bind(IPartyRevenueTrendSource source, PartyKey party, DateOnly from, DateOnly before, PartyRevenueTrend snapshot)

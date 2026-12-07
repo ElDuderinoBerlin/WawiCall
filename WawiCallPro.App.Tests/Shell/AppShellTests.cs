@@ -2878,16 +2878,18 @@ public sealed partial class AppShellTests
     });
 
     [TestMethod]
-    [DataRow(900, 10F, "The Bezier")]
-    [DataRow(520, 16F, "Office 2019 Black")]
-    public Task MasterDataEditUsesPluginOwnerAndRetainsDraftAcrossBusinessAreas(int width, float fontSize, string skin) =>
+    [DataRow(900, 10F, "The Bezier", 1)]
+    [DataRow(520, 16F, "Office 2019 Black", 1)]
+    [DataRow(520, 16F, "Office 2019 Black", 0)]
+    [DataRow(520, 16F, "Office 2019 Black", 24)]
+    public Task MasterDataEditUsesPluginOwnerAndRetainsDraftAcrossBusinessAreas(int width, float fontSize, string skin, int addressCount) =>
         WithWorkspace(async (workspace, services, plugin) =>
     {
         await SeedCallerCachesAsync(workspace, services);
         var decision = await BuildWorkspaceDecisionAsync(workspace);
         var contact = decision.Groups[1].Candidates.Single(candidate => candidate.Party.Kind == PartyKind.SupplierContact).Party;
         var owner = new PartyKey(contact.Company, PartyKind.Supplier, contact.OwnerExternalId!);
-        var source = new MasterDataDirectoryFixture(workspace.Directory, owner);
+        var source = new MasterDataDirectoryFixture(workspace.Directory, owner, addressCount);
         plugin.ProductLine = contact.Company.ProductLine;
         plugin.MasterData = source;
         plugin.ViewDescriptors = PartyBusinessViews.RecordViews;
@@ -2949,11 +2951,12 @@ public sealed partial class AppShellTests
             var output = Path.Combine(RenderOutput(), "call-master-data");
             Directory.CreateDirectory(output);
             using (var shot = UiAudit.Capture(host))
-                shot.Save(Path.Combine(output, $"master-data-{width}-{fontSize:0}.png"), ImageFormat.Png);
+                shot.Save(Path.Combine(output, $"master-data-{width}-{fontSize:0}-{addressCount}.png"), ImageFormat.Png);
 
             var recordHost = Field<TableLayoutPanel>(page, "recordHost");
             var record = recordHost.Controls.OfType<PartyRecordPage>().Single();
             var accordion = Field<AccordionControl>(record, "sections");
+            Assert.IsTrue(accordion.Elements.Any(item => item.Text == $"Anschriften ({addressCount})"));
             var header = accordion.Elements.Single(item => item.Text == "Zahlungskonditionen");
             var documentsButton = Field<SimpleButton>(page, "documentsButton");
             var title = Field<LabelControl>(page, "selectionLabel");
@@ -2980,7 +2983,7 @@ public sealed partial class AppShellTests
             Application.DoEvents();
             var viewport = scroll.RectangleToScreen(scroll.ClientRectangle);
             using (var shot = UiAudit.Capture(host))
-                shot.Save(Path.Combine(output, $"master-data-plugin-buttons-{width}-{fontSize:0}.png"), ImageFormat.Png);
+                shot.Save(Path.Combine(output, $"master-data-plugin-buttons-{width}-{fontSize:0}-{addressCount}.png"), ImageFormat.Png);
             var inputBottom = remark.RectangleToScreen(remark.ClientRectangle).Bottom;
             foreach (var button in termButtons)
             {
@@ -2997,7 +3000,7 @@ public sealed partial class AppShellTests
                 .Contains(documentsButton.RectangleToScreen(documentsButton.ClientRectangle)));
             Assert.IsLessThan(titleAtTop, title.PointToScreen(Point.Empty).Y);
             using (var shot = UiAudit.Capture(host))
-                shot.Save(Path.Combine(output, $"master-data-sections-{width}-{fontSize:0}.png"), ImageFormat.Png);
+                shot.Save(Path.Combine(output, $"master-data-sections-{width}-{fontSize:0}-{addressCount}.png"), ImageFormat.Png);
 
             save.PerformClick();
             await page.PendingLoads;
@@ -3029,7 +3032,7 @@ public sealed partial class AppShellTests
         }
     }, configure: services => services.AddSingleton<IPartyMasterDataAccess, PartyMasterDataAccess>());
 
-    private sealed class MasterDataDirectoryFixture(IBusinessDirectory source, PartyKey owner) : IPartyMasterDataDirectory
+    private sealed class MasterDataDirectoryFixture(IBusinessDirectory source, PartyKey owner, int addressCount = 1) : IPartyMasterDataDirectory
     {
         private static readonly PartyAddress Address = new()
         {
@@ -3037,7 +3040,14 @@ public sealed partial class AppShellTests
             Street = "Testweg", PostalCode = "12345", City = "Berlin", Email = "test@example.invalid"
         };
         public PartyMasterData Current { get; private set; } = new(new Party
-            { Key = owner, DisplayName = "Testlieferant", Number = "00017", Email = Address.Email, Addresses = [Address] }, Address);
+        {
+            Key = owner, DisplayName = "Testlieferant", Number = "00017", Email = addressCount > 0 ? Address.Email : null,
+            Addresses = [.. Enumerable.Range(0, addressCount).Select(index => index == 0 ? Address : Address with
+            {
+                ExternalId = $"alternate-{index}", Kind = AddressKind.Additional,
+                Street = $"Langer Testweg zur zweiten Warenannahme, Gebäude {index}"
+            })]
+        }, addressCount == 0 ? new PartyAddress { ExternalId = "test-address", Kind = AddressKind.Billing } : Address);
         public PartyKey? Opened { get; private set; }
         public PartyKey? Written { get; private set; }
 
