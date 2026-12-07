@@ -454,7 +454,11 @@ public partial class MainForm : RibbonForm
         settings.FormClosed += CompanySettings_Closed;
         settings.FormClosed += (_, _) =>
         {
-            foreach (var call in _callPages.Values) call.Page.RefreshTagVisibility();
+            foreach (var call in _callPages.Values)
+            {
+                call.Page.RefreshTagVisibility();
+                call.Page.RefreshTopArticlesVisibility();
+            }
         };
         settings.CallTabTitleSaved += (_, _) => RefreshCallTabTitles();
         if (_audioDevices is not null) settings.ConfigureAudioDevices(_audioDevices);

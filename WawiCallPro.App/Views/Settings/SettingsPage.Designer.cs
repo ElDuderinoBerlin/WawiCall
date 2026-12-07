@@ -155,6 +155,7 @@ partial class SettingsPage
         customerListSearchEdit = new DevExpress.XtraEditors.CheckEdit();
         customerTagsEdit = new DevExpress.XtraEditors.CheckEdit();
         subscriptionTemplatesEdit = new DevExpress.XtraEditors.CheckEdit();
+        topArticlesEdit = new DevExpress.XtraEditors.CheckEdit();
         partyBusinessCacheLabel = new DevExpress.XtraEditors.LabelControl();
         partyBusinessCacheEdit = new DevExpress.XtraEditors.SpinEdit();
         partyBusinessCachePreset = new DevExpress.XtraEditors.SimpleButton();
@@ -698,10 +699,11 @@ partial class SettingsPage
         customerViewLayout.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
         customerViewLayout.Dock = System.Windows.Forms.DockStyle.Top;
         customerViewLayout.ColumnCount = 2;
-        customerViewLayout.RowCount = 5;
+        customerViewLayout.RowCount = 6;
         customerViewLayout.Padding = new System.Windows.Forms.Padding(6);
         customerViewLayout.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.AutoSize));
         customerViewLayout.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F));
+        customerViewLayout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
         customerViewLayout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
         customerViewLayout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
         customerViewLayout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
@@ -1035,6 +1037,15 @@ partial class SettingsPage
         subscriptionTemplatesEdit.Properties.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
         customerViewLayout.Controls.Add(subscriptionTemplatesEdit, 0, 4);
         customerViewLayout.SetColumnSpan(subscriptionTemplatesEdit, 2);
+        topArticlesEdit.Name = "topArticlesEdit";
+        topArticlesEdit.Text = "Top-Artikel anzeigen";
+        topArticlesEdit.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
+        topArticlesEdit.Margin = new System.Windows.Forms.Padding(4, 6, 4, 6);
+        topArticlesEdit.Properties.AutoHeight = true;
+        topArticlesEdit.Properties.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
+        topArticlesEdit.Checked = true;
+        customerViewLayout.Controls.Add(topArticlesEdit, 0, 5);
+        customerViewLayout.SetColumnSpan(topArticlesEdit, 2);
         partyBusinessCacheLabel.Text = "Cache-Dauer (Min.)";
         partyBusinessCacheLabel.Anchor = System.Windows.Forms.AnchorStyles.Left;
         partyBusinessCacheLabel.Appearance.FontStyleDelta = System.Drawing.FontStyle.Bold;
@@ -2705,6 +2716,7 @@ partial class SettingsPage
     private DevExpress.XtraEditors.CheckEdit customerListSearchEdit;
     private DevExpress.XtraEditors.CheckEdit customerTagsEdit;
     private DevExpress.XtraEditors.CheckEdit subscriptionTemplatesEdit;
+    private DevExpress.XtraEditors.CheckEdit topArticlesEdit;
     private DevExpress.XtraEditors.LabelControl partyBusinessCacheLabel;
     private DevExpress.XtraEditors.SpinEdit partyBusinessCacheEdit;
     private DevExpress.XtraEditors.SimpleButton partyBusinessCachePreset;

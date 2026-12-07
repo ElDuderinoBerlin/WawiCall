@@ -19,11 +19,23 @@ public partial class CallDetailsPage
     private readonly HashSet<PartyKey> _openDocuments = [];
     private PartyKey? _businessOwner;
     private CallViewContext? _businessContext;
+    private NavigationPage? _topArticlesPage;
+    private bool ShowTopArticles => _workspace?.Configuration.UserSettings.ShowTopArticles ?? true;
+
+    internal void RefreshTopArticlesVisibility()
+    {
+        if (_topArticlesPage is not { } page || page.PageVisible == ShowTopArticles) return;
+        if (!ShowTopArticles && tabs.SelectedPage == page) SelectCallTab(masterTab);
+        page.PageVisible = ShowTopArticles;
+        RefreshViewButtons();
+        RefreshViewLoadProgress();
+    }
 
     private void ResetBusinessNavigation()
     {
         _businessOwner = null;
         _businessContext = null;
+        _topArticlesPage = null;
         documentsLayout.Visible = false;
         _restoringCallTab = true;
         try
@@ -55,6 +67,7 @@ public partial class CallDetailsPage
         tabs.SuspendLayout();
         try
         {
+            _topArticlesPage = null;
             foreach (var (key, page) in _businessPages)
                 if (key.Owner == owner && !available.Any(view => view.Id == key.Id)) page.PageVisible = false;
             foreach (var descriptor in available)
@@ -65,11 +78,16 @@ public partial class CallDetailsPage
                     var caption = descriptor.Id == "orders"
                         ? owner.Kind == PartyKind.Supplier ? "Bestellungen" : "Aufträge"
                         : descriptor.DisplayName;
-                    page = new NavigationPage { Name = descriptor.Id, Caption = caption };
+                    page = new NavigationPage
+                    {
+                        Name = descriptor.Id, Caption = caption,
+                        PageVisible = descriptor.Id != "top-items" || ShowTopArticles
+                    };
                     _businessPages.Add(key, page);
                     tabs.Pages.Add(page);
                 }
-                page.PageVisible = true;
+                if (descriptor.Id == "top-items") _topArticlesPage = page;
+                page.PageVisible = descriptor.Id != "top-items" || ShowTopArticles;
             }
         }
         finally

@@ -17,6 +17,78 @@ namespace WawiCallPro.App.Tests;
 public sealed partial class AppShellTests
 {
     [TestMethod]
+    public Task TopArticlesVisibilityPersistsAndKeepsTheLoadedView() => WithWorkspace(async (workspace, services, plugin) =>
+    {
+        await SeedCallerCachesAsync(workspace, services);
+        var decision = await BuildWorkspaceDecisionAsync(workspace);
+        var party = decision.Groups[0].Candidates.First(candidate => candidate.Party.Kind == PartyKind.Customer).Party;
+        var loads = 0;
+        plugin.ViewDescriptors = [new("top-items", "Top-Artikel")];
+        plugin.CreateAsync = (id, owner, _) =>
+        {
+            if (id == "top-items") loads++;
+            return Task.FromResult(plugin.CreateView(id, owner));
+        };
+
+        using var host = new XtraForm { ClientSize = new Size(720, 550), Opacity = 0, ShowInTaskbar = false };
+        host.Show();
+        using var page = await OpenRecordAsync();
+        var tabs = Field<NavigationFrame>(page, "tabs");
+        var articles = TopArticles(page);
+        Assert.IsTrue(articles.PageVisible);
+        page.ChooseCallView(articles);
+        await page.PendingLoads;
+        Assert.AreEqual(1, loads);
+        var loadedView = articles.Controls.Cast<Control>().Single();
+
+        using var settings = new FrmSettings(workspace);
+        settings.PrepareForBackgroundRun();
+        await settings.PrepareAsync();
+        var settingsPage = Field<SettingsPage>(settings, "settingsPage");
+        var enabled = Field<CheckEdit>(settingsPage, "topArticlesEdit");
+        Assert.IsTrue(enabled.Checked);
+        await SetVisibilityAsync(false);
+        Assert.IsFalse(articles.PageVisible);
+        Assert.AreEqual("masterTab", tabs.SelectedPage.Name);
+
+        using var reopened = await OpenRecordAsync();
+        Assert.IsFalse(TopArticles(reopened).PageVisible);
+        Assert.AreEqual(1, loads);
+
+        await SetVisibilityAsync(true);
+        Assert.IsTrue(articles.PageVisible);
+        page.ChooseCallView(articles);
+        await page.PendingLoads;
+        Assert.AreSame(loadedView, articles.Controls.Cast<Control>().Single());
+        Assert.AreEqual(1, loads);
+        await reopened.StopAsync();
+        await page.StopAsync();
+        await settings.StopAsync();
+
+        async Task SetVisibilityAsync(bool visible)
+        {
+            enabled.Checked = visible;
+            await settingsPage.SaveAsync(default);
+            settingsPage.Apply(await workspace.Settings.LoadAsync());
+            Assert.AreEqual(visible, enabled.Checked);
+            page.RefreshTopArticlesVisibility();
+        }
+
+        async Task<CallDetailsPage> OpenRecordAsync()
+        {
+            var record = new CallDetailsPage { Dock = DockStyle.Fill };
+            host.Controls.Add(record);
+            record.Bind(workspace, await CreateWorkspaceCallAsync(services));
+            await record.AcceptAsync(workspace.CallerDecisions.Choose(decision, party), default);
+            await record.PendingLoads;
+            return record;
+        }
+
+        static NavigationPage TopArticles(CallDetailsPage record) =>
+            Field<NavigationFrame>(record, "tabs").Pages.OfType<NavigationPage>().Single(tab => tab.Name == "top-items");
+    });
+
+    [TestMethod]
     public Task SubscriptionTemplatesAreOptionalAndLoadPositionsOnOpening() => WithWorkspace(async (workspace, services, plugin) =>
     {
         await SeedCallerCachesAsync(workspace, services);
