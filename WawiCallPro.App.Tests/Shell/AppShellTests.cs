@@ -3011,16 +3011,38 @@ public sealed partial class AppShellTests
             Assert.AreEqual(contact, page.Context!.Party);
             if (width == 900)
             {
-                host.Scale(new SizeF(1.5F, 1.5F));
-                Application.DoEvents();
-                scroll.AutoScrollPosition = Point.Empty;
+                const string draftTelephone = "030555201";
+                phone.Text = draftTelephone;
                 var buttons = Field<Dictionary<NavigationPage, CheckButton>>(page, "_viewButtons");
                 var masterButton = buttons.Single(item => item.Key.Name == "masterTab").Value;
                 var notesButton = buttons.Single(item => item.Key.Name == "notesTab").Value;
-                Assert.AreSame(masterButton.Parent, notesButton.Parent);
-                Assert.IsGreaterThan(masterButton.PointToScreen(Point.Empty).X, notesButton.PointToScreen(Point.Empty).X);
-                using var shot = UiAudit.Capture(host);
-                shot.Save(Path.Combine(output, "master-data-scale150.png"), ImageFormat.Png);
+                var originalClientSize = host.ClientSize;
+                var originalButtonSizes = (masterButton.Size, save.Size);
+                var notifyDpi = typeof(Control).GetMethod("OnDpiChangedAfterParent", BindingFlags.Instance | BindingFlags.NonPublic)!;
+                var measuredButtons = buttons.Values.Cast<SimpleButton>().Append(save)
+                    .Append(Field<SimpleButton>(editor, "cancelButton")).ToArray();
+                var previous = 1F;
+                foreach (var scale in new[] { 1.25F, 1.5F, 2F, 1F })
+                {
+                    host.Scale(new SizeF(scale / previous, scale / previous));
+                    host.ClientSize = new Size((int)(originalClientSize.Width * scale), (int)(originalClientSize.Height * scale));
+                    previous = scale;
+                    foreach (var button in measuredButtons) notifyDpi.Invoke(button, [EventArgs.Empty]);
+                    notifyDpi.Invoke(page, [EventArgs.Empty]);
+                    Application.DoEvents();
+                    scroll.ScrollControlIntoView(save);
+                    Application.DoEvents();
+                    Assert.AreSame(masterButton.Parent, notesButton.Parent);
+                    Assert.IsGreaterThan(masterButton.PointToScreen(Point.Empty).X, notesButton.PointToScreen(Point.Empty).X);
+                    Assert.IsTrue(masterButton.Checked);
+                    Assert.AreEqual(draftTelephone, phone.Text);
+                    Assert.IsTrue(save.Enabled && page.HasUnsavedChanges);
+                    Assert.IsTrue(scroll.RectangleToScreen(scroll.ClientRectangle)
+                        .Contains(save.RectangleToScreen(save.ClientRectangle)));
+                    using var shot = UiAudit.Capture(host);
+                    shot.Save(Path.Combine(output, $"master-data-draft-scale-{(int)(scale * 100)}.png"), ImageFormat.Png);
+                }
+                Assert.AreEqual(originalButtonSizes, (masterButton.Size, save.Size));
             }
             await page.StopAsync();
         }
