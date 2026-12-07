@@ -6,10 +6,11 @@ using DevExpress.XtraGrid.Views.Base;
 using DevExpress.XtraGrid.Views.Grid;
 using WawiCallPro.Interfaces.Directory;
 using WawiCallPro.Interfaces.Parties;
+using WawiCallPro.Interfaces.Plugins;
 
 namespace WawiCallPro.Plugin.Windows;
 
-public sealed partial class PartyRevenueTrendPage : XtraUserControl
+public sealed partial class PartyRevenueTrendPage : XtraUserControl, IPartyChartView
 {
     private const string GridLayoutKey = "PartyRevenueTrend-v1";
     private readonly PartyChartBinding _chartBinding;
@@ -59,6 +60,25 @@ public sealed partial class PartyRevenueTrendPage : XtraUserControl
     {
         restore(view, GridLayoutKey);
         _saveLayout = save;
+    }
+
+    void IPartyChartView.ApplyChartPreferences(PartyChartPreferences preferences)
+    {
+        _chartBinding.ApplyPreferences(preferences);
+        var period = (int)preferences.Period;
+        var value = preferences.GrossRevenue ? 1 : 0;
+        var style = (int)preferences.RevenueChartType;
+        if (periodEdit.SelectedIndex == period && valueEdit.SelectedIndex == value && chartTypeEdit.SelectedIndex == style) return;
+
+        _updatingFilters = true;
+        try
+        {
+            periodEdit.SelectedIndex = period;
+            valueEdit.SelectedIndex = value;
+            chartTypeEdit.SelectedIndex = style;
+        }
+        finally { _updatingFilters = false; }
+        RenderSnapshot();
     }
 
     private void SaveLayout()

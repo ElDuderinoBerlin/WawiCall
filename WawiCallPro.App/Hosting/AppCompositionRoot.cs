@@ -134,6 +134,8 @@ internal static class AppCompositionRoot
                 services.Replace(ServiceDescriptor.Singleton<WawiCallPro.Interfaces.Audio.ILiveCallRecordingService>(provider => provider.GetRequiredService<AppTelephonyService>()));
                 if (!mode.SuppressNetwork) services.AddPhoneSearchMaintenance();
                 if (!mode.SuppressNetwork) services.AddHostedService<MailStartupImport>();
+                services.AddSingleton<WawiCallPro.Interfaces.Plugins.IPartyChartPreferences>(provider =>
+                    provider.GetRequiredService<WawiCallPro.Utilities.Configuration.ApplicationConfigurationService>());
                 services.AddSingleton<WawiCallPro.Plugin.Windows.IPluginViewAccess, WawiCallPro.Plugin.Windows.PluginViewAccess>();
                 services.AddSingleton(new SharedPluginContractAssembly(typeof(WawiCallPro.Plugin.Windows.IWawiCallPluginViews).Assembly));
                 services.AddSingleton<IUiDispatcher>(_ => new SynchronizationContextUiDispatcher(uiContext));

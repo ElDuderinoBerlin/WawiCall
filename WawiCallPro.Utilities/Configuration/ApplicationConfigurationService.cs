@@ -6,7 +6,7 @@ using WawiCallPro.Interfaces.Plugins;
 namespace WawiCallPro.Utilities.Configuration;
 
 /// <summary>Loads the startup snapshot and publishes committed ERP and conversation-device preferences.</summary>
-public sealed class ApplicationConfigurationService : IHostedService
+public sealed class ApplicationConfigurationService : IHostedService, IPartyChartPreferences
 {
     private readonly ConfigurationStore _store;
     private readonly WawiCallPro.Utilities.Operations.RecordingArchive? _archive;
@@ -42,6 +42,7 @@ public sealed class ApplicationConfigurationService : IHostedService
     public bool HasSipAccount => Volatile.Read(ref _hasSipAccount);
     public bool SaveRecordingOnCallEnd => Volatile.Read(ref _saveRecordingOnCallEnd);
     public UserSettings UserSettings => Volatile.Read(ref _userSettings);
+    public PartyChartPreferences ChartPreferences => UserSettings.ChartPreferences;
     internal PartyBusinessCachePolicy BusinessCache => Volatile.Read(ref _businessCache);
     public string IncomingPhoneRegion => Volatile.Read(ref _incomingPhoneRegion);
 

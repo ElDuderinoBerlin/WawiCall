@@ -2,12 +2,18 @@ using DevExpress.LookAndFeel;
 using DevExpress.Utils;
 using DevExpress.Utils.Colors;
 using DevExpress.XtraCharts;
+using WawiCallPro.Interfaces.Plugins;
 
 namespace WawiCallPro.Plugin.Windows;
 
+internal interface IPartyChartView
+{
+    void ApplyChartPreferences(PartyChartPreferences preferences);
+}
+
 internal sealed class PartyChartBinding
 {
-    private const string SkinPalette = "WawiCallPro-Skin";
+    private const string AppliedPalette = "WawiCallPro-Skin";
     private readonly ChartControl _chart;
     private readonly string _defaultPalette;
     private readonly Func<SeriesPoint, object?> _keyOf;
@@ -18,12 +24,15 @@ internal sealed class PartyChartBinding
     private bool _animate;
     private bool _marking;
     private bool _hasSkinPalette;
+    private readonly bool _defaultLegend;
+    private PartyChartPalette _palette;
 
     internal PartyChartBinding(ChartControl chart, Action<object?, bool> activate, bool showLegend,
         Func<SeriesPoint, object?>? keyOf = null)
     {
         _chart = chart;
         _defaultPalette = chart.PaletteName;
+        _defaultLegend = showLegend;
         _activate = activate;
         _keyOf = keyOf ?? (point => point.Argument);
         chart.RuntimeHitTesting = true;
@@ -38,6 +47,17 @@ internal sealed class PartyChartBinding
         chart.Disposed += Chart_Disposed;
         ApplyPresentation(showLegend, showTooltips: true, animate: false);
         ApplySkinPalette();
+    }
+
+    internal void ApplyPreferences(PartyChartPreferences preferences)
+    {
+        var legend = preferences.Legend == PartyChartLegend.Automatic
+            ? _defaultLegend : preferences.Legend == PartyChartLegend.Visible;
+        ApplyPresentation(legend, preferences.Tooltips, preferences.Animate);
+        if (_palette == preferences.Palette) return;
+        _palette = preferences.Palette;
+        ApplySkinPalette();
+        Mark(_selected);
     }
 
     internal void ApplyPresentation(bool showLegend, bool showTooltips, bool animate)
@@ -121,7 +141,7 @@ internal sealed class PartyChartBinding
     private void ChartStyleChanged(object? sender, EventArgs e)
     {
         if (_chart.IsDisposed || _chart.Disposing) return;
-        ApplySkinPalette();
+        if (_palette == PartyChartPalette.Theme) ApplySkinPalette();
         Mark(_selected);
     }
 
@@ -130,21 +150,30 @@ internal sealed class PartyChartBinding
     private void ApplySkinPalette()
     {
         var look = _chart.LookAndFeel;
-        var colors = new[] { DXSkinColors.FillColors.Primary, DXSkinColors.FillColors.Success,
+        var colors = _palette switch
+        {
+            PartyChartPalette.Business => FromRgb(0x176C76, 0x38734B, 0xBB6B13, 0xA72D3B, 0x4562A8),
+            PartyChartPalette.Pastel => FromRgb(0x80AFD3, 0x8EC6A4, 0xE2B783, 0xDFA3AE, 0xAE9FCE),
+            PartyChartPalette.Contrast => FromRgb(0x146BD1, 0x00845E, 0xD77800, 0xD32538, 0x833CB9),
+            _ => new[] { DXSkinColors.FillColors.Primary, DXSkinColors.FillColors.Success,
                 DXSkinColors.FillColors.Warning, DXSkinColors.FillColors.Danger, DXSkinColors.ForeColors.Question }
-            .Select(color => DXSkinColorHelper.GetDXSkinColor(color, look.ActiveSkinName, look.ActiveSvgPaletteName))
-            .Where(color => !color.IsEmpty).Distinct().ToArray();
+                .Select(color => DXSkinColorHelper.GetDXSkinColor(color, look.ActiveSkinName, look.ActiveSvgPaletteName))
+                .Where(color => !color.IsEmpty).Distinct().ToArray()
+        };
         if (_hasSkinPalette)
         {
             _chart.PaletteName = _defaultPalette;
-            _chart.PaletteRepository.Remove(SkinPalette);
+            _chart.PaletteRepository.Remove(AppliedPalette);
             _hasSkinPalette = false;
         }
         if (colors.Length < 3) return;
-        _chart.PaletteRepository.RegisterPalette(new Palette(SkinPalette, colors.Select(color => new PaletteEntry(color)).ToArray()));
-        _chart.PaletteName = SkinPalette;
+        _chart.PaletteRepository.RegisterPalette(new Palette(AppliedPalette, colors.Select(color => new PaletteEntry(color)).ToArray()));
+        _chart.PaletteName = AppliedPalette;
         _hasSkinPalette = true;
     }
+
+    private static Color[] FromRgb(params int[] colors) =>
+        colors.Select(rgb => Color.FromArgb(unchecked((int)0xFF000000) | rgb)).ToArray();
 
     private void ConfigureAnimation(Series series)
     {

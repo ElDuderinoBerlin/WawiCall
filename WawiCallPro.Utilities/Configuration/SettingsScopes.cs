@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using WawiCallPro.Interfaces.Audio;
 using WawiCallPro.Interfaces.Companies;
+using WawiCallPro.Interfaces.Plugins;
 using WawiCallPro.Utilities.Security;
 
 namespace WawiCallPro.Utilities.Configuration;
@@ -22,6 +23,7 @@ public sealed record UserSettings
     public bool ShowCallNotifications { get; init; } = true;
     public string CallTabTitle { get; init; } = CallTabTitlePattern.Default;
     public int PartyBusinessCacheMinutes { get; init; }
+    public PartyChartPreferences ChartPreferences { get; init; } = new();
     public IncomingWindowAttention CallerWindowAttention { get; init; } = IncomingWindowAttention.Foreground;
     public IncomingWindowAttention MainWindowAttention { get; init; }
     public bool ShowIncomingCallToasts { get; init; }

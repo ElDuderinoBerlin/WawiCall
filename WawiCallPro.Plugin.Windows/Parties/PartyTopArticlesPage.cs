@@ -4,10 +4,17 @@ using DevExpress.XtraEditors;
 using DevExpress.XtraGrid.Views.Grid;
 using WawiCallPro.Interfaces.Directory;
 
+using WawiCallPro.Interfaces.Plugins;
+
 namespace WawiCallPro.Plugin.Windows;
 
-public sealed partial class PartyTopArticlesPage : XtraUserControl
+public sealed partial class PartyTopArticlesPage : XtraUserControl, IPartyChartView
 {
+    void IPartyChartView.ApplyChartPreferences(PartyChartPreferences preferences)
+    {
+        _chartBinding.ApplyPreferences(preferences);
+    }
+
     private readonly PartyChartBinding _chartBinding;
     private readonly Dictionary<SeriesPoint, PartyArticleRevenue> _points = [];
     private int? _chartCurrency;

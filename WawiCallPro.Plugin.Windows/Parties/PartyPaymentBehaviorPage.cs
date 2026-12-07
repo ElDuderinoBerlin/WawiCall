@@ -5,10 +5,18 @@ using DevExpress.XtraGrid.Views.Base;
 using DevExpress.XtraGrid.Views.Grid;
 using WawiCallPro.Interfaces.Directory;
 
+using WawiCallPro.Interfaces.Plugins;
+
 namespace WawiCallPro.Plugin.Windows;
 
-public sealed partial class PartyPaymentBehaviorPage : XtraUserControl
+public sealed partial class PartyPaymentBehaviorPage : XtraUserControl, IPartyChartView
 {
+    void IPartyChartView.ApplyChartPreferences(PartyChartPreferences preferences)
+    {
+        _deviationBinding.ApplyPreferences(preferences);
+        _punctualityBinding.ApplyPreferences(preferences);
+    }
+
     private const string GridLayoutKey = "PartyPaymentBehavior-v1";
     private readonly PartyChartBinding _deviationBinding;
     private readonly PartyChartBinding _punctualityBinding;

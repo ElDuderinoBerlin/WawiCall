@@ -21,6 +21,11 @@ public interface IPluginViewAccess
 /// <summary>Creation and lease disposal run on the host UI dispatcher. Runtime owns outstanding handles until stop.</summary>
 public sealed class PluginViewAccess(IProductPluginRuntime runtime, IUiDispatcher dispatcher) : IPluginViewAccess
 {
+    private readonly IPartyChartPreferences? _chartPreferences;
+
+    public PluginViewAccess(IProductPluginRuntime runtime, IUiDispatcher dispatcher, IPartyChartPreferences chartPreferences)
+        : this(runtime, dispatcher) => _chartPreferences = chartPreferences;
+
     public async Task<IPluginViewHandle?> OpenCachedPartyRecordAsync(PartyKey selected, ImmutableArray<Party> data, CancellationToken token)
     {
         Handle? created = null;
@@ -113,7 +118,13 @@ public sealed class PluginViewAccess(IProductPluginRuntime runtime, IUiDispatche
                 lease = await (loading ?? throw new InvalidOperationException("Plugin did not start a view request.")).ConfigureAwait(false);
             }
             else await dispatcher.InvokeAsync(() => lease = views.CreateView(viewId, party), token).ConfigureAwait(false);
-            return created = new Handle(lease ?? throw new InvalidOperationException("Plugin did not create a view."), dispatcher);
+            created = new Handle(lease ?? throw new InvalidOperationException("Plugin did not create a view."), dispatcher);
+            if (_chartPreferences is not null)
+                await dispatcher.InvokeAsync(() =>
+                {
+                    if (created.View is IPartyChartView chart) chart.ApplyChartPreferences(_chartPreferences.ChartPreferences);
+                }, token).ConfigureAwait(false);
+            return created;
         }, cancellationToken).ConfigureAwait(false); }
         catch { if (created is not null) await created.DisposeAsync().ConfigureAwait(false); throw; }
     }

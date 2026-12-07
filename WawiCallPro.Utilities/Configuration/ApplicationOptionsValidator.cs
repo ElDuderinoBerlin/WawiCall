@@ -25,6 +25,9 @@ public sealed class ApplicationOptionsValidator(ISecretProtector secrets)
                 issues.Add(new("user.callTabTitle", CallTabTitlePattern.ValidationMessage));
             if (user.PartyBusinessCacheMinutes < 0)
                 issues.Add(new("user.partyBusinessCacheMinutes", "Die Cache-Dauer für Fachbereiche muss mindestens 0 Minuten betragen."));
+            if (user.ChartPreferences is not { } charts || !Enum.IsDefined(charts.Palette) || !Enum.IsDefined(charts.Legend)
+                || !Enum.IsDefined(charts.Period) || !Enum.IsDefined(charts.RevenueChartType))
+                issues.Add(new("user.chartPreferences", "Die Darstellungsoptionen der Kundendiagramme prüfen."));
             if (!Enum.IsDefined(user.CallerWindowAttention) || !Enum.IsDefined(user.MainWindowAttention))
                 issues.Add(new("user.incomingWindowAttention", "Die Hervorhebung für Anruffenster und Hauptfenster prüfen."));
             if (user.LogDirectory is { } directory && !IsValidLogDirectory(directory))

@@ -68,6 +68,8 @@ public partial class SettingsPage : XtraUserControl
 
         if (tabs.SelectedTabPage == generalTab && generalPages.SelectedTabPage is { } generalPage)
             return chrome + generalPage.Top + generalPage.Left + Font.Height * 6;
+        if (tabs.SelectedTabPage == appearanceTab && appearancePages.SelectedTabPage is { } displayPage)
+            return chrome + displayPage.Top + displayPage.Left + Font.Height * 6;
         if (tabs.SelectedTabPage == sipTab || tabs.SelectedTabPage == audioTab) return GetRequiredGeneralHeight();
         return Math.Min(GetRequiredGeneralHeight(), chrome + Font.Height * 4);
     }
@@ -108,6 +110,7 @@ public partial class SettingsPage : XtraUserControl
         generalLayout.Layout += General_Layout;
         tabs.SelectedPageChanged += SettingsTab_Changed;
         generalPages.SelectedPageChanged += SettingsTab_Changed;
+        appearancePages.SelectedPageChanged += SettingsTab_Changed;
         audioPages.SelectedPageChanged += SettingsTab_Changed;
         speechProviderPages.SelectedPageChanged += SettingsTab_Changed;
         standardSpeechLayout.Layout += General_Layout;
@@ -281,7 +284,7 @@ public partial class SettingsPage : XtraUserControl
             "settings-database" => databaseTab, "settings-audio" or "settings-audio-levels" => audioTab,
             "settings-phone-cache" or "settings-cache-sources" or "settings-customer-cache" or "number-diagnostics" => cacheTab,
             "settings-phone-matching" or "settings-auto-answer" or "settings-call-window" => phoneHandlingTab,
-            "settings-appearance" => appearanceTab,
+            "settings-appearance" or "settings-customer-charts" => appearanceTab,
             "settings-mail" => mailTab, _ => generalTab
         };
         if (id.StartsWith("settings-sip", StringComparison.Ordinal))
@@ -308,6 +311,8 @@ public partial class SettingsPage : XtraUserControl
                 "settings-com" => comSettingsTab,
                 _ => startupSettingsTab
             };
+        if (tabs.SelectedTabPage == appearanceTab)
+            appearancePages.SelectedTabPage = id == "settings-customer-charts" ? chartPreferencesTab : displayPreferencesTab;
     }
     internal void SelectMailTab() => tabs.SelectedTabPage = mailTab;
     internal DevExpress.XtraTab.XtraTabControl SettingsTabs => tabs;
@@ -365,6 +370,7 @@ public partial class SettingsPage : XtraUserControl
         _state?.Restore(cacheView, CacheGridLayoutKey);
         state?.AttachTabs(tabs, "Settings", () => !_stoppingTabs);
         state?.AttachTabs(generalPages, "Settings.General");
+        state?.AttachTabs(appearancePages, "Settings.Appearance");
         state?.AttachTabs(pluginPages, "Settings.Plugins");
         state?.AttachTabs(sipPages, "Settings.Sip");
         state?.AttachTabs(audioPages, "Settings.Audio");
@@ -385,6 +391,7 @@ public partial class SettingsPage : XtraUserControl
         if (page is not { PageVisible: true, PageEnabled: true }) return;
         _state?.SaveTab("Settings", page.Name);
         if (page == generalTab) _state?.SaveTab("Settings.General", generalPages.SelectedTabPage?.Name);
+        if (page == appearanceTab) _state?.SaveTab("Settings.Appearance", appearancePages.SelectedTabPage?.Name);
         if (page == pluginTab) _state?.SaveTab("Settings.Plugins", pluginPages.SelectedTabPage?.Name);
         if (page == sipTab) _state?.SaveTab("Settings.Sip", sipPages.SelectedTabPage?.Name);
         if (page == audioTab) _state?.SaveTab("Settings.Audio", audioPages.SelectedTabPage?.Name);
@@ -402,6 +409,7 @@ public partial class SettingsPage : XtraUserControl
         ApplyPluginConnectionSnapshot(snapshot);
         var options = snapshot.Options;
         ApplyTypographySettings(options.User);
+        ApplyChartPreferences(options.User.ChartPreferences);
         notificationsEdit.Checked = options.User.ShowCallNotifications;
         callerWindowAttentionEdit.SelectedIndex = (int)options.User.CallerWindowAttention;
         mainWindowAttentionEdit.SelectedIndex = (int)options.User.MainWindowAttention;
@@ -472,6 +480,7 @@ public partial class SettingsPage : XtraUserControl
                 ShowToolTips = showToolTipsEdit.Checked,
                 CallTabTitle = callTabTitleEdit.Text.Trim(),
                 PartyBusinessCacheMinutes = decimal.ToInt32(partyBusinessCacheEdit.Value),
+                ChartPreferences = ReadChartPreferences(),
                 AllowComTelephony = comTelephonyEdit.Checked,
                 AllowComIncomingCalls = comIncomingCallsEdit.Checked,
                 ReuseCallDialog = reuseCallDialogEdit.Checked,

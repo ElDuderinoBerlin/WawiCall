@@ -3,16 +3,118 @@ using DevExpress.XtraCharts;
 using DevExpress.XtraEditors;
 using DevExpress.XtraGrid;
 using DevExpress.XtraGrid.Views.Grid;
+using Microsoft.Extensions.DependencyInjection;
 using WawiCallPro.App.Hosting;
+using WawiCallPro.App.Views;
 using WawiCallPro.Interfaces.Companies;
 using WawiCallPro.Interfaces.Directory;
+using WawiCallPro.Interfaces.Hosting;
 using WawiCallPro.Interfaces.Parties;
+using WawiCallPro.Interfaces.Plugins;
 using WawiCallPro.Plugin.Windows;
+using WawiCallPro.Utilities.Configuration;
 
 namespace WawiCallPro.App.Tests;
 
 public sealed partial class AppShellTests
 {
+    [TestMethod]
+    public Task CustomerChartSettingsRenderAndReachNewPluginViews() => WithWorkspace(async (workspace, services, plugin) =>
+    {
+        AppUiStartup.Apply();
+        var oldFont = WindowsFormsSettings.DefaultFont;
+        var oldAppearanceFont = DevExpress.Utils.AppearanceObject.DefaultFont;
+        var appearance = UserLookAndFeel.Default;
+        var oldSkin = appearance.ActiveSkinName;
+        var oldPalette = appearance.ActiveSvgPaletteName;
+        var output = Path.Combine(RenderOutput(), "customer-chart-settings");
+        Directory.CreateDirectory(output);
+        var expected = new PartyChartPreferences
+        {
+            Palette = PartyChartPalette.Contrast,
+            Legend = PartyChartLegend.Hidden,
+            Period = PartyChartPeriod.Quarter,
+            RevenueChartType = PartyRevenueChartType.Bars,
+            GrossRevenue = true,
+            Tooltips = false,
+            Animate = true
+        };
+        try
+        {
+            foreach (var (skin, width, fontSize, scale) in new[]
+            {
+                ("Basic", 980, 10F, 1F),
+                ("Office 2019 Black", 720, 16F, 1F),
+                ("Basic", 800, 12F, 1.5F)
+            })
+            {
+                appearance.SetSkinStyle(skin);
+                using var font = new Font("Segoe UI", fontSize);
+                WindowsFormsSettings.DefaultFont = DevExpress.Utils.AppearanceObject.DefaultFont = font;
+                using var form = new FrmSettings(workspace);
+                form.PrepareForBackgroundRun();
+                form.Font = font;
+                form.ClientSize = new(width, 565);
+                await form.PrepareAsync();
+                form.Show();
+                var page = Field<SettingsPage>(form, "settingsPage");
+                page.SelectAutomationTab("settings-customer-charts");
+                form.MinimumSize = Size.Empty;
+                form.ClientSize = new(width, 565);
+                var palette = Field<ComboBoxEdit>(page, "chartPaletteEdit");
+                palette.SelectedIndex = (int)expected.Palette;
+                Field<ComboBoxEdit>(page, "chartLegendEdit").SelectedIndex = (int)expected.Legend;
+                Field<ComboBoxEdit>(page, "chartPeriodEdit").SelectedIndex = (int)expected.Period;
+                Field<ComboBoxEdit>(page, "revenueChartTypeEdit").SelectedIndex = (int)expected.RevenueChartType;
+                Field<ComboBoxEdit>(page, "revenueValueEdit").SelectedIndex = 1;
+                Field<CheckEdit>(page, "chartTooltipsEdit").Checked = false;
+                Field<CheckEdit>(page, "chartAnimationsEdit").Checked = true;
+                page.SelectAutomationTab("settings-appearance");
+                page.SelectAutomationTab("settings-customer-charts");
+                if (scale != 1F) form.Scale(new SizeF(scale, scale));
+                form.PerformLayout();
+                Application.DoEvents();
+                CheckTableBounds(page);
+                Assert.IsTrue(palette.Visible && palette.Width >= 80);
+                Assert.AreEqual(expected, page.ReadOptions().User.ChartPreferences);
+                await page.SaveAsync(default);
+                page.Apply(await workspace.Settings.LoadAsync());
+                Assert.AreEqual(expected, page.ReadOptions().User.ChartPreferences);
+                using var screenshot = WawiCallPro.App.Diagnostics.UiAudit.Capture(form);
+                screenshot.Save(Path.Combine(output, $"charts-{width}-{fontSize}-{scale}.png"));
+                await form.StopAsync();
+            }
+
+            WindowsFormsSettings.DefaultFont = oldFont;
+            DevExpress.Utils.AppearanceObject.DefaultFont = oldAppearanceFont;
+            var today = new DateOnly(2026, 12, 4);
+            var source = new RevenueTrendFixture(new(
+                [new("R-100", "Rechnung", today, 978, PartyRevenueSeries.Sales, 100, 119)], today));
+            plugin.CreateAsync = (_, party, token) => PartyBusinessViews.CreateRevenueTrendAsync(source, party, today, token);
+            var preferences = services.GetRequiredService<ApplicationConfigurationService>();
+            Assert.AreEqual(expected, preferences.ChartPreferences);
+            var views = new PluginViewAccess(services.GetRequiredService<IProductPluginRuntime>(),
+                services.GetRequiredService<IUiDispatcher>(), preferences);
+            var customer = new PartyKey(new(LexwareProductLine.Pro, "fixture", "2"), PartyKind.Customer, "42");
+            await using var opened = await views.OpenAsync("revenue-trend", customer);
+            var chart = (ChartControl)opened.View.Controls.Find("revenueTrendChart", true).Single();
+            Assert.AreEqual(DevExpress.Utils.DefaultBoolean.False, chart.Legend.Visibility);
+            Assert.AreEqual(DevExpress.Utils.DefaultBoolean.False, chart.ToolTipEnabled);
+            Assert.AreEqual(ChartAnimationMode.OnLoad, chart.AnimationStartMode);
+            Assert.AreEqual(Color.FromArgb(20, 107, 209).ToArgb(), chart.PaletteRepository[chart.PaletteName][0].Color.ToArgb());
+            Assert.IsInstanceOfType<SideBySideBarSeriesView>(chart.Series[0].View);
+            var quarter = chart.Series[0].Points.Cast<SeriesPoint>().Single(point => point.Argument == "2026 Q4");
+            Assert.AreEqual(119d, quarter.Values[0]);
+            Assert.AreEqual(customer, source.LastRequest.Party);
+        }
+        finally
+        {
+            appearance.SetSkinStyle(oldSkin, oldPalette);
+            WindowsFormsSettings.DefaultFont = oldFont;
+            DevExpress.Utils.AppearanceObject.DefaultFont = oldAppearanceFont;
+        }
+    });
+
     [TestMethod]
     public Task RevenueTrendGroupsByPeriodAndKeepsCurrenciesAndSeriesSeparate() => RunStaAsync(async () =>
     {

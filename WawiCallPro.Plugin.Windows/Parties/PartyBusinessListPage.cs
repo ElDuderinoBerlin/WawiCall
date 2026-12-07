@@ -4,10 +4,17 @@ using DevExpress.XtraGrid.Views.Base;
 using DevExpress.XtraGrid.Views.Grid;
 using WawiCallPro.Interfaces.Directory;
 
+using WawiCallPro.Interfaces.Plugins;
+
 namespace WawiCallPro.Plugin.Windows;
 
-public sealed partial class PartyBusinessListPage : XtraUserControl
+public sealed partial class PartyBusinessListPage : XtraUserControl, IPartyChartView
 {
+    void IPartyChartView.ApplyChartPreferences(PartyChartPreferences preferences)
+    {
+        _projectBinding.ApplyPreferences(preferences);
+    }
+
     private readonly PartyChartBinding _projectBinding;
     private Action<GridView, string>? _saveLayout;
     private string? _layoutKey;
