@@ -188,7 +188,7 @@ internal static class UiAudit
     }
 #endif
 
-    internal static Bitmap Capture(Form form)
+    internal static Bitmap Capture(Form form, Control? overlay = null)
     {
         var bitmap = new Bitmap(form.Width, form.Height);
         form.DrawToBitmap(bitmap, new Rectangle(Point.Empty, form.Size));
@@ -198,6 +198,12 @@ internal static class UiAudit
         {
             using var graphics = Graphics.FromImage(bitmap);
             DrawHostedControl(view, form, graphics);
+        }
+        // DrawToBitmap prints overlapping children in reverse z-order.
+        if (overlay is not null)
+        {
+            using var graphics = Graphics.FromImage(bitmap);
+            DrawHostedControl(overlay, form, graphics);
         }
         return bitmap;
     }

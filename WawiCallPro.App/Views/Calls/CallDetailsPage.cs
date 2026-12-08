@@ -25,6 +25,7 @@ public partial class CallDetailsPage : XtraUserControl
     private CallViewContext? _loadingContext;
     private Task? _currentLoad;
     private bool _masterDataLoading;
+    private bool _showingViewLoadProgress;
     private readonly Dictionary<Control, IPluginViewHandle> _views = [];
     private IPluginViewHandle? _recordView;
     private PartyKey? _recordViewSelection;
@@ -385,16 +386,23 @@ public partial class CallDetailsPage : XtraUserControl
                 message = "Ansicht „" + selected.Caption + "“ wird geladen";
         }
         var loading = message.Length > 0;
-        viewHost.SuspendLayout();
-        try
+        viewLoadingLabel.Text = message;
+        viewLoadProgress.AccessibleName = message;
+        if (_showingViewLoadProgress == loading) return;
+        _showingViewLoadProgress = loading;
+        if (loading)
         {
-            viewLoadingLabel.Text = message;
-            viewLoadProgress.AccessibleName = message;
-            if (loading) tabs.Hide();
-            viewLoadingLayout.Visible = loading;
-            if (!loading) tabs.Show();
+            viewLoadingLayout.Show();
+            tabs.Enabled = false;
         }
-        finally { viewHost.ResumeLayout(); }
+        else
+        {
+            // Keep the frame laid out behind the spinner and finish enabling it before uncovering it.
+            tabs.Enabled = true;
+            tabs.SelectedPage?.PerformLayout();
+            viewLoadingLayout.Hide();
+            tabs.Refresh();
+        }
     }
 
     private void ReportRecordDisplayed(string id)

@@ -2788,7 +2788,10 @@ public sealed partial class AppShellTests
             look.SetSkinStyle(skin);
             WindowsFormsSettings.DefaultFont = AppearanceObject.DefaultFont = font;
             await SeedCallerCachesAsync(workspace, services);
-            using var host = new XtraForm { ClientSize = new Size(width, 630), Font = font, Opacity = 0, ShowInTaskbar = false };
+            using var host = new FrmCallerLookup { Font = font };
+            host.PrepareForBackgroundRun();
+            foreach (Control child in host.Controls.Cast<Control>().ToArray()) child.Dispose();
+            host.ClientSize = new Size(width, 630);
             using var page = new CallDetailsPage { Dock = DockStyle.Fill };
             plugin.ViewDescriptors = PartyBusinessViews.Descriptors;
             host.Controls.Add(page);
@@ -2810,7 +2813,8 @@ public sealed partial class AppShellTests
                 Assert.IsTrue(progress.Visible);
                 Assert.AreEqual("Stammdaten werden geladen", progress.AccessibleName);
                 Assert.AreEqual(progress.Parent!.ClientSize.Width / 2, progress.Left + progress.Width / 2, 1);
-                Assert.IsFalse(frame.Visible);
+                Assert.IsTrue(frame.Visible);
+                Assert.IsFalse(frame.Enabled);
                 Assert.AreEqual(DevExpress.Utils.Animation.WaitingAnimatorType.Ring, progress.WaitAnimationType);
             }
             finally { masterRelease.TrySetResult(); }
@@ -2830,12 +2834,13 @@ public sealed partial class AppShellTests
             await WaitForDialStateAsync(() => progress.Visible);
             Assert.AreEqual("Ansicht „Aufträge“ wird geladen", progress.AccessibleName);
             Assert.IsEmpty(ordersPage.Controls);
-            Assert.IsFalse(frame.Visible);
+            Assert.IsTrue(frame.Visible);
+            Assert.IsFalse(frame.Enabled);
             var loadingFrameBounds = progress.Parent!.Bounds;
             var captureDirectory = Path.Combine(RenderOutput(), "call-loading");
             Directory.CreateDirectory(captureDirectory);
             await Task.Delay(350);
-            using (var picture = UiAudit.Capture(host))
+            using (var picture = UiAudit.Capture(host, progress.Parent))
                 picture.Save(Path.Combine(captureDirectory, $"orders-loading-{width}.png"), ImageFormat.Png);
 
             SelectCallBusinessArea(page, "master-data");
@@ -2847,6 +2852,7 @@ public sealed partial class AppShellTests
             await page.PendingLoads;
             Assert.IsFalse(progress.Visible);
             Assert.IsTrue(frame.Visible);
+            Assert.IsTrue(frame.Enabled);
             Assert.AreEqual(loadingFrameBounds, frame.Bounds);
             var message = ordersPage.Controls.OfType<LabelControl>().Single();
             Assert.Contains("konnte nicht geladen werden", message.Text);
@@ -2946,20 +2952,36 @@ public sealed partial class AppShellTests
             await page.AcceptAsync(workspace.CallerDecisions.Choose(decision, contact), default);
             var progress = Field<DevExpress.XtraWaitForm.ProgressPanel>(page, "viewLoadProgress");
             var frame = Field<NavigationFrame>(page, "tabs");
+            var overlay = Field<TableLayoutPanel>(page, "viewLoadingLayout");
+            var editor = Field<PartyMasterDataEditor>(page, "masterEditor");
+            var recordHost = Field<TableLayoutPanel>(page, "recordHost");
+            var readyOnReveal = false;
+            overlay.VisibleChanged += (_, _) =>
+            {
+                if (!overlay.Visible)
+                    readyOnReveal = frame.Enabled && editor.Visible && editor.IsHandleCreated
+                        && recordHost.Controls.Count == 1 && recordHost.Controls[0].IsHandleCreated;
+            };
             try
             {
                 Assert.IsTrue(progress.Visible);
                 Assert.IsTrue(page.ClientRectangle.Contains(page.RectangleToClient(progress.RectangleToScreen(progress.ClientRectangle))));
-                Assert.IsFalse(frame.Visible);
+                Assert.IsTrue(frame.Visible);
+                Assert.IsFalse(frame.Enabled);
+                Assert.AreEqual(frame.Bounds, overlay.Bounds);
+                const uint firstSibling = 0;
+                Assert.AreEqual(overlay.Handle, GetWindow(frame.Handle, firstSibling));
                 Assert.IsFalse(Field<CollapsibleSection>(page, "masterEditorSection").Visible);
                 await Task.Delay(350);
-                using var loadingShot = UiAudit.Capture(host);
+                using var loadingShot = UiAudit.Capture(host, overlay);
                 loadingShot.Save(Path.Combine(output, $"master-data-loading-{width}-{addressCount}.png"), ImageFormat.Png);
                 releaseMasterData.TrySetResult();
                 await documentsStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
-                Assert.AreEqual(1, Field<TableLayoutPanel>(page, "recordHost").Controls.Count);
+                Assert.AreEqual(1, recordHost.Controls.Count);
+                Assert.IsTrue(editor.Visible && editor.IsHandleCreated);
+                Assert.IsTrue(recordHost.Controls[0].IsHandleCreated);
                 Assert.IsTrue(progress.Visible);
-                Assert.IsFalse(frame.Visible);
+                Assert.IsFalse(frame.Enabled);
             }
             finally
             {
@@ -2969,7 +2991,7 @@ public sealed partial class AppShellTests
             await page.PendingLoads;
             Assert.IsFalse(progress.Visible);
             Assert.IsTrue(frame.Visible);
-            var editor = Field<PartyMasterDataEditor>(page, "masterEditor");
+            Assert.IsTrue(readyOnReveal);
             Assert.IsTrue(editor.Visible);
             var editorSection = Field<CollapsibleSection>(page, "masterEditorSection");
             Assert.AreEqual("Stammdaten", editorSection.Caption);
@@ -3017,7 +3039,6 @@ public sealed partial class AppShellTests
             using (var shot = UiAudit.Capture(host))
                 shot.Save(Path.Combine(output, $"master-data-{width}-{fontSize:0}-{addressCount}.png"), ImageFormat.Png);
 
-            var recordHost = Field<TableLayoutPanel>(page, "recordHost");
             var record = recordHost.Controls.OfType<PartyRecordPage>().Single();
             var sections = Field<TableLayoutPanel>(record, "details").Controls.OfType<CollapsibleSection>();
             var partnerSection = sections.Single(item => item.Caption == "Geschäftspartner");
