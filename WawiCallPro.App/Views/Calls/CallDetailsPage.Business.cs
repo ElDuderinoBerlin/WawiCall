@@ -26,6 +26,7 @@ public partial class CallDetailsPage
     private readonly HashSet<PartyKey> _openDocuments = [];
     private PartyKey? _businessOwner;
     private CallViewContext? _businessContext;
+    private Panel? _activeDocumentsHost;
     private NavigationPage? _topArticlesPage;
     private bool ShowTopArticles => _workspace?.Configuration.UserSettings.ShowTopArticles ?? true;
 
@@ -42,6 +43,7 @@ public partial class CallDetailsPage
     {
         _businessOwner = null;
         _businessContext = null;
+        _activeDocumentsHost = null;
         _topArticlesPage = null;
         documentsSection.Visible = false;
         _restoringCallTab = true;
@@ -54,7 +56,7 @@ public partial class CallDetailsPage
         RefreshViewLoadProgress();
     }
 
-    private Task ShowBusinessNavigation(PartyKey owner, IEnumerable<PluginViewDescriptor> descriptors)
+    private void ShowBusinessNavigation(PartyKey owner, IEnumerable<PluginViewDescriptor> descriptors)
     {
         if (_businessOwner != owner) ResetBusinessNavigation();
         _businessOwner = owner;
@@ -107,7 +109,7 @@ public partial class CallDetailsPage
                 SelectCallTab(masterTab);
         }
         LoadSelectedBusinessTab();
-        return BindDocuments(owner, hasDocuments);
+        BindDocuments(owner, hasDocuments);
     }
 
     private bool TryOpenInitialView(PartyKey owner, string id)
@@ -136,13 +138,19 @@ public partial class CallDetailsPage
             if (key.Owner == owner && page.PageVisible && key.Id != "subscriptions")
                 QueueBusinessView(page, owner, key.Id);
 
-        return Task.WhenAll(_businessLoads.Where(load => load.Key.Revision == revision).Select(load => load.Value));
+        return Task.WhenAll(_businessLoads.Where(load => load.Key.Page is NavigationPage && load.Key.Revision == revision)
+            .Select(load => load.Value));
     }
 
-    private Task BindDocuments(PartyKey owner, bool available)
+    private void BindDocuments(PartyKey owner, bool available)
     {
+        _activeDocumentsHost = null;
         documentsSection.Visible = available;
-        if (!available) return Task.CompletedTask;
+        if (!available)
+        {
+            RefreshViewLoadProgress();
+            return;
+        }
         if (!_documentHosts.TryGetValue(owner, out var host))
         {
             host = new Panel { Dock = DockStyle.Fill };
@@ -151,34 +159,31 @@ public partial class CallDetailsPage
             _openDocuments.Add(owner);
         }
         foreach (var (key, previous) in _documentHosts) previous.Visible = key == owner;
-        host.BringToFront();
+        _activeDocumentsHost = host;
         if (_pendingTab == "documents")
         {
             _pendingTab = null;
             _openDocuments.Add(owner);
         }
-        var expanded = _openDocuments.Contains(owner);
-        ShowDocuments(expanded);
+        documentsSection.Expanded = _openDocuments.Contains(owner);
+        RefreshViewLoadProgress();
         UpdateContentExtent();
-        return QueueBusinessView(host, owner, "documents");
     }
 
     private void Documents_ExpansionChanged(object? sender, EventArgs e)
     {
-        if (_businessOwner is not { } owner || !_documentHosts.TryGetValue(owner, out var host)) return;
+        if (_businessOwner is not { } owner || _activeDocumentsHost is null) return;
         if (documentsSection.Expanded)
         {
-            _openDocuments.Add(owner);
-            QueueBusinessView(host, owner, "documents");
+            if (_openDocuments.Add(owner)) QueueDocuments(owner);
         }
         else _openDocuments.Remove(owner);
         RefreshViewLoadProgress();
     }
 
-    private void ShowDocuments(bool expanded)
+    private void QueueDocuments(PartyKey owner)
     {
-        documentsSection.Expanded = expanded;
-        RefreshViewLoadProgress();
+        if (_activeDocumentsHost is { } host) QueueBusinessView(host, owner, "documents");
     }
 
     private void UpdateDocumentsHeight()

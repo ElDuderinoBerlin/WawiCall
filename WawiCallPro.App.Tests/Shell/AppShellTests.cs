@@ -2910,8 +2910,10 @@ public sealed partial class AppShellTests
         plugin.ViewDescriptors = PartyBusinessViews.RecordViews;
         var documentsStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var releaseDocuments = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var documentRequests = 0;
         async Task<IPluginViewLease> LoadDocumentsAsync(PartyKey party, CancellationToken token)
         {
+            documentRequests++;
             documentsStarted.TrySetResult();
             await releaseDocuments.Task.WaitAsync(token);
             return await PartyBusinessViews.CreateDocumentsAsync(
@@ -2953,7 +2955,11 @@ public sealed partial class AppShellTests
             var progress = Field<DevExpress.XtraWaitForm.ProgressPanel>(page, "viewLoadProgress");
             var frame = Field<NavigationFrame>(page, "tabs");
             var overlay = Field<TableLayoutPanel>(page, "viewLoadingLayout");
+            var documentsProgress = Field<DevExpress.XtraWaitForm.ProgressPanel>(page, "documentsLoadProgress");
+            var documentsOverlay = Field<TableLayoutPanel>(page, "documentsLoadingLayout");
+            var documentsSection = Field<CollapsibleSection>(page, "documentsSection");
             var editor = Field<PartyMasterDataEditor>(page, "masterEditor");
+            var phone = Field<TextEdit>(editor, "telephoneEdit");
             var recordHost = Field<TableLayoutPanel>(page, "recordHost");
             var readyOnReveal = false;
             overlay.VisibleChanged += (_, _) =>
@@ -2978,10 +2984,34 @@ public sealed partial class AppShellTests
                 releaseMasterData.TrySetResult();
                 await documentsStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
                 Assert.AreEqual(1, recordHost.Controls.Count);
-                Assert.IsTrue(editor.Visible && editor.IsHandleCreated);
+                Assert.IsTrue(editor.Visible && editor.Enabled && editor.IsHandleCreated);
                 Assert.IsTrue(recordHost.Controls[0].IsHandleCreated);
-                Assert.IsTrue(progress.Visible);
-                Assert.IsFalse(frame.Enabled);
+                Assert.IsFalse(progress.Visible);
+                Assert.IsTrue(frame.Enabled && readyOnReveal);
+                Assert.IsTrue(documentsProgress.Visible);
+                Assert.AreEqual("Dokumente werden geladen", documentsProgress.AccessibleName);
+                Assert.AreEqual(documentsOverlay.Parent!.ClientRectangle, documentsOverlay.Bounds);
+                Assert.AreEqual(documentsOverlay.ClientSize.Width / 2, documentsProgress.Left + documentsProgress.Width / 2, 1);
+                Assert.IsTrue(documentsProgress.Width >= 32 && documentsProgress.Height >= 32,
+                    $"Der Spinner im Dokumentenabschnitt hat nur {documentsProgress.Size} Platz.");
+                var activeDocumentsHost = Field<Dictionary<PartyKey, Panel>>(page, "_documentHosts")[owner];
+                Assert.AreEqual(documentsOverlay.Handle, GetWindow(activeDocumentsHost.Handle, firstSibling));
+                phone.Text = "030555200";
+                Assert.IsTrue(page.HasUnsavedChanges);
+                if (width == 900)
+                {
+                    documentsSection.Expanded = false;
+                    Assert.IsFalse(documentsProgress.Visible);
+                    documentsSection.Expanded = true;
+                    Assert.IsTrue(documentsProgress.Visible);
+                    Assert.AreEqual(1, documentRequests);
+                }
+                var detailsScroll = Field<XtraScrollableControl>(page, "detailsScroll");
+                detailsScroll.ScrollControlIntoView(documentsSection);
+                await Task.Delay(350);
+                using var documentsShot = UiAudit.Capture(host, documentsOverlay);
+                documentsShot.Save(Path.Combine(output, $"documents-loading-{width}-{addressCount}.png"), ImageFormat.Png);
+                detailsScroll.AutoScrollPosition = Point.Empty;
             }
             finally
             {
@@ -2990,6 +3020,7 @@ public sealed partial class AppShellTests
             }
             await page.PendingLoads;
             Assert.IsFalse(progress.Visible);
+            Assert.IsFalse(documentsProgress.Visible);
             Assert.IsTrue(frame.Visible);
             Assert.IsTrue(readyOnReveal);
             Assert.IsTrue(editor.Visible);
@@ -3004,13 +3035,15 @@ public sealed partial class AppShellTests
             var cancel = Field<SimpleButton>(editor, "cancelButton");
             var scroll = Field<XtraScrollableControl>(page, "detailsScroll");
             Assert.IsTrue(save.Visible && cancel.Visible);
+            Assert.AreEqual("030555200", phone.Text);
+            Assert.IsTrue(save.Enabled && cancel.Enabled);
+            cancel.PerformClick();
             Assert.IsFalse(save.Enabled || cancel.Enabled);
             var actionBounds = (save.Bounds, cancel.Bounds);
             scroll.ScrollControlIntoView(cancel);
             Application.DoEvents();
             using (var cleanShot = UiAudit.Capture(host))
                 cleanShot.Save(Path.Combine(output, $"master-data-clean-{width}-{fontSize:0}-{addressCount}.png"), ImageFormat.Png);
-            var phone = Field<TextEdit>(editor, "telephoneEdit");
             phone.Text = "030555200";
             Assert.IsTrue(page.HasUnsavedChanges);
             Assert.IsTrue(save.Enabled && cancel.Enabled);
@@ -3049,7 +3082,6 @@ public sealed partial class AppShellTests
                 "Eingabespalte und Stammdatenwerte müssen bündig sein.");
             Assert.IsTrue(sections.Any(item => item.Caption == $"Anschriften ({addressCount})"));
             var header = sections.Single(item => item.Caption == "Zahlungskonditionen");
-            var documentsSection = Field<CollapsibleSection>(page, "documentsSection");
             var labelLeft = partnerLabel.PointToScreen(Point.Empty).X;
             Assert.AreEqual(labelLeft, SectionTitleLeft(partnerSection));
             Assert.AreEqual(labelLeft, SectionTitleLeft(editorSection));

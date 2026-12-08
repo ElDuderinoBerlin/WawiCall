@@ -307,23 +307,26 @@ public partial class CallDetailsPage : XtraUserControl
 
             if (owner is not null)
             {
-                var documentsLoad = Task.CompletedTask;
                 if (!await operation.PublishAsync(workspace.Dispatcher, () =>
                 {
-                    documentsLoad = ShowBusinessNavigation(owner.Key, plugin.Views);
+                    ShowBusinessNavigation(owner.Key, plugin.Views);
                     statusLabel.Text = _acceptedDecision?.Selection?.IsProvisional == true ? "Vorläufige Zuordnung" : "";
                 })) return;
                 if (!hasRecordView && plugin.SupportsMasterDataEditing && workspace.PartyMasterData is { } access
                     && workspace.CanUseBusinessDirectory)
                     await OpenMasterEditorAsync(operation, access, owner.Key);
+                if (!await operation.PublishAsync(workspace.Dispatcher, () =>
+                {
+                    QueueDocuments(owner.Key);
+                    SetMasterDataLoading(false);
+                    if (record is not null) ReportRecordDisplayed("master-data");
+                })) return;
                 // Pro serializes its API requests. Automatic overview loads should queue after the editable record.
+                await Task.Yield();
                 if (PreloadsBusinessViews && !await operation.PublishAsync(workspace.Dispatcher,
                     () => overviewLoads = PreloadBusinessViews(owner.Key, context.Revision))) return;
-                await documentsLoad;
-                if (record is not null)
-                    await operation.PublishAsync(workspace.Dispatcher, () => ReportRecordDisplayed("master-data"));
             }
-            if (!IsDisposed && _loadingContext == context) SetMasterDataLoading(false);
+            else if (!IsDisposed && _loadingContext == context) SetMasterDataLoading(false);
             if (workspace.Mail is not null)
             {
                 MailPage? mail = null;
@@ -374,17 +377,18 @@ public partial class CallDetailsPage : XtraUserControl
         var selected = tabs.SelectedPage;
         var masterSelected = selected == masterTab;
         var message = "";
+        var loadingDocuments = false;
         if (Context is { } context)
         {
+            loadingDocuments = documentsSection.Expanded && _activeDocumentsHost is { } documents
+                && _activeBusinessLoads.Contains((documents, context.Revision));
             if (masterSelected && _masterDataLoading)
                 message = "Stammdaten werden geladen";
-            else if (masterSelected && _businessOwner is { } owner && _openDocuments.Contains(owner)
-                && _documentHosts.TryGetValue(owner, out var documents)
-                && _activeBusinessLoads.Contains((documents, context.Revision)))
-                message = "Dokumente werden geladen";
             else if (selected is not null && _activeBusinessLoads.Contains((selected, context.Revision)))
                 message = "Ansicht „" + selected.Caption + "“ wird geladen";
         }
+        documentsLoadingLayout.Visible = loadingDocuments;
+        if (loadingDocuments) documentsLoadingLayout.BringToFront();
         var loading = message.Length > 0;
         viewLoadingLabel.Text = message;
         viewLoadProgress.AccessibleName = message;
@@ -431,6 +435,7 @@ public partial class CallDetailsPage : XtraUserControl
                 _activeBusinessLoads.Add(progressKey);
                 RefreshViewLoadProgress();
             })) return;
+            if (id == "documents") await Task.Yield();
             handle = await workspace.Views.OpenAsync(id, owner, operation.CancellationToken);
             var transferred = false;
             if (await operation.PublishAsync(workspace.Dispatcher, () =>
