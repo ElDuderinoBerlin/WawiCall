@@ -113,12 +113,11 @@ public sealed class LexwarePlugin(
         if (!_configured || party.Company.ProductLine != ProductLine || directory is not IPartyOrderSource source)
             throw new InvalidOperationException("Plugin context is not available.");
         var today = DateOnly.FromDateTime(DateTime.Today);
-        if (id == "orders") return PartyBusinessViews.CreateOrdersAsync(source, party, today, cancellationToken,
-            configuration?.OrderHistoryMonths ?? IPluginConnectionConfiguration.DefaultOrderHistoryMonths,
-            configuration?.OrdersNewestFirst ?? true);
-        return party.Kind == PartyKind.Customer && directory is IPartyArticleRevenueSource revenue
-            ? PartyBusinessViews.CreateTopArticlesAsync(source, revenue, party, today, cancellationToken)
-            : PartyBusinessViews.CreateTopArticlesAsync(source, party, today, cancellationToken);
+        var months = configuration?.OrderHistoryMonths ?? IPluginConnectionConfiguration.DefaultOrderHistoryMonths;
+        var newestFirst = configuration?.OrdersNewestFirst ?? true;
+        if (id == "orders") return PartyBusinessViews.CreateOrdersAsync(source, party, today, cancellationToken, months, newestFirst);
+        var revenue = party.Kind == PartyKind.Customer ? directory as IPartyArticleRevenueSource : null;
+        return PartyBusinessViews.CreateTopArticlesAsync(source, revenue, party, today, cancellationToken, months, newestFirst);
     }
 
     private async Task<IPluginViewLease> CreateEditableRecordAsync(PartyKey selected, CancellationToken token)

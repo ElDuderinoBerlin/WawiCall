@@ -74,10 +74,10 @@ public sealed class LexwarePlugin(IWawiCallHostServices services, IBusinessDirec
         if (!_configured || party.Company.ProductLine != ProductLine || directory is not IPartyOrderSource source)
             throw new InvalidOperationException("Plugin context is not available.");
         var today = DateOnly.FromDateTime(DateTime.Today);
-        return id == "orders" ? PartyBusinessViews.CreateOrdersAsync(source, party, today, cancellationToken,
-            configuration?.OrderHistoryMonths ?? IPluginConnectionConfiguration.DefaultOrderHistoryMonths,
-            configuration?.OrdersNewestFirst ?? true)
-            : PartyBusinessViews.CreateTopArticlesAsync(source, party, today, cancellationToken);
+        var months = configuration?.OrderHistoryMonths ?? IPluginConnectionConfiguration.DefaultOrderHistoryMonths;
+        var newestFirst = configuration?.OrdersNewestFirst ?? true;
+        return id == "orders" ? PartyBusinessViews.CreateOrdersAsync(source, party, today, cancellationToken, months, newestFirst)
+            : PartyBusinessViews.CreateTopArticlesAsync(source, null, party, today, cancellationToken, months, newestFirst);
     }
     public void Execute() => throw new NotSupportedException("Fachoperationen werden über den Datenadapter ausgeführt.");
     public void Shutdown() { _configured = false; _initialized = false; }

@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using DevExpress.Utils;
 using DevExpress.XtraCharts;
 using DevExpress.XtraEditors;
@@ -18,51 +19,119 @@ public sealed partial class PartyTopArticlesPage : XtraUserControl, IPartyChartV
     private readonly PartyChartBinding _chartBinding;
     private readonly Dictionary<SeriesPoint, PartyArticleRevenue> _points = [];
     private int? _chartCurrency;
-    private IPluginViewLease? _quantity;
+    private Func<DateOnly, DateOnly, CancellationToken, Task<PartyTopArticlesPeriod>>? _readPeriod;
+    private CancellationTokenSource? _reload;
+    private bool _hasRevenue;
 
     public PartyTopArticlesPage()
     {
         InitializeComponent();
         _chartBinding = new(revenueChart, ActivateRevenueArticle, showLegend: false,
             keyOf: point => _points.GetValueOrDefault(point));
-        SizeModeEditor();
+        SizeFilterEditors();
     }
 
-    internal void Bind(IPluginViewLease quantity, PartyBusinessList<PartyArticleRevenue> revenue, DateOnly from, DateOnly before)
+    internal void Bind(PartyTopArticlesPeriod period, DateOnly from, DateOnly before, bool newestFirst,
+        Func<DateOnly, DateOnly, CancellationToken, Task<PartyTopArticlesPeriod>> readPeriod)
     {
-        _quantity = quantity;
-        quantity.View.Name = "quantityPage";
-        quantity.View.Dock = DockStyle.Fill;
-        modeHost.Controls.Add(quantity.View);
-        revenuePage.BindArticleRevenue(revenue, from, before);
-        revenuePage.RevenueCurrencyChanged += RevenuePage_RevenueCurrencyChanged;
-        revenuePage.RevenueFilterChanged += RevenuePage_RevenueFilterChanged;
-        UpdateChart(revenue.Items.FirstOrDefault()?.CurrencyNumber);
+        _readPeriod = readPeriod;
+        fromEdit.DateTime = from.ToDateTime(TimeOnly.MinValue);
+        toEdit.DateTime = before.AddDays(-1).ToDateTime(TimeOnly.MinValue);
+        quantityPage.BindTopArticles(period.Quantities, from, before, newestFirst);
+        _hasRevenue = period.Revenue is not null;
+        modeLabel.Visible = modeEdit.Visible = _hasRevenue;
+        if (period.Revenue is { } revenue)
+        {
+            revenuePage.BindArticleRevenue(revenue, from, before, newestFirst);
+            revenuePage.RevenueCurrencyChanged += RevenuePage_RevenueCurrencyChanged;
+            revenuePage.RevenueFilterChanged += RevenuePage_RevenueFilterChanged;
+            UpdateChart(revenuePage.FocusedRevenueArticle?.CurrencyNumber);
+        }
         modeEdit.SelectedIndex = 0;
         UpdateMode();
     }
 
+    internal void GuardPeriodReads(IProductPluginRuntime runtime, IWawiCallPlugin plugin)
+    {
+        if (_readPeriod is not { } read) return;
+        _readPeriod = (from, before, token) => runtime.UseAsync((current, activeToken) =>
+        {
+            if (!ReferenceEquals(current, plugin))
+                throw new InvalidOperationException("Das Warenwirtschaftsplugin wurde gewechselt.");
+            return read(from, before, activeToken);
+        }, token);
+    }
+
+    private async void LoadArticles_Click(object? sender, EventArgs e)
+    {
+        if (_readPeriod is not { } read || _reload is not null) return;
+        if (fromEdit.EditValue is not DateTime start || toEdit.EditValue is not DateTime end
+            || start.Date > end.Date || end.Date == DateTime.MaxValue.Date)
+        {
+            ShowLoadStatus("Bitte einen gültigen Zeitraum eingeben.");
+            return;
+        }
+
+        using var request = new CancellationTokenSource();
+        _reload = request;
+        fromEdit.Enabled = toEdit.Enabled = loadArticlesButton.Enabled = false;
+        ShowLoadStatus("Artikel werden geladen …");
+        try
+        {
+            var from = DateOnly.FromDateTime(start);
+            var before = DateOnly.FromDateTime(end).AddDays(1);
+            var period = await read(from, before, request.Token);
+            if (request.IsCancellationRequested || IsDisposed) return;
+            quantityPage.ShowTopArticles(period.Quantities, from, before);
+            if (period.Revenue is { } revenue)
+            {
+                revenuePage.ShowArticleRevenue(revenue, from, before);
+                RevenuePage_RevenueFilterChanged();
+            }
+            ShowLoadStatus("");
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        catch
+        {
+            if (!request.IsCancellationRequested && !IsDisposed)
+                ShowLoadStatus("Artikel konnten nicht geladen werden. Die bisherige Auswertung bleibt angezeigt.");
+        }
+        finally
+        {
+            _reload = null;
+            if (!IsDisposed) fromEdit.Enabled = toEdit.Enabled = loadArticlesButton.Enabled = true;
+        }
+    }
+
+    private void ShowLoadStatus(string text)
+    {
+        loadStatus.Text = text;
+        loadStatus.Visible = text.Length > 0;
+    }
+
     public void AttachLayout(Action<GridView, string> restore, Action<GridView, string> save)
     {
-        if (_quantity?.View is PartyOrderPage quantity) quantity.AttachLayout(restore, save);
-        revenuePage.AttachLayout(restore, save);
+        quantityPage.AttachLayout(restore, save);
+        if (_hasRevenue) revenuePage.AttachLayout(restore, save);
     }
 
     private void ModeEdit_SelectedIndexChanged(object sender, EventArgs e) => UpdateMode();
 
-    private void ModeEdit_MetricsChanged(object sender, EventArgs e) => SizeModeEditor();
+    private void ModeEdit_MetricsChanged(object sender, EventArgs e) => SizeFilterEditors();
 
-    private void SizeModeEditor()
+    private void SizeFilterEditors()
     {
         var textWidth = modeEdit.Properties.Items.Cast<string>()
             .Max(text => TextRenderer.MeasureText(text, modeEdit.Font).Width);
         modeEdit.MaximumSize = new Size(textWidth + modeEdit.Font.Height * 3, 0);
+        var dateWidth = TextRenderer.MeasureText(DateTime.Today.ToString("d"), fromEdit.Font).Width + LogicalToDeviceUnits(42);
+        fromEdit.MaximumSize = toEdit.MaximumSize = new Size(dateWidth, 0);
     }
 
     private void UpdateMode()
     {
-        var showRevenue = modeEdit.SelectedIndex == 1;
-        if (_quantity is { } quantity) quantity.View.Visible = !showRevenue;
+        var showRevenue = _hasRevenue && modeEdit.SelectedIndex == 1;
+        quantityPage.Visible = !showRevenue;
         revenuePage.Visible = showRevenue;
         if (showRevenue) revenuePage.BringToFront();
         var showChart = showRevenue && _points.Count > 0;
@@ -154,3 +223,5 @@ public sealed partial class PartyTopArticlesPage : XtraUserControl, IPartyChartV
         _chartBinding.Mark(revenuePage.FocusedRevenueArticle);
     }
 }
+
+internal sealed record PartyTopArticlesPeriod(ImmutableArray<PartyTopArticle> Quantities, PartyBusinessList<PartyArticleRevenue>? Revenue);

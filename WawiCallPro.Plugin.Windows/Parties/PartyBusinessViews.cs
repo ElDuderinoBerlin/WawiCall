@@ -92,33 +92,33 @@ public static class PartyBusinessViews
         catch { page.Dispose(); throw; }
     }
 
-    /// <summary>Ranks articles by ordered quantity within each unit and retains their corresponding orders.</summary>
-    public static async Task<IPluginViewLease> CreateTopArticlesAsync(IPartyOrderSource source, PartyKey party, DateOnly today, CancellationToken token)
-    {
-        var from = today.AddMonths(-12);
-        var before = today.AddDays(1);
-        var orders = await source.ReadOrdersAsync(party, from, before, token);
-        var articles = await Task.Run(() => PartyTopArticles.RankForSnapshot(orders, token), token);
-        token.ThrowIfCancellationRequested();
-        var page = new PartyOrderPage();
-        try { page.BindTopArticles(articles, from, before); return new Lease(page); }
-        catch { page.Dispose(); throw; }
-    }
+    /// <summary>Ranks articles by ordered quantity and retains the corresponding orders.</summary>
+    public static Task<IPluginViewLease> CreateTopArticlesAsync(IPartyOrderSource source, PartyKey party, DateOnly today, CancellationToken token) =>
+        CreateTopArticlesAsync(source, null, party, today, token, IPluginConnectionConfiguration.DefaultOrderHistoryMonths, true);
 
-    /// <summary>Offers customer article revenue alongside ordered quantities when the plugin supplies both.</summary>
-    public static async Task<IPluginViewLease> CreateTopArticlesAsync(IPartyOrderSource orders, IPartyArticleRevenueSource revenue,
-        PartyKey party, DateOnly today, CancellationToken token)
+    /// <summary>Offers article revenue alongside ordered quantities when the plugin supplies both.</summary>
+    public static Task<IPluginViewLease> CreateTopArticlesAsync(IPartyOrderSource orders, IPartyArticleRevenueSource revenue,
+        PartyKey party, DateOnly today, CancellationToken token) =>
+        CreateTopArticlesAsync(orders, revenue, party, today, token, IPluginConnectionConfiguration.DefaultOrderHistoryMonths, true);
+
+    public static async Task<IPluginViewLease> CreateTopArticlesAsync(IPartyOrderSource orders, IPartyArticleRevenueSource? revenue,
+        PartyKey party, DateOnly today, CancellationToken token, int historyMonths, bool newestFirst)
     {
-        var from = today.AddMonths(-12);
+        var from = today.AddMonths(-historyMonths);
         var before = today.AddDays(1);
-        var result = await revenue.ReadArticleRevenueAsync(party, from, before, token);
-        var page = new PartyTopArticlesPage();
-        try
+
+        async Task<PartyTopArticlesPeriod> ReadPeriodAsync(DateOnly start, DateOnly end, CancellationToken cancellation)
         {
-            var quantity = await CreateTopArticlesAsync(orders, party, today, token);
-            page.Bind(quantity, result, from, before);
-            return new Lease(page);
+            var orderRows = await orders.ReadOrdersAsync(party, start, end, cancellation).ConfigureAwait(false);
+            var articles = await Task.Run(() => PartyTopArticles.RankForSnapshot(orderRows, cancellation), cancellation).ConfigureAwait(false);
+            var revenueRows = revenue is null ? null : await revenue.ReadArticleRevenueAsync(party, start, end, cancellation).ConfigureAwait(false);
+            return new(articles, revenueRows);
         }
+
+        var period = await ReadPeriodAsync(from, before, token);
+        token.ThrowIfCancellationRequested();
+        var page = new PartyTopArticlesPage();
+        try { page.Bind(period, from, before, newestFirst, ReadPeriodAsync); return new Lease(page); }
         catch { page.Dispose(); throw; }
     }
 

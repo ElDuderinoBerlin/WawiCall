@@ -231,6 +231,87 @@ public sealed partial class AppShellTests
     });
 
     [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public Task TopArticlePeriodsReloadBothAvailableEvaluationsFromTheSelectedRange(bool supportsRevenue) => RunStaAsync(async () =>
+    {
+        var oldFont = WindowsFormsSettings.DefaultFont;
+        var look = UserLookAndFeel.Default;
+        var oldSkin = look.ActiveSkinName;
+        var oldPalette = look.ActiveSvgPaletteName;
+        using var font = new Font("Segoe UI", supportsRevenue ? 15F : 10F);
+        try
+        {
+            look.SetSkinStyle(supportsRevenue ? "Office 2019 Black" : "Basic");
+            WindowsFormsSettings.DefaultFont = font;
+            var party = new PartyKey(new(LexwareProductLine.Pro, "fixture", "1"), PartyKind.Customer, "71");
+            var day = new DateOnly(2026, 12, 1);
+            var earlier = day.AddYears(-2);
+            var orderSource = new TestOrderSource([])
+            {
+                RangeFrom = earlier,
+                RangeOrders = [new(1, "A-001", earlier, [new("1", 1, "ART-01", "Stift", "Stück", 4)])]
+            };
+            var revenueSource = supportsRevenue ? new TestRevenueSource([])
+            {
+                RangeFrom = earlier,
+                RangeArticles = [new("ART-01", "Stift", 978, 40, 47.60m, 100,
+                    [new("R-001", earlier, "Rechnung", 20, 23.80m), new("R-002", day, "Rechnung", 20, 23.80m)])]
+            } : null;
+            using var lease = await PartyBusinessViews.CreateTopArticlesAsync(orderSource, revenueSource, party,
+                day, default, historyMonths: 6, newestFirst: true);
+            var page = (PartyTopArticlesPage)lease.View;
+            using var form = new XtraForm { ClientSize = new Size(supportsRevenue ? 480 : 780, 640),
+                Font = font, Opacity = 0, ShowInTaskbar = false };
+            page.Dock = DockStyle.Fill;
+            form.Controls.Add(page);
+            form.Show();
+            if (supportsRevenue) form.Scale(new SizeF(1.5F, 1.5F));
+            var from = Field<DateEdit>(page, "fromEdit");
+            var to = Field<DateEdit>(page, "toEdit");
+            var mode = Field<ComboBoxEdit>(page, "modeEdit");
+            var load = Field<SimpleButton>(page, "loadArticlesButton");
+            Assert.AreEqual(day.AddMonths(-6).ToString("d"), from.Text);
+            Assert.AreEqual(day.ToString("d"), to.Text);
+            Assert.AreEqual(supportsRevenue, mode.Visible);
+            var output = Path.Combine(RenderOutput(), "party-article-period");
+            Directory.CreateDirectory(output);
+            using (var picture = WawiCallPro.App.Diagnostics.UiAudit.Capture(form))
+                picture.Save(Path.Combine(output, $"empty-{supportsRevenue}.png"));
+
+            from.DateTime = earlier.ToDateTime(TimeOnly.MinValue);
+            to.DateTime = earlier.AddDays(-1).ToDateTime(TimeOnly.MinValue);
+            load.PerformClick();
+            Assert.AreEqual(day.AddMonths(-6), orderSource.LastRequest.From);
+            to.DateTime = day.ToDateTime(TimeOnly.MinValue);
+            load.PerformClick();
+            await WaitForDialStateAsync(() => load.Enabled);
+            Assert.AreEqual((party, earlier, day.AddDays(1)), orderSource.LastRequest);
+            var quantity = Field<PartyOrderPage>(page, "quantityPage");
+            Assert.AreEqual("ART-01", Field<GridView>(quantity, "masterView").GetRowCellValue(0, "ArticleNumber"));
+            if (revenueSource is not null)
+            {
+                Assert.AreEqual((party, earlier, day.AddDays(1)), revenueSource.LastRequest);
+                mode.SelectedIndex = 1;
+                var revenue = Field<PartyOrderPage>(page, "revenuePage");
+                Assert.AreEqual("ART-01", Field<GridView>(revenue, "masterView").GetRowCellValue(0, "ArticleNumber"));
+                Assert.AreEqual("R-002", Field<GridView>(revenue, "detailView").GetRowCellValue(0, "Number"));
+                Assert.AreEqual(1, Field<DevExpress.XtraCharts.ChartControl>(page, "revenueChart").Series.Count);
+                Assert.AreEqual(earlier.ToString("d"), from.Text);
+            }
+            CheckTopArticleFilters(page);
+            using var loaded = WawiCallPro.App.Diagnostics.UiAudit.Capture(form);
+            loaded.Save(Path.Combine(output, $"loaded-{supportsRevenue}.png"));
+        }
+        finally
+        {
+            WindowsFormsSettings.DefaultFont = oldFont;
+            if (string.IsNullOrEmpty(oldPalette)) look.SetSkinStyle(oldSkin);
+            else look.SetSkinStyle(oldSkin, oldPalette);
+        }
+    });
+
+    [TestMethod]
     public Task TopArticleChartCanSelectDocumentsAcrossAFullArticleList() => RunStaAsync(async () =>
     {
         AppUiStartup.Apply();
@@ -319,9 +400,10 @@ public sealed partial class AppShellTests
                 page.Size = new Size(width, 470);
                 CreateHandles(page);
                 page.PerformLayout();
-                CheckTableBounds(page);
-                var master = ((GridControl)page.Controls.Find("masterGrid", true).Single()).MainView as GridView;
-                var detail = ((GridControl)page.Controls.Find("detailGrid", true).Single()).MainView as GridView;
+                CheckTopArticleFilters(page);
+                var quantity = Field<PartyOrderPage>(page, "quantityPage");
+                var master = Field<GridView>(quantity, "masterView");
+                var detail = Field<GridView>(quantity, "detailView");
                 Assert.AreEqual((party, day.AddMonths(-12), day.AddDays(1)), source.LastRequest);
                 if (!source.Orders.IsEmpty)
                 {
@@ -361,6 +443,14 @@ public sealed partial class AppShellTests
         }
     });
 
+    private static void CheckTopArticleFilters(Control page)
+    {
+        var filters = Field<TableLayoutPanel>(page, "modeLayout");
+        foreach (Control control in filters.Controls)
+            if (control.Visible)
+                Assert.IsTrue(filters.ClientRectangle.Contains(control.Bounds), $"Clipped {control.Name}: {control.Bounds}");
+    }
+
     private sealed class TestOrderSource(ImmutableArray<PartyOrder> orders) : IPartyOrderSource
     {
         internal ImmutableArray<PartyOrder> Orders { get; } = orders;
@@ -379,13 +469,15 @@ public sealed partial class AppShellTests
     private sealed class TestRevenueSource(ImmutableArray<PartyArticleRevenue> articles) : IPartyArticleRevenueSource
     {
         internal (PartyKey Party, DateOnly From, DateOnly Before) LastRequest { get; private set; }
+        internal DateOnly? RangeFrom { get; init; }
+        internal ImmutableArray<PartyArticleRevenue> RangeArticles { get; init; }
 
         public Task<PartyBusinessList<PartyArticleRevenue>> ReadArticleRevenueAsync(PartyKey party, DateOnly from, DateOnly before,
             CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
             LastRequest = (party, from, before);
-            return Task.FromResult(new PartyBusinessList<PartyArticleRevenue>(articles));
+            return Task.FromResult(new PartyBusinessList<PartyArticleRevenue>(from == RangeFrom ? RangeArticles : articles));
         }
     }
 }

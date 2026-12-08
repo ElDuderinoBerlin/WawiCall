@@ -122,6 +122,7 @@ public sealed class PluginViewAccess(IProductPluginRuntime runtime, IUiDispatche
             await dispatcher.InvokeAsync(() =>
             {
                 if (created.View is PartyOrderPage orders) orders.GuardOrderReads(runtime, plugin);
+                if (created.View is PartyTopArticlesPage articles) articles.GuardPeriodReads(runtime, plugin);
                 if (_chartPreferences is not null && created.View is IPartyChartView chart)
                     chart.ApplyChartPreferences(_chartPreferences.ChartPreferences);
             }, token).ConfigureAwait(false);

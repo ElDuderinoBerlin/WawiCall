@@ -185,14 +185,13 @@ public sealed partial class PartyOrderPage : XtraUserControl
         masterGrid.ForceInitialize();
     }
 
-    internal void BindTopArticles(ImmutableArray<PartyTopArticle> articles, DateOnly from, DateOnly before)
+    internal void BindTopArticles(ImmutableArray<PartyTopArticle> articles, DateOnly from, DateOnly before, bool newestFirst)
     {
         _topArticles = true;
         _layoutKey = "PartyTopArticles-v1";
         masterCaption.Text = "Top-Artikel nach bestellter Menge je Einheit";
         detailCaption.Text = "Aufträge zum Artikel";
-        periodLabel.Text = articles.IsEmpty ? $"Keine auswertbaren Artikel im Zeitraum {from:d} bis {before.AddDays(-1):d}."
-            : $"{from:d} bis {before.AddDays(-1):d}";
+        _ordersNewestFirst = newestFirst;
         AddColumn(masterView, nameof(PartyTopArticle.ArticleNumber), "Artikel-Nr.", 105);
         AddColumn(masterView, nameof(PartyTopArticle.Unit), "Einheit", 75);
         AddColumn(masterView, nameof(PartyTopArticle.Quantity), "Menge", 75);
@@ -200,6 +199,14 @@ public sealed partial class PartyOrderPage : XtraUserControl
         AddColumn(detailView, nameof(PartyArticleOrder.Number), "Belegnummer", 130);
         AddColumn(detailView, nameof(PartyArticleOrder.Quantity), "Menge", 75);
         AddColumn(detailView, nameof(PartyArticleOrder.EntryDate), "Erfasst am", 120);
+        ApplyArticleDocumentSort();
+        ShowTopArticles(articles, from, before);
+    }
+
+    internal void ShowTopArticles(ImmutableArray<PartyTopArticle> articles, DateOnly from, DateOnly before)
+    {
+        periodLabel.Text = articles.IsEmpty ? $"Keine auswertbaren Artikel im Zeitraum {from:d} bis {before.AddDays(-1):d}."
+            : $"{from:d} bis {before.AddDays(-1):d}";
         masterGrid.DataSource = articles.ToArray();
         masterGrid.ForceInitialize();
         UpdateDetail();
@@ -211,7 +218,16 @@ public sealed partial class PartyOrderPage : XtraUserControl
         restore(masterView, _layoutKey + "-Master");
         if (_readOrders is not null) SortOrdersByDate();
         restore(_topArticles || _articleRevenue ? detailView : orderPositionsView, _layoutKey + "-Detail");
+        ApplyArticleDocumentSort();
         _saveLayout = save;
+    }
+
+    private void ApplyArticleDocumentSort()
+    {
+        var dateField = _topArticles ? nameof(PartyArticleOrder.EntryDate) : nameof(PartyArticleRevenueDocument.Date);
+        if ((_topArticles || _articleRevenue) && detailView.Columns[dateField] is { } dateColumn)
+            detailView.SortInfo.ClearAndAddRange([new(dateColumn, _ordersNewestFirst
+                ? DevExpress.Data.ColumnSortOrder.Descending : DevExpress.Data.ColumnSortOrder.Ascending)]);
     }
 
     private void SaveLayouts()
@@ -243,22 +259,19 @@ public sealed partial class PartyOrderPage : XtraUserControl
         }
     }
 
-    internal void BindArticleRevenue(PartyBusinessList<PartyArticleRevenue> revenue, DateOnly from, DateOnly before)
+    internal void BindArticleRevenue(PartyBusinessList<PartyArticleRevenue> revenue, DateOnly from, DateOnly before, bool newestFirst)
     {
         _articleRevenue = true;
         _layoutKey = "PartyArticleRevenue-v1";
         masterCaption.Text = "Artikelumsatz";
         detailCaption.Text = "Umsatzbelege zum Artikel";
-        var dates = $"{from:d} bis {before.AddDays(-1):d}";
-        var availability = revenue.Message ?? (revenue.Items.IsEmpty ? "Keine auswertbaren Umsatzbelege." : null);
-        periodLabel.Text = availability is null ? dates : $"{dates} · {availability}";
+        _ordersNewestFirst = newestFirst;
         AddColumn(masterView, nameof(PartyArticleRevenue.ArticleNumber), "Artikel-Nr.", 105);
         AddColumn(masterView, nameof(PartyArticleRevenue.Description), "Bezeichnung", 190);
         masterView.OptionsHint.ShowCellHints = true;
         AddColumn(masterView, nameof(PartyArticleRevenue.CurrencyNumber), "Währung", 80);
         AddColumn(masterView, nameof(PartyArticleRevenue.NetAmount), "Netto", 95);
-        if (revenue.Items.Any(row => row.GrossAmount.HasValue))
-            AddColumn(masterView, nameof(PartyArticleRevenue.GrossAmount), "Brutto", 95);
+        AddColumn(masterView, nameof(PartyArticleRevenue.GrossAmount), "Brutto", 95);
         AddColumn(masterView, nameof(PartyArticleRevenue.SharePercent), "Umsatzanteil", 115);
         var share = masterView.Columns[nameof(PartyArticleRevenue.SharePercent)];
         share.ColumnEdit = shareProgressEdit;
@@ -271,9 +284,20 @@ public sealed partial class PartyOrderPage : XtraUserControl
         AddColumn(detailView, nameof(PartyArticleRevenueDocument.Date), "Belegdatum", 110);
         AddColumn(detailView, nameof(PartyArticleRevenueDocument.Kind), "Belegart", 130);
         AddColumn(detailView, nameof(PartyArticleRevenueDocument.NetAmount), "Netto", 95);
-        if (revenue.Items.Any(row => row.GrossAmount.HasValue || row.Documents.Any(document => document.GrossAmount.HasValue)))
-            AddColumn(detailView, nameof(PartyArticleRevenueDocument.GrossAmount), "Brutto", 95);
+        AddColumn(detailView, nameof(PartyArticleRevenueDocument.GrossAmount), "Brutto", 95);
         detailView.CustomColumnDisplayText += OrderView_CustomColumnDisplayText;
+        ApplyArticleDocumentSort();
+        ShowArticleRevenue(revenue, from, before);
+    }
+
+    internal void ShowArticleRevenue(PartyBusinessList<PartyArticleRevenue> revenue, DateOnly from, DateOnly before)
+    {
+        var dates = $"{from:d} bis {before.AddDays(-1):d}";
+        var availability = revenue.Message ?? (revenue.Items.IsEmpty ? "Keine auswertbaren Umsatzbelege." : null);
+        periodLabel.Text = availability is null ? dates : $"{dates} · {availability}";
+        masterView.Columns[nameof(PartyArticleRevenue.GrossAmount)].Visible = revenue.Items.Any(row => row.GrossAmount.HasValue);
+        detailView.Columns[nameof(PartyArticleRevenueDocument.GrossAmount)].Visible =
+            revenue.Items.Any(row => row.GrossAmount.HasValue || row.Documents.Any(document => document.GrossAmount.HasValue));
         masterGrid.DataSource = revenue.Items.ToArray();
         masterGrid.ForceInitialize();
         UpdateDetail();
