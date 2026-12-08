@@ -17,6 +17,7 @@ public sealed partial class CollapsibleSection : XtraUserControl
     private static readonly SvgImage ClosedGlyph = CreateGlyph("M4 2l4 4-4 4");
     private static readonly SvgImage OpenGlyph = CreateGlyph("M2 4l4 4 4-4");
     private bool _expanded = true;
+    private object? _pendingExpansion;
     private bool _updatingHeaderMetrics;
     private Padding _contentPadding;
 
@@ -52,6 +53,7 @@ public sealed partial class CollapsibleSection : XtraUserControl
         get => _expanded;
         set
         {
+            _pendingExpansion = null;
             if (_expanded == value) return;
             _expanded = value;
             if (!value && contentLayout.ContainsFocus) headerButton.Focus();
@@ -68,7 +70,22 @@ public sealed partial class CollapsibleSection : XtraUserControl
 
     public event EventHandler? ExpandedChanged;
 
-    private void Header_Click(object? sender, EventArgs e) => Expanded = !Expanded;
+    private async void Header_Click(object? sender, EventArgs e)
+    {
+        if (Expanded || _pendingExpansion is not null)
+        {
+            Expanded = false;
+            return;
+        }
+
+        var request = new object();
+        _pendingExpansion = request;
+        // Let the input handler finish before expanding and laying out the section on the UI thread.
+        await Task.Yield();
+        if (_pendingExpansion != request) return;
+        _pendingExpansion = null;
+        if (!IsDisposed && !Disposing && Visible) Expanded = true;
+    }
 
     private void UpdateHeader()
     {

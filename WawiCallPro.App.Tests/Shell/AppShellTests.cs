@@ -2404,7 +2404,9 @@ public sealed partial class AppShellTests
             Assert.IsInstanceOfType<PartyBusinessListPage>(documents.Controls[0]);
             documentsSection.Expanded = false;
             Assert.IsFalse(documents.Visible);
-            documentsSection.Expanded = true;
+            Field<SimpleButton>(documentsSection, "headerButton").PerformClick();
+            Assert.IsFalse(documents.Visible);
+            await Task.Yield();
             Assert.IsTrue(documents.Visible);
             var captureDirectory = Path.GetFullPath(".artifacts/call-business-tabs");
             Directory.CreateDirectory(captureDirectory);

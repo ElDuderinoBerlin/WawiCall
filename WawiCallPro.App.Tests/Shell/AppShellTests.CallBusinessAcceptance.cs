@@ -189,7 +189,7 @@ public sealed partial class AppShellTests
     });
 
     [TestMethod]
-    public Task PluginRecordShowsAddressesAndContactsWithReadOnlyLabels() => RunStaAsync(() =>
+    public Task PluginRecordShowsAddressesAndContactsWithReadOnlyLabels() => RunStaAsync(async () =>
     {
         var company = new WawiCallPro.Interfaces.Companies.CompanyKey(
             WawiCallPro.Interfaces.Companies.LexwareProductLine.Pro, "fixture", "1");
@@ -264,8 +264,8 @@ public sealed partial class AppShellTests
         var oldPalette = look.ActiveSvgPaletteName;
         try
         {
-            VerifyLayout(650, 15F, "Office 2019 Black");
-            VerifyLayout(930, 10F, "The Bezier");
+            await VerifyLayout(650, 15F, "Office 2019 Black");
+            await VerifyLayout(930, 10F, "The Bezier");
         }
         finally
         {
@@ -273,9 +273,7 @@ public sealed partial class AppShellTests
             if (string.IsNullOrEmpty(oldPalette)) look.SetSkinStyle(oldSkin);
             else look.SetSkinStyle(oldSkin, oldPalette);
         }
-        return Task.CompletedTask;
-
-        void VerifyLayout(int width, float fontSize, string skin)
+        async Task VerifyLayout(int width, float fontSize, string skin)
         {
             using var font = new Font("Segoe UI", fontSize);
             WindowsFormsSettings.DefaultFont = font;
@@ -298,6 +296,16 @@ public sealed partial class AppShellTests
                 var button = Field<SimpleButton>(header, "headerButton");
                 Assert.AreEqual("Zugeklappt", button.AccessibleDescription);
                 button.PerformClick();
+                Assert.IsFalse(termSection.Visible, "Die Sektion öffnet erst nach dem Klickhandler.");
+                button.PerformClick();
+                await Task.Yield();
+                Assert.IsFalse(termSection.Visible, "Ein zweiter Klick verwirft das ausstehende Aufklappen.");
+                button.PerformClick();
+                header.Expanded = false;
+                await Task.Yield();
+                Assert.IsFalse(termSection.Visible, "Ein programmatisch gesetzter Zustand hat Vorrang.");
+                button.PerformClick();
+                await Task.Yield();
                 Assert.IsTrue(termSection.Visible);
                 Assert.AreEqual("Aufgeklappt", button.AccessibleDescription);
                 var choice = termSection.Controls.OfType<ComboBoxEdit>().Single();
@@ -305,6 +313,7 @@ public sealed partial class AppShellTests
                 button.PerformClick();
                 Assert.IsFalse(termSection.Visible);
                 button.PerformClick();
+                await Task.Yield();
                 Assert.IsTrue(termSection.Visible);
                 Assert.AreEqual("Netto 30", choice.Text);
                 Assert.IsTrue(addresses.Controls.OfType<LabelControl>().Any(label => label.Visible && label.Text.Contains("Lieferweg")));
