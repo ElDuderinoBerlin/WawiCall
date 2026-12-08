@@ -1,5 +1,4 @@
 using DevExpress.XtraEditors;
-using DevExpress.XtraBars.Navigation;
 using WawiCallPro.Interfaces.Parties;
 
 namespace WawiCallPro.Plugin.Windows;
@@ -11,9 +10,9 @@ public sealed partial class PartyRecordPage : XtraUserControl, IPartyRecordView
         InitializeComponent();
         SetStyle(ControlStyles.OptimizedDoubleBuffer, true);
         details.SizeChanged += RecordLayout_Changed;
-        sections.QueryElementIndent += (_, e) => e.Indent = 0;
-        sections.SizeChanged += SectionExpansion_Changed;
-        sections.LookAndFeel.StyleChanged += RecordLayout_Changed;
+        var appearance = LookAndFeel;
+        appearance.StyleChanged += RecordLayout_Changed;
+        Disposed += (_, _) => appearance.StyleChanged -= RecordLayout_Changed;
         FontChanged += RecordLayout_Changed;
         DpiChangedAfterParent += RecordLayout_Changed;
     }
@@ -43,19 +42,21 @@ public sealed partial class PartyRecordPage : XtraUserControl, IPartyRecordView
     }
 
     private bool _aligningFields;
+    private int _minimumLabelWidth;
 
     private void RecordLayout_Changed(object? sender, EventArgs e) => AlignFields();
 
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
-    public int LabelColumnWidth => (int)details.ColumnStyles[0].Width;
+    public int LabelColumnWidth { get; private set; }
 
-    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
-    public Point FieldLabelOrigin => details.PointToScreen(new Point(_fieldLabelInset, 0));
-    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
-    public Point FieldValueOrigin => details.PointToScreen(new Point(LabelColumnWidth +
-        (_additionalSections.Values.FirstOrDefault()?.GetControlFromPosition(1, 0)?.Margin.Left ?? 0), 0));
-    private int _fieldLabelInset;
     public event EventHandler? FieldAlignmentChanged;
+
+    public void SetMinimumLabelWidth(int width)
+    {
+        if (_minimumLabelWidth == width) return;
+        _minimumLabelWidth = width;
+        AlignFields();
+    }
 
     private void AlignFields()
     {
@@ -64,43 +65,28 @@ public sealed partial class PartyRecordPage : XtraUserControl, IPartyRecordView
         try
         {
             var oldColumnWidth = LabelColumnWidth;
-            var oldInset = _fieldLabelInset;
-            var headerInset = Math.Max(LogicalToDeviceUnits(4), _additionalSections.Keys
-                .Where(item => item.Expanded).Select(item => sections.Left + item.ContentContainer.Left).DefaultIfEmpty().Max());
-            var available = Math.Max(1, details.ClientSize.Width - details.Padding.Horizontal - headerInset);
-            var captionLeft = headerInset + LogicalToDeviceUnits(3);
-            _fieldLabelInset = captionLeft;
-            foreach (var label in details.Controls.OfType<LabelControl>().Where(label => details.GetColumn(label) == 0))
-            {
-                var margin = label.Margin;
-                if (margin.Left != captionLeft)
-                    label.Margin = new Padding(captionLeft, margin.Top, margin.Right, margin.Bottom);
-            }
+            var inset = _sectionRows.FirstOrDefault()?.Parent?.Padding.Left ?? 0;
+            var available = Math.Max(1, details.ClientSize.Width - inset);
             var preferredLabel = _sectionEdits.Select(edit => edit.LabelWidth)
-                .Concat(_additionalSections.Values.Prepend(details).SelectMany(rows => rows.Controls.OfType<LabelControl>()
+                .Concat(_sectionRows.SelectMany(rows => rows.Controls.OfType<LabelControl>()
                     .Where(label => rows.GetColumn(label) == 0 && rows.GetColumnSpan(label) == 1)
-                    .Select(label => TextRenderer.MeasureText(label.Text, label.Font).Width + label.Margin.Right + LogicalToDeviceUnits(3))))
-                .DefaultIfEmpty().Max();
+                    .Select(label => TextRenderer.MeasureText(label.Text, label.Font).Width + label.Margin.Horizontal)))
+                .Append(_minimumLabelWidth).Max();
             var labelLimit = Math.Max(1, Math.Min(LogicalToDeviceUnits(200), available * 45 / 100));
             var labelWidth = Math.Min(labelLimit, Math.Max(LogicalToDeviceUnits(132), preferredLabel + LogicalToDeviceUnits(10)));
-            var mainLabelWidth = headerInset + labelWidth;
-            if (details.ColumnStyles[0].Width != mainLabelWidth) details.ColumnStyles[0].Width = mainLabelWidth;
+            LabelColumnWidth = labelWidth;
             var valueWidth = Math.Min(Math.Max(1, available - labelWidth), LogicalToDeviceUnits(440));
             foreach (var edit in _sectionEdits) edit.Align(labelWidth, valueWidth);
-            foreach (var (item, rows) in _additionalSections)
+            foreach (var rows in _sectionRows)
             {
-                var left = Math.Max(0, headerInset - sections.Left - item.ContentContainer.Left);
-                var padding = new Padding(left, rows.Padding.Top, rows.Padding.Right, rows.Padding.Bottom);
-                if (rows.Padding != padding) rows.Padding = padding;
                 if (rows.ColumnStyles[0].Width != labelWidth) rows.ColumnStyles[0].Width = labelWidth;
             }
             if (_tagEditor is not null && _tagEditor.MaximumSize.Width != valueWidth)
                 _tagEditor.MaximumSize = new Size(valueWidth, 0);
-            if (oldColumnWidth != LabelColumnWidth || oldInset != _fieldLabelInset)
+            if (oldColumnWidth != LabelColumnWidth)
                 FieldAlignmentChanged?.Invoke(this, EventArgs.Empty);
         }
         finally { _aligningFields = false; }
-        UpdateSectionHeight();
     }
 
     private void StopEditing()
@@ -127,12 +113,12 @@ public sealed partial class PartyRecordPage : XtraUserControl, IPartyRecordView
             AddRecordRow(partner, "Name", Lines(owner.DisplayName,
                 string.IsNullOrWhiteSpace(owner.Number) ? null : "Nummer " + owner.Number,
                 owner.IsInactive ? "Inaktiv" : null, Communications(owner.Phones, owner.Emails.Select(email => email.OriginalValue).Append(owner.Email))));
-            AddAccordionSection("Geschäftspartner", partner, expanded: true);
+            AddRecordSection("Geschäftspartner", partner, expanded: true);
             foreach (var section in sections.Where(section => section.Tags is not null)) AddSection(section);
             var addresses = CreateSectionRows();
             if (owner.Addresses.IsEmpty) AddRecordRow(addresses, "", "Keine Anschriften hinterlegt.");
             foreach (var address in owner.Addresses) AddRecordRow(addresses, AddressTitle(address), FormatAddress(address));
-            AddAccordionSection($"Anschriften ({owner.Addresses.Length})", addresses, expanded: !owner.Addresses.IsEmpty);
+            AddRecordSection($"Anschriften ({owner.Addresses.Length})", addresses, expanded: !owner.Addresses.IsEmpty);
             var people = contacts.OrderByDescending(contact => contact.Key == selected.Key)
                 .ThenBy(contact => contact.DisplayName, StringComparer.CurrentCultureIgnoreCase).ToArray();
             var contactRows = CreateSectionRows();
@@ -141,7 +127,7 @@ public sealed partial class PartyRecordPage : XtraUserControl, IPartyRecordView
             {
                 if (sections.SingleOrDefault(section => section.ContactId == contact.Key.ExternalId) is { } editor)
                 {
-                    var title = new LabelControl { Text = editor.Caption, Anchor = AnchorStyles.Left };
+                    var title = new LabelControl { Text = editor.Caption, Anchor = AnchorStyles.Left, Margin = new Padding(0, 3, 3, 3) };
                     title.Appearance.FontStyleDelta = FontStyle.Bold;
                     AddFullWidthRow(contactRows, title);
                     AddSectionEditor(contactRows, editor);
@@ -152,7 +138,7 @@ public sealed partial class PartyRecordPage : XtraUserControl, IPartyRecordView
                     Communications(contact.Phones, contact.Emails.Select(email => email.OriginalValue).Append(contact.Email)),
                     Lines(contact.Addresses.Select(FormatAddress).ToArray())));
             }
-            AddAccordionSection($"Kontaktpersonen ({people.Length})", contactRows, expanded: people.Length != 0);
+            AddRecordSection($"Kontaktpersonen ({people.Length})", contactRows, expanded: people.Length != 0);
             foreach (var section in sections.Where(section => section.ContactId is null && section.Tags is null)) AddSection(section);
         }
         finally { details.ResumeLayout(); }
@@ -165,7 +151,7 @@ public sealed partial class PartyRecordPage : XtraUserControl, IPartyRecordView
         var title = new LabelControl
         {
             Text = heading, AutoSizeMode = LabelAutoSizeMode.Vertical,
-            Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right, Margin = new Padding(3, 5, 10, 5)
+            Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right, Margin = new Padding(0, 5, 10, 5)
         };
         title.Appearance.FontStyleDelta = FontStyle.Bold;
         title.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
@@ -173,7 +159,7 @@ public sealed partial class PartyRecordPage : XtraUserControl, IPartyRecordView
         {
             Text = value, AutoSizeMode = LabelAutoSizeMode.Vertical,
             Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
-            Margin = new Padding(3, 5, 3, 8)
+            Margin = new Padding(0, 5, 3, 8)
         };
         body.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
         var row = target.RowCount++;

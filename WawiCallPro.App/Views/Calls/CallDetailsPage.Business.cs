@@ -2,6 +2,7 @@ using DevExpress.XtraEditors;
 using DevExpress.XtraBars.Navigation;
 using DevExpress.XtraGrid;
 using DevExpress.XtraGrid.Views.Grid;
+using WawiCallPro.App.Hosting;
 using WawiCallPro.Interfaces.Parties;
 using WawiCallPro.Interfaces.PhoneNumbers;
 using WawiCallPro.Plugin.Windows;
@@ -42,7 +43,7 @@ public partial class CallDetailsPage
         _businessOwner = null;
         _businessContext = null;
         _topArticlesPage = null;
-        documentsLayout.Visible = false;
+        documentsSection.Visible = false;
         _restoringCallTab = true;
         try
         {
@@ -140,7 +141,7 @@ public partial class CallDetailsPage
 
     private Task BindDocuments(PartyKey owner, bool available)
     {
-        documentsLayout.Visible = available;
+        documentsSection.Visible = available;
         if (!available) return Task.CompletedTask;
         if (!_documentHosts.TryGetValue(owner, out var host))
         {
@@ -165,42 +166,24 @@ public partial class CallDetailsPage
     private void Documents_ExpansionChanged(object? sender, EventArgs e)
     {
         if (_businessOwner is not { } owner || !_documentHosts.TryGetValue(owner, out var host)) return;
-        if (documentsItem.Expanded)
+        if (documentsSection.Expanded)
         {
             _openDocuments.Add(owner);
             QueueBusinessView(host, owner, "documents");
         }
         else _openDocuments.Remove(owner);
-        UpdateDocumentsHeight();
         RefreshViewLoadProgress();
     }
 
     private void ShowDocuments(bool expanded)
     {
-        documentsItem.Expanded = expanded;
-        UpdateDocumentsHeight();
+        documentsSection.Expanded = expanded;
         RefreshViewLoadProgress();
     }
 
-    private void Documents_LayoutChanged(object? sender, EventArgs e) => UpdateDocumentsHeight();
-
-    private bool _sizingDocuments;
-
     private void UpdateDocumentsHeight()
     {
-        if (_sizingDocuments || documentsSection is null || !documentsSection.IsHandleCreated
-            || documentsSection.IsDisposed) return;
-        _sizingDocuments = true;
-        try
-        {
-            var contentHeight = WawiCallPro.App.Hosting.DpiLayoutMetrics.FontThreshold(180, Font.SizeInPoints, DeviceDpi);
-            if (documentsContainer.Height != contentHeight) documentsContainer.Height = contentHeight;
-            if (documentsSection.GetViewInfo() is not AccordionControlViewInfo { ElementsInfo.Count: > 0 } view) return;
-            var height = view.ElementsInfo[0].HeaderBounds.Bottom
-                + (documentsItem.Expanded ? contentHeight : 0) + LogicalToDeviceUnits(2);
-            if (documentsSection.Height != height) documentsSection.Height = height;
-        }
-        finally { _sizingDocuments = false; }
+        documentsPanel.Height = DpiLayoutMetrics.FontThreshold(180, Font.SizeInPoints, DeviceDpi);
     }
 
     private void LoadSelectedBusinessTab()

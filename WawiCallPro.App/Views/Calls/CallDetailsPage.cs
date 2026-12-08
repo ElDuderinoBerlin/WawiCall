@@ -62,10 +62,7 @@ public partial class CallDetailsPage : XtraUserControl
     public CallDetailsPage()
     {
         InitializeComponent();
-        masterEditorSection.QueryElementIndent += (_, e) => e.Indent = 0;
-        masterEditorSection.SizeChanged += MasterEditorSection_LayoutChanged;
         UiButtonSizing.Attach(this);
-        documentsSection.QueryElementIndent += (_, e) => e.Indent = 0;
         DpiChangedAfterParent += Layout_Changed;
         HandleCreated += Layout_Changed;
         HandleDestroyed += (_, _) => _viewButtonLayoutQueued = false;
@@ -89,7 +86,8 @@ public partial class CallDetailsPage : XtraUserControl
         {
             UiButtonSizing.Apply(chooseButton, reloadButton);
             QueueViewButtonLayout();
-            MasterEditorSection_LayoutChanged(this, EventArgs.Empty);
+            AlignMasterEditor();
+            UpdateDocumentsHeight();
             UpdateContentExtent();
         }
         finally { _arranging = false; }

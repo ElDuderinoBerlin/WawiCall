@@ -32,7 +32,9 @@ public sealed partial class AppShellTests
         plugin.CreateAsync = (_, party, _) => Task.FromResult(PartyBusinessViews.CreatePartyRecord(party, [customer], [section]));
         var selection = workspace.CallerDecisions.Choose(decision, key);
 
-        using var host = new Form { Opacity = 0, ShowInTaskbar = false };
+        using var host = new FrmCallerLookup();
+        host.PrepareForBackgroundRun();
+        host.Controls.Clear();
         using var page = new CallDetailsPage { Dock = DockStyle.Fill };
         host.Controls.Add(page);
         page.Bind(workspace, await CreateWorkspaceCallAsync(services));
@@ -42,21 +44,22 @@ public sealed partial class AppShellTests
         var tokens = page.Controls.Find("tagsEdit", true).OfType<TokenEdit>().Single();
         var draft = page.Controls.Find("nameEdit", true).OfType<TextEdit>().Single();
         var record = Field<TableLayoutPanel>(page, "recordHost").Controls.OfType<PartyRecordPage>().Single();
-        var title = Field<AccordionControl>(record, "sections").Elements.Single(item => item.Text == "Tags");
+        var sections = Field<TableLayoutPanel>(record, "details").Controls.OfType<CollapsibleSection>();
+        var title = sections.Single(item => item.Caption == "Tags");
         Assert.IsTrue(tokens.Visible && title.Visible);
         draft.Text = "Tag-Entwurf";
         Assert.IsTrue(page.HasUnsavedChanges);
-        var sections = Field<AccordionControl>(record, "sections");
-        sections.CollapseElement(title, false);
+        title.Expanded = false;
         Assert.IsFalse(tokens.Visible);
-        sections.ExpandElement(title, false);
+        title.Expanded = true;
         Assert.IsTrue(tokens.Visible);
         Assert.AreEqual("Tag-Entwurf", draft.Text);
-        var partner = sections.Elements.Single(item => item.Text == "Geschäftspartner");
-        sections.CollapseElement(partner, false);
-        Assert.IsFalse(partner.ContentContainer.Visible);
-        sections.ExpandElement(partner, false);
-        Assert.IsTrue(partner.ContentContainer.Visible);
+        var partner = sections.Single(item => item.Caption == "Geschäftspartner");
+        partner.Expanded = false;
+        Assert.IsFalse(partner.Content.Visible);
+        Assert.IsTrue(title.Content.Visible);
+        partner.Expanded = true;
+        Assert.IsTrue(partner.Content.Visible);
 
         using var settings = new FrmSettings(workspace);
         settings.PrepareForBackgroundRun();
@@ -128,7 +131,9 @@ public sealed partial class AppShellTests
             using var lease = PartyBusinessViews.CreatePartyRecord(owner.Key, [owner], [section]);
             var page = (PartyRecordPage)lease.View;
             page.GuardWrites(() => true);
-            using var host = new XtraForm { ClientSize = new Size(width, 420), Font = font, Opacity = 0, ShowInTaskbar = false };
+            using var host = new FrmCallerLookup { ClientSize = new Size(width, 420), Font = font };
+            host.PrepareForBackgroundRun();
+            host.Controls.Clear();
             page.Dock = DockStyle.Fill;
             host.Controls.Add(page);
             host.Show();
@@ -206,14 +211,14 @@ public sealed partial class AppShellTests
         };
         using var lease = PartyBusinessViews.CreatePartyRecord(person.Key, [owner, person]);
         var view = (PartyRecordPage)lease.View;
-        var accordion = Field<AccordionControl>(view, "sections");
-        AccordionControlElement Section(string title) => accordion.Elements.Single(item => item.Text == title);
-        TableLayoutPanel Editor(string title) => Section(title).ContentContainer.Controls.OfType<TableLayoutPanel>()
+        var sections = Field<TableLayoutPanel>(view, "details").Controls.OfType<CollapsibleSection>();
+        CollapsibleSection Section(string title) => sections.Single(item => item.Caption == title);
+        TableLayoutPanel Editor(string title) => Section(title).Content.Controls.OfType<TableLayoutPanel>()
             .Single().Controls.OfType<TableLayoutPanel>().Single();
-        var addresses = Section("Anschriften (3)").ContentContainer.Controls.OfType<TableLayoutPanel>().Single();
+        var addresses = Section("Anschriften (3)").Content.Controls.OfType<TableLayoutPanel>().Single();
         CollectionAssert.AreEqual(new[] { "Rechnungsadresse", "Lieferadresse", "Zusatzanschrift" },
             addresses.Controls.OfType<LabelControl>().Where(label => addresses.GetColumn(label) == 0).Select(label => label.Text).ToArray());
-        var contacts = Section("Kontaktpersonen (1)").ContentContainer.Controls.OfType<TableLayoutPanel>().Single();
+        var contacts = Section("Kontaktpersonen (1)").Content.Controls.OfType<TableLayoutPanel>().Single();
         Assert.IsTrue(contacts.Controls.OfType<LabelControl>().Any(label => label.Text == "Kontakt im Gespräch"));
         Assert.AreEqual(person.Key, view.SelectedParty?.Key);
         view.AddSection(new("Kontakt bearbeiten",
@@ -290,17 +295,16 @@ public sealed partial class AppShellTests
                 var layout = Field<TableLayoutPanel>(view, "pageLayout");
                 Assert.HasCount(1, layout.Controls);
                 Assert.IsInstanceOfType<XtraScrollableControl>(layout.Controls[0]);
-                var headerBounds = ((AccordionControlViewInfo)accordion.GetViewInfo()).ElementsInfo
-                    .Single(item => item.Element == header).HeaderBounds;
-                var click = (nint)(((headerBounds.Top + headerBounds.Height / 2) << 16) | (headerBounds.Left + headerBounds.Width / 2));
-                SendHistoryGridMouseMessage(accordion.Handle, 0x0201, 1, click);
-                SendHistoryGridMouseMessage(accordion.Handle, 0x0202, 0, click);
+                var button = Field<SimpleButton>(header, "headerButton");
+                Assert.AreEqual("Zugeklappt", button.AccessibleDescription);
+                button.PerformClick();
                 Assert.IsTrue(termSection.Visible);
+                Assert.AreEqual("Aufgeklappt", button.AccessibleDescription);
                 var choice = termSection.Controls.OfType<ComboBoxEdit>().Single();
                 choice.Text = "Netto 30";
-                accordion.CollapseElement(header, false);
+                button.PerformClick();
                 Assert.IsFalse(termSection.Visible);
-                accordion.ExpandElement(header, false);
+                button.PerformClick();
                 Assert.IsTrue(termSection.Visible);
                 Assert.AreEqual("Netto 30", choice.Text);
                 Assert.IsTrue(addresses.Controls.OfType<LabelControl>().Any(label => label.Visible && label.Text.Contains("Lieferweg")));
@@ -310,22 +314,20 @@ public sealed partial class AppShellTests
             }
             Assert.AreEqual(host.ClientSize.Width, view.Width);
             Assert.IsGreaterThan(500, view.Height);
-            accordion.ExpandElement(Section("Zahlungsdaten"), false);
+            Section("Zahlungsdaten").Expanded = true;
             Application.DoEvents();
-            var geometry = (AccordionControlViewInfo)accordion.GetViewInfo();
             int LeftOf(Control control) => control.PointToScreen(Point.Empty).X;
             var labels = payment.Controls.OfType<LabelControl>().Where(label => payment.GetColumn(label) == 0).ToArray();
-            Assert.IsTrue(labels.All(label => LeftOf(label) == view.FieldLabelOrigin.X));
+            Assert.IsTrue(labels.All(label => LeftOf(label) == SectionTitleLeft(Section("Zahlungsdaten"))));
             var input = payment.Controls.OfType<TextEdit>().First();
             var readOnly = payment.Controls.OfType<LabelControl>().Single(label => label.Text == "12345678");
             Assert.AreEqual(LeftOf(input), LeftOf(readOnly));
             Assert.AreEqual(LeftOf(termSection.Controls.OfType<ComboBoxEdit>().Single()), LeftOf(input));
             Assert.IsGreaterThan(labels[0].Height, labels[^1].Height);
-            foreach (var item in geometry.ElementsInfo.Where(item => item.Element.Expanded))
+            foreach (var section in sections.Where(section => section.Expanded))
             {
-                var content = item.Element.ContentContainer;
-                Assert.IsFalse(content.AutoScroll);
-                Assert.IsGreaterThanOrEqualTo(content.Bottom, accordion.Height, $"Abschnitt {item.Element.Text} ist abgeschnitten.");
+                Assert.IsFalse(section.Content.AutoScroll);
+                Assert.IsGreaterThanOrEqualTo(section.Content.Bottom, section.Height, $"Abschnitt {section.Caption} ist abgeschnitten.");
             }
             var folder = Path.GetFullPath(".artifacts/party-record"); Directory.CreateDirectory(folder);
             using var capture = WawiCallPro.App.Diagnostics.UiAudit.Capture(host);
@@ -333,6 +335,14 @@ public sealed partial class AppShellTests
             host.Controls.Remove(view);
         }
     });
+
+    private static int SectionTitleLeft(CollapsibleSection section)
+    {
+        var button = Field<SimpleButton>(section, "headerButton");
+        var view = button.GetButtonViewInfo();
+        view.CalcViewInfo();
+        return button.PointToScreen(view.TextBounds.Location).X;
+    }
 
     [TestMethod]
     [DataRow(PartyKind.Customer, true)]

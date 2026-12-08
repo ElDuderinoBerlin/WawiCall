@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using DevExpress.LookAndFeel;
 using DevExpress.XtraEditors;
+using WawiCallPro.Plugin.Windows;
 
 namespace WawiCallPro.App.Hosting;
 
@@ -19,6 +20,11 @@ internal static class ToolbarButtonLayoutHelper
     {
         if (Owners.TryGetValue(owner, out _)) return;
         Owners.Add(owner, new object());
+        if (owner is CollapsibleSection section)
+        {
+            Attach(section.Content, useNativeHeight);
+            return;
+        }
         if (useNativeHeight && owner is SimpleButton button) UseNativeHeight(button);
         foreach (Control child in owner.Controls) Attach(child, useNativeHeight);
         ApplyContainer(owner);

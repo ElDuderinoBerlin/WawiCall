@@ -37,10 +37,6 @@ public partial class CallDetailsPage
         if (actions.ClientSize.Width > 0 && choiceEdit.Width != choiceWidth) choiceEdit.Width = choiceWidth;
         var height = layout.Padding.Vertical + viewHost.Margin.Vertical
             + WawiCallPro.App.Hosting.DpiLayoutMetrics.FontThreshold(88, tabs.Font.SizeInPoints, DeviceDpi);
-        if (tabs.SelectedPage == masterTab)
-        {
-            UpdateDocumentsHeight();
-        }
         foreach (Control control in layout.Controls)
         {
             if (ReferenceEquals(control, viewHost) || !control.Visible) continue;

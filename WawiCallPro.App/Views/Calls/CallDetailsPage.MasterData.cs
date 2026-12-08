@@ -1,4 +1,3 @@
-using DevExpress.XtraBars.Navigation;
 using WawiCallPro.App.Hosting;
 using WawiCallPro.Interfaces.Directory;
 using WawiCallPro.Interfaces.Parties;
@@ -113,7 +112,6 @@ public partial class CallDetailsPage
         _recordView = null;
         _recordViewSelection = null;
         masterEditor.AlignWithRecord(0);
-        masterEditor.AlignLabelInset(0);
         detailsLabel.Visible = true;
         TrackLoad(active.DisposeAsync().AsTask());
     }
@@ -140,40 +138,18 @@ public partial class CallDetailsPage
             CloseMasterEditor();
             return;
         }
-        if (!_editingMasterData) masterEditorItem.Expanded = true;
+        if (!_editingMasterData) masterEditorSection.Expanded = true;
         masterEditor.Bind(data);
         _editingMasterData = true;
         masterEditorSection.Visible = true;
-        MasterEditorSection_LayoutChanged(this, EventArgs.Empty);
-    }
-
-    private bool _sizingMasterEditor;
-
-    private void MasterEditorSection_LayoutChanged(object? sender, EventArgs e)
-    {
-        if (_sizingMasterEditor || masterEditorSection is null || !masterEditorSection.Visible || IsDisposed) return;
-        if (masterEditorSection.GetViewInfo() is not AccordionControlViewInfo { ElementsInfo.Count: > 0 } view) return;
-        _sizingMasterEditor = true;
-        try
-        {
-            var height = view.ElementsInfo[0].HeaderBounds.Bottom;
-            if (masterEditorItem.Expanded)
-            {
-                var contentHeight = masterEditor.GetPreferredSize(new Size(masterEditorContainer.ClientSize.Width, 0)).Height;
-                if (masterEditorContainer.Height != contentHeight) masterEditorContainer.Height = contentHeight;
-                height += contentHeight;
-            }
-            height += LogicalToDeviceUnits(2);
-            if (masterEditorSection.Height != height) masterEditorSection.Height = height;
-            AlignMasterEditor();
-        }
-        finally { _sizingMasterEditor = false; }
+        AlignMasterEditor();
     }
 
     private void AlignMasterEditor()
     {
-        if (_recordView?.View is not PartyRecordPage record || !record.IsHandleCreated || !masterEditor.IsHandleCreated) return;
-        masterEditor.AlignWithRecordFields(record.FieldLabelOrigin, record.FieldValueOrigin);
+        if (_recordView?.View is not PartyRecordPage record) return;
+        record.SetMinimumLabelWidth(_editingMasterData ? masterEditor.PreferredLabelWidth : 0);
+        masterEditor.AlignWithRecord(record.LabelColumnWidth);
     }
 
     private void MasterEditor_SaveRequested(object? sender, EventArgs e)
@@ -222,6 +198,7 @@ public partial class CallDetailsPage
         _editingMasterData = false;
         masterEditorSection.Visible = false;
         masterEditor.Clear();
+        AlignMasterEditor();
         UpdateContentExtent();
     }
 

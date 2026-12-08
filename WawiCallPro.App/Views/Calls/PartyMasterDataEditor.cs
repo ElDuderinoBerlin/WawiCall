@@ -70,23 +70,9 @@ public sealed partial class PartyMasterDataEditor : XtraUserControl
     }
     private int _recordLabelWidth;
 
-    internal void AlignWithRecordFields(Point label, Point value)
-    {
-        var left = fieldsPanel.PointToClient(label).X;
-        var column = fieldsPanel.PointToClient(value).X - fieldsPanel.Padding.Left - emailEdit.Margin.Left;
-        AlignLabelInset(Math.Max(0, left - fieldsPanel.Padding.Left - LogicalToDeviceUnits(3)));
-        AlignWithRecord(Math.Max(0, column));
-    }
-
-    internal void AlignLabelInset(int inset)
-    {
-        foreach (var label in fieldsPanel.Controls.OfType<LabelControl>().Where(label => fieldsPanel.GetColumn(label) == 0))
-        {
-            var margin = label.Margin;
-            var left = LogicalToDeviceUnits(3) + inset;
-            if (margin.Left != left) label.Margin = new Padding(left, margin.Top, margin.Right, margin.Bottom);
-        }
-    }
+    internal int PreferredLabelWidth => fieldsPanel.Controls.OfType<LabelControl>()
+        .Where(label => fieldsPanel.GetColumn(label) == 0)
+        .Max(label => TextRenderer.MeasureText(label.Text, label.Font).Width + label.Margin.Horizontal);
 
     internal void AlignWithRecord(int labelWidth)
     {
@@ -97,9 +83,9 @@ public sealed partial class PartyMasterDataEditor : XtraUserControl
 
     private void FieldColumns_Changed(object? sender, EventArgs e)
     {
-        var labelWidth = fieldsPanel.Controls.OfType<LabelControl>().Where(label => fieldsPanel.GetColumn(label) == 0)
-            .Max(label => label.GetPreferredSize(Size.Empty).Width + label.Margin.Horizontal);
-        labelWidth = _recordLabelWidth > 0 ? _recordLabelWidth : Math.Max(LogicalToDeviceUnits(132), labelWidth + LogicalToDeviceUnits(10));
+        var labelWidth = _recordLabelWidth > 0 ? _recordLabelWidth :
+            Math.Min(Math.Max(1, fieldsPanel.Width * 45 / 100),
+                Math.Max(LogicalToDeviceUnits(132), PreferredLabelWidth + LogicalToDeviceUnits(10)));
         var valueWidth = Math.Min(Math.Max(1, fieldsPanel.Width - labelWidth), LogicalToDeviceUnits(440));
         if (fieldsPanel.ColumnStyles[0].Width != labelWidth || fieldsPanel.ColumnStyles[1].Width != valueWidth)
         {

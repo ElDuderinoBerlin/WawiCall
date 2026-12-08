@@ -1,5 +1,4 @@
 using DevExpress.XtraEditors;
-using DevExpress.XtraBars.Navigation;
 using WawiCallPro.Interfaces.Directory;
 
 namespace WawiCallPro.Plugin.Windows;
@@ -9,8 +8,8 @@ public sealed partial class PartyRecordPage
     private readonly CancellationTokenSource _editingLifetime = new();
     private readonly List<RecordSectionEdit> _sectionEdits = [];
     private PartyTagsEditor? _tagEditor;
-    private AccordionControlElement? _tagSection;
-    private readonly Dictionary<AccordionControlElement, TableLayoutPanel> _additionalSections = [];
+    private CollapsibleSection? _tagSection;
+    private readonly List<TableLayoutPanel> _sectionRows = [];
     private Func<bool> _canWrite = static () => false;
     internal bool HasUnsavedChanges => _tagEditor?.HasUnsavedChanges == true || _sectionEdits.Any(edit => edit.IsDirty);
 
@@ -20,31 +19,28 @@ public sealed partial class PartyRecordPage
     {
         if (_tagSection is not { } section) return;
         section.Visible = visible;
-        AlignFields();
-    }
-
-    private void SectionExpansion_Changed(object? sender, EventArgs e)
-    {
-        UpdateSectionHeight();
     }
 
     public void AddSection(PartyRecordSection section)
     {
         if (section.Tags is { } tags)
         {
-            _tagEditor = new PartyTagsEditor { Anchor = AnchorStyles.Left | AnchorStyles.Right };
+            _tagEditor = new PartyTagsEditor
+            {
+                Anchor = AnchorStyles.Left | AnchorStyles.Right, Margin = new Padding(0, 3, 3, 3)
+            };
             _tagEditor.Bind(tags, () => _canWrite(), _editingLifetime.Token);
             var rows = CreateSectionRows();
             rows.RowCount = 1;
             rows.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             rows.Controls.Add(_tagEditor, 1, 0);
-            _tagSection = AddAccordionSection(section.Caption, rows, expanded: true);
+            _tagSection = AddRecordSection(section.Caption, rows, expanded: true);
             AlignFields();
             return;
         }
         var target = CreateSectionRows();
         AddSectionEditor(target, section);
-        AddAccordionSection(section.Caption, target, expanded: false);
+        AddRecordSection(section.Caption, target, expanded: false);
         AlignFields();
     }
 
@@ -70,7 +66,7 @@ public sealed partial class PartyRecordPage
             ColumnCount = 2,
             AutoSize = true,
             AutoSizeMode = AutoSizeMode.GrowAndShrink,
-            Dock = DockStyle.Top,
+            Anchor = AnchorStyles.Left | AnchorStyles.Right,
             Margin = Padding.Empty
         };
         rows.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute));
@@ -78,49 +74,22 @@ public sealed partial class PartyRecordPage
         return rows;
     }
 
-    private AccordionControlElement AddAccordionSection(string caption, TableLayoutPanel content, bool expanded)
+    private CollapsibleSection AddRecordSection(string caption, TableLayoutPanel content, bool expanded)
     {
-        var container = new AccordionContentContainer { AutoScroll = false };
-        container.Controls.Add(content);
-        var item = new AccordionControlElement { Text = caption, Style = ElementStyle.Item, ContentContainer = container };
-        _additionalSections.Add(item, content);
-        content.SizeChanged += SectionExpansion_Changed;
-        sections.Controls.Add(container);
-        sections.Elements.Add(item);
-        item.Expanded = expanded;
-        if (sections.Parent is null) AddFullWidthRow(details, sections);
-        return item;
-    }
-
-    private bool _sizingSections;
-
-    private void UpdateSectionHeight()
-    {
-        if (_sizingSections || !sections.IsHandleCreated || sections.IsDisposed || sections.Disposing
-            || sections.ClientSize.Width <= 0) return;
-        _sizingSections = true;
-        try
+        var section = new CollapsibleSection
         {
-            foreach (var (item, content) in _additionalSections)
-            {
-                if (!item.Expanded) continue;
-                var container = item.ContentContainer;
-                var width = Math.Max(1, sections.ClientSize.Width - container.Padding.Horizontal);
-                var height = content.GetPreferredSize(new Size(width, 0)).Height + container.Padding.Vertical;
-                if (container.Height != height) container.Height = height;
-            }
-
-            if (sections.GetViewInfo() is AccordionControlViewInfo { ElementsInfo.Count: > 0 } view)
-            {
-                // Include every expanded section in the shared outer scroll range.
-                var last = view.ElementsInfo[^1];
-                var bottom = last.HeaderBounds.Bottom;
-                if (last.Element.Expanded) bottom += last.Element.ContentContainer.Height;
-                var height = bottom + LogicalToDeviceUnits(2);
-                if (sections.Height != height) sections.Height = height;
-            }
-        }
-        finally { _sizingSections = false; }
+            Caption = caption,
+            Expanded = expanded,
+            Anchor = AnchorStyles.Left | AnchorStyles.Right,
+            TabIndex = details.RowCount
+        };
+        if (_sectionRows.Count == 0) section.Content.PaddingChanged += RecordLayout_Changed;
+        section.Content.Controls.Add(content, 0, 0);
+        _sectionRows.Add(content);
+        var row = details.RowCount++;
+        details.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        details.Controls.Add(section, 0, row);
+        return section;
     }
 
     private sealed class RecordSectionEdit
@@ -140,7 +109,8 @@ public sealed partial class PartyRecordPage
         };
         private readonly LabelControl _status = new()
         {
-            AutoSizeMode = LabelAutoSizeMode.Vertical, Anchor = AnchorStyles.Left | AnchorStyles.Right
+            AutoSizeMode = LabelAutoSizeMode.Vertical, Anchor = AnchorStyles.Left | AnchorStyles.Right,
+            Margin = new Padding(0, 3, 3, 3)
         };
         private bool _busy;
 
@@ -185,7 +155,8 @@ public sealed partial class PartyRecordPage
                 {
                     Text = field.Caption,
                     AutoSizeMode = LabelAutoSizeMode.Vertical,
-                    Anchor = AnchorStyles.Left | AnchorStyles.Right
+                    Anchor = AnchorStyles.Left | AnchorStyles.Right,
+                    Margin = new Padding(0, 3, 3, 3)
                 };
                 caption.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
                 Layout.Controls.Add(caption, 0, index);
@@ -194,8 +165,7 @@ public sealed partial class PartyRecordPage
                 {
                     var label = new LabelControl
                     {
-                        Text = field.Value, AutoSizeMode = LabelAutoSizeMode.Vertical,
-                        Padding = new Padding(Layout.LogicalToDeviceUnits(4), 0, 0, 0)
+                        Text = field.Value, AutoSizeMode = LabelAutoSizeMode.Vertical
                     };
                     label.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
                     caption.Anchor |= AnchorStyles.Top;
@@ -214,6 +184,7 @@ public sealed partial class PartyRecordPage
                 value.Anchor = value is LabelControl
                     ? AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
                     : AnchorStyles.Left | AnchorStyles.Right;
+                value.Margin = new Padding(0, 3, 3, 3);
                 _values[index] = value;
                 Layout.Controls.Add(value, 1, index);
             }

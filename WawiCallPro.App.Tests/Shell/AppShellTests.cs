@@ -2396,16 +2396,15 @@ public sealed partial class AppShellTests
             Assert.IsInstanceOfType<PartyRevenueTrendPage>(sections[4].Controls[0]);
             Assert.AreEqual(1, sections[5].Controls.OfType<PartyBusinessListPage>().Count());
             Assert.IsFalse(frame.Pages.OfType<NavigationPage>().Any(tab => tab.Name == "documents"));
-            var documentsSection = Field<AccordionControl>(firstPage, "documentsSection");
-            var documentsItem = documentsSection.Elements.Single();
+            var documentsSection = Field<CollapsibleSection>(firstPage, "documentsSection");
             var documents = Field<Dictionary<PartyKey, Panel>>(firstPage, "_documentHosts")[customer.Key];
             Assert.IsTrue(documentsSection.Visible);
             Assert.IsTrue(documents.Visible);
             Assert.HasCount(1, documents.Controls);
             Assert.IsInstanceOfType<PartyBusinessListPage>(documents.Controls[0]);
-            documentsSection.CollapseElement(documentsItem, false);
+            documentsSection.Expanded = false;
             Assert.IsFalse(documents.Visible);
-            documentsSection.ExpandElement(documentsItem, false);
+            documentsSection.Expanded = true;
             Assert.IsTrue(documents.Visible);
             var captureDirectory = Path.GetFullPath(".artifacts/call-business-tabs");
             Directory.CreateDirectory(captureDirectory);
@@ -2950,7 +2949,7 @@ public sealed partial class AppShellTests
                 Assert.IsTrue(progress.Visible);
                 Assert.IsTrue(page.ClientRectangle.Contains(page.RectangleToClient(progress.RectangleToScreen(progress.ClientRectangle))));
                 Assert.IsFalse(frame.Visible);
-                Assert.IsFalse(Field<AccordionControl>(page, "masterEditorSection").Visible);
+                Assert.IsFalse(Field<CollapsibleSection>(page, "masterEditorSection").Visible);
                 await Task.Delay(350);
                 using var loadingShot = UiAudit.Capture(host);
                 loadingShot.Save(Path.Combine(output, $"master-data-loading-{width}-{addressCount}.png"), ImageFormat.Png);
@@ -2970,9 +2969,8 @@ public sealed partial class AppShellTests
             Assert.IsTrue(frame.Visible);
             var editor = Field<PartyMasterDataEditor>(page, "masterEditor");
             Assert.IsTrue(editor.Visible);
-            var editorAccordion = Field<AccordionControl>(page, "masterEditorSection");
-            var editorSection = editorAccordion.Elements.Single();
-            Assert.AreEqual("Stammdaten", editorSection.Text);
+            var editorSection = Field<CollapsibleSection>(page, "masterEditorSection");
+            Assert.AreEqual("Stammdaten", editorSection.Caption);
             Assert.IsTrue(editorSection.Expanded);
             using (var loadedShot = UiAudit.Capture(host))
                 loadedShot.Save(Path.Combine(output, $"master-data-expanded-{width}-{addressCount}.png"), ImageFormat.Png);
@@ -2993,9 +2991,9 @@ public sealed partial class AppShellTests
             Assert.IsTrue(page.HasUnsavedChanges);
             Assert.IsTrue(save.Enabled && cancel.Enabled);
             Assert.AreEqual(actionBounds, (save.Bounds, cancel.Bounds));
-            editorAccordion.CollapseElement(editorSection, false);
-            Assert.IsFalse(editorSection.ContentContainer.Visible);
-            editorAccordion.ExpandElement(editorSection, false);
+            editorSection.Expanded = false;
+            Assert.IsFalse(editorSection.Content.Visible);
+            editorSection.Expanded = true;
             Assert.AreEqual("030555200", phone.Text);
             SelectCallBusinessArea(page, "orders");
             await page.PendingLoads;
@@ -3019,29 +3017,37 @@ public sealed partial class AppShellTests
 
             var recordHost = Field<TableLayoutPanel>(page, "recordHost");
             var record = recordHost.Controls.OfType<PartyRecordPage>().Single();
-            var partner = Field<AccordionControl>(record, "sections").Elements.Single(item => item.Text == "Geschäftspartner")
-                .ContentContainer.Controls.OfType<TableLayoutPanel>().Single();
+            var sections = Field<TableLayoutPanel>(record, "details").Controls.OfType<CollapsibleSection>();
+            var partnerSection = sections.Single(item => item.Caption == "Geschäftspartner");
+            var partner = partnerSection.Content.Controls.OfType<TableLayoutPanel>().Single();
             var partnerLabel = partner.Controls.OfType<LabelControl>().Single(label => label.Text == "Name");
             var partnerValue = partner.GetControlFromPosition(1, partner.GetRow(partnerLabel))!;
             Assert.AreEqual(partnerValue.PointToScreen(Point.Empty).X, email.PointToScreen(Point.Empty).X,
                 "Eingabespalte und Stammdatenwerte müssen bündig sein.");
-            var accordion = Field<AccordionControl>(record, "sections");
-            Assert.IsTrue(accordion.Elements.Any(item => item.Text == $"Anschriften ({addressCount})"));
-            var header = accordion.Elements.Single(item => item.Text == "Zahlungskonditionen");
-            var documentsSection = Field<AccordionControl>(page, "documentsSection");
+            Assert.IsTrue(sections.Any(item => item.Caption == $"Anschriften ({addressCount})"));
+            var header = sections.Single(item => item.Caption == "Zahlungskonditionen");
+            var documentsSection = Field<CollapsibleSection>(page, "documentsSection");
+            var labelLeft = partnerLabel.PointToScreen(Point.Empty).X;
+            Assert.AreEqual(labelLeft, SectionTitleLeft(partnerSection));
+            Assert.AreEqual(labelLeft, SectionTitleLeft(editorSection));
+            Assert.AreEqual(labelLeft, SectionTitleLeft(documentsSection));
+            Assert.IsTrue(inputPanel.Controls.OfType<LabelControl>().Where(label => inputPanel.GetColumn(label) == 0)
+                .All(label => label.PointToScreen(Point.Empty).X == labelLeft));
             var title = Field<LabelControl>(page, "selectionLabel");
             scroll.AutoScrollPosition = Point.Empty;
             var titleAtTop = title.PointToScreen(Point.Empty).Y;
             Assert.IsTrue(scroll.VerticalScroll.Visible);
             Assert.IsFalse(scroll.HorizontalScroll.Visible);
             Assert.IsFalse(page.VerticalScroll.Visible);
-            scroll.ScrollControlIntoView(accordion);
-            accordion.ExpandElement(header, false);
+            scroll.ScrollControlIntoView(header);
+            header.Expanded = true;
             Application.DoEvents();
-            Assert.IsTrue(header.ContentContainer.Visible);
-            var terms = header.ContentContainer.Controls.OfType<TableLayoutPanel>().Single()
+            Assert.IsTrue(header.Content.Visible && partnerSection.Content.Visible && editorSection.Content.Visible);
+            var terms = header.Content.Controls.OfType<TableLayoutPanel>().Single()
                 .Controls.OfType<TableLayoutPanel>().Single();
             var remark = terms.Controls.OfType<TextEdit>().Single();
+            Assert.AreEqual(email.PointToScreen(Point.Empty).X, remark.PointToScreen(Point.Empty).X);
+            Assert.AreEqual(email.PointToScreen(Point.Empty).X, partnerValue.PointToScreen(Point.Empty).X);
             remark.Text = "Entwurf";
             var termButtons = terms.Controls.OfType<TableLayoutPanel>().Single().Controls.OfType<SimpleButton>().ToArray();
             Assert.AreEqual(termButtons[0].Size, termButtons[1].Size);
@@ -3065,7 +3071,7 @@ public sealed partial class AppShellTests
             Assert.AreEqual("", remark.Text);
             Assert.AreSame(Field<TableLayoutPanel>(page, "masterContent"), recordHost.Parent);
             var documentHost = Field<Dictionary<PartyKey, Panel>>(page, "_documentHosts")[owner];
-            Assert.IsTrue(documentsSection.Elements.Single().Expanded);
+            Assert.IsTrue(documentsSection.Expanded);
             if (addressCount == 0)
             {
                 var list = documentHost.Controls.OfType<PartyBusinessListPage>().Single();
@@ -3117,6 +3123,12 @@ public sealed partial class AppShellTests
                     Assert.IsTrue(masterButton.Checked);
                     Assert.AreEqual(draftTelephone, phone.Text);
                     Assert.IsTrue(save.Enabled && page.HasUnsavedChanges);
+                    var scaledSections = Field<TableLayoutPanel>(recordHost.Controls.OfType<PartyRecordPage>().Single(), "details")
+                        .Controls.OfType<CollapsibleSection>().Append(documentsSection);
+                    var masterLabel = inputPanel.Controls.OfType<LabelControl>().First(label => inputPanel.GetColumn(label) == 0);
+                    var scaledLabelLeft = masterLabel.PointToScreen(Point.Empty).X;
+                    Assert.AreEqual(scaledLabelLeft, SectionTitleLeft(editorSection));
+                    Assert.IsTrue(scaledSections.All(section => SectionTitleLeft(section) == scaledLabelLeft));
                     Assert.IsTrue(scroll.RectangleToScreen(scroll.ClientRectangle)
                         .Contains(save.RectangleToScreen(save.ClientRectangle)));
                     using var shot = UiAudit.Capture(host);
