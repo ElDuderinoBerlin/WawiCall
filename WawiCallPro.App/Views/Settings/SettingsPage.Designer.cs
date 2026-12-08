@@ -342,7 +342,7 @@ partial class SettingsPage
         footer.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
         footer.ColumnCount = 2;
         footer.RowCount = 1;
-        footer.Padding = new System.Windows.Forms.Padding(6, 6, 6, 0);
+        footer.Padding = new System.Windows.Forms.Padding(6);
         footer.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F));
         footer.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.AutoSize));
         footer.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
@@ -2302,8 +2302,8 @@ partial class SettingsPage
         saveButton.Text = "Speichern";
         saveButton.ToolTip = "Alle Einstellungen speichern.";
         saveButton.AutoSize = true;
-        saveButton.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
-        saveButton.Margin = new System.Windows.Forms.Padding(4, 6, 4, 6);
+        saveButton.Anchor = System.Windows.Forms.AnchorStyles.Left;
+        saveButton.Margin = new System.Windows.Forms.Padding(6);
         saveButton.Click += Save_Click;
         cacheLayout.Dock = System.Windows.Forms.DockStyle.Fill;
         cacheLayout.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
@@ -2611,12 +2611,14 @@ partial class SettingsPage
         importButton.Text = "Importieren";
         importButton.ToolTip = "Einstellungen aus JSON importieren. Lokale Verbindungen, Zugangsdaten und Zuordnungen bleiben erhalten.";
         importButton.AutoSize = true;
+        importButton.Anchor = System.Windows.Forms.AnchorStyles.Left;
         importButton.Margin = new System.Windows.Forms.Padding(6);
         importButton.Click += ImportSettings_Click;
         exportButton.Name = "exportButton";
         exportButton.Text = "Exportieren";
         exportButton.ToolTip = "Gespeicherte allgemeine Einstellungen und Audiooptionen ohne Zugangsdaten als JSON exportieren.";
         exportButton.AutoSize = true;
+        exportButton.Anchor = System.Windows.Forms.AnchorStyles.Left;
         exportButton.Margin = new System.Windows.Forms.Padding(6);
         exportButton.Click += ExportSettings_Click;
         transferActions.Controls.Add(importButton, 0, 0);
@@ -2629,10 +2631,9 @@ partial class SettingsPage
         cancelButton.Text = "Abbrechen";
         cancelButton.ToolTip = "Dialog schließen. Ungespeicherte Eingaben werden verworfen.";
         cancelButton.AutoSize = true;
-        cancelButton.Anchor = System.Windows.Forms.AnchorStyles.Right;
+        cancelButton.Anchor = System.Windows.Forms.AnchorStyles.Left;
         cancelButton.Margin = new System.Windows.Forms.Padding(6);
         cancelButton.Click += Cancel_Click;
-        saveButton.Margin = new System.Windows.Forms.Padding(6);
         cacheLayout.Padding = new System.Windows.Forms.Padding(6);
         cacheHint.Text = "Mandanten für den Telefon-Cache auswählen.";
         cacheView.OptionsBehavior.AutoPopulateColumns = false;

@@ -35,7 +35,10 @@ public sealed partial class AppShellTests
             var page = Field<SettingsPage>(settings, "settingsPage"); await page.ReloadAsync(); Application.DoEvents();
             var actions = new[] { "importButton", "exportButton", "saveButton", "cancelButton" }
                 .Select(name => Field<SimpleButton>(page, name)).ToArray();
-            Assert.AreEqual(4, Field<TableLayoutPanel>(page, "transferActions").Controls.Count + Field<TableLayoutPanel>(page, "dialogActions").Controls.Count);
+            var footer = Field<TableLayoutPanel>(page, "footer");
+            var transfer = Field<TableLayoutPanel>(page, "transferActions");
+            var dialog = Field<TableLayoutPanel>(page, "dialogActions");
+            Assert.AreEqual(4, transfer.Controls.Count + dialog.Controls.Count);
             Assert.AreEqual(0, page.Controls.Find("reloadButton", true).Length);
             Assert.AreEqual(1, actions.Select(button => button.Size).Distinct().Count());
             foreach (var button in actions)
@@ -58,6 +61,17 @@ public sealed partial class AppShellTests
             reference.MinimumSize = minimum;
             Assert.IsTrue(actionHeight >= nativeHeight + reference.LogicalToDeviceUnits(4));
             Console.WriteLine($"Browse {browse.Width}×{browse.Height}px, regular ellipsis width {regularWidth}px, native action height {nativeHeight}px.");
+            var footerBounds = actions.Select(button => footer.RectangleToClient(button.RectangleToScreen(button.ClientRectangle))).ToArray();
+            var topInset = footerBounds.Min(bounds => bounds.Top);
+            var bottomInset = footer.ClientSize.Height - footerBounds.Max(bounds => bounds.Bottom);
+            var leftInset = footerBounds.Min(bounds => bounds.Left);
+            var rightInset = footer.ClientSize.Width - footerBounds.Max(bounds => bounds.Right);
+            Assert.AreEqual(topInset, bottomInset, 1);
+            Assert.AreEqual(leftInset, rightInset, 1);
+            Assert.IsTrue(bottomInset >= footer.LogicalToDeviceUnits(10));
+            Assert.IsTrue(leftInset >= footer.LogicalToDeviceUnits(10));
+            if (footer.GetRow(transfer) == footer.GetRow(dialog))
+                Assert.AreEqual(1, footerBounds.Select(bounds => bounds.Top).Distinct().Count());
             CheckTableBounds(page);
             var output = Path.Combine(RenderOutput(), "uniform-buttons"); Directory.CreateDirectory(output);
             using var bitmap = WawiCallPro.App.Diagnostics.UiAudit.Capture(settings);

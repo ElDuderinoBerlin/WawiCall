@@ -151,7 +151,7 @@ public partial class SettingsPage : XtraUserControl
             footer.SuspendLayout(); cacheActions.SuspendLayout(); matchingButtons.SuspendLayout();
             var actionMargin = new Padding(LogicalToDeviceUnits(6));
             foreach (var button in new[] { saveButton, cancelButton, importButton, exportButton }) button.Margin = actionMargin;
-            footer.Padding = new Padding(LogicalToDeviceUnits(6), LogicalToDeviceUnits(6), LogicalToDeviceUnits(6), 0);
+            footer.Padding = actionMargin;
             ArrangeTransferActions();
             UiButtonSizing.Apply(logDirectoryBrowseButton);
             UiButtonSizing.Apply(recordingFolderBrowse, recordingFolderReset);
