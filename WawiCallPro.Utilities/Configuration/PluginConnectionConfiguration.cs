@@ -7,6 +7,8 @@ namespace WawiCallPro.Utilities.Configuration;
 public sealed class PluginConnectionConfiguration(ApplicationConfigurationService configuration, ISecretProtector secrets)
     : IPluginConnectionConfiguration
 {
+    public int OrderHistoryMonths => configuration.UserSettings.OrderHistoryMonths;
+    public bool OrdersNewestFirst => configuration.UserSettings.OrdersNewestFirst;
     public long Revision => configuration.ErpRevision;
     public PartyBusinessCachePolicy BusinessCache => configuration.BusinessCache;
     public ProConnectionConfiguration? ReadPro()

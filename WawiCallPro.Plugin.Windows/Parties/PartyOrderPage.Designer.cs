@@ -10,13 +10,19 @@ partial class PartyOrderPage
 {
     protected override void Dispose(bool disposing)
     {
-        if (disposing) SaveLayouts();
+        if (disposing) { CancelOrderLoad(); SaveLayouts(); }
         base.Dispose(disposing);
     }
 
     private void InitializeComponent()
     {
         layout = new TableLayoutPanel();
+        orderFilters = new TableLayoutPanel();
+        fromLabel = new LabelControl();
+        toLabel = new LabelControl();
+        fromEdit = new DateEdit();
+        toEdit = new DateEdit();
+        loadOrdersButton = new SimpleButton();
         periodLabel = new LabelControl();
         masterCaption = new LabelControl();
         detailCaption = new LabelControl();
@@ -43,12 +49,51 @@ partial class PartyOrderPage
         layout.Padding = new Padding(8);
         layout.ColumnCount = 1;
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-        layout.RowCount = 5;
+        layout.RowCount = 6;
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 50F));
+        orderFilters.AutoSize = true;
+        orderFilters.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        orderFilters.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+        orderFilters.Visible = false;
+        orderFilters.ColumnCount = 4;
+        orderFilters.RowCount = 3;
+        orderFilters.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        orderFilters.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
+        orderFilters.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        orderFilters.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
+        orderFilters.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        orderFilters.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        orderFilters.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        fromLabel.Text = "Von";
+        fromLabel.Anchor = AnchorStyles.Left;
+        toLabel.Text = "Bis";
+        toLabel.Anchor = AnchorStyles.Left;
+        fromEdit.Name = "fromEdit";
+        fromEdit.AccessibleName = "Belegdatum von";
+        fromEdit.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+        fromEdit.Properties.DisplayFormat.FormatType = DevExpress.Utils.FormatType.DateTime;
+        fromEdit.Properties.DisplayFormat.FormatString = "d";
+        toEdit.Name = "toEdit";
+        toEdit.AccessibleName = "Belegdatum bis einschließlich";
+        toEdit.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+        toEdit.Properties.DisplayFormat.FormatType = DevExpress.Utils.FormatType.DateTime;
+        toEdit.Properties.DisplayFormat.FormatString = "d";
+        loadOrdersButton.Name = "loadOrdersButton";
+        loadOrdersButton.Text = "Belege laden";
+        loadOrdersButton.Anchor = AnchorStyles.Left;
+        loadOrdersButton.AutoSize = true;
+        loadOrdersButton.Click += LoadOrders_Click;
+        orderFilters.Controls.Add(fromLabel, 0, 0);
+        orderFilters.Controls.Add(fromEdit, 1, 0);
+        orderFilters.Controls.Add(toLabel, 2, 0);
+        orderFilters.Controls.Add(toEdit, 3, 0);
+        orderFilters.Controls.Add(loadOrdersButton, 0, 2);
+        orderFilters.SetColumnSpan(loadOrdersButton, 4);
         periodLabel.Name = "periodLabel";
         periodLabel.Anchor = AnchorStyles.Left | AnchorStyles.Right;
         periodLabel.AutoSizeMode = LabelAutoSizeMode.Vertical;
@@ -108,11 +153,12 @@ partial class PartyOrderPage
         detailView.OptionsDetail.EnableMasterViewMode = false;
         detailView.OptionsView.ColumnHeaderAutoHeight = DevExpress.Utils.DefaultBoolean.True;
         detailView.OptionsFind.Behavior = FindPanelBehavior.Search;
-        layout.Controls.Add(periodLabel, 0, 0);
-        layout.Controls.Add(masterCaption, 0, 1);
-        layout.Controls.Add(masterGrid, 0, 2);
-        layout.Controls.Add(detailCaption, 0, 3);
-        layout.Controls.Add(detailGrid, 0, 4);
+        layout.Controls.Add(orderFilters, 0, 0);
+        layout.Controls.Add(periodLabel, 0, 1);
+        layout.Controls.Add(masterCaption, 0, 2);
+        layout.Controls.Add(masterGrid, 0, 3);
+        layout.Controls.Add(detailCaption, 0, 4);
+        layout.Controls.Add(detailGrid, 0, 5);
         Controls.Add(layout);
         AutoScaleDimensions = new SizeF(7F, 14F);
         AutoScaleMode = AutoScaleMode.Font;
@@ -132,6 +178,12 @@ partial class PartyOrderPage
     }
 
     private TableLayoutPanel layout;
+    private TableLayoutPanel orderFilters;
+    private LabelControl fromLabel;
+    private LabelControl toLabel;
+    private DateEdit fromEdit;
+    private DateEdit toEdit;
+    private SimpleButton loadOrdersButton;
     private LabelControl periodLabel;
     private LabelControl masterCaption;
     private LabelControl detailCaption;

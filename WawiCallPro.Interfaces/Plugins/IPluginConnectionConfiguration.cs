@@ -5,7 +5,12 @@ namespace WawiCallPro.Interfaces.Plugins;
 /// <summary>Current committed connection configuration supplied by the host. Reading never contacts an ERP system.</summary>
 public interface IPluginConnectionConfiguration
 {
+    const int DefaultOrderHistoryMonths = 12;
+    const int MaxOrderHistoryMonths = 120;
+
     long Revision => 0;
+    int OrderHistoryMonths => DefaultOrderHistoryMonths;
+    bool OrdersNewestFirst => true;
     PartyBusinessCachePolicy BusinessCache => PartyBusinessCachePolicy.Disabled;
     ProConnectionConfiguration? ReadPro();
     string? ReadFinOfficeInstallationId();

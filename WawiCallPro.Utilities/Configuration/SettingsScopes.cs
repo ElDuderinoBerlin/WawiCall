@@ -29,6 +29,8 @@ public sealed record UserSettings
     public bool ShowCustomerTags { get; init; } = true;
     public bool ShowTopArticles { get; init; } = true;
     public bool ShowSubscriptionTemplates { get; init; }
+    public int OrderHistoryMonths { get; init; } = WawiCallPro.Interfaces.Plugins.IPluginConnectionConfiguration.DefaultOrderHistoryMonths;
+    public bool OrdersNewestFirst { get; init; } = true;
     public int PartyBusinessCacheMinutes { get; init; }
     public PartyChartPreferences ChartPreferences { get; init; } = new();
     public IncomingWindowAttention CallerWindowAttention { get; init; } = IncomingWindowAttention.Foreground;

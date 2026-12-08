@@ -119,11 +119,12 @@ public sealed class PluginViewAccess(IProductPluginRuntime runtime, IUiDispatche
             }
             else await dispatcher.InvokeAsync(() => lease = views.CreateView(viewId, party), token).ConfigureAwait(false);
             created = new Handle(lease ?? throw new InvalidOperationException("Plugin did not create a view."), dispatcher);
-            if (_chartPreferences is not null)
-                await dispatcher.InvokeAsync(() =>
-                {
-                    if (created.View is IPartyChartView chart) chart.ApplyChartPreferences(_chartPreferences.ChartPreferences);
-                }, token).ConfigureAwait(false);
+            await dispatcher.InvokeAsync(() =>
+            {
+                if (created.View is PartyOrderPage orders) orders.GuardOrderReads(runtime, plugin);
+                if (_chartPreferences is not null && created.View is IPartyChartView chart)
+                    chart.ApplyChartPreferences(_chartPreferences.ChartPreferences);
+            }, token).ConfigureAwait(false);
             return created;
         }, cancellationToken).ConfigureAwait(false); }
         catch { if (created is not null) await created.DisposeAsync().ConfigureAwait(false); throw; }

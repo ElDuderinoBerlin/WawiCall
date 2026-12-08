@@ -12,7 +12,8 @@ namespace WawiCallPro.Plugins.Lexware.Pro;
 public sealed class LexwarePlugin(
     IWawiCallHostServices services,
     IBusinessDirectory directory,
-    IProDirectoryFactory directories) : IWawiCallPluginMasterData, IWawiCallPluginWorkspaces, IWawiCallPluginSettings, IWawiCallPluginShell, IBusinessDirectoryConnectionState, ICachedPartyRecordViews, IAsyncWawiCallPluginViews
+    IProDirectoryFactory directories,
+    IPluginConnectionConfiguration? configuration = null) : IWawiCallPluginMasterData, IWawiCallPluginWorkspaces, IWawiCallPluginSettings, IWawiCallPluginShell, IBusinessDirectoryConnectionState, ICachedPartyRecordViews, IAsyncWawiCallPluginViews
 {
     private bool _initialized;
     private bool _configured;
@@ -112,7 +113,9 @@ public sealed class LexwarePlugin(
         if (!_configured || party.Company.ProductLine != ProductLine || directory is not IPartyOrderSource source)
             throw new InvalidOperationException("Plugin context is not available.");
         var today = DateOnly.FromDateTime(DateTime.Today);
-        if (id == "orders") return PartyBusinessViews.CreateOrdersAsync(source, party, today, cancellationToken);
+        if (id == "orders") return PartyBusinessViews.CreateOrdersAsync(source, party, today, cancellationToken,
+            configuration?.OrderHistoryMonths ?? IPluginConnectionConfiguration.DefaultOrderHistoryMonths,
+            configuration?.OrdersNewestFirst ?? true);
         return party.Kind == PartyKind.Customer && directory is IPartyArticleRevenueSource revenue
             ? PartyBusinessViews.CreateTopArticlesAsync(source, revenue, party, today, cancellationToken)
             : PartyBusinessViews.CreateTopArticlesAsync(source, party, today, cancellationToken);

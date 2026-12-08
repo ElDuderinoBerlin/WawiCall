@@ -30,6 +30,8 @@ internal static class PortableSettingsFormat
                 LoggingEnabled = options.User.LoggingEnabled,
                 ShowToolTips = options.User.ShowToolTips,
                 CallTabTitle = options.User.CallTabTitle,
+                OrderHistoryMonths = options.User.OrderHistoryMonths,
+                OrdersNewestFirst = options.User.OrdersNewestFirst,
                 PartyBusinessCacheMinutes = options.User.PartyBusinessCacheMinutes,
                 ShowWindowHotkeyMinimizesToTray = options.User.ShowWindowHotkeyMinimizesToTray,
                 CallerLookupHotkey = options.User.CallerLookupHotkey,
@@ -57,6 +59,8 @@ internal static class PortableSettingsFormat
                 User = local.User with { LoggingEnabled = user.LoggingEnabled, LogLevel = user.LogLevel, LogDirectory = user.LogDirectory,
                     ShowToolTips = user.ShowToolTips ?? local.User.ShowToolTips,
                     CallTabTitle = user.CallTabTitle ?? local.User.CallTabTitle,
+                    OrderHistoryMonths = user.OrderHistoryMonths ?? local.User.OrderHistoryMonths,
+                    OrdersNewestFirst = user.OrdersNewestFirst ?? local.User.OrdersNewestFirst,
                     PartyBusinessCacheMinutes = user.PartyBusinessCacheMinutes ?? local.User.PartyBusinessCacheMinutes,
                     ShowCallNotifications = user.ShowCallNotifications, StartMinimized = user.StartMinimized,
                     ReuseCallDialog = user.ReuseCallDialog ?? local.User.ReuseCallDialog,
@@ -82,6 +86,8 @@ internal static class PortableSettingsFormat
         public bool LoggingEnabled { get; init; } = true;
         public bool? ShowToolTips { get; init; }
         public string? CallTabTitle { get; init; }
+        public int? OrderHistoryMonths { get; init; }
+        public bool? OrdersNewestFirst { get; init; }
         public int? PartyBusinessCacheMinutes { get; init; }
         public bool? ShowWindowHotkeyMinimizesToTray { get; init; }
         public string? CallerLookupHotkey { get; init; }

@@ -9,7 +9,8 @@ using WawiCallPro.Plugin.Windows;
 namespace WawiCallPro.Plugins.Lexware.FinOffice;
 
 [PluginServices(typeof(FinOfficePluginServices))]
-public sealed class LexwarePlugin(IWawiCallHostServices services, IBusinessDirectory directory)
+public sealed class LexwarePlugin(IWawiCallHostServices services, IBusinessDirectory directory,
+    IPluginConnectionConfiguration? configuration = null)
     : IWawiCallPluginMasterData, IWawiCallPluginWorkspaces, IWawiCallPluginSettings, IWawiCallPluginShell, ICachedPartyRecordViews, IAsyncWawiCallPluginViews
 {
     private bool _initialized;
@@ -73,7 +74,9 @@ public sealed class LexwarePlugin(IWawiCallHostServices services, IBusinessDirec
         if (!_configured || party.Company.ProductLine != ProductLine || directory is not IPartyOrderSource source)
             throw new InvalidOperationException("Plugin context is not available.");
         var today = DateOnly.FromDateTime(DateTime.Today);
-        return id == "orders" ? PartyBusinessViews.CreateOrdersAsync(source, party, today, cancellationToken)
+        return id == "orders" ? PartyBusinessViews.CreateOrdersAsync(source, party, today, cancellationToken,
+            configuration?.OrderHistoryMonths ?? IPluginConnectionConfiguration.DefaultOrderHistoryMonths,
+            configuration?.OrdersNewestFirst ?? true)
             : PartyBusinessViews.CreateTopArticlesAsync(source, party, today, cancellationToken);
     }
     public void Execute() => throw new NotSupportedException("Fachoperationen werden über den Datenadapter ausgeführt.");

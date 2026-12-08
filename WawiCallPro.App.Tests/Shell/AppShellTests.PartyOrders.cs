@@ -51,17 +51,25 @@ public sealed partial class AppShellTests
                 var page = lease.View;
                 page.Font = font;
                 page.Scale(new SizeF(scale, scale));
-                page.Size = new Size(width, 470);
-                CreateHandles(page);
-                page.PerformLayout();
+                using var host = new XtraForm { ClientSize = new Size(width, 470), Opacity = 0, ShowInTaskbar = false };
+                page.Dock = DockStyle.Fill;
+                host.Controls.Add(page);
+                host.Show();
+                host.PerformLayout();
                 CheckTableBounds(page);
                 var master = ((GridControl)page.Controls.Find("masterGrid", true).Single()).MainView as GridView;
                 Assert.AreEqual(source.Orders.Length, master!.DataRowCount);
                 Assert.AreEqual(!source.Orders.IsEmpty, master.GridControl.Visible);
                 Assert.AreEqual(!source.Orders.IsEmpty, Field<LabelControl>(page, "masterCaption").Visible);
                 Assert.AreEqual((party, day.AddMonths(-12), day.AddDays(1)), source.LastRequest);
-                if (!source.Orders.IsEmpty)
+                Assert.AreEqual(day.AddMonths(-12).ToDateTime(TimeOnly.MinValue), Field<DateEdit>(page, "fromEdit").DateTime);
+                Assert.AreEqual(day.AddMonths(-12).ToString("d"), Field<DateEdit>(page, "fromEdit").Text);
+                Assert.AreEqual(day.ToString("d"), Field<DateEdit>(page, "toEdit").Text);
+                Assert.IsTrue(Field<DateEdit>(page, "toEdit").Visible);
+                Assert.AreEqual(DevExpress.Data.ColumnSortOrder.Descending, master.Columns["EntryDate"].SortOrder);
+                if (source.Orders.Length == 2)
                 {
+                    Assert.AreEqual("A-001", master.GetRowCellValue(0, "Number"));
                     master.ExpandMasterRow(1);
                     var second = (GridView)master.GetDetailView(1, 0);
                     Assert.AreEqual("ART-02", second.GetRowCellValue(0, "ArticleNumber"));
@@ -70,10 +78,30 @@ public sealed partial class AppShellTests
                     var first = (GridView)master.GetDetailView(0, 0);
                     Assert.AreEqual("ART-01", first.GetRowCellValue(0, "ArticleNumber"));
                 }
-                using var bitmap = new Bitmap(page.Width, page.Height);
-                page.DrawToBitmap(bitmap, new Rectangle(Point.Empty, page.Size));
+                using var bitmap = WawiCallPro.App.Diagnostics.UiAudit.Capture(host);
                 bitmap.Save(Path.Combine(output, $"orders-{width}-{source.Orders.Length}.png"));
             }
+
+            WindowsFormsSettings.DefaultFont = oldFont;
+            DevExpress.Utils.AppearanceObject.DefaultFont = oldAppearanceFont;
+            var rangeSource = new TestOrderSource([]) { RangeOrders = rows.Orders, RangeFrom = day.AddYears(-2) };
+            using var rangeLease = await PartyBusinessViews.CreateOrdersAsync(rangeSource, party, day, default, historyMonths: 6, newestFirst: false);
+            var rangePage = rangeLease.View;
+            CreateHandles(rangePage);
+            Assert.AreEqual((party, day.AddMonths(-6), day.AddDays(1)), rangeSource.LastRequest);
+            var rangeFrom = Field<DateEdit>(rangePage, "fromEdit");
+            var rangeTo = Field<DateEdit>(rangePage, "toEdit");
+            var load = Field<SimpleButton>(rangePage, "loadOrdersButton");
+            rangeFrom.DateTime = day.AddYears(-2).ToDateTime(TimeOnly.MinValue);
+            rangeTo.DateTime = day.AddYears(-3).ToDateTime(TimeOnly.MinValue);
+            load.PerformClick();
+            Assert.AreEqual(day.AddMonths(-6), rangeSource.LastRequest.From);
+            rangeTo.DateTime = day.ToDateTime(TimeOnly.MinValue);
+            load.PerformClick();
+            Assert.AreEqual((party, day.AddYears(-2), day.AddDays(1)), rangeSource.LastRequest);
+            var rangeView = Field<GridView>(rangePage, "masterView");
+            Assert.AreEqual(2, rangeView.DataRowCount);
+            Assert.AreEqual("A-002", rangeView.GetRowCellValue(0, "Number"));
         }
         finally
         {
@@ -336,13 +364,15 @@ public sealed partial class AppShellTests
     private sealed class TestOrderSource(ImmutableArray<PartyOrder> orders) : IPartyOrderSource
     {
         internal ImmutableArray<PartyOrder> Orders { get; } = orders;
+        internal ImmutableArray<PartyOrder> RangeOrders { get; init; }
+        internal DateOnly? RangeFrom { get; init; }
         internal (PartyKey Party, DateOnly From, DateOnly Before) LastRequest { get; private set; }
 
         public Task<ImmutableArray<PartyOrder>> ReadOrdersAsync(PartyKey party, DateOnly from, DateOnly before, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
             LastRequest = (party, from, before);
-            return Task.FromResult(Orders);
+            return Task.FromResult(from == RangeFrom ? RangeOrders : Orders);
         }
     }
 

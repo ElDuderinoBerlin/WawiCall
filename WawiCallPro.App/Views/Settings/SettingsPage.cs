@@ -426,6 +426,8 @@ public partial class SettingsPage : XtraUserControl
         customerViewArrowNavigationEdit.Checked = options.User.UseCustomerViewArrowNavigation;
         customerListSearchEdit.Checked = options.User.ShowCustomerListSearch;
         customerTagsEdit.Checked = options.User.ShowCustomerTags;
+        orderHistoryMonthsEdit.Value = options.User.OrderHistoryMonths;
+        orderNewestFirstEdit.Checked = options.User.OrdersNewestFirst;
         topArticlesEdit.Checked = options.User.ShowTopArticles;
         subscriptionTemplatesEdit.Checked = options.User.ShowSubscriptionTemplates;
         subscriptionTemplatesEdit.Visible = _workspace?.Application.ProductLine == "Pro";
@@ -495,6 +497,8 @@ public partial class SettingsPage : XtraUserControl
                 UseCustomerViewArrowNavigation = customerViewArrowNavigationEdit.Checked,
                 ShowCustomerListSearch = customerListSearchEdit.Checked,
                 ShowCustomerTags = customerTagsEdit.Checked,
+                OrderHistoryMonths = decimal.ToInt32(orderHistoryMonthsEdit.Value),
+                OrdersNewestFirst = orderNewestFirstEdit.Checked,
                 ShowTopArticles = topArticlesEdit.Checked,
                 ShowSubscriptionTemplates = subscriptionTemplatesEdit.Checked,
                 PartyBusinessCacheMinutes = decimal.ToInt32(partyBusinessCacheEdit.Value),

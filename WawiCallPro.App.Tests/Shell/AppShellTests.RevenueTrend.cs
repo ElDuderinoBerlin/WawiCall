@@ -58,9 +58,20 @@ public sealed partial class AppShellTests
                 await form.PrepareAsync();
                 form.Show();
                 var page = Field<SettingsPage>(form, "settingsPage");
-                page.SelectAutomationTab("settings-customer-charts");
+                page.SelectAutomationTab("settings-customer-view");
                 form.MinimumSize = Size.Empty;
                 form.ClientSize = new(width, 565);
+                var orderMonths = Field<SpinEdit>(page, "orderHistoryMonthsEdit");
+                var orderNewestFirst = Field<CheckEdit>(page, "orderNewestFirstEdit");
+                if (width == 980)
+                {
+                    Assert.AreEqual(12M, orderMonths.Value);
+                    Assert.IsTrue(orderNewestFirst.Checked);
+                }
+                orderMonths.Value = 18M;
+                orderNewestFirst.Checked = false;
+                Assert.IsTrue(orderMonths.Visible && orderNewestFirst.Visible);
+                page.SelectAutomationTab("settings-customer-charts");
                 var palette = Field<ComboBoxEdit>(page, "chartPaletteEdit");
                 palette.SelectedIndex = (int)expected.Palette;
                 Field<ComboBoxEdit>(page, "chartLegendEdit").SelectedIndex = (int)expected.Legend;
@@ -82,6 +93,14 @@ public sealed partial class AppShellTests
                 Assert.AreEqual(expected, page.ReadOptions().User.ChartPreferences);
                 using var screenshot = WawiCallPro.App.Diagnostics.UiAudit.Capture(form);
                 screenshot.Save(Path.Combine(output, $"charts-{width}-{fontSize}-{scale}.png"));
+                var pluginSettings = services.GetRequiredService<IPluginConnectionConfiguration>();
+                Assert.AreEqual(18, pluginSettings.OrderHistoryMonths);
+                Assert.IsFalse(pluginSettings.OrdersNewestFirst);
+                page.SelectAutomationTab("settings-customer-view");
+                Application.DoEvents();
+                CheckTableBounds(page);
+                using var ordersSettings = WawiCallPro.App.Diagnostics.UiAudit.Capture(form);
+                ordersSettings.Save(Path.Combine(output, $"orders-settings-{width}-{fontSize}-{scale}.png"));
                 await form.StopAsync();
             }
 

@@ -25,6 +25,8 @@ public sealed class ApplicationOptionsValidator(ISecretProtector secrets)
                 issues.Add(new("user.callTabTitle", CallTabTitlePattern.ValidationMessage));
             if (!Enum.IsDefined(user.CustomerStartView))
                 issues.Add(new("user.customerStartView", "Eine gültige Startansicht für die Kundenakte auswählen."));
+            if (user.OrderHistoryMonths is < 1 or > WawiCallPro.Interfaces.Plugins.IPluginConnectionConfiguration.MaxOrderHistoryMonths)
+                issues.Add(new("user.orderHistoryMonths", "Der Standardzeitraum für Aufträge muss zwischen 1 und 120 Monaten liegen."));
             if (user.PartyBusinessCacheMinutes < 0)
                 issues.Add(new("user.partyBusinessCacheMinutes", "Die Cache-Dauer für Fachbereiche muss mindestens 0 Minuten betragen."));
             if (user.ChartPreferences is not { } charts || !Enum.IsDefined(charts.Palette) || !Enum.IsDefined(charts.Legend)

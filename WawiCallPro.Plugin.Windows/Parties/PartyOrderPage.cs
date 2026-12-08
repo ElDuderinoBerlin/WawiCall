@@ -5,6 +5,7 @@ using DevExpress.XtraGrid.Views.Grid;
 using DevExpress.XtraGrid.Views.Base;
 using WawiCallPro.Interfaces.Directory;
 using WawiCallPro.Interfaces.Parties;
+using WawiCallPro.Interfaces.Plugins;
 
 namespace WawiCallPro.Plugin.Windows;
 
@@ -14,6 +15,9 @@ public sealed partial class PartyOrderPage : XtraUserControl
     private string? _layoutKey;
     private bool _topArticles;
     private bool _articleRevenue;
+    private Func<DateOnly, DateOnly, CancellationToken, Task<ImmutableArray<PartyOrder>>>? _readOrders;
+    private bool _ordersNewestFirst;
+    private CancellationTokenSource? _orderLoad;
 
     internal event Action<int?>? RevenueCurrencyChanged;
     internal event Action? RevenueFilterChanged;
@@ -22,12 +26,15 @@ public sealed partial class PartyOrderPage : XtraUserControl
     {
         InitializeComponent();
         layout.SizeChanged += Layout_SizeChanged;
+        FontChanged += Layout_SizeChanged;
+        DpiChangedAfterParent += Layout_SizeChanged;
         Layout_SizeChanged(layout, EventArgs.Empty);
     }
 
     private void Layout_SizeChanged(object? sender, EventArgs e)
     {
         var width = layout.ClientSize.Width - layout.Padding.Horizontal;
+        if (_readOrders is not null) LayoutOrderFilters(width);
         foreach (var label in new[] { periodLabel, masterCaption, detailCaption })
         {
             var available = new Size(Math.Max(1, width - label.Margin.Horizontal), 0);
@@ -35,26 +42,114 @@ public sealed partial class PartyOrderPage : XtraUserControl
         }
     }
 
-    internal void BindOrders(ImmutableArray<PartyOrder> orders, PartyKind role, DateOnly from, DateOnly before)
+    private void LayoutOrderFilters(int width)
     {
+        var dateWidth = TextRenderer.MeasureText(DateTime.Today.ToString("d"), fromEdit.Font).Width + LogicalToDeviceUnits(42);
+        var dates = new Size(dateWidth, 0);
+        if (fromEdit.MaximumSize != dates) fromEdit.MaximumSize = toEdit.MaximumSize = dates;
+        var requiredWidth = 2 * dateWidth + fromLabel.GetPreferredSize(Size.Empty).Width
+            + toLabel.GetPreferredSize(Size.Empty).Width + LogicalToDeviceUnits(30);
+        var filters = new Size(requiredWidth, 0);
+        if (orderFilters.MaximumSize != filters) orderFilters.MaximumSize = filters;
+        var wrap = width - orderFilters.Margin.Horizontal < requiredWidth;
+        var toCell = new TableLayoutPanelCellPosition(wrap ? 1 : 3, wrap ? 1 : 0);
+        var buttonCell = new TableLayoutPanelCellPosition(0, wrap ? 2 : 1);
+        if (orderFilters.GetCellPosition(toEdit) == toCell && orderFilters.GetCellPosition(loadOrdersButton) == buttonCell) return;
+        orderFilters.SuspendLayout();
+        orderFilters.SetCellPosition(toLabel, new TableLayoutPanelCellPosition(wrap ? 0 : 2, toCell.Row));
+        orderFilters.SetCellPosition(toEdit, toCell);
+        orderFilters.SetCellPosition(loadOrdersButton, buttonCell);
+        orderFilters.ColumnStyles[1].Width = wrap ? 100 : 50;
+        orderFilters.ColumnStyles[3].Width = wrap ? 0 : 50;
+        orderFilters.ResumeLayout(true);
+    }
+
+    internal void BindOrders(IPartyOrderSource source, PartyKey party, ImmutableArray<PartyOrder> orders, DateOnly from, DateOnly before, bool newestFirst)
+    {
+        _ordersNewestFirst = newestFirst;
         _layoutKey = "PartyOrders-v1";
-        masterCaption.Text = role == PartyKind.Customer ? "Auftragsbestätigungen" : "Bestellungen";
-        masterCaption.Visible = masterGrid.Visible = !orders.IsEmpty;
+        _readOrders = (start, end, token) => source.ReadOrdersAsync(party, start, end, token);
+        orderFilters.Visible = true;
+        LayoutOrderFilters(layout.ClientSize.Width - layout.Padding.Horizontal);
+        fromEdit.DateTime = from.ToDateTime(TimeOnly.MinValue);
+        toEdit.DateTime = before.AddDays(-1).ToDateTime(TimeOnly.MinValue);
+        masterCaption.Text = party.Kind == PartyKind.Customer ? "Auftragsbestätigungen" : "Bestellungen";
         detailCaption.Visible = detailGrid.Visible = false;
-        layout.RowStyles[2].Height = 100;
-        layout.RowStyles[4].SizeType = SizeType.AutoSize;
-        periodLabel.Text = orders.IsEmpty ? $"Keine Belege im Zeitraum {from:d} bis {before.AddDays(-1):d}."
-            : $"{orders.Length} {(orders.Length == 1 ? "Beleg" : "Belege")} · {from:d} bis {before.AddDays(-1):d}";
+        layout.RowStyles[3].Height = 100;
+        layout.RowStyles[5].SizeType = SizeType.AutoSize;
         AddColumn(masterView, nameof(PartyOrder.Number), "Belegnummer", 150);
         AddColumn(masterView, nameof(PartyOrder.EntryDate), "Erfasst am", 120);
         AddColumn(masterView, nameof(PartyOrder.Status), "Status", 125);
         AddColumn(masterView, nameof(PartyOrder.GrossTotal), "Betrag brutto", 110);
         AddColumn(masterView, nameof(PartyOrder.CurrencyNumber), "Währung", 80);
         ConfigureEmbeddedPositions();
+        ShowOrders(orders, from, before);
+        SortOrdersByDate();
+    }
+
+    internal void GuardOrderReads(IProductPluginRuntime runtime, IWawiCallPlugin plugin)
+    {
+        if (_readOrders is not { } read) return;
+        _readOrders = (from, before, token) => runtime.UseAsync((current, activeToken) =>
+        {
+            if (!ReferenceEquals(current, plugin))
+                throw new InvalidOperationException("Das Warenwirtschaftsplugin wurde gewechselt.");
+            return read(from, before, activeToken);
+        }, token);
+    }
+
+    private void SortOrdersByDate()
+    {
+        masterView.SortInfo.ClearAndAddRange(
+            [new(masterView.Columns[nameof(PartyOrder.EntryDate)], _ordersNewestFirst
+                ? DevExpress.Data.ColumnSortOrder.Descending : DevExpress.Data.ColumnSortOrder.Ascending)]);
+    }
+
+    private void ShowOrders(ImmutableArray<PartyOrder> orders, DateOnly from, DateOnly before)
+    {
+        masterCaption.Visible = masterGrid.Visible = !orders.IsEmpty;
+        periodLabel.Text = orders.IsEmpty ? $"Keine Belege im Zeitraum {from:d} bis {before.AddDays(-1):d}."
+            : $"{orders.Length} {(orders.Length == 1 ? "Beleg" : "Belege")} · {from:d} bis {before.AddDays(-1):d}";
         masterGrid.DataSource = new BindingList<OrderRow>(orders.Select(order => new OrderRow(order)).ToList());
         masterGrid.ForceInitialize();
-        UpdateDetail();
     }
+
+    private async void LoadOrders_Click(object? sender, EventArgs e)
+    {
+        if (_readOrders is not { } read || _orderLoad is not null) return;
+        if (fromEdit.EditValue is not DateTime start || toEdit.EditValue is not DateTime end
+            || start.Date > end.Date || end.Date == DateTime.MaxValue.Date)
+        {
+            periodLabel.Text = "Bitte einen gültigen Zeitraum eingeben.";
+            return;
+        }
+
+        var from = DateOnly.FromDateTime(start);
+        var before = DateOnly.FromDateTime(end).AddDays(1);
+        using var request = new CancellationTokenSource();
+        _orderLoad = request;
+        orderFilters.Enabled = false;
+        masterCaption.Visible = masterGrid.Visible = false;
+        periodLabel.Text = "Belege werden geladen …";
+        try
+        {
+            var orders = await read(from, before, request.Token);
+            if (!request.IsCancellationRequested && !IsDisposed) ShowOrders(orders, from, before);
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        catch
+        {
+            if (!request.IsCancellationRequested && !IsDisposed)
+                periodLabel.Text = "Belege konnten nicht geladen werden.";
+        }
+        finally
+        {
+            _orderLoad = null;
+            if (!IsDisposed) orderFilters.Enabled = true;
+        }
+    }
+
+    private void CancelOrderLoad() => _orderLoad?.Cancel();
 
     private void ConfigureEmbeddedPositions()
     {
@@ -75,8 +170,8 @@ public sealed partial class PartyOrderPage : XtraUserControl
         masterCaption.Text = "Abo-Vorlagen";
         masterCaption.Visible = masterGrid.Visible = !result.Items.IsEmpty;
         detailCaption.Visible = detailGrid.Visible = false;
-        layout.RowStyles[2].Height = 100;
-        layout.RowStyles[4].SizeType = SizeType.AutoSize;
+        layout.RowStyles[3].Height = 100;
+        layout.RowStyles[5].SizeType = SizeType.AutoSize;
         periodLabel.Text = result.Message ?? (result.Items.IsEmpty ? "Keine Abo-Vorlagen vorhanden." : "");
         periodLabel.Visible = periodLabel.Text.Length != 0;
         AddColumn(masterView, nameof(SubscriptionTemplateRow.Number), "Vorlagennummer", 130);
@@ -114,6 +209,7 @@ public sealed partial class PartyOrderPage : XtraUserControl
     {
         if (_layoutKey is null) return;
         restore(masterView, _layoutKey + "-Master");
+        if (_readOrders is not null) SortOrdersByDate();
         restore(_topArticles || _articleRevenue ? detailView : orderPositionsView, _layoutKey + "-Detail");
         _saveLayout = save;
     }
