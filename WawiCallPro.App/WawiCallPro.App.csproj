@@ -57,5 +57,6 @@
     <PackageReference Include="Velopack" Version="1.2.161" />
     <InternalsVisibleTo Include="WawiCallPro.App.Tests" />
     <PackageReference Include="DevExpress.Win.Design" Version="$(DevExpressVersion)" />
+    <PackageReference Include="DevExpress.Win.de" Version="$(DevExpressVersion)" />
   </ItemGroup>
 </Project>
