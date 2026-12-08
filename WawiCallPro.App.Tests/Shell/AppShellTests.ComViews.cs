@@ -236,6 +236,9 @@ public sealed partial class AppShellTests
         Assert.AreEqual("Succeeded", (await AutomationDone(app, app.Show())).State);
         Assert.AreSame(active, view.ActiveDocument, "Show activates the window without navigating away from the current view.");
         await Assert.ThrowsAsync<UnsavedPluginChangesException>(() => form.PrepareToCloseAsync());
+        var dirtyView = plugin.CreatedControls.Last();
+        await Assert.ThrowsAsync<UnsavedPluginChangesException>(() => form.PrepareToCloseAsync(() => false));
+        Assert.IsFalse(dirtyView.IsDisposed);
         foreach (var control in plugin.CreatedControls) control.Tag = false;
 
         plugin.ViewDescriptors = PartyBusinessViews.Descriptors;
@@ -265,7 +268,12 @@ public sealed partial class AppShellTests
         Assert.AreEqual("Succeeded", (await AutomationDone(app, app.ShowCustomer(keys[1], "00123"))).State);
         Assert.IsInstanceOfType<PartySearchPage>(form.GetActiveDocumentView());
         Assert.AreEqual("InvalidArgument", (await AutomationDone(app, app.ShowView("plugin:top-items", ""))).ErrorCode);
-        await catalog.StopAsync(default); await form.PrepareToCloseAsync();
+        await catalog.StopAsync(default);
+        dirtyView.Tag = true;
+        var confirmations = 0;
+        await form.PrepareToCloseAsync(() => { confirmations++; return true; });
+        Assert.AreEqual(1, confirmations);
+        Assert.IsTrue(dirtyView.IsDisposed);
         Assert.AreEqual(0, Field<Dictionary<(PartyKey Party, string View), DevExpress.XtraBars.Docking2010.Views.BaseDocument>>(form, "_automationParties").Count);
     });
 

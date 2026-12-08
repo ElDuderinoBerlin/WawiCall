@@ -281,13 +281,15 @@ public partial class MainForm : RibbonForm
         if (plugin.Views.IsEmpty) connectionLabel.Text = "Das aktive Warenwirtschaftsplugin stellt noch keine Fachansichten bereit.";
     }
 
-    private async Task ClosePluginPagesAsync()
+    private async Task ClosePluginPagesAsync(bool discardUnsavedChanges = false)
     {
-        foreach (var page in _pluginPages.Keys.ToArray()) await CloseDocumentAsync(page);
+        foreach (var page in _pluginPages.Keys.ToArray()) await CloseDocumentAsync(page, discardUnsavedChanges);
     }
-    internal async Task PrepareToCloseAsync()
+    internal async Task PrepareToCloseAsync(Func<bool>? confirmDiscard = null)
     {
-        EnsureViewsCanClose();
+        var discardUnsavedChanges = HasUnsavedBusinessChanges;
+        if (discardUnsavedChanges && confirmDiscard?.Invoke() != true)
+            throw new UnsavedPluginChangesException();
         await EndActiveCallsAsync();
         _closing = true; tray.Visible = false;
         _incomingMainWindowAttention.Stop();
@@ -314,9 +316,14 @@ public partial class MainForm : RibbonForm
         foreach (var call in _callPages.Values.ToArray()) await call.Page.StopAsync();
         await PendingCallUpdates;
         foreach (var setup in OwnedForms.OfType<FrmDatabaseSetup>()) await setup.StopAsync();
-        await ClosePluginPagesAsync();
+        await ClosePluginPagesAsync(discardUnsavedChanges);
         if (!_backgroundRun) { _state?.Save(this); _state?.Save(dockManager); }
     }
+
+    internal bool ConfirmDiscardBusinessChanges() => XtraMessageBox.Show(this,
+        "In den Fachansichten gibt es ungespeicherte Änderungen. Änderungen verwerfen und WawiCallPro beenden?",
+        "WawiCallPro beenden", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2)
+        == DialogResult.Yes;
     private static Task StopPageAsync(Control? control) => (control is Panel { Controls.Count: > 0 } host ? host.Controls[0] : control) switch
     {
         HistoryPage page => page.StopAsync(), CallDetailsPage page => page.StopAsync(), MailPage page => page.StopAsync(), _ => Task.CompletedTask
@@ -328,9 +335,10 @@ public partial class MainForm : RibbonForm
         catch (OperationCanceledException) { }
         catch (Exception exception) { connectionLabel.Text = PageOperation.Describe(exception); }
     }
-    private async Task CloseDocumentAsync(BaseDocument page)
+    private async Task CloseDocumentAsync(BaseDocument page, bool discardUnsavedChanges = false)
     {
-        if (_pluginPages.TryGetValue(page, out var guarded) && guarded.HasUnsavedChanges) throw new UnsavedPluginChangesException();
+        if (!discardUnsavedChanges && _pluginPages.TryGetValue(page, out var guarded) && guarded.HasUnsavedChanges)
+            throw new UnsavedPluginChangesException();
         foreach (var call in _callPages.Where(pair => ReferenceEquals(pair.Value.Document, page)).ToArray())
         {
             EnsureCallsAreIdle(call.Key);

@@ -22,6 +22,7 @@ internal sealed class AppApplicationContext : ApplicationContext
     private readonly string? _auditDirectory;
     private readonly TaskCompletionSource _closeRequested = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private MainForm? _form;
+    private bool _preparingClose;
     private bool _windowReady;
     private readonly AppExceptionBoundary _exceptions;
     private readonly IAppInstanceGuard _instance;
@@ -382,12 +383,15 @@ internal sealed class AppApplicationContext : ApplicationContext
     private async void MainFormClosing(object? sender, FormClosingEventArgs e)
     {
         e.Cancel = true;
+        if (_preparingClose || _closeRequested.Task.IsCompleted) return;
+        _preparingClose = true;
         try
         {
             if (_form is not null)
             {
                 if (DocumentationView is null && !_host.Services.GetRequiredService<ClientKeyExitProtection>().TryComplete(_form)) return;
-                await _form.PrepareToCloseAsync();
+                await _form.PrepareToCloseAsync(e.CloseReason == CloseReason.UserClosing && !_diagnostics
+                    ? _form.ConfirmDiscardBusinessChanges : null);
             }
         }
         catch (Plugin.Windows.UnsavedPluginChangesException)
@@ -395,6 +399,7 @@ internal sealed class AppApplicationContext : ApplicationContext
         catch (ActiveCallCloseException)
         { if (_form is not null) _form.ReportActiveCall(); return; }
         catch (Exception exception) { _exceptions.Report(exception, CrashOrigin.Host); }
+        finally { _preparingClose = false; }
         _closeRequested.TrySetResult();
     }
 }

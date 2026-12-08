@@ -371,10 +371,12 @@ public partial class MainForm
         await OpenCallLookupAsync(page, false);
         if (_callToasts.TryGetValue(page.Call.Id, out var toast)) toast.Close();
     }
+    private bool HasUnsavedBusinessChanges => _pluginPages.Values.Any(view => view.HasUnsavedChanges)
+        || _callPages.Values.Any(entry => entry.Page.HasUnsavedChanges);
+
     internal void EnsureViewsCanClose()
     {
-        if (_pluginPages.Values.Any(view => view.HasUnsavedChanges) || _callPages.Values.Any(entry => entry.Page.HasUnsavedChanges))
-            throw new UnsavedPluginChangesException();
+        if (HasUnsavedBusinessChanges) throw new UnsavedPluginChangesException();
     }
     private async Task EndActiveCallsAsync()
     {
