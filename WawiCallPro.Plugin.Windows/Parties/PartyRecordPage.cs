@@ -53,7 +53,7 @@ public sealed partial class PartyRecordPage : XtraUserControl, IPartyRecordView
     public Point FieldLabelOrigin => details.PointToScreen(new Point(_fieldLabelInset, 0));
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public Point FieldValueOrigin => details.PointToScreen(new Point(LabelColumnWidth +
-        (details.GetControlFromPosition(1, 0)?.Margin.Left ?? 0), 0));
+        (_additionalSections.Values.FirstOrDefault()?.GetControlFromPosition(1, 0)?.Margin.Left ?? 0), 0));
     private int _fieldLabelInset;
     public event EventHandler? FieldAlignmentChanged;
 
@@ -123,9 +123,11 @@ public sealed partial class PartyRecordPage : XtraUserControl, IPartyRecordView
         details.SuspendLayout();
         try
         {
-            Add("Geschäftspartner", Lines(owner.DisplayName,
+            var partner = CreateSectionRows();
+            AddRecordRow(partner, "Name", Lines(owner.DisplayName,
                 string.IsNullOrWhiteSpace(owner.Number) ? null : "Nummer " + owner.Number,
                 owner.IsInactive ? "Inaktiv" : null, Communications(owner.Phones, owner.Emails.Select(email => email.OriginalValue).Append(owner.Email))));
+            AddAccordionSection("Geschäftspartner", partner, expanded: true);
             foreach (var section in sections.Where(section => section.Tags is not null)) AddSection(section);
             var addresses = CreateSectionRows();
             if (owner.Addresses.IsEmpty) AddRecordRow(addresses, "", "Keine Anschriften hinterlegt.");
@@ -156,8 +158,6 @@ public sealed partial class PartyRecordPage : XtraUserControl, IPartyRecordView
         finally { details.ResumeLayout(); }
         AlignFields();
     }
-
-    private void Add(string heading, string value) => AddRecordRow(details, heading, value);
 
     private static void AddRecordRow(TableLayoutPanel target, string heading, string value)
     {

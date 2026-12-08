@@ -40,8 +40,7 @@ public partial class CallDetailsPage
             + LogicalToDeviceUnits(8);
         if (tabs.SelectedPage == masterTab)
         {
-            var documentHeight = WawiCallPro.App.Hosting.DpiLayoutMetrics.FontThreshold(180, Font.SizeInPoints, DeviceDpi);
-            if (documentsPanel.Height != documentHeight) documentsPanel.Height = documentHeight;
+            UpdateDocumentsHeight();
         }
         foreach (Control control in layout.Controls)
         {

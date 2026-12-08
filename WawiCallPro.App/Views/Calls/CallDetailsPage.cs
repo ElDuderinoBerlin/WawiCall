@@ -65,8 +65,7 @@ public partial class CallDetailsPage : XtraUserControl
         masterEditorSection.QueryElementIndent += (_, e) => e.Indent = 0;
         masterEditorSection.SizeChanged += MasterEditorSection_LayoutChanged;
         UiButtonSizing.Attach(this);
-        UiButtonSizing.UseNativeHeight(documentsButton);
-        UiButtonSizing.ReserveCaption(documentsButton, "Dokumente ausblenden");
+        documentsSection.QueryElementIndent += (_, e) => e.Indent = 0;
         DpiChangedAfterParent += Layout_Changed;
         HandleCreated += Layout_Changed;
         HandleDestroyed += (_, _) => _viewButtonLayoutQueued = false;

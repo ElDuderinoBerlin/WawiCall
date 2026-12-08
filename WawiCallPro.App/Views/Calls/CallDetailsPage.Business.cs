@@ -147,6 +147,7 @@ public partial class CallDetailsPage
             host = new Panel { Dock = DockStyle.Fill };
             documentsPanel.Controls.Add(host);
             _documentHosts.Add(owner, host);
+            _openDocuments.Add(owner);
         }
         foreach (var (key, previous) in _documentHosts) previous.Visible = key == owner;
         host.BringToFront();
@@ -161,21 +162,45 @@ public partial class CallDetailsPage
         UpdateContentExtent();
     }
 
-    private void Documents_Click(object? sender, EventArgs e)
+    private void Documents_ExpansionChanged(object? sender, EventArgs e)
     {
         if (_businessOwner is not { } owner || !_documentHosts.TryGetValue(owner, out var host)) return;
-        var expanded = _openDocuments.Add(owner);
-        if (expanded) QueueBusinessView(host, owner, "documents");
+        if (documentsItem.Expanded)
+        {
+            _openDocuments.Add(owner);
+            QueueBusinessView(host, owner, "documents");
+        }
         else _openDocuments.Remove(owner);
-        ShowDocuments(expanded);
-        UpdateContentExtent();
+        UpdateDocumentsHeight();
+        RefreshViewLoadProgress();
     }
 
     private void ShowDocuments(bool expanded)
     {
-        documentsPanel.Visible = expanded;
-        documentsButton.Text = expanded ? "Dokumente ausblenden" : "Dokumente";
+        documentsItem.Expanded = expanded;
+        UpdateDocumentsHeight();
         RefreshViewLoadProgress();
+    }
+
+    private void Documents_LayoutChanged(object? sender, EventArgs e) => UpdateDocumentsHeight();
+
+    private bool _sizingDocuments;
+
+    private void UpdateDocumentsHeight()
+    {
+        if (_sizingDocuments || documentsSection is null || !documentsSection.IsHandleCreated
+            || documentsSection.IsDisposed) return;
+        _sizingDocuments = true;
+        try
+        {
+            var contentHeight = WawiCallPro.App.Hosting.DpiLayoutMetrics.FontThreshold(180, Font.SizeInPoints, DeviceDpi);
+            if (documentsContainer.Height != contentHeight) documentsContainer.Height = contentHeight;
+            if (documentsSection.GetViewInfo() is not AccordionControlViewInfo { ElementsInfo.Count: > 0 } view) return;
+            var height = view.ElementsInfo[0].HeaderBounds.Bottom
+                + (documentsItem.Expanded ? contentHeight : 0) + LogicalToDeviceUnits(2);
+            if (documentsSection.Height != height) documentsSection.Height = height;
+        }
+        finally { _sizingDocuments = false; }
     }
 
     private void LoadSelectedBusinessTab()

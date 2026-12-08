@@ -9,7 +9,7 @@ public sealed partial class PartyRecordPage
     private readonly CancellationTokenSource _editingLifetime = new();
     private readonly List<RecordSectionEdit> _sectionEdits = [];
     private PartyTagsEditor? _tagEditor;
-    private LabelControl? _tagTitle;
+    private AccordionControlElement? _tagSection;
     private readonly Dictionary<AccordionControlElement, TableLayoutPanel> _additionalSections = [];
     private Func<bool> _canWrite = static () => false;
     internal bool HasUnsavedChanges => _tagEditor?.HasUnsavedChanges == true || _sectionEdits.Any(edit => edit.IsDirty);
@@ -18,10 +18,9 @@ public sealed partial class PartyRecordPage
 
     public void ShowTags(bool visible)
     {
-        if (_tagTitle is not { } title || _tagEditor is not { } editor) return;
-        details.SuspendLayout();
-        try { title.Visible = editor.Visible = visible; }
-        finally { details.ResumeLayout(); }
+        if (_tagSection is not { } section) return;
+        section.Visible = visible;
+        AlignFields();
     }
 
     private void SectionExpansion_Changed(object? sender, EventArgs e)
@@ -33,14 +32,13 @@ public sealed partial class PartyRecordPage
     {
         if (section.Tags is { } tags)
         {
-            _tagTitle = new LabelControl { Text = section.Caption, Anchor = AnchorStyles.Top | AnchorStyles.Left };
-            _tagTitle.Appearance.FontStyleDelta = FontStyle.Bold;
             _tagEditor = new PartyTagsEditor { Anchor = AnchorStyles.Left | AnchorStyles.Right };
             _tagEditor.Bind(tags, () => _canWrite(), _editingLifetime.Token);
-            var tagRow = details.RowCount++;
-            details.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            details.Controls.Add(_tagTitle, 0, tagRow);
-            details.Controls.Add(_tagEditor, 1, tagRow);
+            var rows = CreateSectionRows();
+            rows.RowCount = 1;
+            rows.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            rows.Controls.Add(_tagEditor, 1, 0);
+            _tagSection = AddAccordionSection(section.Caption, rows, expanded: true);
             AlignFields();
             return;
         }
@@ -80,7 +78,7 @@ public sealed partial class PartyRecordPage
         return rows;
     }
 
-    private void AddAccordionSection(string caption, TableLayoutPanel content, bool expanded)
+    private AccordionControlElement AddAccordionSection(string caption, TableLayoutPanel content, bool expanded)
     {
         var container = new AccordionContentContainer { AutoScroll = false };
         container.Controls.Add(content);
@@ -91,6 +89,7 @@ public sealed partial class PartyRecordPage
         sections.Elements.Add(item);
         item.Expanded = expanded;
         if (sections.Parent is null) AddFullWidthRow(details, sections);
+        return item;
     }
 
     private bool _sizingSections;

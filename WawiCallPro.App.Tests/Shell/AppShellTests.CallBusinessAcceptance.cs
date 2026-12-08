@@ -42,10 +42,21 @@ public sealed partial class AppShellTests
         var tokens = page.Controls.Find("tagsEdit", true).OfType<TokenEdit>().Single();
         var draft = page.Controls.Find("nameEdit", true).OfType<TextEdit>().Single();
         var record = Field<TableLayoutPanel>(page, "recordHost").Controls.OfType<PartyRecordPage>().Single();
-        var title = Field<LabelControl>(record, "_tagTitle");
+        var title = Field<AccordionControl>(record, "sections").Elements.Single(item => item.Text == "Tags");
         Assert.IsTrue(tokens.Visible && title.Visible);
         draft.Text = "Tag-Entwurf";
         Assert.IsTrue(page.HasUnsavedChanges);
+        var sections = Field<AccordionControl>(record, "sections");
+        sections.CollapseElement(title, false);
+        Assert.IsFalse(tokens.Visible);
+        sections.ExpandElement(title, false);
+        Assert.IsTrue(tokens.Visible);
+        Assert.AreEqual("Tag-Entwurf", draft.Text);
+        var partner = sections.Elements.Single(item => item.Text == "Geschäftspartner");
+        sections.CollapseElement(partner, false);
+        Assert.IsFalse(partner.ContentContainer.Visible);
+        sections.ExpandElement(partner, false);
+        Assert.IsTrue(partner.ContentContainer.Visible);
 
         using var settings = new FrmSettings(workspace);
         settings.PrepareForBackgroundRun();

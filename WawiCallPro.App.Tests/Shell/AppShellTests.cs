@@ -2395,13 +2395,16 @@ public sealed partial class AppShellTests
             Assert.IsInstanceOfType<PartyRevenueTrendPage>(sections[4].Controls[0]);
             Assert.AreEqual(1, sections[5].Controls.OfType<PartyBusinessListPage>().Count());
             Assert.IsFalse(frame.Pages.OfType<NavigationPage>().Any(tab => tab.Name == "documents"));
-            var documentsButton = Field<SimpleButton>(firstPage, "documentsButton");
+            var documentsSection = Field<AccordionControl>(firstPage, "documentsSection");
+            var documentsItem = documentsSection.Elements.Single();
             var documents = Field<Dictionary<PartyKey, Panel>>(firstPage, "_documentHosts")[customer.Key];
-            Assert.IsTrue(documentsButton.Visible);
-            Assert.IsFalse(documents.Visible);
+            Assert.IsTrue(documentsSection.Visible);
+            Assert.IsTrue(documents.Visible);
             Assert.HasCount(1, documents.Controls);
             Assert.IsInstanceOfType<PartyBusinessListPage>(documents.Controls[0]);
-            documentsButton.PerformClick();
+            documentsSection.CollapseElement(documentsItem, false);
+            Assert.IsFalse(documents.Visible);
+            documentsSection.ExpandElement(documentsItem, false);
             Assert.IsTrue(documents.Visible);
             var captureDirectory = Path.GetFullPath(".artifacts/call-business-tabs");
             Directory.CreateDirectory(captureDirectory);
@@ -2746,14 +2749,16 @@ public sealed partial class AppShellTests
         await page.StopAsync(); Assert.AreEqual(plugin.Created, plugin.Disposed);
     });
 
-    private sealed class ConversationDocumentsFixture(IBusinessDirectory directory) : IBusinessDirectory, IPartyDocumentSource
+    private sealed class ConversationDocumentsFixture(IBusinessDirectory directory, bool empty = false, bool fail = false) : IBusinessDirectory, IPartyDocumentSource
     {
         public Task<ImmutableArray<Company>> GetCompaniesAsync(CancellationToken token) => directory.GetCompaniesAsync(token);
         public Task<CapabilitySet> GetCapabilitiesAsync(CompanyKey company, CancellationToken token) => directory.GetCapabilitiesAsync(company, token);
         public Task<PartyPage> GetPartiesAsync(PartyQuery query, CancellationToken token) => directory.GetPartiesAsync(query, token);
         public Task<Party?> GetPartyAsync(PartyKey key, CancellationToken token) => directory.GetPartyAsync(key, token);
         public Task<PartyBusinessList<PartyDocument>> GetDocumentsAsync(PartyKey party, string? number, CancellationToken token) =>
-            Task.FromResult(new PartyBusinessList<PartyDocument>([new("Auftragsbestätigung", "Baugruppe", "A-101", new DateTime(2026, 12, 4))]));
+            fail ? Task.FromException<PartyBusinessList<PartyDocument>>(new IOException("Fixture"))
+                : Task.FromResult(new PartyBusinessList<PartyDocument>(empty ? []
+                    : [new("Auftragsbestätigung", "Baugruppe", "A-101", new DateTime(2026, 12, 4))]));
     }
 
     private static void SelectCallBusinessArea(CallDetailsPage page, string id)
@@ -2900,7 +2905,8 @@ public sealed partial class AppShellTests
                 [new PartyRecordSection("Zahlungskonditionen",
                     [new("Zahlungsziel", "30 Tage", false), new("Vermerk", "")], (_, _) => Task.CompletedTask)
                     { IsAdditional = true }]),
-            "documents" => await PartyBusinessViews.CreateDocumentsAsync(new ConversationDocumentsFixture(workspace.Directory), party, token),
+            "documents" => await PartyBusinessViews.CreateDocumentsAsync(
+                new ConversationDocumentsFixture(workspace.Directory, empty: addressCount == 0, fail: addressCount == 24), party, token),
             _ => await PartyBusinessViews.CreateOrdersAsync(new AcceptanceOrders(owner, new(2026, 12, 4)), party, new(2026, 12, 4), token)
         };
         using var font = new Font("Segoe UI", fontSize);
@@ -2942,7 +2948,7 @@ public sealed partial class AppShellTests
             Assert.IsTrue(editor.Visible);
             var editorAccordion = Field<AccordionControl>(page, "masterEditorSection");
             var editorSection = editorAccordion.Elements.Single();
-            Assert.AreEqual("Grunddaten", editorSection.Text);
+            Assert.AreEqual("Stammdaten", editorSection.Text);
             Assert.IsTrue(editorSection.Expanded);
             using (var loadedShot = UiAudit.Capture(host))
                 loadedShot.Save(Path.Combine(output, $"master-data-expanded-{width}-{addressCount}.png"), ImageFormat.Png);
@@ -2980,15 +2986,16 @@ public sealed partial class AppShellTests
 
             var recordHost = Field<TableLayoutPanel>(page, "recordHost");
             var record = recordHost.Controls.OfType<PartyRecordPage>().Single();
-            var partner = Field<TableLayoutPanel>(record, "details");
-            var partnerLabel = partner.Controls.OfType<LabelControl>().Single(label => label.Text == "Geschäftspartner");
+            var partner = Field<AccordionControl>(record, "sections").Elements.Single(item => item.Text == "Geschäftspartner")
+                .ContentContainer.Controls.OfType<TableLayoutPanel>().Single();
+            var partnerLabel = partner.Controls.OfType<LabelControl>().Single(label => label.Text == "Name");
             var partnerValue = partner.GetControlFromPosition(1, partner.GetRow(partnerLabel))!;
             Assert.AreEqual(partnerValue.PointToScreen(Point.Empty).X, email.PointToScreen(Point.Empty).X,
                 "Eingabespalte und Stammdatenwerte müssen bündig sein.");
             var accordion = Field<AccordionControl>(record, "sections");
             Assert.IsTrue(accordion.Elements.Any(item => item.Text == $"Anschriften ({addressCount})"));
             var header = accordion.Elements.Single(item => item.Text == "Zahlungskonditionen");
-            var documentsButton = Field<SimpleButton>(page, "documentsButton");
+            var documentsSection = Field<AccordionControl>(page, "documentsSection");
             var title = Field<LabelControl>(page, "selectionLabel");
             scroll.AutoScrollPosition = Point.Empty;
             var titleAtTop = title.PointToScreen(Point.Empty).Y;
@@ -3024,10 +3031,20 @@ public sealed partial class AppShellTests
             termButtons.Single(button => button.Text == "Abbrechen").PerformClick();
             Assert.AreEqual("", remark.Text);
             Assert.AreSame(Field<TableLayoutPanel>(page, "masterContent"), recordHost.Parent);
-            scroll.ScrollControlIntoView(documentsButton);
+            var documentHost = Field<Dictionary<PartyKey, Panel>>(page, "_documentHosts")[owner];
+            Assert.IsTrue(documentsSection.Elements.Single().Expanded);
+            if (addressCount == 0)
+            {
+                var list = documentHost.Controls.OfType<PartyBusinessListPage>().Single();
+                Assert.IsTrue(Field<LabelControl>(list, "status").Text.Contains("Keine Dokumente gefunden."));
+                Assert.AreEqual(0, Field<DevExpress.XtraGrid.Views.Grid.GridView>(list, "view").DataRowCount);
+            }
+            if (addressCount == 24)
+                Assert.IsTrue(documentHost.Controls.OfType<LabelControl>().Single().Text.Contains("Fachansicht konnte nicht geladen werden."));
+            scroll.ScrollControlIntoView(documentsSection);
             Application.DoEvents();
             Assert.IsTrue(scroll.RectangleToScreen(scroll.ClientRectangle)
-                .Contains(documentsButton.RectangleToScreen(documentsButton.ClientRectangle)));
+                .Contains(documentsSection.RectangleToScreen(documentsSection.ClientRectangle)));
             Assert.IsLessThan(titleAtTop, title.PointToScreen(Point.Empty).Y);
             using (var shot = UiAudit.Capture(host))
                 shot.Save(Path.Combine(output, $"master-data-sections-{width}-{fontSize:0}-{addressCount}.png"), ImageFormat.Png);
