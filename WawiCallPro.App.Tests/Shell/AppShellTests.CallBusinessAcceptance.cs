@@ -302,11 +302,9 @@ public sealed partial class AppShellTests
             accordion.ExpandElement(Section("Zahlungsdaten"), false);
             Application.DoEvents();
             var geometry = (AccordionControlViewInfo)accordion.GetViewInfo();
-            var paymentHeader = geometry.ElementsInfo.Single(item => item.Element == Section("Zahlungsdaten"));
             int LeftOf(Control control) => control.PointToScreen(Point.Empty).X;
-            var headerLeft = accordion.PointToScreen(paymentHeader.TextBounds.Location).X;
             var labels = payment.Controls.OfType<LabelControl>().Where(label => payment.GetColumn(label) == 0).ToArray();
-            Assert.IsTrue(labels.All(label => LeftOf(label) == headerLeft + view.LogicalToDeviceUnits(3)));
+            Assert.IsTrue(labels.All(label => LeftOf(label) == view.FieldLabelOrigin.X));
             var input = payment.Controls.OfType<TextEdit>().First();
             var readOnly = payment.Controls.OfType<LabelControl>().Single(label => label.Text == "12345678");
             Assert.AreEqual(LeftOf(input), LeftOf(readOnly));

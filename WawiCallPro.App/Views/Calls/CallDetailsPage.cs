@@ -62,6 +62,8 @@ public partial class CallDetailsPage : XtraUserControl
     public CallDetailsPage()
     {
         InitializeComponent();
+        masterEditorSection.QueryElementIndent += (_, e) => e.Indent = 0;
+        masterEditorSection.SizeChanged += MasterEditorSection_LayoutChanged;
         UiButtonSizing.Attach(this);
         UiButtonSizing.UseNativeHeight(documentsButton);
         UiButtonSizing.ReserveCaption(documentsButton, "Dokumente ausblenden");
@@ -88,9 +90,9 @@ public partial class CallDetailsPage : XtraUserControl
         {
             UiButtonSizing.Apply(chooseButton, reloadButton);
             QueueViewButtonLayout();
-            if (_recordView?.View is PartyRecordPage record) masterEditor.AlignWithRecord(record.LabelColumnWidth);
+            MasterEditorSection_LayoutChanged(this, EventArgs.Empty);
             var progressRow = layout.RowStyles[layout.GetRow(viewLoadProgress)];
-            var progressHeight = LogicalToDeviceUnits(5);
+            var progressHeight = LogicalToDeviceUnits(8);
             if (progressRow.Height != progressHeight) progressRow.Height = progressHeight;
             UpdateContentExtent();
         }
@@ -282,13 +284,13 @@ public partial class CallDetailsPage : XtraUserControl
                 if (cached.Any(party => party.Key == context.Party))
                 {
                     var initial = await workspace.Views.OpenCachedPartyRecordAsync(context.Party, cached, operation.CancellationToken);
-                    if (initial is not null && await PublishPartyRecordAsync(operation, initial) is not null)
+                    if (initial is not null && await PublishPartyRecordAsync(operation, initial, null) is not null)
                         ReportRecordDisplayed("master-data-cache");
                 }
             }
             var plugin = await workspace.GetPluginAsync(operation.CancellationToken);
             var hasRecordView = plugin.Views.Any(view => view.ProvidesPartyRecordView);
-            var record = hasRecordView ? await LoadPartyRecordAsync(operation) : null;
+            var record = hasRecordView ? await LoadPartyRecordAsync(operation, plugin.SupportsMasterDataEditing) : null;
             if (hasRecordView && record is null) return;
             if (record is not null) ReportRecordDisplayed("master-data");
             var party = record?.SelectedParty ?? await Task.Run(() => workspace.Directory.GetPartyAsync(context.Party, operation.CancellationToken), operation.CancellationToken);
@@ -326,7 +328,7 @@ public partial class CallDetailsPage : XtraUserControl
                     ShowBusinessNavigation(owner.Key, plugin.Views);
                     statusLabel.Text = _acceptedDecision?.Selection?.IsProvisional == true ? "Vorläufige Zuordnung" : "";
                 })) return;
-                if (plugin.SupportsMasterDataEditing && workspace.PartyMasterData is { } access
+                if (!hasRecordView && plugin.SupportsMasterDataEditing && workspace.PartyMasterData is { } access
                     && workspace.CanUseBusinessDirectory)
                     await OpenMasterEditorAsync(operation, access, owner.Key);
                 // Pro serializes its API requests. Automatic overview loads should queue after the editable record.
@@ -385,9 +387,11 @@ public partial class CallDetailsPage : XtraUserControl
                 message = "Ansicht „" + selected.Caption + "“ wird geladen";
         }
         var loading = message.Length > 0;
+        var wasVisible = viewLoadProgress.Visible;
         viewLoadProgress.AccessibleName = message;
-        viewLoadProgress.Properties.Stopped = !loading;
         viewLoadProgress.Visible = loading;
+        viewLoadProgress.Properties.Stopped = !loading;
+        if (loading && !wasVisible) viewLoadProgress.Update();
     }
 
     private void ReportRecordDisplayed(string id)

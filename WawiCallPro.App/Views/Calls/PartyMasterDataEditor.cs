@@ -17,6 +17,8 @@ public sealed partial class PartyMasterDataEditor : XtraUserControl
         fieldsPanel.SizeChanged += FieldColumns_Changed;
         DpiChangedAfterParent += FieldColumns_Changed;
         FontChanged += FieldColumns_Changed;
+        saveButton.SizeChanged += ActionSize_Changed;
+        cancelButton.SizeChanged += ActionSize_Changed;
     }
 
     private PartyMasterFields ReadDraft() => new(companyEdit.Text.Trim(), firstNameEdit.Text.Trim(), lastNameEdit.Text.Trim(),
@@ -64,6 +66,24 @@ public sealed partial class PartyMasterDataEditor : XtraUserControl
     internal void Clear() => Original = null;
     private int _recordLabelWidth;
 
+    internal void AlignWithRecordFields(Point label, Point value)
+    {
+        var left = fieldsPanel.PointToClient(label).X;
+        var column = fieldsPanel.PointToClient(value).X - fieldsPanel.Padding.Left - emailEdit.Margin.Left;
+        AlignLabelInset(Math.Max(0, left - fieldsPanel.Padding.Left - LogicalToDeviceUnits(3)));
+        AlignWithRecord(Math.Max(0, column));
+    }
+
+    internal void AlignLabelInset(int inset)
+    {
+        foreach (var label in fieldsPanel.Controls.OfType<LabelControl>().Where(label => fieldsPanel.GetColumn(label) == 0))
+        {
+            var margin = label.Margin;
+            var left = LogicalToDeviceUnits(3) + inset;
+            if (margin.Left != left) label.Margin = new Padding(left, margin.Top, margin.Right, margin.Bottom);
+        }
+    }
+
     internal void AlignWithRecord(int labelWidth)
     {
         if (_recordLabelWidth == labelWidth) return;
@@ -75,13 +95,29 @@ public sealed partial class PartyMasterDataEditor : XtraUserControl
     {
         var labelWidth = fieldsPanel.Controls.OfType<LabelControl>().Where(label => fieldsPanel.GetColumn(label) == 0)
             .Max(label => label.GetPreferredSize(Size.Empty).Width + label.Margin.Horizontal);
-        labelWidth = Math.Max(Math.Max(LogicalToDeviceUnits(132), _recordLabelWidth), labelWidth + LogicalToDeviceUnits(10));
+        labelWidth = _recordLabelWidth > 0 ? _recordLabelWidth : Math.Max(LogicalToDeviceUnits(132), labelWidth + LogicalToDeviceUnits(10));
         var valueWidth = Math.Min(Math.Max(1, fieldsPanel.Width - labelWidth), LogicalToDeviceUnits(440));
-        if (fieldsPanel.ColumnStyles[0].Width == labelWidth && fieldsPanel.ColumnStyles[1].Width == valueWidth) return;
-        fieldsPanel.SuspendLayout();
-        fieldsPanel.ColumnStyles[0].Width = labelWidth;
-        fieldsPanel.ColumnStyles[1].Width = valueWidth;
-        fieldsPanel.ResumeLayout();
+        if (fieldsPanel.ColumnStyles[0].Width != labelWidth || fieldsPanel.ColumnStyles[1].Width != valueWidth)
+        {
+            fieldsPanel.SuspendLayout();
+            fieldsPanel.ColumnStyles[0].Width = labelWidth;
+            fieldsPanel.ColumnStyles[1].Width = valueWidth;
+            fieldsPanel.ResumeLayout();
+        }
+        ActionSize_Changed(this, EventArgs.Empty);
+    }
+
+    private void ActionSize_Changed(object? sender, EventArgs e)
+    {
+        var combined = saveButton.Width + saveButton.Margin.Horizontal + cancelButton.Width + cancelButton.Margin.Horizontal;
+        var wrap = combined > fieldsPanel.ColumnStyles[1].Width;
+        var position = wrap ? new TableLayoutPanelCellPosition(0, 1) : new TableLayoutPanelCellPosition(1, 0);
+        if (actionsPanel.GetCellPosition(cancelButton) == position) return;
+        actionsPanel.SuspendLayout();
+        if (wrap) actionsPanel.RowCount = 2;
+        actionsPanel.SetCellPosition(cancelButton, position);
+        if (!wrap) actionsPanel.RowCount = 1;
+        actionsPanel.ResumeLayout();
     }
 
     private void Editor_Changed(object? sender, EventArgs e) => UpdateEditorActions();

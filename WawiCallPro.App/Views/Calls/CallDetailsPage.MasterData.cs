@@ -1,4 +1,6 @@
+using DevExpress.XtraBars.Navigation;
 using WawiCallPro.App.Hosting;
+using WawiCallPro.Interfaces.Directory;
 using WawiCallPro.Interfaces.Parties;
 using WawiCallPro.Interfaces.PhoneNumbers;
 using WawiCallPro.Plugin.Windows;
@@ -16,14 +18,32 @@ public partial class CallDetailsPage
         UpdateContentExtent();
     }
 
-    private async Task<IPartyRecordView?> LoadPartyRecordAsync(ICallViewOperation operation)
+    private async Task<IPartyRecordView?> LoadPartyRecordAsync(ICallViewOperation operation, bool supportsEditing)
     {
         if (_recordView is { HasUnsavedChanges: true, View: IPartyRecordView draft }) return draft;
-        var handle = await _workspace!.Views.OpenAsync("master-data", operation.Context.Party, operation.CancellationToken);
-        return await PublishPartyRecordAsync(operation, handle);
+        var workspace = _workspace!;
+        var party = operation.Context.Party;
+        Action? publishEditor = null;
+        if (supportsEditing && workspace.PartyMasterData is { } access && workspace.CanUseBusinessDirectory)
+        {
+            var owner = party.OwnerExternalId is not { } ownerId ? party : new PartyKey(party.Company,
+                party.Kind == PartyKind.CustomerContact ? PartyKind.Customer : PartyKind.Supplier, ownerId);
+            try
+            {
+                var data = await access.GetAsync(owner, operation.CancellationToken);
+                publishEditor = () => BindMasterEditor(owner, data);
+            }
+            catch (Exception error) when (error is not OperationCanceledException)
+            {
+                publishEditor = () => statusLabel.Text = PageOperation.Describe(error);
+            }
+        }
+        var handle = await workspace.Views.OpenAsync("master-data", party, operation.CancellationToken);
+        return await PublishPartyRecordAsync(operation, handle, publishEditor);
     }
 
-    private async Task<IPartyRecordView?> PublishPartyRecordAsync(ICallViewOperation operation, IPluginViewHandle handle)
+    private async Task<IPartyRecordView?> PublishPartyRecordAsync(ICallViewOperation operation,
+        IPluginViewHandle handle, Action? publishEditor)
     {
         var workspace = _workspace!;
         IPluginViewHandle? unpublished = handle;
@@ -45,6 +65,7 @@ public partial class CallDetailsPage
                 {
                     record.ShowTags(workspace.Configuration.UserSettings.ShowCustomerTags);
                     record.UseHostScrolling();
+                    record.FieldAlignmentChanged += (_, _) => AlignMasterEditor();
                     record.GuardWrites(() => !_stopping.IsCancellationRequested && workspace.CanUseBusinessDirectory
                         && Context?.Party == page.SelectedParty?.Key);
                 }
@@ -57,13 +78,13 @@ public partial class CallDetailsPage
                 recordHost.SuspendLayout();
                 try
                 {
-                    if (previous is not null) recordHost.Controls.Remove(previous.View);
-                    detailsLabel.Visible = false;
-                    recordHost.Controls.Add(control, 0, 0);
-                    if (control is PartyRecordPage embedded) masterEditor.AlignWithRecord(embedded.LabelColumnWidth);
                     _recordView = handle;
                     _recordViewSelection = operation.Context.Party;
                     unpublished = null;
+                    recordHost.Controls.Add(control, 0, 0);
+                    if (previous is not null) recordHost.Controls.Remove(previous.View);
+                    detailsLabel.Visible = false;
+                    publishEditor?.Invoke();
                 }
                 finally
                 {
@@ -71,6 +92,7 @@ public partial class CallDetailsPage
                     masterContent.ResumeLayout();
                     detailsScroll.ResumeLayout();
                 }
+                AlignMasterEditor();
                 if (previous is not null)
                     detailsScroll.AutoScrollPosition = new Point(-scrollOffset.X, -scrollOffset.Y);
             })) return null;
@@ -91,6 +113,7 @@ public partial class CallDetailsPage
         _recordView = null;
         _recordViewSelection = null;
         masterEditor.AlignWithRecord(0);
+        masterEditor.AlignLabelInset(0);
         detailsLabel.Visible = true;
         TrackLoad(active.DisposeAsync().AsTask());
     }
@@ -100,25 +123,57 @@ public partial class CallDetailsPage
         try
         {
             var data = await access.GetAsync(owner, operation.CancellationToken);
-            await operation.PublishAsync(_workspace!.Dispatcher, () =>
-            {
-                if (masterEditor.HasUnsavedChanges) return;
-                if (data?.Party.Key != owner)
-                {
-                    CloseMasterEditor();
-                    return;
-                }
-                masterEditor.Bind(data);
-                _editingMasterData = true;
-                masterEditor.Visible = true;
-                UpdateContentExtent();
-            });
+            await operation.PublishAsync(_workspace!.Dispatcher, () => BindMasterEditor(owner, data));
         }
         catch (OperationCanceledException) when (operation.CancellationToken.IsCancellationRequested) { }
         catch (Exception error)
         {
             await operation.PublishAsync(_workspace!.Dispatcher, () => statusLabel.Text = PageOperation.Describe(error));
         }
+    }
+
+    private void BindMasterEditor(PartyKey owner, PartyMasterData? data)
+    {
+        if (masterEditor.HasUnsavedChanges) return;
+        if (data?.Party.Key != owner)
+        {
+            CloseMasterEditor();
+            return;
+        }
+        if (!_editingMasterData) masterEditorItem.Expanded = true;
+        masterEditor.Bind(data);
+        _editingMasterData = true;
+        masterEditorSection.Visible = true;
+        MasterEditorSection_LayoutChanged(this, EventArgs.Empty);
+    }
+
+    private bool _sizingMasterEditor;
+
+    private void MasterEditorSection_LayoutChanged(object? sender, EventArgs e)
+    {
+        if (_sizingMasterEditor || masterEditorSection is null || !masterEditorSection.Visible || IsDisposed) return;
+        if (masterEditorSection.GetViewInfo() is not AccordionControlViewInfo { ElementsInfo.Count: > 0 } view) return;
+        _sizingMasterEditor = true;
+        try
+        {
+            var height = view.ElementsInfo[0].HeaderBounds.Bottom;
+            if (masterEditorItem.Expanded)
+            {
+                var contentHeight = masterEditor.GetPreferredSize(new Size(masterEditorContainer.ClientSize.Width, 0)).Height;
+                if (masterEditorContainer.Height != contentHeight) masterEditorContainer.Height = contentHeight;
+                height += contentHeight;
+            }
+            height += LogicalToDeviceUnits(2);
+            if (masterEditorSection.Height != height) masterEditorSection.Height = height;
+            AlignMasterEditor();
+        }
+        finally { _sizingMasterEditor = false; }
+    }
+
+    private void AlignMasterEditor()
+    {
+        if (_recordView?.View is not PartyRecordPage record || !record.IsHandleCreated || !masterEditor.IsHandleCreated) return;
+        masterEditor.AlignWithRecordFields(record.FieldLabelOrigin, record.FieldValueOrigin);
     }
 
     private void MasterEditor_SaveRequested(object? sender, EventArgs e)
@@ -165,7 +220,7 @@ public partial class CallDetailsPage
     private void CloseMasterEditor()
     {
         _editingMasterData = false;
-        masterEditor.Visible = false;
+        masterEditorSection.Visible = false;
         masterEditor.Clear();
         UpdateContentExtent();
     }

@@ -11,6 +11,7 @@ public sealed partial class PartyRecordPage : XtraUserControl, IPartyRecordView
         InitializeComponent();
         SetStyle(ControlStyles.OptimizedDoubleBuffer, true);
         details.SizeChanged += RecordLayout_Changed;
+        sections.QueryElementIndent += (_, e) => e.Indent = 0;
         sections.SizeChanged += SectionExpansion_Changed;
         sections.LookAndFeel.StyleChanged += RecordLayout_Changed;
         FontChanged += RecordLayout_Changed;
@@ -48,19 +49,27 @@ public sealed partial class PartyRecordPage : XtraUserControl, IPartyRecordView
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public int LabelColumnWidth => (int)details.ColumnStyles[0].Width;
 
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public Point FieldLabelOrigin => details.PointToScreen(new Point(_fieldLabelInset, 0));
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public Point FieldValueOrigin => details.PointToScreen(new Point(LabelColumnWidth +
+        (details.GetControlFromPosition(1, 0)?.Margin.Left ?? 0), 0));
+    private int _fieldLabelInset;
+    public event EventHandler? FieldAlignmentChanged;
+
     private void AlignFields()
     {
         if (_aligningFields || IsDisposed) return;
         _aligningFields = true;
         try
         {
-            var headerInset = sections.IsHandleCreated
-                && sections.GetViewInfo() is AccordionControlViewInfo { ElementsInfo.Count: > 0 } view
-                && !view.ElementsInfo[0].TextBounds.IsEmpty
-                ? sections.Left + view.ElementsInfo[0].TextBounds.Left
-                : LogicalToDeviceUnits(16);
+            var oldColumnWidth = LabelColumnWidth;
+            var oldInset = _fieldLabelInset;
+            var headerInset = Math.Max(LogicalToDeviceUnits(4), _additionalSections.Keys
+                .Where(item => item.Expanded).Select(item => sections.Left + item.ContentContainer.Left).DefaultIfEmpty().Max());
             var available = Math.Max(1, details.ClientSize.Width - details.Padding.Horizontal - headerInset);
             var captionLeft = headerInset + LogicalToDeviceUnits(3);
+            _fieldLabelInset = captionLeft;
             foreach (var label in details.Controls.OfType<LabelControl>().Where(label => details.GetColumn(label) == 0))
             {
                 var margin = label.Margin;
@@ -87,6 +96,8 @@ public sealed partial class PartyRecordPage : XtraUserControl, IPartyRecordView
             }
             if (_tagEditor is not null && _tagEditor.MaximumSize.Width != valueWidth)
                 _tagEditor.MaximumSize = new Size(valueWidth, 0);
+            if (oldColumnWidth != LabelColumnWidth || oldInset != _fieldLabelInset)
+                FieldAlignmentChanged?.Invoke(this, EventArgs.Empty);
         }
         finally { _aligningFields = false; }
         UpdateSectionHeight();

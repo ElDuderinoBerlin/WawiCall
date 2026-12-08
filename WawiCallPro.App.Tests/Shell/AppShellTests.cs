@@ -2803,7 +2803,7 @@ public sealed partial class AppShellTests
                 Assert.IsTrue(progress.Visible);
                 Assert.AreEqual("Stammdaten werden geladen", progress.AccessibleName);
                 Assert.AreEqual(frame.Bottom + frame.Margin.Bottom, progress.Top);
-                Assert.AreEqual((int)Math.Round(page.LogicalToDeviceUnits(5) * scale, MidpointRounding.AwayFromZero), progress.Height);
+                Assert.AreEqual((int)Math.Round(page.LogicalToDeviceUnits(8) * scale, MidpointRounding.AwayFromZero), progress.Height);
                 Assert.IsFalse(progress.Properties.ShowTitle);
                 Assert.IsFalse(progress.Properties.Stopped);
             }
@@ -2921,15 +2921,40 @@ public sealed partial class AppShellTests
             host.Show();
             host.MinimumSize = Size.Empty;
             host.ClientSize = new Size(width, 720);
+            var output = Path.Combine(RenderOutput(), "call-master-data");
+            Directory.CreateDirectory(output);
+            var releaseMasterData = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            source.BeforeRead = releaseMasterData.Task;
             await page.AcceptAsync(workspace.CallerDecisions.Choose(decision, contact), default);
+            try
+            {
+                var progress = Field<MarqueeProgressBarControl>(page, "viewLoadProgress");
+                Assert.IsTrue(progress.Visible);
+                Assert.IsTrue(page.ClientRectangle.Contains(page.RectangleToClient(progress.RectangleToScreen(progress.ClientRectangle))));
+                Assert.IsFalse(Field<AccordionControl>(page, "masterEditorSection").Visible);
+                using var loadingShot = UiAudit.Capture(host);
+                loadingShot.Save(Path.Combine(output, $"master-data-loading-{width}-{addressCount}.png"), ImageFormat.Png);
+            }
+            finally { releaseMasterData.TrySetResult(); }
             await page.PendingLoads;
+            Assert.IsFalse(Field<MarqueeProgressBarControl>(page, "viewLoadProgress").Visible);
             var editor = Field<PartyMasterDataEditor>(page, "masterEditor");
             Assert.IsTrue(editor.Visible);
+            var editorAccordion = Field<AccordionControl>(page, "masterEditorSection");
+            var editorSection = editorAccordion.Elements.Single();
+            Assert.AreEqual("Grunddaten", editorSection.Text);
+            Assert.IsTrue(editorSection.Expanded);
+            using (var loadedShot = UiAudit.Capture(host))
+                loadedShot.Save(Path.Combine(output, $"master-data-expanded-{width}-{addressCount}.png"), ImageFormat.Png);
             Assert.AreEqual("00017", Field<LabelControl>(editor, "numberValue").Text);
             Assert.AreEqual(owner, source.Opened);
             var phone = Field<TextEdit>(editor, "telephoneEdit");
             phone.Text = "030555200";
             Assert.IsTrue(page.HasUnsavedChanges);
+            editorAccordion.CollapseElement(editorSection, false);
+            Assert.IsFalse(editorSection.ContentContainer.Visible);
+            editorAccordion.ExpandElement(editorSection, false);
+            Assert.AreEqual("030555200", phone.Text);
             SelectCallBusinessArea(page, "orders");
             await page.PendingLoads;
             SelectCallBusinessArea(page, "master-data");
@@ -2937,24 +2962,29 @@ public sealed partial class AppShellTests
             host.PerformLayout();
             Application.DoEvents();
             var save = Field<SimpleButton>(editor, "saveButton");
+            var cancel = Field<SimpleButton>(editor, "cancelButton");
             var scroll = Field<XtraScrollableControl>(page, "detailsScroll");
-            scroll.ScrollControlIntoView(save);
+            scroll.ScrollControlIntoView(cancel);
             Application.DoEvents();
             var saveBounds = page.RectangleToClient(save.RectangleToScreen(save.ClientRectangle));
             Assert.IsTrue(page.ClientRectangle.Contains(saveBounds),
                 $"Save is outside the viewport: {saveBounds} in {page.ClientRectangle}.");
             var inputPanel = Field<TableLayoutPanel>(editor, "fieldsPanel");
+            Assert.IsTrue(inputPanel.ClientRectangle.Contains(inputPanel.RectangleToClient(cancel.RectangleToScreen(cancel.ClientRectangle))));
             var email = Field<TextEdit>(editor, "emailEdit");
             var emailBounds = inputPanel.RectangleToClient(email.RectangleToScreen(email.ClientRectangle));
             Assert.IsTrue(inputPanel.ClientRectangle.Contains(emailBounds),
                 $"E-mail is outside the input area: {emailBounds} in {inputPanel.ClientRectangle}.");
-            var output = Path.Combine(RenderOutput(), "call-master-data");
-            Directory.CreateDirectory(output);
             using (var shot = UiAudit.Capture(host))
                 shot.Save(Path.Combine(output, $"master-data-{width}-{fontSize:0}-{addressCount}.png"), ImageFormat.Png);
 
             var recordHost = Field<TableLayoutPanel>(page, "recordHost");
             var record = recordHost.Controls.OfType<PartyRecordPage>().Single();
+            var partner = Field<TableLayoutPanel>(record, "details");
+            var partnerLabel = partner.Controls.OfType<LabelControl>().Single(label => label.Text == "Geschäftspartner");
+            var partnerValue = partner.GetControlFromPosition(1, partner.GetRow(partnerLabel))!;
+            Assert.AreEqual(partnerValue.PointToScreen(Point.Empty).X, email.PointToScreen(Point.Empty).X,
+                "Eingabespalte und Stammdatenwerte müssen bündig sein.");
             var accordion = Field<AccordionControl>(record, "sections");
             Assert.IsTrue(accordion.Elements.Any(item => item.Text == $"Anschriften ({addressCount})"));
             var header = accordion.Elements.Single(item => item.Text == "Zahlungskonditionen");
@@ -3072,11 +3102,13 @@ public sealed partial class AppShellTests
         }, addressCount == 0 ? new PartyAddress { ExternalId = "test-address", Kind = AddressKind.Billing } : Address);
         public PartyKey? Opened { get; private set; }
         public PartyKey? Written { get; private set; }
+        public Task BeforeRead { get; set; } = Task.CompletedTask;
 
-        public Task<PartyMasterData?> GetMasterDataAsync(PartyKey key, CancellationToken cancellationToken)
+        public async Task<PartyMasterData?> GetMasterDataAsync(PartyKey key, CancellationToken cancellationToken)
         {
+            await BeforeRead.WaitAsync(cancellationToken);
             Opened = key;
-            return Task.FromResult<PartyMasterData?>(key == Current.Party.Key ? Current : null);
+            return key == Current.Party.Key ? Current : null;
         }
 
         public Task<PartyMasterData> SaveMasterDataAsync(PartyMasterData original, PartyMasterFields changes, CancellationToken cancellationToken)

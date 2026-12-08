@@ -37,7 +37,7 @@ public partial class CallDetailsPage
         if (actions.ClientSize.Width > 0 && choiceEdit.Width != choiceWidth) choiceEdit.Width = choiceWidth;
         var height = layout.Padding.Vertical + tabs.Margin.Vertical
             + WawiCallPro.App.Hosting.DpiLayoutMetrics.FontThreshold(88, tabs.Font.SizeInPoints, DeviceDpi)
-            + LogicalToDeviceUnits(5);
+            + LogicalToDeviceUnits(8);
         if (tabs.SelectedPage == masterTab)
         {
             var documentHeight = WawiCallPro.App.Hosting.DpiLayoutMetrics.FontThreshold(180, Font.SizeInPoints, DeviceDpi);
