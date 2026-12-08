@@ -16,7 +16,6 @@ partial class HomeDashboard
         logo = new DevExpress.XtraEditors.SvgImageBox();
         title = new DevExpress.XtraEditors.LabelControl();
         subtitle = new DevExpress.XtraEditors.LabelControl();
-        version = new DevExpress.XtraEditors.LabelControl();
         steps = new DevExpress.XtraEditors.LabelControl();
         databaseCard = new DevExpress.XtraEditors.GroupControl();
         databaseLayout = new System.Windows.Forms.TableLayoutPanel();
@@ -93,10 +92,9 @@ partial class HomeDashboard
         layout.RowStyles[2].SizeType = System.Windows.Forms.SizeType.Percent;
         layout.RowStyles[2].Height = 100F;
         header.ColumnCount = 2;
-        header.RowCount = 3;
+        header.RowCount = 2;
         header.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 50.0F));
         header.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 50.0F));
-        header.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
         header.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
         header.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
         header.AutoSize = true;
@@ -109,13 +107,7 @@ partial class HomeDashboard
         logo.Anchor = System.Windows.Forms.AnchorStyles.None;
         logo.Margin = new System.Windows.Forms.Padding(8, 8, 24, 8);
         header.Controls.Add(logo, 0, 0);
-        header.SetRowSpan(logo, 3);
-        version.Name = "version";
-        version.Text = "WawiCallPro";
-        version.AutoSizeMode = DevExpress.XtraEditors.LabelAutoSizeMode.Vertical;
-        version.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
-        version.Margin = new System.Windows.Forms.Padding(6);
-        header.Controls.Add(version, 1, 0);
+        header.SetRowSpan(logo, 2);
         title.Name = "title";
         title.Text = "Startseite";
         title.AutoSizeMode = DevExpress.XtraEditors.LabelAutoSizeMode.Vertical;
@@ -123,13 +115,13 @@ partial class HomeDashboard
         title.Margin = new System.Windows.Forms.Padding(6);
         title.Appearance.FontStyleDelta = System.Drawing.FontStyle.Bold;
         title.Appearance.FontSizeDelta = 10;
-        header.Controls.Add(title, 1, 1);
+        header.Controls.Add(title, 1, 0);
         subtitle.Name = "subtitle";
         subtitle.Text = "Telefonie, Geschäftspartner und Gespräche zentral verwalten.";
         subtitle.AutoSizeMode = DevExpress.XtraEditors.LabelAutoSizeMode.Vertical;
         subtitle.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
         subtitle.Margin = new System.Windows.Forms.Padding(6);
-        header.Controls.Add(subtitle, 1, 2);
+        header.Controls.Add(subtitle, 1, 1);
         body.ColumnCount = 2;
         body.RowCount = 1;
         body.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 50.0F));
@@ -352,7 +344,6 @@ partial class HomeDashboard
     private DevExpress.XtraEditors.SvgImageBox logo;
     private DevExpress.XtraEditors.LabelControl title;
     private DevExpress.XtraEditors.LabelControl subtitle;
-    private DevExpress.XtraEditors.LabelControl version;
     private DevExpress.XtraEditors.LabelControl steps;
     private DevExpress.XtraEditors.GroupControl databaseCard;
     private System.Windows.Forms.TableLayoutPanel databaseLayout;
