@@ -265,7 +265,7 @@ public sealed partial class AppShellTests
         CollectionAssert.AreEquivalent(new[] { owner.Key, contact.Key }, loadedKeys.ToArray());
         SelectCallBusinessArea(page, "orders");
         await page.PendingLoads;
-        Assert.AreEqual(owner.Key, plugin.CreatedParties.Single());
+        CollectionAssert.AreEqual(new[] { owner.Key, owner.Key }, plugin.CreatedParties.ToArray());
         var frame = Field<NavigationFrame>(page, "tabs");
         var opened = frame.SelectedPage;
         var committed = (await workspace.History.GetCallAsync(call.Id))!;
@@ -310,7 +310,7 @@ public sealed partial class AppShellTests
             image.Save(Path.Combine(renderDirectory, "manual-choice-after-cache-refresh.png"), System.Drawing.Imaging.ImageFormat.Png);
         Assert.AreEqual(contact.Key, page.Context!.Party);
         Assert.AreSame(opened, frame.SelectedPage);
-        Assert.AreEqual(owner.Key, plugin.CreatedParties.Single());
+        CollectionAssert.AreEqual(new[] { owner.Key, owner.Key }, plugin.CreatedParties.ToArray());
         Assert.AreEqual(first.Key.Company, workspace.Companies.Current.Company!.Key);
         var after = (await workspace.History.GetCallAsync(call.Id))!;
         Assert.AreEqual(contact.Key, after.Parties.Single(party => party.IsSelected).Party);

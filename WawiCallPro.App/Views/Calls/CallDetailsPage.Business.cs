@@ -108,7 +108,6 @@ public partial class CallDetailsPage
             if (!TryOpenInitialView(owner, pending) && !TryOpenInitialView(owner, PreferredCallView))
                 SelectCallTab(masterTab);
         }
-        LoadSelectedBusinessTab();
         BindDocuments(owner, hasDocuments);
     }
 
@@ -132,14 +131,13 @@ public partial class CallDetailsPage
         return true;
     }
 
-    private Task PreloadBusinessViews(PartyKey owner, long revision)
+    private Task PreloadBusinessViews(PartyKey owner)
     {
+        var loads = new List<Task> { QueueDocuments(owner) };
         foreach (var (key, page) in _businessPages)
-            if (key.Owner == owner && page.PageVisible && key.Id != "subscriptions")
-                QueueBusinessView(page, owner, key.Id);
-
-        return Task.WhenAll(_businessLoads.Where(load => load.Key.Page is NavigationPage && load.Key.Revision == revision)
-            .Select(load => load.Value));
+            if (key.Owner == owner && page.PageVisible)
+                loads.Add(QueueBusinessView(page, owner, key.Id));
+        return Task.WhenAll(loads);
     }
 
     private void BindDocuments(PartyKey owner, bool available)
@@ -181,10 +179,9 @@ public partial class CallDetailsPage
         RefreshViewLoadProgress();
     }
 
-    private void QueueDocuments(PartyKey owner)
-    {
-        if (_activeDocumentsHost is { } host) QueueBusinessView(host, owner, "documents");
-    }
+    private Task QueueDocuments(PartyKey owner) => _activeDocumentsHost is { } host
+        ? QueueBusinessView(host, owner, "documents")
+        : Task.CompletedTask;
 
     private void UpdateDocumentsHeight()
     {
@@ -193,6 +190,7 @@ public partial class CallDetailsPage
 
     private void LoadSelectedBusinessTab()
     {
+        if (_loadingContext == Context && (_masterDataLoading || _businessViewsLoading)) return;
         if (tabs.SelectedPage is not NavigationPage page || _businessOwner is not { } owner
             || !_businessPages.TryGetValue((owner, page.Name), out var active) || active != page) return;
         QueueBusinessView(page, owner, page.Name);

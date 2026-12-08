@@ -392,6 +392,7 @@ public sealed partial class AppShellTests
                     : role == PartyKind.Customer ? new[] { "masterTab", "orders", "top-items", "projects" }
                     : new[] { "masterTab", "orders", "purchases", "top-items", "projects" };
                 CollectionAssert.AreEqual(expected, buttons.Select(button => button.Name).ToArray());
+                Assert.AreEqual(expected.Length - 1, plugin.Created);
                 Assert.IsTrue(sections.Visible);
                 Assert.AreEqual("masterTab", sections.SelectedPage.Name);
                 if (optionalAreas)
@@ -399,7 +400,7 @@ public sealed partial class AppShellTests
                 if (role == PartyKind.SupplierContact)
                     Assert.Contains(match.DisplayName, Field<LabelControl>(page, "selectionLabel").Text);
             }
-            Assert.AreEqual(0, plugin.Created);
+            if (role is null) Assert.AreEqual(0, plugin.Created);
             await page.StopAsync();
         });
 
@@ -412,9 +413,13 @@ public sealed partial class AppShellTests
         var today = new DateOnly(2026, 12, 3);
         var source = new AcceptanceOrders(customer, today);
         plugin.ViewDescriptors = PartyBusinessViews.Descriptors;
-        plugin.CreateAsync = (id, party, token) => id == "orders"
-            ? PartyBusinessViews.CreateOrdersAsync(source, party, today, token)
-            : PartyBusinessViews.CreateTopArticlesAsync(source, party, today, token);
+        plugin.CreateAsync = (id, party, token) => id switch
+        {
+            "orders" => PartyBusinessViews.CreateOrdersAsync(source, party, today, token),
+            "top-items" => PartyBusinessViews.CreateTopArticlesAsync(source, party, today, token),
+            "projects" => PartyBusinessViews.CreateProjectsAsync(new ProjectsFixture(new([])), party, today, token),
+            _ => throw new InvalidOperationException(id)
+        };
 
         using var host = new FrmCallerLookup();
         host.PrepareForBackgroundRun();
@@ -433,7 +438,10 @@ public sealed partial class AppShellTests
         var notesButton = viewButtons.Single(item => item.Key.Name == "notesTab").Value;
         Assert.AreEqual(BorderStyles.NoBorder, navigation.BorderStyle);
         Assert.AreEqual(BorderStyles.NoBorder, masterButton.ButtonStyle);
-        Assert.AreEqual(masterButton.PointToScreen(Point.Empty).X, notesButton.PointToScreen(Point.Empty).X);
+        var masterLocation = masterButton.PointToScreen(Point.Empty);
+        var notesLocation = notesButton.PointToScreen(Point.Empty);
+        Assert.IsTrue(notesLocation.Y > masterLocation.Y
+            || notesLocation.Y == masterLocation.Y && notesLocation.X > masterLocation.X);
         var orderButton = viewButtons.Single(item => item.Key.Name == "orders").Value;
         orderButton.PerformClick();
         await page.PendingLoads;

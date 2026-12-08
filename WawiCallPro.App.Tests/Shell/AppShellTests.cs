@@ -2635,15 +2635,16 @@ public sealed partial class AppShellTests
         Assert.Contains("Auswahl erforderlich", Field<LabelControl>(page, "selectionLabel").Text);
         await page.AcceptAsync(decision, CancellationToken.None); await page.PendingLoads;
         Assert.AreEqual(call.Id, page.Context!.CallId); Assert.AreEqual(companies[1].Key, page.Context.Party.Company);
-        Assert.HasCount(original.Length, plugin.CreatedControls);
+        Assert.HasCount(original.Length + 2, plugin.CreatedControls);
         SelectCallBusinessArea(page, "orders");
         await page.PendingLoads;
-        var orders = plugin.CreatedControls.Last();
+        var frame = Field<NavigationFrame>(page, "tabs");
+        var orders = frame.SelectedPage.Controls.Cast<Control>().Single();
         orders.Tag = true;
         SelectCallBusinessArea(page, "master-data");
         SelectCallBusinessArea(page, "orders");
         await page.PendingLoads;
-        Assert.AreSame(orders, plugin.CreatedControls.Last());
+        Assert.AreSame(orders, frame.SelectedPage.Controls.Cast<Control>().Single());
         Assert.AreEqual(true, orders.Tag);
         orders.Tag = false;
         Assert.AreEqual(companies[0].Key, workspace.Companies.Current.Company!.Key);
@@ -2710,8 +2711,6 @@ public sealed partial class AppShellTests
         plugin.CreateAsync = async (id, party, token) =>
         { if (party == firstOwner) { firstRequest = token; entered.TrySetResult(); await release.Task; } return plugin.CreateView(id, party); };
         await page.AcceptAsync(workspace.CallerDecisions.Choose(decision, first), CancellationToken.None);
-        await page.PendingLoads;
-        SelectCallBusinessArea(page, "orders");
         await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
         await page.AcceptAsync(workspace.CallerDecisions.Choose(decision, next), CancellationToken.None);
         Assert.IsTrue(firstRequest.IsCancellationRequested);
@@ -2720,7 +2719,7 @@ public sealed partial class AppShellTests
         SelectCallBusinessArea(page, "master");
         SelectCallBusinessArea(page, "master-data");
         release.SetResult(); await page.PendingLoads;
-        Assert.AreEqual(1, plugin.Disposed); Assert.AreEqual(3, plugin.Created);
+        Assert.AreEqual(2, plugin.Disposed); Assert.AreEqual(4, plugin.Created);
         var tabs = Field<NavigationFrame>(page, "tabs");
         var contextualTabs = tabs.Pages.Cast<NavigationPage>().Where(tab => tab.Tag is CallViewContext).ToArray();
         var mailTabs = contextualTabs.Where(tab => tab.Controls.OfType<MailPage>().Any()).ToArray();
@@ -2793,13 +2792,25 @@ public sealed partial class AppShellTests
             foreach (Control child in host.Controls.Cast<Control>().ToArray()) child.Dispose();
             host.ClientSize = new Size(width, 630);
             using var page = new CallDetailsPage { Dock = DockStyle.Fill };
-            plugin.ViewDescriptors = PartyBusinessViews.Descriptors;
+            plugin.ViewDescriptors = [new("orders", "Aufträge"), new("projects", "Projekte")];
             host.Controls.Add(page);
             host.Show();
             if (scale != 1F) host.Scale(new SizeF(scale, scale));
             page.Bind(workspace, await CreateWorkspaceCallAsync(services));
             var decision = await BuildWorkspaceDecisionAsync(workspace);
             var masterRelease = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var releaseProjects = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            plugin.CreateAsync = async (id, party, token) =>
+            {
+                if (id == "projects")
+                {
+                    await releaseProjects.Task.WaitAsync(token);
+                    return await PartyBusinessViews.CreateProjectsAsync(new ProjectsFixture(new([])), party, new(2026, 12, 4), token);
+                }
+                await release.Task.WaitAsync(token);
+                throw new InvalidOperationException("Internal test detail");
+            };
             ((TestDirectory)workspace.Directory).ReadParty = async (party, token) =>
             {
                 await masterRelease.Task.WaitAsync(token);
@@ -2818,21 +2829,12 @@ public sealed partial class AppShellTests
                 Assert.AreEqual(DevExpress.Utils.Animation.WaitingAnimatorType.Ring, progress.WaitAnimationType);
             }
             finally { masterRelease.TrySetResult(); }
-            await page.PendingLoads;
-            Assert.IsFalse(progress.Visible);
-            Assert.IsTrue(frame.Visible);
-
-            var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            plugin.CreateAsync = async (_, _, token) =>
-            {
-                await release.Task.WaitAsync(token);
-                throw new InvalidOperationException("Internal test detail");
-            };
+            await WaitForDialStateAsync(() => progress.AccessibleName == "Fachbereiche werden geladen");
             SelectCallBusinessArea(page, "orders");
             var ordersPage = frame.SelectedPage;
             Assert.AreEqual("orders", ordersPage.Name);
             await WaitForDialStateAsync(() => progress.Visible);
-            Assert.AreEqual("Ansicht „Aufträge“ wird geladen", progress.AccessibleName);
+            Assert.AreEqual("Fachbereiche werden geladen", progress.AccessibleName);
             Assert.IsEmpty(ordersPage.Controls);
             Assert.IsTrue(frame.Visible);
             Assert.IsFalse(frame.Enabled);
@@ -2844,11 +2846,13 @@ public sealed partial class AppShellTests
                 picture.Save(Path.Combine(captureDirectory, $"orders-loading-{width}.png"), ImageFormat.Png);
 
             SelectCallBusinessArea(page, "master-data");
-            Assert.IsFalse(progress.Visible);
-            Assert.AreEqual("masterTab", frame.SelectedPage.Name);
-            SelectCallBusinessArea(page, "orders");
             Assert.IsTrue(progress.Visible);
+            Assert.AreEqual("masterTab", frame.SelectedPage.Name);
             release.SetResult();
+            await WaitForDialStateAsync(() => ordersPage.Controls.OfType<LabelControl>().Any());
+            Assert.IsTrue(progress.Visible);
+            Assert.IsFalse(frame.Enabled);
+            releaseProjects.SetResult();
             await page.PendingLoads;
             Assert.IsFalse(progress.Visible);
             Assert.IsTrue(frame.Visible);
@@ -2956,7 +2960,6 @@ public sealed partial class AppShellTests
             var frame = Field<NavigationFrame>(page, "tabs");
             var overlay = Field<TableLayoutPanel>(page, "viewLoadingLayout");
             var documentsProgress = Field<DevExpress.XtraWaitForm.ProgressPanel>(page, "documentsLoadProgress");
-            var documentsOverlay = Field<TableLayoutPanel>(page, "documentsLoadingLayout");
             var documentsSection = Field<CollapsibleSection>(page, "documentsSection");
             var editor = Field<PartyMasterDataEditor>(page, "masterEditor");
             var phone = Field<TextEdit>(editor, "telephoneEdit");
@@ -2984,34 +2987,15 @@ public sealed partial class AppShellTests
                 releaseMasterData.TrySetResult();
                 await documentsStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
                 Assert.AreEqual(1, recordHost.Controls.Count);
-                Assert.IsTrue(editor.Visible && editor.Enabled && editor.IsHandleCreated);
+                Assert.IsTrue(editor.Visible && editor.IsHandleCreated);
                 Assert.IsTrue(recordHost.Controls[0].IsHandleCreated);
-                Assert.IsFalse(progress.Visible);
-                Assert.IsTrue(frame.Enabled && readyOnReveal);
-                Assert.IsTrue(documentsProgress.Visible);
-                Assert.AreEqual("Dokumente werden geladen", documentsProgress.AccessibleName);
-                Assert.AreEqual(documentsOverlay.Parent!.ClientRectangle, documentsOverlay.Bounds);
-                Assert.AreEqual(documentsOverlay.ClientSize.Width / 2, documentsProgress.Left + documentsProgress.Width / 2, 1);
-                Assert.IsTrue(documentsProgress.Width >= 32 && documentsProgress.Height >= 32,
-                    $"Der Spinner im Dokumentenabschnitt hat nur {documentsProgress.Size} Platz.");
-                var activeDocumentsHost = Field<Dictionary<PartyKey, Panel>>(page, "_documentHosts")[owner];
-                Assert.AreEqual(documentsOverlay.Handle, GetWindow(activeDocumentsHost.Handle, firstSibling));
-                phone.Text = "030555200";
-                Assert.IsTrue(page.HasUnsavedChanges);
-                if (width == 900)
-                {
-                    documentsSection.Expanded = false;
-                    Assert.IsFalse(documentsProgress.Visible);
-                    documentsSection.Expanded = true;
-                    Assert.IsTrue(documentsProgress.Visible);
-                    Assert.AreEqual(1, documentRequests);
-                }
-                var detailsScroll = Field<XtraScrollableControl>(page, "detailsScroll");
-                detailsScroll.ScrollControlIntoView(documentsSection);
+                Assert.IsTrue(progress.Visible);
+                Assert.AreEqual("Fachbereiche werden geladen", progress.AccessibleName);
+                Assert.IsFalse(frame.Enabled || readyOnReveal || documentsProgress.Visible);
+                Assert.AreEqual(1, documentRequests);
                 await Task.Delay(350);
-                using var documentsShot = UiAudit.Capture(host, documentsOverlay);
+                using var documentsShot = UiAudit.Capture(host, overlay);
                 documentsShot.Save(Path.Combine(output, $"documents-loading-{width}-{addressCount}.png"), ImageFormat.Png);
-                detailsScroll.AutoScrollPosition = Point.Empty;
             }
             finally
             {
@@ -3035,9 +3019,6 @@ public sealed partial class AppShellTests
             var cancel = Field<SimpleButton>(editor, "cancelButton");
             var scroll = Field<XtraScrollableControl>(page, "detailsScroll");
             Assert.IsTrue(save.Visible && cancel.Visible);
-            Assert.AreEqual("030555200", phone.Text);
-            Assert.IsTrue(save.Enabled && cancel.Enabled);
-            cancel.PerformClick();
             Assert.IsFalse(save.Enabled || cancel.Enabled);
             var actionBounds = (save.Bounds, cancel.Bounds);
             scroll.ScrollControlIntoView(cancel);

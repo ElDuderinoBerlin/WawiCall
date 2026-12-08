@@ -122,7 +122,7 @@ public sealed partial class AppShellTests
         shown.BringToFront();
         var subscriptionTab = Field<NavigationFrame>(shown, "tabs").Pages.OfType<NavigationPage>().Single(tab => tab.Name == "subscriptions");
         Assert.IsTrue(subscriptionTab.PageVisible);
-        Assert.AreEqual(0, source.ReadCount);
+        Assert.AreEqual(1, source.ReadCount);
         shown.ChooseCallView(subscriptionTab);
         await shown.PendingLoads;
         Assert.AreEqual(1, source.ReadCount);

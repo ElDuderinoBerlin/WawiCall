@@ -186,7 +186,9 @@ public sealed partial class AppShellTests
                 foreach (var (upper, lower) in rows.Zip(rows.Skip(1)))
                     Assert.AreEqual(gap, lower.Top - upper.Bottom + upper.Controls.OfType<CheckButton>()
                         .Max(button => button.Margin.Bottom), stage);
-                Assert.IsTrue(frame.Top >= navigation.Bottom, stage);
+                var frameTop = frame.PointToScreen(Point.Empty).Y;
+                var navigationBottom = navigation.PointToScreen(new Point(0, navigation.Height)).Y;
+                Assert.IsTrue(frameTop >= navigationBottom, stage);
                 if (stage is "large-font" or "dark" or "wide-again" or "scale-200")
                 {
                     using var picture = UiAudit.Capture(host);

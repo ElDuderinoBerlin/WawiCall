@@ -275,7 +275,7 @@ public partial class MainForm
             if (preferences.ShowCallNotifications && lookup is not null)
             {
                 var attention = GetCallerWindowAttention(preferences);
-                if (page.PreloadsBusinessViews && attention == IncomingWindowAttention.Foreground)
+                if (page.HasUniqueIncomingMatch && attention == IncomingWindowAttention.Foreground)
                 {
                     lookup.ShowForIncoming(IncomingWindowAttention.TaskbarFlash);
                     if (preferences.MainWindowAttention == IncomingWindowAttention.None)

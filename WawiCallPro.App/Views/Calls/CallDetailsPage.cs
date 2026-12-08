@@ -25,6 +25,7 @@ public partial class CallDetailsPage : XtraUserControl
     private CallViewContext? _loadingContext;
     private Task? _currentLoad;
     private bool _masterDataLoading;
+    private bool _businessViewsLoading;
     private bool _showingViewLoadProgress;
     private readonly Dictionary<Control, IPluginViewHandle> _views = [];
     private IPluginViewHandle? _recordView;
@@ -51,7 +52,7 @@ public partial class CallDetailsPage : XtraUserControl
     }
     internal CallSnapshot Call => _scope!.Call;
     internal CallViewContext? Context => _scope?.Current;
-    internal bool PreloadsBusinessViews => _scope is not null && Call.Direction == CallDirection.Incoming
+    internal bool HasUniqueIncomingMatch => _scope is not null && Call.Direction == CallDirection.Incoming
         && Context is not null && _acceptedDecision?.Kind == CallerMatchDecisionKind.Unique;
     internal Task PendingLoads => _pendingLoads;
     internal CallNotesSession Notes => _notes!;
@@ -254,6 +255,7 @@ public partial class CallDetailsPage : XtraUserControl
         if (_scope?.Current is not { } context || _stopTask is not null) return;
         if (_loadingContext == context && _currentLoad is { IsCompleted: false }) return;
         _loadingContext = context;
+        _businessViewsLoading = false;
         SetMasterDataLoading(true);
         _currentLoad = LoadAsync();
         TrackLoad(_currentLoad);
@@ -270,7 +272,8 @@ public partial class CallDetailsPage : XtraUserControl
         var workspace = _workspace!;
         using var operation = _scope!.BeginOperation(_stopping.Token);
         var context = operation.Context;
-        var overviewLoads = Task.CompletedTask;
+        var businessLoads = Task.CompletedTask;
+        var mailLoad = Task.CompletedTask;
         try
         {
             var plugin = await workspace.GetPluginAsync(operation.CancellationToken);
@@ -317,14 +320,10 @@ public partial class CallDetailsPage : XtraUserControl
                     await OpenMasterEditorAsync(operation, access, owner.Key);
                 if (!await operation.PublishAsync(workspace.Dispatcher, () =>
                 {
-                    QueueDocuments(owner.Key);
+                    _businessViewsLoading = true;
                     SetMasterDataLoading(false);
-                    if (record is not null) ReportRecordDisplayed("master-data");
+                    businessLoads = PreloadBusinessViews(owner.Key);
                 })) return;
-                // Pro serializes its API requests. Automatic overview loads should queue after the editable record.
-                await Task.Yield();
-                if (PreloadsBusinessViews && !await operation.PublishAsync(workspace.Dispatcher,
-                    () => overviewLoads = PreloadBusinessViews(owner.Key, context.Revision))) return;
             }
             else if (!IsDisposed && _loadingContext == context) SetMasterDataLoading(false);
             if (workspace.Mail is not null)
@@ -338,9 +337,20 @@ public partial class CallDetailsPage : XtraUserControl
                     mail.ConfigureFilterTabPersistence(_tabState, "CallDetails.MailFilter");
                     var mailTab = new NavigationPage { Name = "partyMail", Caption = context.CompanyName + " · " + context.PartyName + " · E-Mails", Tag = context };
                     mailTab.Controls.Add(mail); AddContextTab(mailTab); _mailViews.Add(party.Key, mail);
-                }) && mail is not null) await mail.ReloadAsync();
+                }) && mail is not null) mailLoad = mail.ReloadAsync();
             }
-            await overviewLoads;
+            try
+            {
+                await businessLoads;
+                if (owner is not null)
+                    await operation.PublishAsync(workspace.Dispatcher, () =>
+                    {
+                        _businessViewsLoading = false;
+                        RefreshViewLoadProgress();
+                        if (record is not null) ReportRecordDisplayed("master-data");
+                    });
+            }
+            finally { await mailLoad; }
         }
         catch (OperationCanceledException) when (operation.CancellationToken.IsCancellationRequested) { }
         catch (Exception exception)
@@ -361,7 +371,11 @@ public partial class CallDetailsPage : XtraUserControl
         }
         finally
         {
-            if (!IsDisposed && _loadingContext == context) SetMasterDataLoading(false);
+            if (!IsDisposed && _loadingContext == context)
+            {
+                _businessViewsLoading = false;
+                SetMasterDataLoading(false);
+            }
         }
     }
 
@@ -375,15 +389,15 @@ public partial class CallDetailsPage : XtraUserControl
     {
         if (viewLoadProgress is null || IsDisposed) return;
         var selected = tabs.SelectedPage;
-        var masterSelected = selected == masterTab;
         var message = "";
         var loadingDocuments = false;
         if (Context is { } context)
         {
-            loadingDocuments = documentsSection.Expanded && _activeDocumentsHost is { } documents
+            var loadingRecord = _loadingContext == context && (_masterDataLoading || _businessViewsLoading);
+            loadingDocuments = !loadingRecord && documentsSection.Expanded && _activeDocumentsHost is { } documents
                 && _activeBusinessLoads.Contains((documents, context.Revision));
-            if (masterSelected && _masterDataLoading)
-                message = "Stammdaten werden geladen";
+            if (loadingRecord)
+                message = _masterDataLoading ? "Stammdaten werden geladen" : "Fachbereiche werden geladen";
             else if (selected is not null && _activeBusinessLoads.Contains((selected, context.Revision)))
                 message = "Ansicht „" + selected.Caption + "“ wird geladen";
         }
@@ -482,8 +496,7 @@ public partial class CallDetailsPage : XtraUserControl
             {
                 if (!_views.ContainsKey(page))
                     ShowBusinessMessage(page, "Fachansicht konnte nicht geladen werden. " + PageOperation.Describe(error)
-                        + (PreloadsBusinessViews ? " Zum Wiederholen „Neu laden“ wählen."
-                            : " Zum Wiederholen den Bereich erneut auswählen."));
+                        + " Zum Wiederholen „Neu laden“ wählen.");
             });
         }
         finally
