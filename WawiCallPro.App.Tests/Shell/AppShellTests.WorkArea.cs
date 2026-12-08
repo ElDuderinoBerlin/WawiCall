@@ -55,11 +55,17 @@ public sealed partial class AppShellTests
                 }
                 dialog.SettingsTabs.SelectedTabPage = Field<XtraTabPage>(page, "generalTab");
                 page.SelectAutomationTab("settings-general");
-                var general = Field<XtraTabPage>(page, "startupSettingsTab");
+                var general = Field<XtraScrollableControl>(page, "generalScroll");
                 var contents = Field<TableLayoutPanel>(page, "generalLayout");
-                var startup = Field<CheckEdit>(page, "autoStartEdit");
-                general.ScrollControlIntoView(startup); Application.DoEvents();
-                Assert.IsTrue(startup.RectangleToScreen(startup.ClientRectangle).Bottom <= general.RectangleToScreen(general.ClientRectangle).Bottom + 1);
+                var startup = Field<LabelControl>(page, "startupHeading");
+                var incoming = Field<CheckEdit>(page, "comIncomingCallsEdit");
+                Assert.AreEqual(0, general.AutoScrollPosition.Y);
+                Assert.IsTrue(startup.Visible);
+                page.SelectAutomationTab("settings-com");
+                Application.DoEvents();
+                var viewport = general.RectangleToScreen(general.ClientRectangle);
+                var comBounds = incoming.RectangleToScreen(incoming.ClientRectangle);
+                Assert.IsTrue(viewport.Contains(comBounds), $"{skin}: COM-Option bei {comBounds}, sichtbarer Bereich {viewport}, Scrollposition {general.AutoScrollPosition}.");
                 Assert.IsTrue(contents.Height <= general.ClientSize.Height || general.VerticalScroll.Visible);
                 Assert.AreEqual(@"C:\DPI-Test\Logs", input.Text, "Layout and tab changes must preserve user input.");
                 using var bottom = WawiCallPro.App.Diagnostics.UiAudit.Capture(dialog);

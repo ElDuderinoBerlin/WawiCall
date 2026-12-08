@@ -2035,6 +2035,11 @@ public sealed partial class AppShellTests
                 settings.MinimumSize = Size.Empty; settings.ClientSize = new(width, height);
                 var page = Field<SettingsPage>(settings, "settingsPage");
                 var current = workspace.Configuration.Current;
+                var general = Field<XtraTabPage>(page, "generalTab");
+                Assert.IsEmpty(general.Controls.OfType<XtraTabControl>());
+                var sections = Field<TableLayoutPanel>(page, "generalLayout");
+                CollectionAssert.AreEqual(new[] { "Programmstart", "Protokollierung", "COM" },
+                    sections.Controls.OfType<LabelControl>().OrderBy(sections.GetRow).Select(heading => heading.Text).ToArray());
                 var allowed = autoStartState == "enabled";
                 page.Apply(current with { Options = current.Options with { User = current.Options.User with { AllowComTelephony = allowed, AllowComIncomingCalls = !allowed } } });
                 var comTelephony = Field<CheckEdit>(page, "comTelephonyEdit");

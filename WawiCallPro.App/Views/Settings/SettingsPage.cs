@@ -66,8 +66,7 @@ public partial class SettingsPage : XtraUserControl
             return chrome + audioPage.Top + audioPage.Left + Font.Height * 6;
         }
 
-        if (tabs.SelectedTabPage == generalTab && generalPages.SelectedTabPage is { } generalPage)
-            return chrome + generalPage.Top + generalPage.Left + Font.Height * 6;
+        if (tabs.SelectedTabPage == generalTab) return chrome + Font.Height * 6;
         if (tabs.SelectedTabPage == appearanceTab && appearancePages.SelectedTabPage is { } displayPage)
             return chrome + displayPage.Top + displayPage.Left + Font.Height * 6;
         if (tabs.SelectedTabPage == sipTab || tabs.SelectedTabPage == audioTab) return GetRequiredGeneralHeight();
@@ -76,9 +75,8 @@ public partial class SettingsPage : XtraUserControl
     internal int GetRequiredGeneralHeight()
     {
         var width = Math.Max(1, tabs.ClientSize.Width);
-        var content = Math.Max(generalLayout.GetPreferredSize(new(width, 0)).Height,
-            Math.Max(audioLayout.GetPreferredSize(new(width, 0)).Height, audioLevelsLayout.GetPreferredSize(new(width, 0)).Height)
-            + audioDevicesTab.Top + audioDevicesTab.Left);
+        var content = Math.Max(audioLayout.GetPreferredSize(new(width, 0)).Height,
+            audioLevelsLayout.GetPreferredSize(new(width, 0)).Height) + audioDevicesTab.Top + audioDevicesTab.Left;
         if (tabs.SelectedTabPage == audioTab && audioPages.SelectedTabPage == speechCloudTab)
         {
             var providerPage = speechProviderPages.SelectedTabPage;
@@ -108,8 +106,10 @@ public partial class SettingsPage : XtraUserControl
         SizeChanged += ButtonLayout_Changed;
         footer.Layout += General_Layout;
         generalLayout.Layout += General_Layout;
+        generalLayout.PaddingChanged += GeneralContent_Changed;
+        comIncomingCallsEdit.LocationChanged += GeneralContent_Changed;
+        comIncomingCallsEdit.SizeChanged += GeneralContent_Changed;
         tabs.SelectedPageChanged += SettingsTab_Changed;
-        generalPages.SelectedPageChanged += SettingsTab_Changed;
         appearancePages.SelectedPageChanged += SettingsTab_Changed;
         audioPages.SelectedPageChanged += SettingsTab_Changed;
         speechProviderPages.SelectedPageChanged += SettingsTab_Changed;
@@ -133,6 +133,13 @@ public partial class SettingsPage : XtraUserControl
         ArrangeButtons();
     }
     private void General_Layout(object? sender, LayoutEventArgs e) => ContentSizeChanged?.Invoke(this, EventArgs.Empty);
+    private void GeneralContent_Changed(object? sender, EventArgs e)
+    {
+        var height = comIncomingCallsEdit.Bottom + comIncomingCallsEdit.Margin.Bottom + generalLayout.Padding.Bottom;
+        var extent = new Size(0, height);
+        if (generalScroll.AutoScrollMinSize != extent) generalScroll.AutoScrollMinSize = extent;
+    }
+
     private void Notifications_CheckedChanged(object? sender, EventArgs e) =>
         callerWindowAttentionEdit.Enabled = notificationsEdit.Checked;
     private void SettingsTab_Changed(object? sender, DevExpress.XtraTab.TabPageChangedEventArgs e)
@@ -305,12 +312,11 @@ public partial class SettingsPage : XtraUserControl
                 _ => callWindowTab
             };
         if (tabs.SelectedTabPage == generalTab)
-            generalPages.SelectedTabPage = id switch
-            {
-                "settings-logging" => loggingTab,
-                "settings-com" => comSettingsTab,
-                _ => startupSettingsTab
-            };
+        {
+            if (id == "settings-logging") generalScroll.ScrollControlIntoView(logDirectoryEdit);
+            else generalScroll.AutoScrollPosition = id == "settings-com"
+                ? new Point(0, generalScroll.AutoScrollMinSize.Height) : Point.Empty;
+        }
         if (tabs.SelectedTabPage == appearanceTab)
             appearancePages.SelectedTabPage = id switch
             {
@@ -374,7 +380,6 @@ public partial class SettingsPage : XtraUserControl
         _state = state;
         _state?.Restore(cacheView, CacheGridLayoutKey);
         state?.AttachTabs(tabs, "Settings", () => !_stoppingTabs);
-        state?.AttachTabs(generalPages, "Settings.General");
         state?.AttachTabs(appearancePages, "Settings.Appearance");
         state?.AttachTabs(pluginPages, "Settings.Plugins");
         state?.AttachTabs(sipPages, "Settings.Sip");
@@ -395,7 +400,6 @@ public partial class SettingsPage : XtraUserControl
         var page = tabs.SelectedTabPage;
         if (page is not { PageVisible: true, PageEnabled: true }) return;
         _state?.SaveTab("Settings", page.Name);
-        if (page == generalTab) _state?.SaveTab("Settings.General", generalPages.SelectedTabPage?.Name);
         if (page == appearanceTab) _state?.SaveTab("Settings.Appearance", appearancePages.SelectedTabPage?.Name);
         if (page == pluginTab) _state?.SaveTab("Settings.Plugins", pluginPages.SelectedTabPage?.Name);
         if (page == sipTab) _state?.SaveTab("Settings.Sip", sipPages.SelectedTabPage?.Name);
