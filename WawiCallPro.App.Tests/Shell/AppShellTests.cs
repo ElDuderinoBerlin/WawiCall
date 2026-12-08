@@ -2954,9 +2954,21 @@ public sealed partial class AppShellTests
                 loadedShot.Save(Path.Combine(output, $"master-data-expanded-{width}-{addressCount}.png"), ImageFormat.Png);
             Assert.AreEqual("00017", Field<LabelControl>(editor, "numberValue").Text);
             Assert.AreEqual(owner, source.Opened);
+            var save = Field<SimpleButton>(editor, "saveButton");
+            var cancel = Field<SimpleButton>(editor, "cancelButton");
+            var scroll = Field<XtraScrollableControl>(page, "detailsScroll");
+            Assert.IsTrue(save.Visible && cancel.Visible);
+            Assert.IsFalse(save.Enabled || cancel.Enabled);
+            var actionBounds = (save.Bounds, cancel.Bounds);
+            scroll.ScrollControlIntoView(cancel);
+            Application.DoEvents();
+            using (var cleanShot = UiAudit.Capture(host))
+                cleanShot.Save(Path.Combine(output, $"master-data-clean-{width}-{fontSize:0}-{addressCount}.png"), ImageFormat.Png);
             var phone = Field<TextEdit>(editor, "telephoneEdit");
             phone.Text = "030555200";
             Assert.IsTrue(page.HasUnsavedChanges);
+            Assert.IsTrue(save.Enabled && cancel.Enabled);
+            Assert.AreEqual(actionBounds, (save.Bounds, cancel.Bounds));
             editorAccordion.CollapseElement(editorSection, false);
             Assert.IsFalse(editorSection.ContentContainer.Visible);
             editorAccordion.ExpandElement(editorSection, false);
@@ -2967,9 +2979,6 @@ public sealed partial class AppShellTests
             Assert.AreEqual("030555200", phone.Text);
             host.PerformLayout();
             Application.DoEvents();
-            var save = Field<SimpleButton>(editor, "saveButton");
-            var cancel = Field<SimpleButton>(editor, "cancelButton");
-            var scroll = Field<XtraScrollableControl>(page, "detailsScroll");
             scroll.ScrollControlIntoView(cancel);
             Application.DoEvents();
             var saveBounds = page.RectangleToClient(save.RectangleToScreen(save.ClientRectangle));

@@ -131,6 +131,7 @@ partial class PartyMasterDataEditor
         saveButton.Click += Save_Click;
         cancelButton.AutoSize = true;
         cancelButton.Text = "Abbrechen";
+        cancelButton.Enabled = false;
         cancelButton.Click += Cancel_Click;
         actionsPanel.Controls.Add(saveButton, 0, 0);
         actionsPanel.Controls.Add(cancelButton, 1, 0);

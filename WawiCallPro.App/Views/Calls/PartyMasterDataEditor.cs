@@ -63,7 +63,11 @@ public sealed partial class PartyMasterDataEditor : XtraUserControl
     }
 
     internal void ShowStatus(string message) => status.Text = message;
-    internal void Clear() => Original = null;
+    internal void Clear()
+    {
+        Original = null;
+        UpdateEditorActions();
+    }
     private int _recordLabelWidth;
 
     internal void AlignWithRecordFields(Point label, Point value)
@@ -125,7 +129,6 @@ public sealed partial class PartyMasterDataEditor : XtraUserControl
     private void UpdateEditorActions()
     {
         var dirty = Original is { } original && ReadDraft() != original.Fields;
-        saveButton.Visible = cancelButton.Visible = IsBusy || dirty;
         saveButton.Enabled = cancelButton.Enabled = !IsBusy && dirty;
     }
     private void Save_Click(object? sender, EventArgs e) => SaveRequested?.Invoke(this, EventArgs.Empty);
