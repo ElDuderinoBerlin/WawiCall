@@ -21,6 +21,7 @@ public sealed partial class FrmStartupSplashScreen : XtraForm
         lookAndFeel.StyleChanged += LookAndFeel_StyleChanged;
         Disposed += (_, _) => lookAndFeel.StyleChanged -= LookAndFeel_StyleChanged;
         ApplySplashPalette();
+        PerformLayout();
         contentLayout.Layout += ContentLayout_Layout;
         ContentLayout_Layout(this, new LayoutEventArgs(this, null));
     }

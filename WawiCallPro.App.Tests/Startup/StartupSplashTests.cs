@@ -95,6 +95,7 @@ public sealed class StartupSplashTests
                 WindowsFormsSettings.DefaultFont = AppearanceObject.DefaultFont = font;
                 using var form = new FrmStartupSplashScreen();
                 Assert.AreEqual(AutoScaleMode.Dpi, form.AutoScaleMode);
+                var initialSize = form.ClientSize;
                 Assert.IsTrue(form.Width <= 480 * form.DeviceDpi / 96 + 2);
                 Assert.IsNotNull(form.IconOptions.SvgImage);
                 var artwork = Field<SvgImageBox>(form, "splashArtwork");
@@ -103,12 +104,15 @@ public sealed class StartupSplashTests
                 form.SetStatus(filled ? "Warenwirtschaftsplugin und Kommunikationsdienste werden vorbereitet. Bitte einen Moment warten …" : "", 2, 5);
                 Assert.AreEqual(40, Field<PulsingProgressBarControl>(form, "progressBar").Position);
                 CreateHandles(form);
-                form.ClientSize = small ? new Size(480, 297) : new Size(720, 445);
+                if (!small) form.ClientSize = new Size(720, 445);
                 form.PrepareForBackgroundRun();
                 form.Show();
                 Application.DoEvents();
                 form.PerformLayout();
                 CheckBounds(form);
+                if (small && size == 10F && !filled)
+                    Assert.IsTrue(form.ClientSize.Height <= form.LogicalToDeviceUnits(260),
+                        $"Splash client size {form.ClientSize}, initial size {initialSize}, minimum size {form.MinimumSize}, DPI {form.DeviceDpi}, skin {skin}.");
                 Assert.IsTrue(artwork.Width > 0 && artwork.Height > 0);
                 Assert.IsTrue(artwork.Parent!.ClientRectangle.Contains(artwork.Bounds));
                 Assert.IsTrue(artwork.Right < Field<TableLayoutPanel>(form, "contentLayout").Left);
