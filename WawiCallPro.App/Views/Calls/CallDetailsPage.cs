@@ -90,9 +90,6 @@ public partial class CallDetailsPage : XtraUserControl
             UiButtonSizing.Apply(chooseButton, reloadButton);
             QueueViewButtonLayout();
             MasterEditorSection_LayoutChanged(this, EventArgs.Empty);
-            var progressRow = layout.RowStyles[layout.GetRow(viewLoadProgress)];
-            var progressHeight = LogicalToDeviceUnits(8);
-            if (progressRow.Height != progressHeight) progressRow.Height = progressHeight;
             UpdateContentExtent();
         }
         finally { _arranging = false; }
@@ -277,21 +274,10 @@ public partial class CallDetailsPage : XtraUserControl
         var overviewLoads = Task.CompletedTask;
         try
         {
-            if (_recordView is null && _acceptedDecision is { } decision)
-            {
-                var cached = workspace.PhoneSearch.GetCachedRecord(context.Party, decision.IndexGeneration);
-                if (cached.Any(party => party.Key == context.Party))
-                {
-                    var initial = await workspace.Views.OpenCachedPartyRecordAsync(context.Party, cached, operation.CancellationToken);
-                    if (initial is not null && await PublishPartyRecordAsync(operation, initial, null) is not null)
-                        ReportRecordDisplayed("master-data-cache");
-                }
-            }
             var plugin = await workspace.GetPluginAsync(operation.CancellationToken);
             var hasRecordView = plugin.Views.Any(view => view.ProvidesPartyRecordView);
             var record = hasRecordView ? await LoadPartyRecordAsync(operation, plugin.SupportsMasterDataEditing) : null;
             if (hasRecordView && record is null) return;
-            if (record is not null) ReportRecordDisplayed("master-data");
             var party = record?.SelectedParty ?? await Task.Run(() => workspace.Directory.GetPartyAsync(context.Party, operation.CancellationToken), operation.CancellationToken);
             if (party is not null && party.Key != context.Party) throw new InvalidOperationException("Unexpected source identity.");
             var owner = record?.Owner ?? party;
@@ -322,9 +308,10 @@ public partial class CallDetailsPage : XtraUserControl
 
             if (owner is not null)
             {
+                var documentsLoad = Task.CompletedTask;
                 if (!await operation.PublishAsync(workspace.Dispatcher, () =>
                 {
-                    ShowBusinessNavigation(owner.Key, plugin.Views);
+                    documentsLoad = ShowBusinessNavigation(owner.Key, plugin.Views);
                     statusLabel.Text = _acceptedDecision?.Selection?.IsProvisional == true ? "Vorläufige Zuordnung" : "";
                 })) return;
                 if (!hasRecordView && plugin.SupportsMasterDataEditing && workspace.PartyMasterData is { } access
@@ -333,6 +320,9 @@ public partial class CallDetailsPage : XtraUserControl
                 // Pro serializes its API requests. Automatic overview loads should queue after the editable record.
                 if (PreloadsBusinessViews && !await operation.PublishAsync(workspace.Dispatcher,
                     () => overviewLoads = PreloadBusinessViews(owner.Key, context.Revision))) return;
+                await documentsLoad;
+                if (record is not null)
+                    await operation.PublishAsync(workspace.Dispatcher, () => ReportRecordDisplayed("master-data"));
             }
             if (!IsDisposed && _loadingContext == context) SetMasterDataLoading(false);
             if (workspace.Mail is not null)
@@ -353,7 +343,18 @@ public partial class CallDetailsPage : XtraUserControl
         catch (OperationCanceledException) when (operation.CancellationToken.IsCancellationRequested) { }
         catch (Exception exception)
         {
-            try { await operation.PublishAsync(workspace.Dispatcher, () => statusLabel.Text = PageOperation.Describe(exception)); }
+            try
+            {
+                await operation.PublishAsync(workspace.Dispatcher, () =>
+                {
+                    statusLabel.Text = PageOperation.Describe(exception);
+                    if (_recordView is null)
+                    {
+                        detailsLabel.Text = "Stammdaten konnten nicht geladen werden.";
+                        detailsLabel.Visible = true;
+                    }
+                });
+            }
             catch (OperationCanceledException) when (operation.CancellationToken.IsCancellationRequested) { }
         }
         finally
@@ -386,11 +387,16 @@ public partial class CallDetailsPage : XtraUserControl
                 message = "Ansicht „" + selected.Caption + "“ wird geladen";
         }
         var loading = message.Length > 0;
-        var wasVisible = viewLoadProgress.Visible;
-        viewLoadProgress.AccessibleName = message;
-        viewLoadProgress.Visible = loading;
-        viewLoadProgress.Properties.Stopped = !loading;
-        if (loading && !wasVisible) viewLoadProgress.Update();
+        viewHost.SuspendLayout();
+        try
+        {
+            viewLoadingLabel.Text = message;
+            viewLoadProgress.AccessibleName = message;
+            if (loading) tabs.Hide();
+            viewLoadingLayout.Visible = loading;
+            if (!loading) tabs.Show();
+        }
+        finally { viewHost.ResumeLayout(); }
     }
 
     private void ReportRecordDisplayed(string id)

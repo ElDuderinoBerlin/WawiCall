@@ -2285,8 +2285,9 @@ public sealed partial class AppShellTests
                 {
                     host.MinimumSize = Size.Empty;
                     var rail = Field<TableLayoutPanel>(page, "viewButtons");
-                    var originalButtons = rail.Controls.OfType<TableLayoutPanel>()
-                        .SelectMany(row => row.Controls.OfType<CheckButton>()).Where(button => button.Visible).ToArray();
+                    var originalButtons = rail.Controls.OfType<TableLayoutPanel>().OrderBy(row => row.TabIndex)
+                        .SelectMany(row => row.Controls.OfType<CheckButton>().OrderBy(button => button.TabIndex))
+                        .Where(button => button.Visible).ToArray();
                     host.ClientSize = new Size(420, height);
                     host.PerformLayout();
                     Application.DoEvents();
@@ -2802,19 +2803,19 @@ public sealed partial class AppShellTests
             };
             await page.AcceptAsync(workspace.CallerDecisions.Choose(decision, decision.Groups[0].Candidates.Single(candidate => candidate.Party.Kind == PartyKind.Customer).Party), default);
             var frame = Field<NavigationFrame>(page, "tabs");
-            var progress = Field<MarqueeProgressBarControl>(page, "viewLoadProgress");
+            var progress = Field<DevExpress.XtraWaitForm.ProgressPanel>(page, "viewLoadProgress");
             try
             {
                 Assert.IsTrue(progress.Visible);
                 Assert.AreEqual("Stammdaten werden geladen", progress.AccessibleName);
-                Assert.AreEqual(frame.Bottom + frame.Margin.Bottom, progress.Top);
-                Assert.AreEqual((int)Math.Round(page.LogicalToDeviceUnits(8) * scale, MidpointRounding.AwayFromZero), progress.Height);
-                Assert.IsFalse(progress.Properties.ShowTitle);
-                Assert.IsFalse(progress.Properties.Stopped);
+                Assert.AreEqual(progress.Parent!.ClientSize.Width / 2, progress.Left + progress.Width / 2, 1);
+                Assert.IsFalse(frame.Visible);
+                Assert.AreEqual(DevExpress.Utils.Animation.WaitingAnimatorType.Ring, progress.WaitAnimationType);
             }
             finally { masterRelease.TrySetResult(); }
             await page.PendingLoads;
             Assert.IsFalse(progress.Visible);
+            Assert.IsTrue(frame.Visible);
 
             var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             plugin.CreateAsync = async (_, _, token) =>
@@ -2828,9 +2829,11 @@ public sealed partial class AppShellTests
             await WaitForDialStateAsync(() => progress.Visible);
             Assert.AreEqual("Ansicht „Aufträge“ wird geladen", progress.AccessibleName);
             Assert.IsEmpty(ordersPage.Controls);
-            var loadingFrameBounds = frame.Bounds;
+            Assert.IsFalse(frame.Visible);
+            var loadingFrameBounds = progress.Parent!.Bounds;
             var captureDirectory = Path.Combine(RenderOutput(), "call-loading");
             Directory.CreateDirectory(captureDirectory);
+            await Task.Delay(350);
             using (var picture = UiAudit.Capture(host))
                 picture.Save(Path.Combine(captureDirectory, $"orders-loading-{width}.png"), ImageFormat.Png);
 
@@ -2842,7 +2845,7 @@ public sealed partial class AppShellTests
             release.SetResult();
             await page.PendingLoads;
             Assert.IsFalse(progress.Visible);
-            Assert.IsTrue(progress.Properties.Stopped);
+            Assert.IsTrue(frame.Visible);
             Assert.AreEqual(loadingFrameBounds, frame.Bounds);
             var message = ordersPage.Controls.OfType<LabelControl>().Single();
             Assert.Contains("konnte nicht geladen werden", message.Text);
@@ -2898,6 +2901,15 @@ public sealed partial class AppShellTests
         plugin.ProductLine = contact.Company.ProductLine;
         plugin.MasterData = source;
         plugin.ViewDescriptors = PartyBusinessViews.RecordViews;
+        var documentsStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseDocuments = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        async Task<IPluginViewLease> LoadDocumentsAsync(PartyKey party, CancellationToken token)
+        {
+            documentsStarted.TrySetResult();
+            await releaseDocuments.Task.WaitAsync(token);
+            return await PartyBusinessViews.CreateDocumentsAsync(
+                new ConversationDocumentsFixture(workspace.Directory, empty: addressCount == 0, fail: addressCount == 24), party, token);
+        }
         plugin.CreateAsync = async (id, party, token) => id switch
         {
             "master-data" => PartyBusinessViews.CreatePartyRecord(contact,
@@ -2905,8 +2917,7 @@ public sealed partial class AppShellTests
                 [new PartyRecordSection("Zahlungskonditionen",
                     [new("Zahlungsziel", "30 Tage", false), new("Vermerk", "")], (_, _) => Task.CompletedTask)
                     { IsAdditional = true }]),
-            "documents" => await PartyBusinessViews.CreateDocumentsAsync(
-                new ConversationDocumentsFixture(workspace.Directory, empty: addressCount == 0, fail: addressCount == 24), party, token),
+            "documents" => await LoadDocumentsAsync(party, token),
             _ => await PartyBusinessViews.CreateOrdersAsync(new AcceptanceOrders(owner, new(2026, 12, 4)), party, new(2026, 12, 4), token)
         };
         using var font = new Font("Segoe UI", fontSize);
@@ -2932,18 +2943,31 @@ public sealed partial class AppShellTests
             var releaseMasterData = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             source.BeforeRead = releaseMasterData.Task;
             await page.AcceptAsync(workspace.CallerDecisions.Choose(decision, contact), default);
+            var progress = Field<DevExpress.XtraWaitForm.ProgressPanel>(page, "viewLoadProgress");
+            var frame = Field<NavigationFrame>(page, "tabs");
             try
             {
-                var progress = Field<MarqueeProgressBarControl>(page, "viewLoadProgress");
                 Assert.IsTrue(progress.Visible);
                 Assert.IsTrue(page.ClientRectangle.Contains(page.RectangleToClient(progress.RectangleToScreen(progress.ClientRectangle))));
+                Assert.IsFalse(frame.Visible);
                 Assert.IsFalse(Field<AccordionControl>(page, "masterEditorSection").Visible);
+                await Task.Delay(350);
                 using var loadingShot = UiAudit.Capture(host);
                 loadingShot.Save(Path.Combine(output, $"master-data-loading-{width}-{addressCount}.png"), ImageFormat.Png);
+                releaseMasterData.TrySetResult();
+                await documentsStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
+                Assert.AreEqual(1, Field<TableLayoutPanel>(page, "recordHost").Controls.Count);
+                Assert.IsTrue(progress.Visible);
+                Assert.IsFalse(frame.Visible);
             }
-            finally { releaseMasterData.TrySetResult(); }
+            finally
+            {
+                releaseMasterData.TrySetResult();
+                releaseDocuments.TrySetResult();
+            }
             await page.PendingLoads;
-            Assert.IsFalse(Field<MarqueeProgressBarControl>(page, "viewLoadProgress").Visible);
+            Assert.IsFalse(progress.Visible);
+            Assert.IsTrue(frame.Visible);
             var editor = Field<PartyMasterDataEditor>(page, "masterEditor");
             Assert.IsTrue(editor.Visible);
             var editorAccordion = Field<AccordionControl>(page, "masterEditorSection");

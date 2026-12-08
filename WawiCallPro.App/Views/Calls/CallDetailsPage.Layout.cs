@@ -35,16 +35,15 @@ public partial class CallDetailsPage
         var width = Math.Max(1, layout.ClientSize.Width - layout.Padding.Horizontal);
         var choiceWidth = Math.Min(31 * Font.Height, Math.Max(1, actions.GetColumnWidths().FirstOrDefault() - choiceEdit.Margin.Horizontal));
         if (actions.ClientSize.Width > 0 && choiceEdit.Width != choiceWidth) choiceEdit.Width = choiceWidth;
-        var height = layout.Padding.Vertical + tabs.Margin.Vertical
-            + WawiCallPro.App.Hosting.DpiLayoutMetrics.FontThreshold(88, tabs.Font.SizeInPoints, DeviceDpi)
-            + LogicalToDeviceUnits(8);
+        var height = layout.Padding.Vertical + viewHost.Margin.Vertical
+            + WawiCallPro.App.Hosting.DpiLayoutMetrics.FontThreshold(88, tabs.Font.SizeInPoints, DeviceDpi);
         if (tabs.SelectedPage == masterTab)
         {
             UpdateDocumentsHeight();
         }
         foreach (Control control in layout.Controls)
         {
-            if (ReferenceEquals(control, tabs) || ReferenceEquals(control, viewLoadProgress) || !control.Visible) continue;
+            if (ReferenceEquals(control, viewHost) || !control.Visible) continue;
             height += control.GetPreferredSize(new Size(Math.Max(1, width - control.Margin.Horizontal), 0)).Height
                 + control.Margin.Vertical;
         }

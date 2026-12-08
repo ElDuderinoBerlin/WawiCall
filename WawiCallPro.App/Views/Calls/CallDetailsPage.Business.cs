@@ -53,7 +53,7 @@ public partial class CallDetailsPage
         RefreshViewLoadProgress();
     }
 
-    private void ShowBusinessNavigation(PartyKey owner, IEnumerable<PluginViewDescriptor> descriptors)
+    private Task ShowBusinessNavigation(PartyKey owner, IEnumerable<PluginViewDescriptor> descriptors)
     {
         if (_businessOwner != owner) ResetBusinessNavigation();
         _businessOwner = owner;
@@ -106,7 +106,7 @@ public partial class CallDetailsPage
                 SelectCallTab(masterTab);
         }
         LoadSelectedBusinessTab();
-        BindDocuments(owner, hasDocuments);
+        return BindDocuments(owner, hasDocuments);
     }
 
     private bool TryOpenInitialView(PartyKey owner, string id)
@@ -138,10 +138,10 @@ public partial class CallDetailsPage
         return Task.WhenAll(_businessLoads.Where(load => load.Key.Revision == revision).Select(load => load.Value));
     }
 
-    private void BindDocuments(PartyKey owner, bool available)
+    private Task BindDocuments(PartyKey owner, bool available)
     {
         documentsLayout.Visible = available;
-        if (!available) return;
+        if (!available) return Task.CompletedTask;
         if (!_documentHosts.TryGetValue(owner, out var host))
         {
             host = new Panel { Dock = DockStyle.Fill };
@@ -158,8 +158,8 @@ public partial class CallDetailsPage
         }
         var expanded = _openDocuments.Contains(owner);
         ShowDocuments(expanded);
-        QueueBusinessView(host, owner, "documents");
         UpdateContentExtent();
+        return QueueBusinessView(host, owner, "documents");
     }
 
     private void Documents_ExpansionChanged(object? sender, EventArgs e)
@@ -210,17 +210,18 @@ public partial class CallDetailsPage
         QueueBusinessView(page, owner, page.Name);
     }
 
-    private void QueueBusinessView(Control page, PartyKey owner, string id)
+    private Task QueueBusinessView(Control page, PartyKey owner, string id)
     {
         if (_scope?.Current is not { } context || context != _businessContext
-            || _stopping.IsCancellationRequested || _views.ContainsKey(page)) return;
+            || _stopping.IsCancellationRequested || _views.ContainsKey(page)) return Task.CompletedTask;
         var key = (page, context.Revision);
-        if (_businessLoads.TryGetValue(key, out var pending) && !pending.IsCompleted) return;
+        if (_businessLoads.TryGetValue(key, out var pending) && !pending.IsCompleted) return pending;
         foreach (var finished in _businessLoads.Where(load => load.Value.IsCompleted).Select(load => load.Key).ToArray())
             _businessLoads.Remove(finished);
         var task = OpenBusinessViewAsync(page, owner, id);
         _businessLoads[key] = task;
         TrackLoad(task);
+        return task;
     }
 
     private async Task OpenBusinessViewAsync(Control page, PartyKey owner, string id)
