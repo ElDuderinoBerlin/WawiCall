@@ -54,7 +54,7 @@ public sealed partial class AppShellTests
         await workspace.Companies.SelectAsync(companies[0]);
         var factory = new PartySearchWorkspaceFactory(workspace.Directory, new SearchAdapter(workspace.Directory), new PartyPresentation(), workspace.Dispatcher);
         using var form = new MainForm(workspace.Application, workspace.Configuration, workspace, services.GetRequiredService<AppUiState>(),
-            new LogWindowService(), new AudioCatalogDouble(), new UnconfiguredMailViewSource(), new PartySearchWorkspaceAccess(workspace.Plugins, factory, workspace.Dispatcher));
+            new LogWindowService(), new AudioCatalogDouble(), new PartySearchWorkspaceAccess(workspace.Plugins, factory, workspace.Dispatcher));
         form.PrepareForBackgroundRun(); form.Show(); form.Navigate("parties"); await Field<Task>(form, "_selectionTask");
         var search = (PartySearchPage)form.GetActiveDocumentView()!; await search.ReloadAsync();
         Field<LookUpEdit>(search, "companyEdit").EditValue = companies[0].Key;

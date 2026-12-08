@@ -116,7 +116,7 @@ public sealed partial class AppShellTests
             new SearchAdapter(workspace.Directory), new PartyPresentation(), workspace.Dispatcher);
         var access = new PartySearchWorkspaceAccess(workspace.Plugins, factory, workspace.Dispatcher);
         using var form = new MainForm(workspace.Application, workspace.Configuration, workspace, services.GetRequiredService<AppUiState>(),
-            new LogWindowService(), new AudioCatalogDouble(), new UnconfiguredMailViewSource(), access);
+            new LogWindowService(), new AudioCatalogDouble(), access);
         form.PrepareForBackgroundRun(); form.Show(); form.Navigate("parties");
         await Field<Task>(form, "_selectionTask");
         var page = (PartySearchPage)form.GetActiveDocumentView()!; await page.ReloadAsync();
@@ -131,7 +131,7 @@ public sealed partial class AppShellTests
     {
         var access = new PendingPartyAccess();
         using var form = new MainForm(workspace.Application, workspace.Configuration, workspace, services.GetRequiredService<AppUiState>(),
-            new LogWindowService(), new AudioCatalogDouble(), new UnconfiguredMailViewSource(), access);
+            new LogWindowService(), new AudioCatalogDouble(), access);
         form.PrepareForBackgroundRun(); form.Show(); form.Navigate("parties");
         var stop = form.PrepareToCloseAsync();
         Assert.IsTrue(access.Token.IsCancellationRequested); Assert.IsFalse(stop.IsCompleted);

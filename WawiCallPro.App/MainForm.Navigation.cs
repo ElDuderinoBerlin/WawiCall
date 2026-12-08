@@ -22,7 +22,7 @@ public partial class MainForm
     {
         if (_closing || !Visible || _state is null) return;
         var id = _documents.FirstOrDefault(pair => ReferenceEquals(pair.Value, document)).Key;
-        if (id is "home" or "history" or "mail" or "help" or "parties") _state.SaveTab("MainWorkspace", id);
+        if (id is "home" or "history" or "help" or "parties") _state.SaveTab("MainWorkspace", id);
     }
     private void Document_Closed(object sender, DocumentEventArgs e)
     {

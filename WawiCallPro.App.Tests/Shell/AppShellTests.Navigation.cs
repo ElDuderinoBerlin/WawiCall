@@ -25,14 +25,14 @@ public sealed partial class AppShellTests
         var ribbon = Field<RibbonControl>(form, "ribbon");
         Assert.AreEqual(RibbonQuickAccessToolbarLocation.Above, ribbon.ToolbarLocation); Assert.AreSame(back, ribbon.Toolbar.ItemLinks[0].Item); Assert.AreSame(forward, ribbon.Toolbar.ItemLinks[1].Item);
         Assert.IsFalse(back.Enabled); Assert.IsFalse(forward.Enabled); Assert.IsNotNull(back.ImageOptions.SvgImage); Assert.IsNotNull(forward.ImageOptions.SvgImage);
-        var home = form.GetActiveDocumentView(); form.Navigate("history"); var history = form.GetActiveDocumentView(); form.Navigate("mail"); var mail = form.GetActiveDocumentView();
+        var home = form.GetActiveDocumentView(); form.Navigate("history"); var history = form.GetActiveDocumentView(); form.Navigate("help"); var help = form.GetActiveDocumentView();
         Assert.IsTrue(back.Enabled); Assert.IsFalse(forward.Enabled);
         back.PerformClick(); Assert.AreSame(history, form.GetActiveDocumentView()); Assert.IsTrue(forward.Enabled);
         back.PerformClick(); Assert.AreSame(home, form.GetActiveDocumentView()); Assert.IsFalse(back.Enabled);
-        forward.PerformClick(); Assert.AreSame(history, form.GetActiveDocumentView()); forward.PerformClick(); Assert.AreSame(mail, form.GetActiveDocumentView());
+        forward.PerformClick(); Assert.AreSame(history, form.GetActiveDocumentView()); forward.PerformClick(); Assert.AreSame(help, form.GetActiveDocumentView());
         var documents = Field<Dictionary<string, BaseDocument>>(form, "_documents"); var view = Field<DevExpress.XtraBars.Docking2010.Views.Tabbed.TabbedView>(form, "tabbedView");
         view.Controller.Activate(documents["home"]); Assert.AreSame(home, form.GetActiveDocumentView());
-        back.PerformClick(); Assert.AreSame(mail, form.GetActiveDocumentView()); Assert.AreEqual(3, documents.Count);
+        back.PerformClick(); Assert.AreSame(help, form.GetActiveDocumentView()); Assert.AreEqual(3, documents.Count);
         await form.PrepareToCloseAsync();
     });
 
@@ -41,18 +41,18 @@ public sealed partial class AppShellTests
     {
         using var form = new MainForm(workspace.Application, workspace.Configuration, workspace, services.GetRequiredService<AppUiState>());
         form.PrepareForBackgroundRun(); form.Show(); var home = form.GetActiveDocumentView();
-        form.Navigate("history"); var history = form.GetActiveDocumentView(); form.Navigate("mail"); var mail = form.GetActiveDocumentView();
+        form.Navigate("history"); var history = form.GetActiveDocumentView(); form.Navigate("help"); var help = form.GetActiveDocumentView();
         var back = Field<BarButtonItem>(form, "navigateBackItem"); var forward = Field<BarButtonItem>(form, "navigateForwardItem");
         back.PerformClick(); form.Navigate("about"); Assert.IsFalse(forward.Enabled);
         back.PerformClick(); Assert.AreSame(history, form.GetActiveDocumentView());
         var document = Field<Dictionary<string, BaseDocument>>(form, "_documents")["history"];
         var close = typeof(MainForm).GetMethod("CloseDocumentAsync", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
-        await (Task)close.Invoke(form, [document])!;
+        await (Task)close.Invoke(form, [document, false])!;
         Assert.IsTrue(history!.IsDisposed);
         // Whichever native neighbor receives focus, no traversal may return the disposed view.
         for (var count = 0; count < 8 && back.Enabled; count++) { back.PerformClick(); Assert.AreNotSame(history, form.GetActiveDocumentView()); }
         for (var count = 0; count < 8 && forward.Enabled; count++) { forward.PerformClick(); Assert.AreNotSame(history, form.GetActiveDocumentView()); }
-        Assert.IsFalse(mail!.IsDisposed); Assert.IsFalse(home!.IsDisposed); await form.PrepareToCloseAsync();
+        Assert.IsFalse(help!.IsDisposed); Assert.IsFalse(home!.IsDisposed); await form.PrepareToCloseAsync();
     });
 
     [TestMethod]

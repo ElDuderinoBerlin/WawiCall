@@ -23,7 +23,9 @@ Für die laufende Installation liefert `GetViewsJson()` die verfügbaren View-ID
 | `database` | `FrmDatabaseSetup`. Öffnet den Einrichtungsassistenten zur interaktiven Bedienung. |
 | `recording-inventory`, `announcements` | Aufnahmebestand und Ansagenverwaltung als modale Dialoge öffnen. Beide Aufrufe verwenden einen leeren Kontext. |
 | `audio-convert`, `audio-mix` | Die Werkzeuge zum Umwandeln und Mischen von Audiodateien mit leerem Kontext öffnen. |
-| `mail`, `log`, `help`, `about` | E-Mail-Ansicht, Log-Fenster, Hilfe und `FrmUeber`. |
+| `log`, `help`, `about` | Log-Fenster, Hilfe und `FrmUeber`. |
+
+E-Mails werden im zugeordneten Gespräch angezeigt. Der frühere Aufruf `ShowView("mail", …)` liefert `NotSupported`.
 
 COM stößt hier die Navigation an. Eingaben, Speichern, Assistentenschritte und andere Aktionen in den Ansichten bedient der Benutzer. Bei einem blockierenden Dialog kann ein konkurrierender Aufruf `Busy` liefern. Fachansichten setzen die jeweilige Lizenz-, Plugin- und Mandantenfreigabe voraus. [Viewkatalog](../WawiCallPro.App/Hosting/Automation/AppAutomationCatalog.cs) · [Fensterrouting](../WawiCallPro.App/MainForm.Automation.cs) · [COM-Anleitung](COM-Automation-Anleitung.md)
 

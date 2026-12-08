@@ -20,7 +20,7 @@ internal sealed class AppAutomationCatalog(IProductPluginRuntime runtime, IBusin
         : this(runtime, directory, dispatcher, state, logs) => _windowStartup = windowStartup;
 
     internal static ImmutableArray<AutomationView> BaseViews { get; } = [
-        new("home", "Startseite"), new("history", "Gesprächshistorie"), new("mail", "E-Mails"),
+        new("home", "Startseite"), new("history", "Gesprächshistorie"),
         new("help", "Hilfe"), new("about", "Über WawiCallPro"), new("log", "Log-Fenster"),
         new("recording-inventory", "Aufnahmebestand"), new("announcements", "Ansagenverwaltung"),
         new("audio-convert", "Audiodatei umwandeln"), new("audio-mix", "Audiodateien mischen"),

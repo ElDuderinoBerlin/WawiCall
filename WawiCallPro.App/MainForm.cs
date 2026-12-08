@@ -8,6 +8,7 @@ using DevExpress.XtraBars.Docking;
 using DevExpress.XtraBars.Docking2010.Views;
 using WawiCallPro.App.Hosting;
 using WawiCallPro.App.Views;
+using WawiCallPro.Interfaces.Audio;
 using WawiCallPro.Interfaces.Companies;
 using WawiCallPro.Interfaces.Parties;
 using WawiCallPro.Plugin.Windows;
@@ -24,7 +25,6 @@ public partial class MainForm : RibbonForm
     private readonly AppWorkspace? _workspace;
     private readonly AppUiState? _state;
     private readonly WawiCallPro.Interfaces.Audio.IAudioDeviceCatalog? _audioDevices;
-    private readonly WawiCallPro.Interfaces.Office.IMailViewSource? _mailSource;
     private readonly IPartySearchWorkspaceAccess? _partyWorkspaces;
     private readonly Dictionary<BaseDocument, IPluginViewHandle> _pluginPages = [];
     private readonly Dictionary<string, BaseDocument> _documents = [];
@@ -55,13 +55,10 @@ public partial class MainForm : RibbonForm
         ILogWindowService logs, WawiCallPro.Interfaces.Audio.IAudioDeviceCatalog audioDevices)
         : this(application, configuration, workspace, state, logs) => _audioDevices = audioDevices ?? throw new ArgumentNullException(nameof(audioDevices));
 
-    public MainForm(ApplicationDescriptor application, ApplicationConfigurationService configuration, AppWorkspace workspace, AppUiState state,
-        ILogWindowService logs, WawiCallPro.Interfaces.Audio.IAudioDeviceCatalog audioDevices, WawiCallPro.Interfaces.Office.IMailViewSource mailSource)
-        : this(application, configuration, workspace, state, logs, audioDevices) => _mailSource = mailSource ?? throw new ArgumentNullException(nameof(mailSource));
-
-    public MainForm(ApplicationDescriptor application, ApplicationConfigurationService configuration, AppWorkspace workspace, AppUiState state,
-        ILogWindowService logs, WawiCallPro.Interfaces.Audio.IAudioDeviceCatalog audioDevices, WawiCallPro.Interfaces.Office.IMailViewSource mailSource,
-        IPartySearchWorkspaceAccess partyWorkspaces) : this(application, configuration, workspace, state, logs, audioDevices, mailSource)
+    public MainForm(ApplicationDescriptor application, ApplicationConfigurationService configuration,
+        AppWorkspace workspace, AppUiState state,
+        ILogWindowService logs, IAudioDeviceCatalog audioDevices,
+        IPartySearchWorkspaceAccess partyWorkspaces) : this(application, configuration, workspace, state, logs, audioDevices)
         => _partyWorkspaces = partyWorkspaces;
 
     internal void PrepareForBackgroundRun()
@@ -128,7 +125,7 @@ public partial class MainForm : RibbonForm
         _state?.Restore(dockManager);
         var workspaceTab = _state?.ReadTab("MainWorkspace");
         if (_configuration?.Current.Options.User.ShowStartPage != false) Navigate("home");
-        if (workspaceTab is "history" or "mail" or "help" || workspaceTab == "parties" && _workspace?.CanUseBusinessDirectory == true)
+        if (workspaceTab is "history" or "help" || workspaceTab == "parties" && _workspace?.CanUseBusinessDirectory == true)
             Navigate(workspaceTab);
         _state?.RestoreRibbonTab(ribbon);
         ribbon.SelectedPageChanged += (_, _) =>
@@ -205,7 +202,7 @@ public partial class MainForm : RibbonForm
 
     internal void Navigate(string id)
     {
-        if (_closing) return;
+        if (_closing || id == "mail") return;
         if (id == "parties") { if (_selectionTask.IsCompleted) _selectionTask = OpenPartyWorkspaceAsync(); return; }
         if (id == "caller") { OpenCallerLookup(); return; }
         if (id is "settings" or "plugin") { OpenSettings(id == "plugin"); return; }
@@ -225,10 +222,6 @@ public partial class MainForm : RibbonForm
                 history.CallbackRequested += PrepareHistoryCallback;
                 history.ConversationRequested += History_ConversationRequested;
                 content = history; caption = "Gesprächshistorie"; break;
-            case "mail":
-                var mail = new MailPage(); if (_mailSource is not null) mail.Bind(_mailSource, _state);
-                if (_workspace?.Mail is not null) mail.ConfigureMailActions(_workspace.Mail, true);
-                content = mail; caption = "E-Mails"; break;
             default:
                 var start = new StartPage(); start.Navigate += Navigate;
                 if (id == "help") start.SetContent("WawiCallPro verwenden",
@@ -302,9 +295,7 @@ public partial class MainForm : RibbonForm
         var stopNotes = _callPages.Values.Select(call => call.Page.Notes.StopAsync()).Concat(
             _documents.Values.Select(document => document.Control).OfType<Panel>()
                 .SelectMany(host => host.Controls.OfType<HistoryPage>()).Select(history => history.StopAsync())).ToArray();
-        var stopMail = _documents.Values.Select(document => document.Control).OfType<Panel>()
-            .SelectMany(host => host.Controls.OfType<MailPage>()).Select(mail => mail.StopAsync()).ToArray();
-        await Task.WhenAll(stopNotes.Concat(stopMail));
+        await Task.WhenAll(stopNotes);
         if (_operation is not null) await _operation.StopAsync();
         foreach (var page in _documents.Values.ToArray()) await StopPageAsync(page.Control);
         foreach (var settings in OwnedForms.OfType<FrmSettings>()) await settings.StopAsync();
@@ -326,7 +317,7 @@ public partial class MainForm : RibbonForm
         == DialogResult.Yes;
     private static Task StopPageAsync(Control? control) => (control is Panel { Controls.Count: > 0 } host ? host.Controls[0] : control) switch
     {
-        HistoryPage page => page.StopAsync(), CallDetailsPage page => page.StopAsync(), MailPage page => page.StopAsync(), _ => Task.CompletedTask
+        HistoryPage page => page.StopAsync(), CallDetailsPage page => page.StopAsync(), _ => Task.CompletedTask
     };
     private async void ClosePage_Click(object sender, ItemClickEventArgs e)
     {
@@ -385,7 +376,6 @@ public partial class MainForm : RibbonForm
     private void AppendOutput(string message) => logPanel.Append(message);
     private void Home_Click(object sender, ItemClickEventArgs e) => Navigate("home");
     private void History_Click(object sender, ItemClickEventArgs e) => Navigate("history");
-    private void Mail_Click(object sender, ItemClickEventArgs e) => Navigate("mail");
     private void Caller_Click(object sender, ItemClickEventArgs e) => Navigate("caller");
     internal FrmCallerLookup CreateCallerDialog() => _workspace is null ? new FrmCallerLookup() : new FrmCallerLookup(_workspace, _state);
     private void OpenCallerLookup()
@@ -450,7 +440,6 @@ public partial class MainForm : RibbonForm
     }
     private void HomeNavigation_Click(object? sender, EventArgs e) => Navigate("home");
     private void HistoryNavigation_Click(object? sender, EventArgs e) => Navigate("history");
-    private void MailNavigation_Click(object? sender, EventArgs e) => Navigate("mail");
     private void SettingsNavigation_Click(object? sender, EventArgs e) => OpenSettings();
     private void HelpNavigation_Click(object? sender, EventArgs e) => helpDock.Show();
     internal FrmSettings CreateSettingsDialog(bool plugins = false)
@@ -575,7 +564,7 @@ public partial class MainForm : RibbonForm
     }
     private void ConfigureIcons()
     {
-        foreach (var (item, file) in new[] { (navigateBackItem,"NavigateBack"), (navigateForwardItem,"NavigateForward"), (homeItem,"Home"), (historyItem,"History"), (mailItem,"Mail"), (partiesItem,"Caller"), (callerItem,"Caller"), (dialItem,"Dial"), (closeItem,"Close"), (trayItem,"Tray"), (exitItem,"Close"), (databaseStatusItem,"DatabaseCheck"), (databaseSetupItem,"Database"), (databaseBackupItem,"Export"), (databaseRestoreItem,"Import"), (settingsItem,"Settings"), (resetItem,"Reset"), (fontItem,"Font"), (helpItem,"Help"), (aboutItem,"About"), (navigationItem,"Home"), (outputItem,"History"), (trayShowItem,"Tray"), (trayHistoryItem,"History"), (traySettingsItem,"Settings"), (trayExitItem,"Close") })
+        foreach (var (item, file) in new[] { (navigateBackItem,"NavigateBack"), (navigateForwardItem,"NavigateForward"), (homeItem,"Home"), (historyItem,"History"), (partiesItem,"Caller"), (callerItem,"Caller"), (dialItem,"Dial"), (closeItem,"Close"), (trayItem,"Tray"), (exitItem,"Close"), (databaseStatusItem,"DatabaseCheck"), (databaseSetupItem,"Database"), (databaseBackupItem,"Export"), (databaseRestoreItem,"Import"), (settingsItem,"Settings"), (resetItem,"Reset"), (fontItem,"Font"), (helpItem,"Help"), (aboutItem,"About"), (navigationItem,"Home"), (outputItem,"History"), (trayShowItem,"Tray"), (trayHistoryItem,"History"), (traySettingsItem,"Settings"), (trayExitItem,"Close") })
         {
             item.ImageOptions.SvgImage = RibbonIconHelper.Load(file);
         }
@@ -606,8 +595,6 @@ public partial class MainForm : RibbonForm
                 if (group.Items.Contains(tab)) group.SetSelected(tab);
         _lastDocument = document;
         SaveWorkspaceTab(document);
-        if (GetActiveDocumentView() is MailPage) ribbon.SelectedPage = mailRibbon;
-        else if (ribbon.SelectedPage == mailRibbon) ribbon.SelectedPage = startRibbon;
         UpdateViewNavigation();
     }
 }

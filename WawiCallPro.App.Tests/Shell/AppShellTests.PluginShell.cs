@@ -43,7 +43,7 @@ public sealed partial class AppShellTests
         };
         var access = new ShellPartyAccess();
         using var main = new MainForm(workspace.Application, workspace.Configuration, workspace, services.GetRequiredService<AppUiState>(),
-            new LogWindowService(), new AudioCatalogDouble(), new UnconfiguredMailViewSource(), access);
+            new LogWindowService(), new AudioCatalogDouble(), access);
         main.PrepareForBackgroundRun();
         main.Show();
         await main.ReloadPluginShellAsync();

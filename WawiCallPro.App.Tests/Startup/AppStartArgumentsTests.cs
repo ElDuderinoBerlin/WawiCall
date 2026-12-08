@@ -64,6 +64,7 @@ public sealed class AppStartArgumentsTests
 
     [TestMethod]
     [DataRow("--automation-open", "unknown")]
+    [DataRow("--automation-open", "mail")]
     [DataRow("--automation-output", "--diagnostics")]
     [DataRow("--automation-output", " ")]
     [DataRow("--profile", "current")]

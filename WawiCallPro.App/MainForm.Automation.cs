@@ -214,7 +214,7 @@ public partial class MainForm
             var document = tabbedView.AddDocument(host); document.Caption = "Gesprächsdetails";
             _documents.Add(key, document); ActivateDocument(document); return;
         }
-        if (id is not ("home" or "history" or "mail" or "help" or "about")) throw new AutomationFault(AutomationFailure.NotSupported);
+        if (id is not ("home" or "history" or "help" or "about")) throw new AutomationFault(AutomationFailure.NotSupported);
         Navigate(id);
     }
 

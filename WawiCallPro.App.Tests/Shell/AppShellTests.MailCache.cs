@@ -76,21 +76,17 @@ public sealed partial class AppShellTests
     });
 
     [TestMethod]
-    public Task MailRibbonShutdownAlsoCancelsAndAwaitsTheDirectViewReload() => WithWorkspace(async (workspace, services, _) =>
+    public Task MailRibbonOperationKeepsTheCurrentWorkspace() => WithWorkspace(async (workspace, services, _) =>
     {
         using var form = new MainForm(workspace.Application, workspace.Configuration, workspace, services.GetRequiredService<AppUiState>());
-        form.PrepareForBackgroundRun(); form.Show(); form.Navigate("mail");
-        var page = (MailPage)form.GetActiveDocumentView()!;
-        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously); CancellationToken captured = default;
-        var source = new MailSourceDouble { BeforeFolders = async token => { captured = token; entered.TrySetResult(); await release.Task; } };
-        page.Bind(source, null);
-        var pending = form.RunMailOperationAsync(_ => Task.CompletedTask, "Erledigt");
-        await entered.Task;
-        var closing = form.PrepareToCloseAsync();
-        for (var i = 0; i < 100 && !captured.IsCancellationRequested; i++) await Task.Delay(5);
-        Assert.IsTrue(captured.IsCancellationRequested); Assert.IsFalse(closing.IsCompleted);
-        release.SetResult(); await pending; await closing;
+        form.PrepareForBackgroundRun();
+        form.Show();
+        form.Navigate("history");
+        var history = form.GetActiveDocumentView();
+        await form.RunMailOperationAsync(_ => Task.CompletedTask, "Erledigt");
+        Assert.AreSame(history, form.GetActiveDocumentView());
+        Assert.AreEqual("Erledigt", Field<LabelControl>(form, "connectionLabel").Text);
+        await form.PrepareToCloseAsync();
     });
 
     [TestMethod]

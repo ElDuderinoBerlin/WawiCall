@@ -52,6 +52,8 @@ public partial class CallDetailsPage : XtraUserControl
     }
     internal CallSnapshot Call => _scope!.Call;
     internal CallViewContext? Context => _scope?.Current;
+    internal MailPage? ActiveMailView => tabs.SelectedPage?.Tag is CallViewContext mailContext
+        && Context?.Party == mailContext.Party ? _mailViews.GetValueOrDefault(mailContext.Party) : null;
     internal bool HasUniqueIncomingMatch => _scope is not null && Call.Direction == CallDirection.Incoming
         && Context is not null && _acceptedDecision?.Kind == CallerMatchDecisionKind.Unique;
     internal Task PendingLoads => _pendingLoads;

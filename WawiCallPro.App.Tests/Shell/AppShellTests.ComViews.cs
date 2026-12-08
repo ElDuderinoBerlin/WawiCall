@@ -192,7 +192,7 @@ public sealed partial class AppShellTests
         var access = new PartySearchWorkspaceAccess(workspace.Plugins, new PartySearchWorkspaceFactory(source, search,
             new PartyPresentation(), workspace.Dispatcher), workspace.Dispatcher);
         using var form = new MainForm(workspace.Application, workspace.Configuration, workspace, services.GetRequiredService<AppUiState>(),
-            new LogWindowService(), new AudioCatalogDouble(), services.GetRequiredService<WawiCallPro.Interfaces.Office.IMailViewSource>(), access);
+            new LogWindowService(), new AudioCatalogDouble(), access);
         form.PrepareForBackgroundRun(); form.Show();
         await workspace.Companies.SelectAsync(companies[0]);
         var state = new AppAutomationState(workspace.Application, TimeProvider.System);
@@ -230,7 +230,7 @@ public sealed partial class AppShellTests
         Assert.AreEqual("Succeeded", (await AutomationDone(app, app.ShowView("plugin:orders", context))).State);
         Assert.AreEqual(rows[0].Key, plugin.CreatedParties.Last());
         plugin.CreatedControls.Last().Tag = true;
-        Assert.AreEqual("Succeeded", (await AutomationDone(app, app.ShowView("mail", ""))).State);
+        Assert.AreEqual("NotSupported", (await AutomationDone(app, app.ShowView("mail", ""))).ErrorCode);
         var view = Field<DevExpress.XtraBars.Docking2010.Views.Tabbed.TabbedView>(form, "tabbedView");
         var active = view.ActiveDocument;
         Assert.AreEqual("Succeeded", (await AutomationDone(app, app.Show())).State);
@@ -247,6 +247,7 @@ public sealed partial class AppShellTests
         using var views = System.Text.Json.JsonDocument.Parse(app.GetViewsJson());
         var ids = views.RootElement.GetProperty("Items").EnumerateArray()
             .Select(item => item.GetProperty("Id").GetString()).ToArray();
+        CollectionAssert.DoesNotContain(ids, "mail");
         var customerStubContext = System.Text.Json.JsonSerializer.Serialize(new { companyKey = keys[1], customerNumber = "00123" });
         var supplierContext = System.Text.Json.JsonSerializer.Serialize(new { companyKey = keys[0], supplierNumber = "00123" });
         foreach (var descriptor in PartyBusinessViews.Descriptors)

@@ -16,7 +16,7 @@ internal static class UiAudit
     {
         var requested = selectedSurface is not null ? new[] { selectedSurface }
             : Environment.GetEnvironmentVariable("LX_UI_AUDIT_SURFACES")?.Split(',', StringSplitOptions.TrimEntries);
-        var surfaces = new[] { ("MainForm", "home"), ("PartySearchPage", "parties"), ("FrmSettings", "settings"), ("PluginPage", "plugins"), ("MailSettingsPage", "settings"), ("FrmDial", "dial"), ("HistoryPage", "history"), ("MailPage", "mail"), ("CallerLookupPage", "caller"), ("CallDetailsPage", "call-details"), ("PhoneNumberDiagnosticsPage", "number-diagnostics") }
+        var surfaces = new[] { ("MainForm", "home"), ("PartySearchPage", "parties"), ("FrmSettings", "settings"), ("PluginPage", "plugins"), ("MailSettingsPage", "settings"), ("FrmDial", "dial"), ("HistoryPage", "history"), ("MailPage", ""), ("CallerLookupPage", "caller"), ("CallDetailsPage", "call-details"), ("PhoneNumberDiagnosticsPage", "number-diagnostics") }
             .Where(surface => requested is null || requested.Contains(surface.Item1)).ToArray();
         if (surfaces.Length == 0) throw new ArgumentException("Keine bekannte Oberfläche für die Renderprüfung ausgewählt.");
         Directory.CreateDirectory(outputDirectory);
@@ -130,6 +130,23 @@ internal static class UiAudit
                         shot.Save(Path.Combine(outputDirectory, $"FrmDial-{size.Width}-{fontSize:0}.png"), ImageFormat.Png);
                         continue;
                     }
+                    if (surface == "MailPage")
+                    {
+                        using var mail = new Views.MailPage { Dock = DockStyle.Fill };
+                        mail.Bind(new Hosting.UnconfiguredMailViewSource(), null);
+                        form.ClientSize = size;
+                        form.Controls.Add(mail);
+                        mail.BringToFront();
+                        CreateHandles(mail);
+                        await mail.ReloadAsync();
+                        using var mailBitmap = CaptureMail(mail);
+                        mailBitmap.Save(Path.Combine(outputDirectory, $"MailPage-{size.Width}-{fontSize:0}.png"), ImageFormat.Png);
+                        form.Scale(new SizeF(1.5F, 1.5F)); form.PerformLayout();
+                        using var scaledMailBitmap = CaptureMail(mail);
+                        scaledMailBitmap.Save(Path.Combine(outputDirectory, $"MailPage-{size.Width}-{fontSize:0}-scale150.png"), ImageFormat.Png);
+                        await mail.StopAsync();
+                        continue;
+                    }
                     form.Navigate(page);
                     form.MinimumSize = Size.Empty;
                     form.ClientSize = size;
@@ -138,15 +155,6 @@ internal static class UiAudit
                     form.Show();
                     Application.DoEvents();
                     form.Refresh();
-                    if (surface == "MailPage" && form.GetActiveDocumentView() is Views.MailPage mail)
-                    {
-                        using var mailBitmap = CaptureMail(mail);
-                        mailBitmap.Save(Path.Combine(outputDirectory, $"MailPage-{size.Width}-{fontSize:0}.png"), ImageFormat.Png);
-                        form.Scale(new SizeF(1.5F, 1.5F)); form.PerformLayout();
-                        using var scaledMailBitmap = CaptureMail(mail);
-                        scaledMailBitmap.Save(Path.Combine(outputDirectory, $"MailPage-{size.Width}-{fontSize:0}-scale150.png"), ImageFormat.Png);
-                        continue;
-                    }
                     if (surface == "HistoryPage" && form.GetActiveDocumentView() is Views.HistoryPage history)
                     {
                         var action = history.Controls.Find("refreshButton", true).OfType<SimpleButton>().Single();

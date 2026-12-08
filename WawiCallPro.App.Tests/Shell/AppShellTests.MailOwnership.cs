@@ -65,7 +65,9 @@ public sealed partial class AppShellTests
             if (scale != 1F) host.Scale(new SizeF(scale, scale));
             await page.AcceptAsync(decision, CancellationToken.None); await page.PendingLoads;
             var view = Field<Dictionary<PartyKey, MailPage>>(page, "_mailViews")[contact.Key];
+            Assert.IsNull(page.ActiveMailView);
             var tab = (NavigationPage)view.Parent!; Field<NavigationFrame>(page, "tabs").SelectedPage = tab;
+            Assert.AreSame(view, page.ActiveMailView);
             host.PerformLayout(); CreateHandles(view); await view.ReloadAsync(); CheckVisibleMailBounds(view);
             Assert.AreEqual(1, Field<TileView>(view, "messagesView").DataRowCount, Field<LabelControl>(view, "statusLabel").Text);
             Assert.AreEqual("Synthetic second-contact mail", Field<LabelControl>(view, "subjectLabel").Text);

@@ -50,7 +50,7 @@ public sealed partial class AppShellTests
                 var uiState = services.GetRequiredService<AppUiState>();
                 var searchFactory = new PartySearchWorkspaceFactory(workspace.Directory, new SearchAdapter(workspace.Directory), new PartySearchPresentation(uiState), workspace.Dispatcher);
                 using var form = new MainForm(workspace.Application, workspace.Configuration, workspace, uiState,
-                    new LogWindowService(), new AudioCatalogDouble(), new UnconfiguredMailViewSource(),
+                    new LogWindowService(), new AudioCatalogDouble(),
                     new PartySearchWorkspaceAccess(workspace.Plugins, searchFactory, workspace.Dispatcher));
                 form.PrepareForBackgroundRun(); form.Show(); Application.DoEvents();
                 form.Navigate("parties"); await Field<Task>(form, "_selectionTask");

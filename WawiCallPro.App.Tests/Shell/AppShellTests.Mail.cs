@@ -138,15 +138,25 @@ public sealed partial class AppShellTests
     });
 
     [TestMethod]
-    public Task MailViewIsReachableOnceThroughTheShellAndShutdownStopsItsSource() => WithWorkspace(async (workspace, services, plugin) =>
+    public Task MailViewIsNotOfferedAsAGlobalWorkspace() => WithWorkspace(async (workspace, services, _) =>
     {
-        var source = new MailSourceDouble();
-        using var form = new MainForm(workspace.Application, workspace.Configuration, workspace, services.GetRequiredService<AppUiState>(),
-            new LogWindowService(), new AudioCatalogDouble(), source);
-        form.PrepareForBackgroundRun(); form.Show(); form.Navigate("mail");
-        var page = (MailPage)form.GetActiveDocumentView()!; await page.ReloadAsync(); form.Navigate("mail"); Assert.AreSame(page, form.GetActiveDocumentView());
-        Assert.IsNotNull(Field<DevExpress.XtraBars.BarButtonItem>(form, "mailItem").ImageOptions.SvgImage);
-        await form.PrepareToCloseAsync(); Assert.IsFalse(Field<SimpleButton>(page, "reloadButton").Enabled);
+        var state = services.GetRequiredService<AppUiState>();
+        state.SaveTab("MainWorkspace", "mail");
+        using var form = new MainForm(workspace.Application, workspace.Configuration, workspace, state);
+        form.PrepareForBackgroundRun();
+        form.Show();
+        var home = form.GetActiveDocumentView();
+        Assert.IsInstanceOfType<HomeDashboard>(home);
+        Assert.IsFalse(Field<AccordionControl>(form, "navigation").Elements.Any(item => item.Text == "E-Mails"));
+        Assert.IsFalse(Field<DevExpress.XtraBars.Ribbon.RibbonControl>(form, "ribbon").Items.OfType<DevExpress.XtraBars.BarItem>()
+            .Any(item => item.Caption == "E-Mails"));
+        form.Navigate("mail");
+        Assert.AreSame(home, form.GetActiveDocumentView());
+        var output = Path.Combine(RenderOutput(), "conversation-mail");
+        Directory.CreateDirectory(output);
+        using var image = WawiCallPro.App.Diagnostics.UiAudit.Capture(form);
+        image.Save(Path.Combine(output, "main-navigation.png"), ImageFormat.Png);
+        await form.PrepareToCloseAsync();
     });
 
     [TestMethod]
@@ -169,14 +179,13 @@ public sealed partial class AppShellTests
         try
         {
             await host.Services.GetRequiredService<WawiCallPro.Utilities.Configuration.ApplicationConfigurationService>().StartAsync(default);
-            Assert.IsInstanceOfType<WawiCallPro.Office.MailCacheService>(host.Services.GetRequiredService<IMailViewSource>());
+            var source = host.Services.GetRequiredService<IMailViewSource>();
+            Assert.IsInstanceOfType<WawiCallPro.Office.MailCacheService>(source);
             var mail = host.Services.GetRequiredService<WawiCallPro.Office.MailApplication>();
             var party = new WawiCallPro.Interfaces.Parties.Party { Key = new(new(Enum.Parse<WawiCallPro.Interfaces.Companies.LexwareProductLine>(host.Services.GetRequiredService<ApplicationDescriptor>().ProductLine), "synthetic", "company"), WawiCallPro.Interfaces.Parties.PartyKind.Customer, "1"), DisplayName = "Synthetic" };
             Assert.AreEqual("OwnedPartyMailSource", mail.ForParty(party).GetType().Name);
-            using var form = ActivatorUtilities.CreateInstance<MainForm>(host.Services); form.PrepareForBackgroundRun();
-            form.Show(); form.Navigate("mail");
-            var page = (MailPage)form.GetActiveDocumentView()!; await page.ReloadAsync();
-            Assert.Contains("Kein importiertes Postfach", Field<LabelControl>(page, "statusLabel").Text); await form.PrepareToCloseAsync();
+            Assert.Contains("Kein importiertes Postfach", (await source.GetFoldersAsync()).Status);
+            using var form = ActivatorUtilities.CreateInstance<MainForm>(host.Services);
         }
         finally
         {

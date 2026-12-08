@@ -337,7 +337,7 @@ vorhandene Fenster, Modalität und dieselben fachlichen Sperren wie Ribbon und N
 
 | Ansicht | Zugang und Grenze seit Phase 4 |
 |---|---|
-| Startseite, Historie, E-Mails, Hilfe, Über | Explizite IDs `home`, `history`, `mail`, `help`, `about`; vorhandenes Dokument wiederverwenden. |
+| Startseite, Historie, Hilfe, Über | Explizite IDs `home`, `history`, `help`, `about`. Vorhandene Dokumente werden wiederverwendet. |
 | Kunden-/Lieferantensuche und Plugin-Fachansichten | `parties`, wenn das Plugin einen Sucharbeitsbereich anbietet; zusätzliche Ansichten nur als tatsächlich veröffentlichte `plugin:<id>`. `ShowCustomer`/`ShowSupplier` öffnen die vorhandenen schreibgeschützten Stammdaten über den vollständigen `PartyKey`. |
 | Anrufersuche und Gesprächsdetails | `caller` öffnet die Anrufersuche; optional `callId` für ein aktives Gespräch. `call` verlangt eine gültige Gesprächs-ID und öffnet aktive oder gespeicherte Details mit historischem Kontext und Notizschutz. |
 | Wähldialog | `ShowDial` oder `ShowView("dial", contextJson)` mit `companyKey`; vorbefüllen und anzeigen, ohne einen Ruf auszulösen. Das getrennte `Dial` verwendet seit Phase 5 den gemeinsamen Telefoniedienst. |

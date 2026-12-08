@@ -74,8 +74,7 @@ public partial class MainForm
             cancellation.Token.ThrowIfCancellationRequested();
             if (!_closing)
             {
-                Navigate("mail");
-                if (GetActiveDocumentView() is MailPage page)
+                if (GetActiveDocumentView() is CallDetailsPage { ActiveMailView: { } page })
                 {
                     loadingPage = page;
                     await page.ReloadAsync().WaitAsync(cancellation.Token);

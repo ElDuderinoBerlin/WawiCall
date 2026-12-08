@@ -7,7 +7,6 @@ internal sealed record AppDocumentationView(string NavigationId, string AuditSur
     {
         "home" => new("home", "MainForm"),
         "history" => new("history", "HistoryPage"),
-        "mail" => new("mail", "MailPage"),
         "settings" => new("settings", "FrmSettings"),
         "plugin" => new("plugin", "PluginPage"),
         "dial" => new("dial", "FrmDial"),
