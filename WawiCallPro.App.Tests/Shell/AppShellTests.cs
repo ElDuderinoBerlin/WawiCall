@@ -3745,12 +3745,16 @@ public sealed partial class AppShellTests
                 form.Show(); Application.DoEvents();
                 var page = Field<SettingsPage>(form, "settingsPage");
                 await page.ReloadAsync();
-                form.SettingsTabs.SelectedTabPage = Field<XtraTabPage>(page, "sipTab");
+                var previousTab = form.SettingsTabs.SelectedTabPage;
+                var sipTab = Field<XtraTabPage>(page, "sipTab");
+                var footer = Field<TableLayoutPanel>(page, "footer");
+                form.SettingsTabs.SelectedTabPage = sipTab;
                 var sipPages = Field<XtraTabControl>(page, "sipPages");
                 for (var index = 0; index < 2; index++)
                 {
                     sipPages.SelectedTabPageIndex = index;
                     form.PerformLayout(); Application.DoEvents(); CheckTableBounds(form);
+                    CheckSipViewport();
                     var destination = Path.Combine(RenderOutput(), "sip-settings");
                     Directory.CreateDirectory(destination);
                     using var bitmap = WawiCallPro.App.Diagnostics.UiAudit.Capture(form);
@@ -3770,6 +3774,7 @@ public sealed partial class AppShellTests
                         Field<TextEdit>(page, "usernameEdit").Text = "isolated-test-user";
                         Field<TextEdit>(page, "passwordEdit").Text = "isolated-test-secret";
                         form.ClientSize = new Size(1440, 820); form.PerformLayout(); Application.DoEvents();
+                        CheckSipViewport();
                         var table = Field<TableLayoutPanel>(page, "sipLayout");
                         Assert.AreEqual(3, table.ColumnCount);
                         Assert.IsTrue(table.GetColumnWidths()[2] > 0, "Wide windows must leave a free spacer column.");
@@ -3779,6 +3784,7 @@ public sealed partial class AppShellTests
                         using (var wideImage = WawiCallPro.App.Diagnostics.UiAudit.Capture(form))
                             wideImage.Save(Path.Combine(destination, $"Sip-{skin}-{fontSize}-wide.png"), ImageFormat.Png);
                         form.ClientSize = new Size(760, 700); form.PerformLayout(); Application.DoEvents();
+                        CheckSipViewport();
                         Assert.AreSame(server, Field<TextEdit>(page, "serverEdit"));
                         Assert.AreEqual("sip.example.invalid", server.Text);
                         var sipScroll = Field<XtraScrollableControl>(page, "sipScroll");
@@ -3792,10 +3798,17 @@ public sealed partial class AppShellTests
                     }
                 }
                 Assert.IsInstanceOfType<SipAdvancedSettings>(Field<DevExpress.XtraVerticalGrid.PropertyGridControl>(page, "sipProperties").SelectedObject);
+                form.SettingsTabs.SelectedTabPage = previousTab;
+                form.ClientSize = new Size(760, 880);
+                form.SettingsTabs.SelectedTabPage = sipTab;
+                form.PerformLayout(); Application.DoEvents();
+                CheckSipViewport();
                 form.Scale(new SizeF(1.5F, 1.5F)); form.PerformLayout(); Application.DoEvents(); CheckTableBounds(form);
+                CheckSipViewport();
                 using (var scaledImage = WawiCallPro.App.Diagnostics.UiAudit.Capture(form))
                     scaledImage.Save(Path.Combine(RenderOutput(), "sip-settings", $"Sip-{skin}-{fontSize}-scaled.png"), ImageFormat.Png);
                 sipPages.SelectedTabPageIndex = 0; form.PerformLayout(); Application.DoEvents();
+                CheckSipViewport();
                 using (var scaledStandard = WawiCallPro.App.Diagnostics.UiAudit.Capture(form))
                     scaledStandard.Save(Path.Combine(RenderOutput(), "sip-settings", $"Sip-{skin}-{fontSize}-scaled-standard.png"), ImageFormat.Png);
                 var scaledViewport = Field<XtraScrollableControl>(page, "sipScroll");
@@ -3806,6 +3819,19 @@ public sealed partial class AppShellTests
                 using (var scaledActions = WawiCallPro.App.Diagnostics.UiAudit.Capture(form))
                     scaledActions.Save(Path.Combine(RenderOutput(), "sip-settings", $"Sip-{skin}-{fontSize}-scaled-actions.png"), ImageFormat.Png);
                 await form.StopAsync();
+
+                void CheckSipViewport()
+                {
+                    var viewport = sipPages.SelectedTabPage.Controls[0];
+                    var tabBottom = sipTab.PointToScreen(new Point(0, sipTab.ClientSize.Height)).Y;
+                    var pagesBottom = sipPages.PointToScreen(new Point(0, sipPages.Height)).Y;
+                    var footerTop = footer.PointToScreen(Point.Empty).Y;
+                    Assert.AreEqual(tabBottom, pagesBottom, 1,
+                        "Die SIP-Untertabs müssen die verfügbare Höhe im SIP-Tab nutzen.");
+                    Assert.AreEqual(sipPages.SelectedTabPage.ClientSize.Height, viewport.Bottom, 1);
+                    Assert.IsTrue(footerTop - pagesBottom <= form.LogicalToDeviceUnits(8),
+                        $"Zwischen SIP-Untertabs und Footer bleiben {footerTop - pagesBottom} Pixel frei.");
+                }
             }
         }
         finally

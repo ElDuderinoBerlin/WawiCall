@@ -1116,7 +1116,7 @@ partial class SettingsPage
         sipContainer.Controls.Add(sipProfilesLayout, 0, 0);
         sipContainer.Controls.Add(sipPages, 0, 1);
         sipProfilesLayout.Name = "sipProfilesLayout";
-        sipProfilesLayout.Dock = System.Windows.Forms.DockStyle.Top;
+        sipProfilesLayout.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
         sipProfilesLayout.AutoSize = true;
         sipProfilesLayout.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
         sipProfilesLayout.Margin = new System.Windows.Forms.Padding(0);
@@ -1190,7 +1190,9 @@ partial class SettingsPage
         removeSipProfileButton.AutoSize = true;
         removeSipProfileButton.Margin = new System.Windows.Forms.Padding(4, 4, 4, 6);
         removeSipProfileButton.Click += RemoveSipProfile_Click;
-        sipPages.Dock = System.Windows.Forms.DockStyle.Fill;
+        sipPages.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom
+            | System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
+        sipPages.Margin = System.Windows.Forms.Padding.Empty;
         sipPages.TabPages.Add(sipStandard);
         sipPages.TabPages.Add(sipAdvanced);
         sipStandard.Text = "Standard";
