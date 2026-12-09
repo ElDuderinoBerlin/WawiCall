@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using SIPSorcery.Media;
 using SIPSorcery.Net;
@@ -226,6 +227,10 @@ public sealed partial class SipRuntimeTests
     public async Task IncomingTcpCallCanBeEndedByRemoteBye(bool synchronousMediaCloseFails)
     {
         await using var fixture = await Fixture.CreateAsync();
+        var paths = new ApplicationPaths(new ConfigurationLocation(fixture.Root));
+        using var loggerFactory = LoggerFactory.Create(builder => builder.AddProvider(new SafeFileLoggerProvider(paths, new RuntimeFailureState())));
+        fixture.Logger = loggerFactory.CreateLogger<SipTelephonyService>();
+        await fixture.RestartAsync();
         await fixture.UseTcpAsync();
         FaultingCloseMedia? faultingMedia = null;
         if (synchronousMediaCloseFails) fixture.Media.Wrap = media => faultingMedia = new FaultingCloseMedia(media);
@@ -241,10 +246,12 @@ public sealed partial class SipRuntimeTests
         await fixture.Runtime.AnswerAsync(incoming.Id).WaitAsync(TimeSpan.FromSeconds(8));
         Assert.IsTrue(await outgoing.WaitAsync(TimeSpan.FromSeconds(5)));
         Assert.AreEqual(SIPProtocolsEnum.tcp, peer.Dialogue.RemoteTarget.Protocol);
+        const string privateReasonText = "synthetic private peer reason";
         if (synchronousMediaCloseFails)
         {
             // Send the SIP BYE without first closing the test peer's RTP session.
             var bye = peer.Dialogue.GetInDialogRequest(SIPMethodsEnum.BYE);
+            bye.Header.Reason = $"Q.850;cause=88;text=\"{privateReasonText}\"";
             var transaction = new SIPNonInviteTransaction(transport, bye, null);
             transaction.SendRequest();
         }
@@ -253,6 +260,10 @@ public sealed partial class SipRuntimeTests
         await UntilAsync(() => fixture.Media.Closed == fixture.Media.Created);
         Assert.AreEqual(CallEndReason.RemoteHangup, fixture.Runtime.GetCalls().Single().EndReason);
         if (faultingMedia is not null) Assert.IsTrue(faultingMedia.CloseFailed);
+        var logged = File.ReadAllLines(Directory.GetFiles(paths.LogsDirectory).Single())
+            .Single(line => line.Contains(nameof(OperationEvent.SipIncomingCallEndedImmediately), StringComparison.Ordinal));
+        Assert.Contains(synchronousMediaCloseFails ? "Q.850 88" : "kein numerischer Grundcode", logged);
+        Assert.DoesNotContain(privateReasonText, logged);
     }
 
     [TestMethod]
@@ -571,6 +582,7 @@ public sealed partial class SipRuntimeTests
     private sealed class Fixture : IAsyncDisposable
     {
         private readonly string _root = Path.Combine(Path.GetTempPath(), "wawi-sip-" + Guid.NewGuid().ToString("N"));
+        internal string Root => _root;
         private readonly SIPTransport _registrar = new();
         internal SIPTransport RegistrarTransport => _registrar;
         internal SipTelephonyService Runtime = null!;
@@ -636,13 +648,14 @@ public sealed partial class SipRuntimeTests
         }
         internal ISipTransportFactory Transports { get; set; } = new SipTransportFactory();
         internal TimeProvider Clock { get; set; } = TimeProvider.System;
+        internal ILogger<SipTelephonyService> Logger { get; set; } = NullLogger<SipTelephonyService>.Instance;
 
         private void CreateRuntime()
         {
             var protector = new WindowsUserSecretProtector();
             Runtime = new(_settings, protector, Transports, Leases,
                 _unavailableAudio ? new UnavailableSipMediaSessionFactory() : Media, Persistence,
-                new CallStateSessionFactory(), Clock, NullLogger<SipTelephonyService>.Instance,
+                new CallStateSessionFactory(), Clock, Logger,
                 new ProtectedSipCallOutbox(new ApplicationPaths(new ConfigurationLocation(_root)), protector, new("test", "Pro")),
                 new OriginProvider(Persistence), _configuration, _ringtone, new WawiCallPro.Core.PhoneNumbers.LibPhoneNumberParser());
         }

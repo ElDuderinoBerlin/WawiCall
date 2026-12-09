@@ -129,7 +129,8 @@ public enum OperationEvent
     DatabaseAutoUpdateSucceeded,
     DatabaseAutoUpdateCheckFailed,
     DatabaseAutoUpdateBackupFailed,
-    DatabaseAutoUpdateMigrationFailed
+    DatabaseAutoUpdateMigrationFailed,
+    SipIncomingCallEndedImmediately
 }
 
 internal enum RecordingConversionPhase { Start, Execution, Disposal }
@@ -171,6 +172,7 @@ public static class OperationEvents
             or OperationEvent.SipRegistrationAccountInUse or OperationEvent.SipRegistrationRetry
             or OperationEvent.SipRegistrationFailed or OperationEvent.SipRegistrationConnectionFailed
             or OperationEvent.SipRegistrationTlsHandshakeFailed
+            or OperationEvent.SipIncomingCallEndedImmediately
             or OperationEvent.DatabaseAutoUpdateCheckFailed or OperationEvent.DatabaseAutoUpdateBackupFailed or OperationEvent.DatabaseAutoUpdateMigrationFailed
             or OperationEvent.RingtoneSettingsUnavailable or OperationEvent.RingtonePlaybackFailed
             or OperationEvent.AudioDeviceFallbackActive or OperationEvent.AudioDeviceUnavailable
@@ -239,5 +241,6 @@ public static class OperationEvents
     {
         internal string? Diagnostic { get; init; }
         internal string? SipTarget { get; init; }
+        internal string? SipCallSummary { get; init; }
     }
 }

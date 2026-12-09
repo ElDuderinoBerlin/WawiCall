@@ -173,6 +173,7 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
             }
             activeTransport.SIPRequestInTraceEvent += (_, _, request) =>
             {
+                if (request.Method == SIPMethodsEnum.BYE) CaptureEarlyRemoteBye(activeTransport, request);
                 if (request.Method is SIPMethodsEnum.BYE or SIPMethodsEnum.CANCEL)
                     _log.LogDebug("SIP-Abbruchsignal empfangen ({Method}).", request.Method);
             };
@@ -965,6 +966,7 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
         internal Task? AutomaticRecordingStart;
         internal Task? ManualRecordingStart;
         internal SIPResponseStatusCodesEnum? FailureStatus;
+        internal EarlyRemoteBye? EarlyBye;
         internal volatile bool TransferAccepted;
         internal volatile bool ShutdownRequested;
         internal volatile bool LocalHangupRequested;

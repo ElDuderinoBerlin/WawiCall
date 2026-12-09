@@ -56,7 +56,7 @@ public sealed class SafeFileLoggerProvider : ILoggerProvider
             : backgroundFailure ? OperationEvent.BackgroundFailed
             : category == "Quantarix.Plugin" ? OperationEvent.PluginMessage : OperationEvent.FrameworkMessage;
         var summary = SettingsMessages.Get(operation) ?? RecordingConversionMessages.Get(operation)
-            ?? SipRegistrationMessages.Get(operation, state) ?? DatabaseAutoUpdateMessages.Get(operation)
+            ?? SipRegistrationMessages.Get(operation, state) ?? SipCallMessages.Get(operation, state) ?? DatabaseAutoUpdateMessages.Get(operation)
             ?? RingtoneMessages.Get(operation) ?? StartupSplashMessages.Get(operation, exception);
         var reference = WriteEntry(level, id, exception, category, operation, summary,
             (state as OperationEvents.SafeOperationRecord)?.Diagnostic, createReference);
