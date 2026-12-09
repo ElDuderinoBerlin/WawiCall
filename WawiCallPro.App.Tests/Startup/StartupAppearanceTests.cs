@@ -6,6 +6,7 @@ using DevExpress.XtraBars;
 using DevExpress.XtraBars.Ribbon;
 using DevExpress.Utils;
 using DevExpress.XtraEditors;
+using DevExpress.XtraEditors.Repository;
 using Quantarix.DevExpressExtensions.Licensing;
 using WawiCallPro.App.Hosting;
 using WawiCallPro.Interfaces.PhoneNumbers;
@@ -37,6 +38,9 @@ public sealed class StartupAppearanceTests
     private static void RenderAffectedViews([CallerFilePath] string source = "")
     {
         AppUiStartup.Apply();
+        var skin = Environment.GetEnvironmentVariable("LX_UI_AUDIT_SKIN");
+        var originalSkin = UserLookAndFeel.Default.ActiveSkinName;
+        var originalPalette = UserLookAndFeel.Default.ActiveSvgPaletteName;
         var output = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(source)!, "..", "..", ".artifacts", "startup-integration", "ui",
             ApplicationIdentity.GetProductLine(typeof(MainForm).Assembly)));
         Directory.CreateDirectory(output);
@@ -44,6 +48,7 @@ public sealed class StartupAppearanceTests
         var originalAppearance = AppearanceObject.DefaultFont;
         try
         {
+            if (!string.IsNullOrWhiteSpace(skin)) UserLookAndFeel.Default.SetSkinStyle(skin);
             foreach (var populated in new[] { false, true })
             foreach (var fontSize in new[] { 10F, 16F })
             foreach (var small in new[] { false, true })
@@ -99,9 +104,18 @@ public sealed class StartupAppearanceTests
                     finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
                 }
             }
+            File.WriteAllText(Path.Combine(output, "appearance.txt"), "Skin=" + UserLookAndFeel.Default.SkinName + "; no visible windows; scale150 is a layout simulation.");
         }
-        finally { WindowsFormsSettings.DefaultFont = originalFont; AppearanceObject.DefaultFont = originalAppearance; }
-        File.WriteAllText(Path.Combine(output, "appearance.txt"), "Skin=" + UserLookAndFeel.Default.SkinName + "; no visible windows; scale150 is a layout simulation.");
+        finally
+        {
+            WindowsFormsSettings.DefaultFont = originalFont;
+            AppearanceObject.DefaultFont = originalAppearance;
+            if (!string.IsNullOrWhiteSpace(skin))
+            {
+                if (string.IsNullOrWhiteSpace(originalPalette)) UserLookAndFeel.Default.SetSkinStyle(originalSkin);
+                else UserLookAndFeel.Default.SetSkinStyle(originalSkin, originalPalette);
+            }
+        }
     }
 
     private static void CheckCacheProgress(RibbonStatusBar statusBar, bool running)
@@ -111,6 +125,8 @@ public sealed class StartupAppearanceTests
         var visibility = running ? BarItemVisibility.Always : BarItemVisibility.Never;
         Assert.AreEqual(visibility, progress.Visibility);
         Assert.AreEqual(visibility, text.Visibility);
+        var editor = (RepositoryItemMarqueeProgressBar)((BarEditItem)progress).Edit;
+        Assert.AreEqual(statusBar.FindForm()!.LogicalToDeviceUnits(8), editor.MaxHeight);
         if (running) Assert.AreEqual("Telefon-Cache 2/2 · Nummern verarbeiten", text.Caption);
     }
 

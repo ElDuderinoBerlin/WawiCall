@@ -10,6 +10,9 @@ public partial class MainForm
 
     internal void BindPhoneCacheActivity(PhoneCacheActivity activity) => _phoneCacheActivity = activity;
 
+    private void UpdatePhoneCacheProgressHeight() =>
+        phoneCacheProgressEditor.MaxHeight = LogicalToDeviceUnits(8);
+
     private void ObservePhoneCacheActivity()
     {
         if (_phoneCacheActivity is not { } activity) return;

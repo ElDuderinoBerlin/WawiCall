@@ -106,6 +106,7 @@ public partial class MainForm : RibbonForm
     {
         if (_loaded) return;
         _loaded = true;
+        UpdatePhoneCacheProgressHeight();
         var app = _application ?? ApplicationDescriptor.FromAssembly(Assembly.GetExecutingAssembly());
         Text = FormatWindowCaption(app, null);
         if (_workspace?.Licenses is { } licenses) _ = LoadWindowCaptionAsync(app, licenses);
@@ -367,7 +368,11 @@ public partial class MainForm : RibbonForm
         if (!_inTray && WindowState != FormWindowState.Minimized) _lastWindowState = WindowState;
         ribbon.Minimized = DpiLayoutMetrics.MinimizeRibbon(ClientSize.Height, Font.Size, DeviceDpi);
     }
-    private void MainForm_DpiChanged(object? sender, DpiChangedEventArgs e) => MainForm_SizeChanged(sender, e);
+    private void MainForm_DpiChanged(object? sender, DpiChangedEventArgs e)
+    {
+        UpdatePhoneCacheProgressHeight();
+        MainForm_SizeChanged(sender, e);
+    }
     private void ConnectionStatus_Changed(object? sender, EventArgs e)
     {
         if (!string.IsNullOrWhiteSpace(connectionLabel.Text)) AppendOutput(connectionLabel.Text);
