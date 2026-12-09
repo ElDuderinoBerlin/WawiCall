@@ -74,6 +74,7 @@ public sealed partial class AppShellTests
         ClickDetailButton(recordedRow);
         Assert.IsTrue(view.GetMasterRowExpanded(recordedRow));
         Assert.IsFalse(player.Started.Task.IsCompleted);
+        Assert.AreEqual("Ordner öffnen", ((LayoutView)view.GetDetailView(recordedRow, 0)).GetRowCellValue(0, "File"));
         ClickDetailButton(recordedRow);
         Assert.IsFalse(view.GetMasterRowExpanded(recordedRow));
 
@@ -157,8 +158,8 @@ public sealed partial class AppShellTests
         Assert.IsTrue(player.Transport.Paused);
         toggle.Invoke(page, []);
         Assert.IsFalse(player.Transport.Paused);
-        Assert.AreEqual("Datei anzeigen", detail.GetRowCellValue(0, "File"));
-        Assert.AreEqual("WAV · PCM 16 Bit · 8 kHz · Stereo", detail.GetRowCellValue(0, "Format"));
+        Assert.AreEqual("Ordner öffnen", detail.GetRowCellValue(0, "File"));
+        Assert.IsNull(detail.Columns["Format"]);
 
         // Advance through two PCM inputs with a stationary TrackBar; only the player's timer may update the meter.
         var lowFrame = await CaptureSpectrumFrameAsync(350);
@@ -201,11 +202,15 @@ public sealed partial class AppShellTests
         var look = DevExpress.LookAndFeel.UserLookAndFeel.Default;
         var originalSkin = look.ActiveSkinName;
         var originalPalette = look.ActiveSvgPaletteName;
-        Rectangle closeBounds = Rectangle.Empty, trackBounds = Rectangle.Empty;
+        Rectangle closeBounds = Rectangle.Empty, trackBounds = Rectangle.Empty, waveformBounds = Rectangle.Empty;
+        Rectangle spectrumField = Rectangle.Empty, folderBounds = Rectangle.Empty;
         void InspectPlayer(object sender, DevExpress.XtraGrid.Views.Base.RowCellCustomDrawEventArgs e)
         {
             if (e.Column.FieldName == "Close") closeBounds = e.Bounds;
             if (e.Column.FieldName == "Progress") trackBounds = e.Bounds;
+            if (e.Column.FieldName == "Waveform") waveformBounds = e.Bounds;
+            if (e.Column.FieldName == "Spectrum") spectrumField = e.Bounds;
+            if (e.Column.FieldName == "File") folderBounds = e.Bounds;
         }
         try
         {
@@ -236,7 +241,19 @@ public sealed partial class AppShellTests
                 bitmap.Save(Path.Combine(output, $"history-recording-inline-{typeof(MainForm).Assembly.GetName().Name}-{width}-{fontSize:0}-{scale:0.0}.png"));
                 Assert.IsTrue(closeBounds.Width > 0 && closeBounds.Right <= grid.ClientSize.Width,
                     $"Close button {closeBounds} exceeds grid width {grid.ClientSize.Width} at {width}/{fontSize}/{scale}.");
-                Assert.IsGreaterThan(60, trackBounds.Width);
+                Assert.IsGreaterThan(60, trackBounds.Width,
+                    $"Track {trackBounds}, waveform {waveformBounds}, spectrum {spectrumField}, folder {folderBounds}, close {closeBounds}, grid {grid.ClientSize} at {width}/{fontSize}/{scale}.");
+                Assert.IsTrue(waveformBounds.Height > 0 && waveformBounds.Bottom <= trackBounds.Top);
+                Assert.IsTrue(Math.Abs(trackBounds.Left - waveformBounds.Left) <= 1);
+                Assert.IsTrue(Math.Abs(trackBounds.Right - waveformBounds.Right) <= 1);
+                Assert.IsTrue(folderBounds.Width > 0 && folderBounds.Top >= spectrumField.Bottom
+                    && folderBounds.Left == spectrumField.Left && folderBounds.Right <= closeBounds.Left);
+                var origin = page.PointToClient(grid.PointToScreen(Point.Empty));
+                var quiet = bitmap.GetPixel(origin.X + waveformBounds.Left + waveformBounds.Width / 8,
+                    origin.Y + waveformBounds.Top + waveformBounds.Height / 3);
+                var loud = bitmap.GetPixel(origin.X + waveformBounds.Left + waveformBounds.Width / 2,
+                    origin.Y + waveformBounds.Top + waveformBounds.Height / 3);
+                Assert.AreNotEqual(quiet, loud, "The waveform must visually distinguish signal and silence.");
                 Assert.AreEqual(column.Width, column.VisibleWidth);
                 page.Font = originalFont;
                 WindowsFormsSettings.DefaultFont = defaultFont;
@@ -265,6 +282,11 @@ public sealed partial class AppShellTests
         Assert.IsFalse(view.GetMasterRowExpanded(recordedRow));
         Assert.IsTrue(view.GetMasterRowExpanded(nextRow));
         Assert.AreEqual(1, player.CancelledCount);
+        using (var bitmap = new Bitmap(page.Width, page.Height))
+        {
+            page.DrawToBitmap(bitmap, page.ClientRectangle);
+            bitmap.Save(Path.Combine(output, "history-recording-without-waveform.png"));
+        }
 
         ClickDetailButton(nextRow);
         Assert.IsFalse(view.GetMasterRowExpanded(nextRow));
@@ -341,6 +363,8 @@ public sealed partial class AppShellTests
         public TaskCompletionSource NextStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public int CancelledCount { get; private set; }
         public HistoryPlaybackTransport? Transport { get; private set; }
+        private static readonly HistoryPlaybackMedia Media = new(RecordingArtifactFormat.Wave, 8000, 2, 16,
+            TimeSpan.FromSeconds(27), true, @"C:\Test\Aufnahme.wav");
 
         public Task<IReadOnlySet<Guid>> FindAsync(IReadOnlyCollection<Guid> callIds, CancellationToken token) =>
             Task.FromResult<IReadOnlySet<Guid>>(callIds.Where(id => id == available || id == next).ToHashSet());
@@ -356,11 +380,14 @@ public sealed partial class AppShellTests
         public Task PlayAsync(Guid callId, HistoryPlaybackTransport transport, CancellationToken token)
         {
             Transport = transport;
-            transport.SetMedia(new(RecordingArtifactFormat.Wave, 8000, 2, 16, TimeSpan.FromSeconds(27), true, @"C:\Test\Aufnahme.wav"));
+            transport.SetMedia(Media);
             transport.SetPosition(TimeSpan.FromSeconds(14));
             FeedSpectrum();
             return PlayAsync(callId, token);
         }
+
+        public Task<HistoryRecordingPreview?> ReadPreviewAsync(Guid callId, CancellationToken token) =>
+            Task.FromResult<HistoryRecordingPreview?>(callId == available ? new(Media, [0, 0, 30, 85, 85, 35, 0, 0]) : null);
 
         public void FeedSpectrum() => FeedSpectrum(700);
 

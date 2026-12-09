@@ -13,7 +13,6 @@ using DevExpress.XtraGrid.Views.Layout;
 using DevExpress.XtraLayout.Utils;
 using Quantarix.DevExpressExtensions.Controls;
 using WawiCallPro.Audio;
-using WawiCallPro.Database.Contracts;
 using WawiCallPro.App.Hosting;
 using WawiCallPro.Interfaces.Audio;
 
@@ -23,9 +22,13 @@ public partial class HistoryPage
 {
     private const string PlaybackRelation = nameof(HistoryRow.PlayerDetails);
     private const int SeekScale = 10000;
+    private const string OpenFolderText = "Ordner öffnen";
     private readonly AudioLevelMeter _recordingSpectrum = new();
     private PlayerRow? _player;
     private HistoryPlaybackTransport? _transport;
+    private HistoryRecordingPreview? _preview;
+    private CancellationTokenSource? _previewCancellation;
+    private Task _readingPreview = Task.CompletedTask;
     private Bitmap? _spectrumImage;
     private ImmutableArray<int> _spectrumBands = AudioSpectrum.Silence;
     private bool _spectrumImageDirty = true;
@@ -57,9 +60,10 @@ public partial class HistoryPage
         detail.CardHorzInterval = 0;
         detail.OptionsBehavior.ScrollVisibility = ScrollVisibility.Never;
         detail.DetailHeight = 160;
-        detail.CustomDrawCardFieldValue += Player_DrawSpectrum;
+        detail.CustomDrawCardFieldValue += Player_DrawAudio;
         detail.HiddenEditor += (_, _) => _draggingPosition = false;
         _recordingSpectrum.LookAndFeel.ParentLookAndFeel = grid.LookAndFeel;
+        recordingWaveform.LookAndFeel.ParentLookAndFeel = grid.LookAndFeel;
         _recordingSpectrum.BackColor = Color.Magenta;
         _recordingSpectrum.SetSpectrum(_spectrumBands.AsSpan());
 
@@ -91,7 +95,7 @@ public partial class HistoryPage
         open.OpenLink += (_, e) =>
         {
             e.Handled = true;
-            ShowRecordingFile();
+            OpenRecordingFolder();
         };
         grid.RepositoryItems.AddRange([toggle, close, seek, open]);
 
@@ -103,11 +107,13 @@ public partial class HistoryPage
         var spectrum = PlayerField(nameof(PlayerRow.Spectrum));
         var dismiss = PlayerField(nameof(PlayerRow.Close), close);
         var file = PlayerField(nameof(PlayerRow.File), open);
-        var format = PlayerField(nameof(PlayerRow.Format));
         var transportFields = new[] { action, elapsed, track, duration, spectrum, dismiss };
         for (var i = 1; i < transportFields.Length; i++)
             transportFields[i].LayoutViewField.Move(transportFields[i - 1].LayoutViewField, InsertType.Right);
-        format.LayoutViewField.Move(file.LayoutViewField, InsertType.Right);
+        file.LayoutViewField.Move(spectrum.LayoutViewField, InsertType.Bottom);
+        var waveform = PlayerField(nameof(PlayerRow.Waveform));
+        waveform.LayoutViewField.FillControlToClientArea = true;
+        waveform.LayoutViewField.Move(track.LayoutViewField, InsertType.Top);
 
         view.OptionsDetail.EnableMasterViewMode = true;
         view.OptionsDetail.AllowOnlyOneMasterRowExpanded = true;
@@ -125,6 +131,8 @@ public partial class HistoryPage
                 ClearPlayer();
                 _player = row.PlayerDetails[0];
                 _transport = new HistoryPlaybackTransport();
+                if (_playback is { } playback)
+                    _readingPreview = LoadRecordingPreviewAsync(_player, playback, _readingPreview, _playing);
             }
             SizePlayer(detail);
             RenderPlayer();
@@ -188,22 +196,29 @@ public partial class HistoryPage
         {
             var actionWidth = LogicalToDeviceUnits(38);
             var timeWidth = TextRenderer.MeasureText("000:00", Font).Width + LogicalToDeviceUnits(8);
-            var spectrumWidth = LogicalToDeviceUnits(76);
             var closeWidth = LogicalToDeviceUnits(28);
-            var linkWidth = TextRenderer.MeasureText("Datei anzeigen", Font).Width + LogicalToDeviceUnits(14);
+            var rightWidth = Math.Max(LogicalToDeviceUnits(76),
+                TextRenderer.MeasureText(OpenFolderText, Font).Width + LogicalToDeviceUnits(14));
             FixWidth(nameof(PlayerRow.Action), actionWidth);
             FixWidth(nameof(PlayerRow.Elapsed), timeWidth);
             FixWidth(nameof(PlayerRow.Duration), timeWidth);
-            FixWidth(nameof(PlayerRow.Spectrum), spectrumWidth);
+            FixWidth(nameof(PlayerRow.Spectrum), rightWidth);
             FixWidth(nameof(PlayerRow.Close), closeWidth);
-            FixWidth(nameof(PlayerRow.File), linkWidth);
+            FixWidth(nameof(PlayerRow.File), rightWidth);
             var width = grid.ClientSize.Width - LogicalToDeviceUnits(100);
             var size = new Size(0, Math.Max(LogicalToDeviceUnits(62), Font.Height * 2 + LogicalToDeviceUnits(16)));
             if (target.CardMinSize != size) target.CardMinSize = size;
             var field = Field(nameof(PlayerRow.Progress));
-            var reserved = actionWidth + 2 * timeWidth + spectrumWidth + closeWidth + LogicalToDeviceUnits(32);
+            var waveform = Field(nameof(PlayerRow.Waveform));
+            var waveformHeight = LogicalToDeviceUnits(26);
+            waveform.SizeConstraintsType = DevExpress.XtraLayout.SizeConstraintsType.Custom;
+            var minimum = new Size(0, waveformHeight);
+            if (waveform.MinSize != minimum) waveform.MinSize = minimum;
+            if (waveform.MaxSize != minimum) waveform.MaxSize = minimum;
+            var reserved = actionWidth + 2 * timeWidth + rightWidth + closeWidth + LogicalToDeviceUnits(32);
             var trackWidth = Math.Max(LogicalToDeviceUnits(64), width - reserved);
             if (field.EditorPreferredWidth != trackWidth) field.EditorPreferredWidth = trackWidth;
+            if (waveform.EditorPreferredWidth != trackWidth) waveform.EditorPreferredWidth = trackWidth;
 
             LayoutViewField Field(string name) => ((LayoutViewColumn)target.Columns[name]).LayoutViewField;
 
@@ -279,18 +294,45 @@ public partial class HistoryPage
             return;
         }
         view.MakeRowVisible(handle);
-        if (!_playing.IsCompleted)
-        {
-            var request = ++_playbackRequest;
-            await _playing;
-            if (_stopping || request != _playbackRequest) return;
-        }
+        var request = ++_playbackRequest;
+        await _readingPreview;
+        await _playing;
+        if (_stopping || request != _playbackRequest || !ReferenceEquals(_player, player) || player.Playing) return;
         _transport = new HistoryPlaybackTransport();
         player.Playing = true;
         playerTimer.Start();
         _playing = PlayRecordingAsync(callId, _transport);
         RenderPlayer();
         await _playing;
+    }
+
+    private async Task LoadRecordingPreviewAsync(PlayerRow player, IHistoryRecordingPlayback playback,
+        Task previousPreview, Task previousPlayback)
+    {
+        using var cancellation = new CancellationTokenSource();
+        _previewCancellation = cancellation;
+        try
+        {
+            // The preview and the player both take the recording's exclusive inspection lease.
+            await Task.WhenAll(previousPreview, previousPlayback);
+            cancellation.Token.ThrowIfCancellationRequested();
+            var preview = await playback.ReadPreviewAsync(player.Id, cancellation.Token);
+            if (!_stopping && !cancellation.IsCancellationRequested && ReferenceEquals(_player, player))
+            {
+                _preview = preview;
+                RenderPlayer();
+            }
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+        catch (Exception)
+        {
+            if (!_stopping && !cancellation.IsCancellationRequested)
+                _log?.LogWarning("Der Pegelverlauf der Aufnahme konnte nicht geladen werden.");
+        }
+        finally
+        {
+            if (ReferenceEquals(_previewCancellation, cancellation)) _previewCancellation = null;
+        }
     }
 
     private async Task PlayRecordingAsync(Guid callId, HistoryPlaybackTransport transport)
@@ -343,7 +385,10 @@ public partial class HistoryPage
         var active = _player;
         _player = null;
         _transport = null;
+        _preview = null;
+        recordingWaveform.SetLevels([]);
         if (active is not null) active.Playing = false;
+        _previewCancellation?.Cancel();
         _playbackCancellation?.Cancel();
     }
 
@@ -365,17 +410,18 @@ public partial class HistoryPage
         transport.Seek(TimeSpan.FromTicks((long)(media.Duration.Ticks * (editor.Value / (double)SeekScale))));
     }
 
-    private void ShowRecordingFile()
+    private void OpenRecordingFolder()
     {
-        if (_transport?.Media?.FilePath is not { } path) return;
+        if ((_transport?.Media ?? _preview?.Media)?.FilePath is not { } path) return;
+        using var waiting = new UiWaitCursor(this);
         try
         {
-            if (!File.Exists(path))
+            if (Path.GetDirectoryName(path) is not { } folder || !Directory.Exists(folder))
             {
-                _log?.LogWarning("Die Aufnahmedatei ist nicht mehr verfügbar.");
+                _log?.LogWarning("Der Aufnahmeordner ist nicht mehr verfügbar.");
                 return;
             }
-            using var process = Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
+            using var process = Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true });
         }
         catch (Exception error) when (error is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
@@ -401,16 +447,16 @@ public partial class HistoryPage
     private void RenderPlayer()
     {
         if (ActivePlayerView() is not { } detail || _player is not { } player || _transport is not { } transport) return;
-        var media = transport.Media;
+        var media = transport.Media ?? _preview?.Media;
         var position = transport.Position;
         UpdateField(nameof(PlayerRow.Elapsed), DisplayTime(position));
         UpdateField(nameof(PlayerRow.Duration), media is null ? "–" : DisplayTime(media.Duration));
-        UpdateField(nameof(PlayerRow.Format), media is null ? "" : DescribeMedia(media));
+        recordingWaveform.SetLevels(_preview is { } preview && preview.Media == media ? preview.Levels : []);
         var action = (RepositoryItemButtonEdit)detail.Columns[nameof(PlayerRow.Action)].ColumnEdit;
         var playing = player.Playing && !transport.Paused;
         action.Buttons[0].Caption = action.Buttons[0].ToolTip = playing ? "Pause" : "Abspielen";
         action.Buttons[0].ImageOptions.SvgImage = playing ? _pauseIcon : _startIcon;
-        UpdateField(nameof(PlayerRow.File), media?.FilePath is null ? "" : "Datei anzeigen");
+        UpdateField(nameof(PlayerRow.File), media?.FilePath is null ? "" : OpenFolderText);
         if (!_draggingPosition)
         {
             var length = media?.Duration.Ticks ?? 0;
@@ -423,7 +469,7 @@ public partial class HistoryPage
             }
             finally { _updatingPlayer = false; }
         }
-        detail.Columns[nameof(PlayerRow.Progress)].OptionsColumn.AllowEdit = player.Playing && media?.CanSeek == true;
+        detail.Columns[nameof(PlayerRow.Progress)].OptionsColumn.AllowEdit = player.Playing && transport.Media?.CanSeek == true;
         var bands = playing ? transport.ReadSpectrum() : AudioSpectrum.Silence;
         if (!bands.AsSpan().SequenceEqual(_spectrumBands.AsSpan()))
         {
@@ -441,8 +487,15 @@ public partial class HistoryPage
         }
     }
 
-    private void Player_DrawSpectrum(object sender, RowCellCustomDrawEventArgs e)
+    private void Player_DrawAudio(object sender, RowCellCustomDrawEventArgs e)
     {
+        if (e.Column.FieldName == nameof(PlayerRow.Waveform))
+        {
+            e.DefaultDraw();
+            recordingWaveform.Draw(e.Cache, Rectangle.Inflate(e.Bounds, -LogicalToDeviceUnits(4), -LogicalToDeviceUnits(2)));
+            e.Handled = true;
+            return;
+        }
         if (e.Column.FieldName != nameof(PlayerRow.Spectrum)) return;
         e.DefaultDraw();
         var size = new Size(Math.Min(LogicalToDeviceUnits(90), e.Bounds.Width - 4),
@@ -473,15 +526,6 @@ public partial class HistoryPage
 
     private static string DisplayTime(TimeSpan time) => $"{(int)time.TotalMinutes:00}:{time.Seconds:00}";
 
-    private static string DescribeMedia(HistoryPlaybackMedia media)
-    {
-        var container = media.Format == RecordingArtifactFormat.Wave
-            ? $"WAV · PCM {media.BitsPerSample} Bit"
-            : media.Format.Extension().ToUpperInvariant();
-        var channels = media.Channels switch { 1 => "Mono", 2 => "Stereo", _ => $"{media.Channels} Kanäle" };
-        return $"{container} · {media.SampleRate / 1000d:0.###} kHz · {channels}";
-    }
-
     private sealed class PlayerRow(Guid id)
     {
         public Guid Id { get; } = id;
@@ -490,9 +534,9 @@ public partial class HistoryPage
         public string Close => "";
         public string File { get; set; } = "";
         public string Spectrum => "";
+        public string Waveform => "";
         public string Elapsed { get; set; } = "00:00";
         public string Duration { get; set; } = "–";
         public int Progress { get; set; }
-        public string Format { get; set; } = "";
     }
 }

@@ -11,6 +11,7 @@ partial class HistoryPage
         if (disposing)
         {
             DisposePage();
+            if (recordingWaveform != null) recordingWaveform.Dispose();
             if (components != null) components.Dispose();
         }
         base.Dispose(disposing);
@@ -20,6 +21,7 @@ partial class HistoryPage
     {
         components = new System.ComponentModel.Container();
         playerTimer = new System.Windows.Forms.Timer(components);
+        recordingWaveform = new AudioWaveform();
         playerTimer.Interval = 80;
         playerTimer.Tick += PlayerTimer_Tick;
         historyTabs = new DevExpress.XtraTab.XtraTabControl();
@@ -445,6 +447,7 @@ partial class HistoryPage
     }
     private System.Windows.Forms.TableLayoutPanel layout;
     private System.Windows.Forms.Timer playerTimer;
+    private AudioWaveform recordingWaveform;
     private System.Windows.Forms.TableLayoutPanel filters;
     private System.Windows.Forms.TableLayoutPanel fromGroup;
     private System.Windows.Forms.TableLayoutPanel toGroup;

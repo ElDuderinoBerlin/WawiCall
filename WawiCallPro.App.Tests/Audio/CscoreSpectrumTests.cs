@@ -1,11 +1,63 @@
+using System.Runtime.InteropServices;
+using CSCore;
+using CSCore.Codecs.WAV;
+using Microsoft.Extensions.DependencyInjection;
 using WawiCallPro.Audio;
+using WawiCallPro.Database.Contracts;
 using WawiCallPro.Interfaces.Audio;
+using WawiCallPro.Utilities.Persistence;
 
 namespace WawiCallPro.App.Tests;
 
 [TestClass]
 public sealed class CscoreSpectrumTests
 {
+    [TestMethod]
+    [DataRow(RecordingArtifactFormat.Wave)]
+    [DataRow(RecordingArtifactFormat.Mp3)]
+    [DataRow(RecordingArtifactFormat.OggVorbis)]
+    [DataRow(RecordingArtifactFormat.Wma)]
+    public async Task RecordingWaveformKeepsSignalsAtTheirOriginalTimeAndRetainsBothStereoChannels(RecordingArtifactFormat format)
+    {
+        const int rate = 16000;
+        var stereo = new short[rate * 3 * 2];
+        for (var frame = rate; frame < rate * 2; frame++)
+        {
+            var sample = (short)(8000 * Math.Sin(Math.Tau * 700 * frame / rate));
+            stereo[2 * frame] = sample;
+            stereo[2 * frame + 1] = (short)-sample;
+        }
+        var folder = Directory.CreateTempSubdirectory("WawiCallPro-test-waveform-");
+        try
+        {
+            var input = Path.Combine(folder.FullName, "source.wav");
+            using (var writer = new WaveWriter(input, new WaveFormat(rate, 16, 2)))
+            {
+                var bytes = MemoryMarshal.AsBytes(stereo.AsSpan()).ToArray();
+                writer.Write(bytes, 0, bytes.Length);
+            }
+            var recording = input;
+            if (format != RecordingArtifactFormat.Wave)
+            {
+                using var services = new ServiceCollection().AddAudioConversion().BuildServiceProvider();
+                var encoder = services.GetRequiredService<IRecordingFormatConverters>().GetConverter(format);
+                var profile = (await encoder.GetSupportedFormatsAsync()).First(item => item.SampleRate == rate && item.Channels == 2);
+                recording = Path.Combine(folder.FullName, "converted." + format.Extension());
+                await encoder.ConvertAsync(new(input, recording, profile));
+            }
+
+            using var stream = File.OpenRead(recording);
+            using var pcm = RecordingFormatConverters.OpenPlayback(stream, format, CancellationToken.None);
+            using var samples = pcm.ToSampleSource();
+            var levels = RecordingWaveform.Read(samples, CancellationToken.None);
+            Assert.IsGreaterThan(120, levels.Length);
+            Assert.AreEqual(0, levels[levels.Length / 10]);
+            Assert.IsGreaterThan(45, levels[levels.Length / 2]);
+            Assert.AreEqual(0, levels[levels.Length * 9 / 10]);
+        }
+        finally { folder.Delete(true); }
+    }
+
     [TestMethod]
     [DataRow(8000)]
     [DataRow(48000)]

@@ -16,6 +16,7 @@ public interface IHistoryRecordingPlayback
     Task<IReadOnlySet<Guid>> FindAsync(IReadOnlyCollection<Guid> callIds, CancellationToken token);
     Task PlayAsync(Guid callId, CancellationToken token);
     Task PlayAsync(Guid callId, HistoryPlaybackTransport transport, CancellationToken token) => PlayAsync(callId, token);
+    Task<HistoryRecordingPreview?> ReadPreviewAsync(Guid callId, CancellationToken token) => Task.FromResult<HistoryRecordingPreview?>(null);
 }
 
 /// <summary>Consumes decoded PCM on the configured audio endpoint.</summary>
@@ -64,31 +65,31 @@ public sealed class HistoryRecordingPlayback(RecordingPlaybackCatalog catalog, I
 
     public Task PlayAsync(Guid callId, HistoryPlaybackTransport transport, CancellationToken token) => PlayCoreAsync(callId, transport, token);
 
+    public async Task<HistoryRecordingPreview?> ReadPreviewAsync(Guid callId, CancellationToken token)
+    {
+        var artifact = await FindPlaybackArtifactAsync(callId, token).ConfigureAwait(false);
+        await using var lease = pending.AcquireInspection(artifact.RecordingId);
+        await using var observed = await InspectPlaybackAsync(artifact, lease, token).ConfigureAwait(false);
+        return await Task.Run(() =>
+        {
+            var stream = observed.VerifiedStream!;
+            using var source = RecordingFormatConverters.OpenPlayback(stream, artifact.Format, token);
+            var media = DescribePlayback(source, artifact.Format, stream);
+            using var samples = source.ToSampleSource();
+            return new HistoryRecordingPreview(media, RecordingWaveform.Read(samples, token));
+        }, token).ConfigureAwait(false);
+    }
+
     private async Task PlayCoreAsync(Guid callId, HistoryPlaybackTransport? transport, CancellationToken token)
     {
         if (!await _playing.WaitAsync(0, token).ConfigureAwait(false))
             throw new InvalidOperationException("Eine Aufnahme wird bereits wiedergegeben.");
         try
         {
-            var preferred = (await settings.LoadAsync(token).ConfigureAwait(false)).Options.GetRecordingOutput().Format;
-            if (await workstation.GetAsync(token).ConfigureAwait(false) is not { } id
-                || !(await catalog.FindAsync(id, [callId], token, preferred).ConfigureAwait(false)).TryGetValue(callId, out var artifact))
-                throw new InvalidOperationException("Für dieses Gespräch ist keine bestätigte lokale Aufnahme verfügbar.");
-
+            var artifact = await FindPlaybackArtifactAsync(callId, token).ConfigureAwait(false);
             await using var lease = pending.AcquireInspection(artifact.RecordingId);
-            if (lease.HasPending) throw new RecordingOutboxException();
-            if (artifact.Format != RecordingArtifactFormat.Wave)
-            {
-                var pendingIds = conversions.GetPending();
-                if (pendingIds.Count > 0)
-                {
-                    var pendingJobs = await jobs.GetByIdsAsync(pendingIds, token).ConfigureAwait(false);
-                    if (pendingIds.Any(jobId => !pendingJobs.TryGetValue(jobId, out var job) || job.Job.TargetArtifactId == artifact.Id))
-                        throw new RecordingOutboxException();
-                }
-            }
-            await using var observed = await inspector.InspectAsync(artifact, token).ConfigureAwait(false);
-            if (observed.VerifiedStream is not { } stream) throw new RecordingOutboxException();
+            await using var observed = await InspectPlaybackAsync(artifact, lease, token).ConfigureAwait(false);
+            var stream = observed.VerifiedStream!;
             var initial = configuration.Current.Options.Devices;
             var committed = configuration.ConversationDevices;
             var devices = initial with
@@ -105,9 +106,7 @@ public sealed class HistoryRecordingPlayback(RecordingPlaybackCatalog catalog, I
                 if (transport is null) output.Play(source, devices, token);
                 else
                 {
-                    var format = source.WaveFormat;
-                    transport.SetMedia(new(artifact.Format, format.SampleRate, format.Channels, format.BitsPerSample,
-                        source.CanSeek ? source.GetLength() : TimeSpan.Zero, source.CanSeek, (stream as FileStream)?.Name));
+                    transport.SetMedia(DescribePlayback(source, artifact.Format, stream));
                     output.Play(source, devices, transport, token);
                 }
             }, token).ConfigureAwait(false);
@@ -119,6 +118,41 @@ public sealed class HistoryRecordingPlayback(RecordingPlaybackCatalog catalog, I
         }
     }
 
+    private async Task<RecordingArtifact> FindPlaybackArtifactAsync(Guid callId, CancellationToken token)
+    {
+        var preferred = (await settings.LoadAsync(token).ConfigureAwait(false)).Options.GetRecordingOutput().Format;
+        if (await workstation.GetAsync(token).ConfigureAwait(false) is not { } id
+            || !(await catalog.FindAsync(id, [callId], token, preferred).ConfigureAwait(false)).TryGetValue(callId, out var artifact))
+            throw new InvalidOperationException("Für dieses Gespräch ist keine bestätigte lokale Aufnahme verfügbar.");
+        return artifact;
+    }
+
+    private async Task<IRecordingArtifactObservation> InspectPlaybackAsync(RecordingArtifact artifact,
+        IRecordingArtifactAuditLease lease, CancellationToken token)
+    {
+        if (lease.HasPending) throw new RecordingOutboxException();
+        if (artifact.Format != RecordingArtifactFormat.Wave)
+        {
+            var pendingIds = conversions.GetPending();
+            if (pendingIds.Count > 0)
+            {
+                var pendingJobs = await jobs.GetByIdsAsync(pendingIds, token).ConfigureAwait(false);
+                if (pendingIds.Any(jobId => !pendingJobs.TryGetValue(jobId, out var job) || job.Job.TargetArtifactId == artifact.Id))
+                    throw new RecordingOutboxException();
+            }
+        }
+        var observed = await inspector.InspectAsync(artifact, token).ConfigureAwait(false);
+        if (observed.VerifiedStream is not null) return observed;
+        await observed.DisposeAsync().ConfigureAwait(false);
+        throw new RecordingOutboxException();
+    }
+
+    private static HistoryPlaybackMedia DescribePlayback(IWaveSource source, RecordingArtifactFormat format, Stream stream)
+    {
+        var wave = source.WaveFormat;
+        return new(format, wave.SampleRate, wave.Channels, wave.BitsPerSample,
+            source.CanSeek ? source.GetLength() : TimeSpan.Zero, source.CanSeek, (stream as FileStream)?.Name);
+    }
 }
 
 /// <summary>The requested Windows render endpoint could not be opened or was disconnected.</summary>

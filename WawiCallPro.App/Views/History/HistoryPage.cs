@@ -266,7 +266,7 @@ public partial class HistoryPage : XtraUserControl
         UpdateNotes();
         var notes = _notes.Values.Select(session => session.StopAsync()).ToArray();
         if (_operation is not null) await _operation.StopAsync();
-        await Task.WhenAll(notes.Append(_playing));
+        await Task.WhenAll(notes.Append(_playing).Append(_readingPreview));
     }
     private void DisposePage()
     {
