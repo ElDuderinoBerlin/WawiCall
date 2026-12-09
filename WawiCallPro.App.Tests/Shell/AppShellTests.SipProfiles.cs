@@ -46,6 +46,8 @@ public partial class AppShellTests
             Field<BarStaticItem>(main, "telephonyStatusItem").Caption));
         using (var shot = WawiCallPro.App.Diagnostics.UiAudit.Capture(main))
             shot.Save(Path.Combine(renders, workspace.Application.ProductLine + ".png"), System.Drawing.Imaging.ImageFormat.Png);
+        backend.Register(RegistrationState.Reconnecting);
+        await main.InvokeAsync(() => Assert.IsTrue(action.Enabled));
         await backend.DisconnectAsync();
         await main.InvokeAsync(() => Assert.IsTrue(action.Enabled));
     }, telephony: new ComTelephonyFixture.Backend());

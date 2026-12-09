@@ -151,7 +151,7 @@ public partial class MainForm
     private void UpdateTelephonyStatus()
     {
         sipConnectItem.Enabled = !_startingSipRegistration && _workspace?.TelephonyConnection is not null
-            && _workspace.Telephony?.Registration.State is RegistrationState.Stopped or RegistrationState.Failed;
+            && _workspace.Telephony?.Registration.State is RegistrationState.Stopped or RegistrationState.Reconnecting or RegistrationState.Failed;
         var registration = _workspace?.Telephony?.Registration;
         var text = registration?.State switch
         {

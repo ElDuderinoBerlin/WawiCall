@@ -111,7 +111,8 @@ public partial class SettingsPage
             sipStatus.Text += " · " + connectedName;
             if (profileId != _editingSipProfileId) sipStatus.Text += " (anderes Profil für nächste Anmeldung ausgewählt)";
         }
-        sipConnectButton.Enabled = _workspace?.TelephonyConnection is not null && state is RegistrationState.Stopped or RegistrationState.Failed;
+        sipConnectButton.Enabled = _workspace?.TelephonyConnection is not null &&
+            state is RegistrationState.Stopped or RegistrationState.Reconnecting or RegistrationState.Failed;
         sipDisconnectButton.Enabled = _workspace?.TelephonyConnection is not null &&
             registration is { State: RegistrationState.Registered, CanDisconnect: true };
     }

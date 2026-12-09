@@ -168,8 +168,21 @@ public partial class AppShellTests
         backend.ConnectFailure = null;
         backend.RegisterOnConnect = false;
         await InvokeActionAsync(page, "SipConnect_Click");
+        var connect = Field<SimpleButton>(page, "sipConnectButton");
+        Assert.IsFalse(connect.Enabled);
+
+        backend.Register(RegistrationState.Reconnecting);
+        Application.DoEvents();
+        Assert.IsTrue(connect.Enabled);
+        Assert.IsFalse(Field<SimpleButton>(page, "sipDisconnectButton").Enabled);
+        var attemptsBeforeRetry = backend.Connects;
+        await InvokeActionAsync(page, "SipConnect_Click");
+        Assert.AreEqual(attemptsBeforeRetry + 1, backend.Connects);
+        Assert.IsFalse(connect.Enabled);
+
         backend.Register(RegistrationState.Failed);
         Application.DoEvents();
+        Assert.IsTrue(connect.Enabled);
         Assert.AreEqual(draft, password.Text);
         Assert.IsFalse(page.LastSettingsNoticeText.Contains(draft, StringComparison.Ordinal));
         await settings.StopAsync();
