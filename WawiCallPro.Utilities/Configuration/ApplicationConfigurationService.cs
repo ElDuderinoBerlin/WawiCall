@@ -29,6 +29,7 @@ public sealed class ApplicationConfigurationService : IHostedService, IPartyChar
     private bool _allowComTelephony;
     private bool _hasSipAccount;
     private bool _saveRecordingOnCallEnd = true;
+    private bool _confirmManualRecordingConsent;
     private UserSettings _userSettings = new();
     private PartyBusinessCachePolicy _businessCache = PartyBusinessCachePolicy.Disabled;
     private string _incomingPhoneRegion = new IncomingCallSettings().DefaultRegion;
@@ -41,6 +42,7 @@ public sealed class ApplicationConfigurationService : IHostedService, IPartyChar
     public bool AllowComTelephony => Volatile.Read(ref _allowComTelephony);
     public bool HasSipAccount => Volatile.Read(ref _hasSipAccount);
     public bool SaveRecordingOnCallEnd => Volatile.Read(ref _saveRecordingOnCallEnd);
+    public bool ConfirmManualRecordingConsent => Volatile.Read(ref _confirmManualRecordingConsent);
     public UserSettings UserSettings => Volatile.Read(ref _userSettings);
     public PartyChartPreferences ChartPreferences => UserSettings.ChartPreferences;
     internal PartyBusinessCachePolicy BusinessCache => Volatile.Read(ref _businessCache);
@@ -87,6 +89,7 @@ public sealed class ApplicationConfigurationService : IHostedService, IPartyChar
     private void ApplyConversationDevices(AudioDeviceSettings devices)
     {
         Volatile.Write(ref _saveRecordingOnCallEnd, devices.SaveRecordingOnCallEnd);
+        Volatile.Write(ref _confirmManualRecordingConsent, devices.ConfirmManualRecordingConsent);
         Volatile.Write(ref _conversationDevices, new(devices.CaptureDeviceId, devices.PlaybackDeviceId)
         {
             CaptureName = devices.CaptureDeviceName,

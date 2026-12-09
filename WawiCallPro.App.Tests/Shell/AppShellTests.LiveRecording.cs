@@ -133,8 +133,11 @@ public sealed partial class AppShellTests
     {
         var call = CommandCall() with { State = CallState.Connected };
         var service = new RecordingTelephony(call);
-        using var first = new CallControlPanel(() => true);
-        using var second = new CallControlPanel(() => throw new InvalidOperationException("Stopping does not require consent."));
+        using var first = new CallControlPanel(() => throw new InvalidOperationException("The prompt defaults to off."));
+        using var second = new CallControlPanel(() => throw new InvalidOperationException("Stopping does not require consent."))
+        {
+            RecordingConsentRequired = () => true
+        };
         first.CreateControl(); second.CreateControl();
         first.Bind(service, call); second.Bind(service, call);
         service.StartRelease = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -179,7 +182,8 @@ public sealed partial class AppShellTests
         var call = CommandCall() with { State = CallState.Connected };
         var service = new RecordingTelephony(call);
         var consentRequests = 0;
-        using var declined = new CallControlPanel(() => { consentRequests++; return false; });
+        var confirmed = false;
+        using var declined = new CallControlPanel(() => { consentRequests++; return confirmed; }) { RecordingConsentRequired = () => true };
         declined.Bind(service, call);
         Assert.IsTrue(declined.TryCallShortcut(Keys.Alt | Keys.R, canExecute: false));
         Assert.AreEqual(0, consentRequests);
@@ -192,11 +196,15 @@ public sealed partial class AppShellTests
         {
             endingPanel!.Observe(call with { State = CallState.Ended, Revision = call.Revision + 1 });
             return true;
-        });
+        }) { RecordingConsentRequired = () => true };
         endingPanel = ending;
         ending.Bind(service, call);
         Assert.IsTrue(ending.TryCallShortcut(Keys.Alt | Keys.R, canExecute: true));
         Assert.AreEqual(0, service.Starts);
+        confirmed = true;
+        await declined.ToggleRecordingAsync();
+        Assert.AreEqual(2, consentRequests);
+        Assert.AreEqual(1, service.Starts);
         await declined.StopAsync();
         await ending.StopAsync();
     });

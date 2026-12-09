@@ -100,6 +100,7 @@ public partial class CallDetailsPage : XtraUserControl
     {
         _workspace = workspace; _scope = workspace.CallScopes.CreateForConversation(call);
         _choiceLine = (workspace.Telephony as ICallLineContextProvider)?.GetLineContext(call.Id);
+        callControls.RecordingConsentRequired = () => workspace.Configuration.ConfirmManualRecordingConsent;
         callControls.Bind(workspace.Telephony, call);
         _notes = workspace.CallNotes.Create(call.Id);
         notesPanel.Bind(_notes);

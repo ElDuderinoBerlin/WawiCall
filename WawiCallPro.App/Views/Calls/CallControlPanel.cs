@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using DevExpress.XtraEditors;
 using WawiCallPro.App.Hosting;
 using WawiCallPro.Interfaces.Audio;
@@ -18,6 +19,9 @@ public partial class CallControlPanel : XtraUserControl
     private bool _recordingBusy;
     private bool _confirmingRecording;
     private readonly Func<bool> _confirmRecordingConsent;
+    [Browsable(false)]
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    internal Func<bool>? RecordingConsentRequired { get; set; }
     private LiveRecordingState _displayedRecordingState;
     private readonly CancellationTokenSource _lifetime = new();
     private Task? _stopTask;
@@ -242,7 +246,7 @@ public partial class CallControlPanel : XtraUserControl
             return Task.CompletedTask;
         var id = _call.Id;
         var stop = _displayedRecordingState is LiveRecordingState.Starting or LiveRecordingState.Recording;
-        if (!stop)
+        if (!stop && RecordingConsentRequired?.Invoke() == true)
         {
             _confirmingRecording = true;
             try { if (!_confirmRecordingConsent()) return Task.CompletedTask; }

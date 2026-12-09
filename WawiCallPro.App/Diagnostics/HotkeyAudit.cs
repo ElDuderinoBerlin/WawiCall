@@ -287,7 +287,7 @@ internal sealed class HotkeyAudit(string directory, Func<MainForm> createForm, A
             var consent = false;
             using var recordingHost = new FrmCallerLookup();
             recordingHost.PrepareForBackgroundRun();
-            using var recording = new CallControlPanel(() => consent);
+            using var recording = new CallControlPanel(() => consent) { RecordingConsentRequired = () => true };
             // Exercise the same recording action with controlled consent instead of opening a prompt.
             recordingHost.Controls.Add(recording);
             recording.Bind(phone, phone.Call);
