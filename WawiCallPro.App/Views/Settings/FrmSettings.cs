@@ -108,7 +108,13 @@ public partial class FrmSettings : XtraForm
     private void Settings_SaveCompleted(object? sender, EventArgs e) { _closeResult = DialogResult.OK; Close(); }
     private void Settings_Shown(object? sender, EventArgs e)
     {
-        // The native tab handles and restored window placement are available only once the modal is shown.
+        // A restored size can still be propagating through the nested tabs during Shown.
+        BeginInvoke(CompleteInitialLayout);
+    }
+
+    private void CompleteInitialLayout()
+    {
+        if (IsDisposed || _closing) return;
         try
         {
             if (_explicitTab is { } tab)
@@ -116,9 +122,9 @@ public partial class FrmSettings : XtraForm
                 settingsPage.SelectAutomationTab(tab);
                 if (!_backgroundRun) settingsPage.RememberSettingsTab();
             }
-            ContentSize_Changed(this, EventArgs.Empty);
             PerformLayout();
             settingsPage.PerformLayout();
+            ContentSize_Changed(this, EventArgs.Empty);
             Refresh();
         }
         finally

@@ -3747,14 +3747,18 @@ public sealed partial class AppShellTests
                 form.PrepareForBackgroundRun();
                 form.MinimumSize = Size.Empty;
                 form.ClientSize = new Size(760, 700);
-                form.Show(); Application.DoEvents();
                 var page = Field<SettingsPage>(form, "settingsPage");
-                await page.ReloadAsync();
                 var previousTab = form.SettingsTabs.SelectedTabPage;
                 var sipTab = Field<XtraTabPage>(page, "sipTab");
                 var footer = Field<TableLayoutPanel>(page, "footer");
-                form.SettingsTabs.SelectedTabPage = sipTab;
                 var sipPages = Field<XtraTabControl>(page, "sipPages");
+                form.SelectAutomationTab("settings-sip");
+                Assert.IsTrue(await form.PrepareAsync());
+                // Apply the saved bounds during Load, as the real window persistence does.
+                form.Load += (_, _) => form.ClientSize = new Size(840, 900);
+                form.Show(); Application.DoEvents();
+                Assert.AreSame(sipTab, form.SettingsTabs.SelectedTabPage);
+                CheckSipViewport();
                 for (var index = 0; index < 2; index++)
                 {
                     sipPages.SelectedTabPageIndex = index;

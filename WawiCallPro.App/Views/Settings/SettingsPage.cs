@@ -69,7 +69,13 @@ public partial class SettingsPage : XtraUserControl
         if (tabs.SelectedTabPage == generalTab) return chrome + Font.Height * 6;
         if (tabs.SelectedTabPage == appearanceTab && appearancePages.SelectedTabPage is { } displayPage)
             return chrome + displayPage.Top + displayPage.Left + Font.Height * 6;
-        if (tabs.SelectedTabPage == sipTab || tabs.SelectedTabPage == audioTab) return GetRequiredGeneralHeight();
+        if (tabs.SelectedTabPage == sipTab)
+        {
+            var available = new Size(Math.Max(1, sipTab.ClientSize.Width), 0);
+            return chrome + sipProfilesLayout.GetPreferredSize(available).Height
+                + sipLayout.GetPreferredSize(available).Height + sipStandard.Top + sipStandard.Left;
+        }
+        if (tabs.SelectedTabPage == audioTab) return GetRequiredGeneralHeight();
         return Math.Min(GetRequiredGeneralHeight(), chrome + Font.Height * 4);
     }
     internal int GetRequiredGeneralHeight()
@@ -85,10 +91,6 @@ public partial class SettingsPage : XtraUserControl
                     + standardSpeechLayout.GetPreferredSize(new(width, 0)).Height
                     + speechCloudTab.Top + speechCloudTab.Left + providerPage.Top + providerPage.Left);
         }
-        if (tabs.SelectedTabPage == sipTab)
-            content = Math.Max(content, sipProfilesLayout.GetPreferredSize(new(width, 0)).Height
-                + sipLayout.GetPreferredSize(new(width, 0)).Height
-                + sipStandard.Top + sipStandard.Left);
         if (tabs.SelectedTabPage == mailTab) content = Math.Max(content, mailSettingsPage.GetRequiredHeight());
         if (tabs.SelectedTabPage == wawiTab) content = Math.Max(content, wawiLayout.GetPreferredSize(new(width, 0)).Height);
 
