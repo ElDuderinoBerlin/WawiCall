@@ -105,6 +105,44 @@ public partial class AppShellTests
     });
 
     [TestMethod]
+    public Task SipSettingsEnableDisconnectOnlyAfterRegistrationIsConfirmed() => WithWorkspace(async (workspace, _, _) =>
+    {
+        var backend = (ComTelephonyFixture.Backend)workspace.Telephony!;
+        using var settings = new FrmSettings(workspace);
+        settings.PrepareForBackgroundRun();
+        settings.Show();
+        var page = Field<SettingsPage>(settings, "settingsPage");
+        await page.ReloadAsync();
+        settings.SelectAutomationTab("settings-sip");
+        var disconnect = Field<SimpleButton>(page, "sipDisconnectButton");
+
+        foreach (var state in new[] { RegistrationState.Registering, RegistrationState.Reconnecting, RegistrationState.Failed })
+        {
+            backend.Register(state);
+            Application.DoEvents();
+            Assert.IsFalse(disconnect.Enabled, $"Abmelden must be disabled in state {state}.");
+            await InvokeActionAsync(page, "SipDisconnect_Click");
+            Assert.AreEqual(0, backend.Disconnects);
+        }
+
+        backend.Register(RegistrationState.Registered);
+        Application.DoEvents();
+        Assert.IsTrue(disconnect.Enabled);
+
+        backend.Register(RegistrationState.Reconnecting);
+        Application.DoEvents();
+        Assert.IsFalse(disconnect.Enabled);
+
+        backend.Register(RegistrationState.Registered);
+        Application.DoEvents();
+        await InvokeActionAsync(page, "SipDisconnect_Click");
+        Application.DoEvents();
+        Assert.AreEqual(1, backend.Disconnects);
+        Assert.IsFalse(disconnect.Enabled);
+        await settings.StopAsync();
+    }, new ComTelephonyFixture.Backend());
+
+    [TestMethod]
     public Task SipPasswordSurvivesFailedRetriesAndDelayedRegistrationFailure() => WithWorkspace(async (workspace, _, _) =>
     {
         var backend = (ComTelephonyFixture.Backend)workspace.Telephony!;

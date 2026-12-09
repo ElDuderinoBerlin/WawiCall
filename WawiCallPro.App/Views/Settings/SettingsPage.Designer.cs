@@ -1360,6 +1360,7 @@ partial class SettingsPage
         sipConnectButton.Margin = new System.Windows.Forms.Padding(4);
         sipConnectButton.Click += SipConnect_Click;
         sipDisconnectButton.Name = "sipDisconnectButton";
+        sipDisconnectButton.Enabled = false;
         sipDisconnectButton.ToolTip = "Die SIP-Anmeldung für das aktive Konto beenden.";
         sipDisconnectButton.Text = "Abmelden";
         sipDisconnectButton.AutoSize = true;
