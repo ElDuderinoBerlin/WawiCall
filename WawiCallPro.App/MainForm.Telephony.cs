@@ -161,7 +161,7 @@ public partial class MainForm
             RegistrationState.Failed => SipRegistrationMessages.Get(SipRegistrationMessages.ForCode(registration.ErrorCode ?? "RegistrationFailed")),
             _ => "SIP-Konto nicht angemeldet."
         };
-        telephonyStatusItem.Caption = registration?.State switch
+        var caption = registration?.State switch
         {
             RegistrationState.Registered => "SIP: Angemeldet",
             RegistrationState.Registering => "SIP: Anmeldung läuft …",
@@ -169,7 +169,8 @@ public partial class MainForm
             RegistrationState.Failed => "SIP: Anmeldung fehlgeschlagen",
             _ => "SIP: Nicht angemeldet"
         };
-        telephonyStatusItem.Hint = text;
+        telephonyStatusItem.Caption = SipRegistrationMessages.WithAccount(caption, registration);
+        telephonyStatusItem.Hint = SipRegistrationMessages.WithAccount(text, registration);
         foreach (var document in _documents.Values)
             if (document.Control is Panel { Controls.Count: > 0 } host && host.Controls[0] is HomeDashboard dashboard)
                 dashboard.RefreshStatus();

@@ -94,11 +94,16 @@ public sealed partial class AppShellTests
             var logger = host.Services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(AppShellTests).FullName!);
             OperationEvents.Write(logger, OperationEvent.LiveRecordingInputFailed, Capture(new IOException("not for the file")));
             OperationEvents.Write(logger, OperationEvent.LiveRecordingInputFailed, Capture(new TimeoutException("private")));
-            OperationEvents.Write(logger, OperationEvent.SipRegistrationSucceeded);
+            SipRegistrationMessages.WriteAccountStatus(logger, OperationEvent.SipRegistrationSucceeded,
+                new(WawiCallPro.Interfaces.Telephony.RegistrationState.Registered, DateTimeOffset.UtcNow)
+                {
+                    SipProfileName = "Büro", SipHost = "sip.example.invalid"
+                });
             var logs = host.Services.GetRequiredService<ILogWindowService>();
             logs.LogNormal("Sichtbarer Infotext.");
             var rows = logs.Drain();
             Assert.HasCount(4, rows);
+            Assert.AreEqual("SIP-Konto angemeldet. · Büro (sip.example.invalid)", rows[2].Message);
             Assert.AreEqual(rows[0].Message, rows[1].Message);
             Assert.Contains(nameof(IOException), rows[0].FileRecord!.ReadDetails()!);
             Assert.Contains(nameof(TimeoutException), rows[1].FileRecord!.ReadDetails()!);

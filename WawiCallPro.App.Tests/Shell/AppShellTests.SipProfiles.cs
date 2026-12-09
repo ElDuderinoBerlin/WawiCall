@@ -32,14 +32,20 @@ public partial class AppShellTests
         var renders = Path.Combine(RenderOutput(), "sip-main-ribbon");
         Directory.CreateDirectory(renders);
         main.ClientSize = new Size(1080, 720);
-        using (var shot = WawiCallPro.App.Diagnostics.UiAudit.Capture(main))
-            shot.Save(Path.Combine(renders, workspace.Application.ProductLine + ".png"), System.Drawing.Imaging.ImageFormat.Png);
         action.PerformClick();
         Assert.AreEqual(1, backend.Connects);
         Assert.AreEqual(0, backend.Attempts);
         Assert.IsFalse(action.Enabled);
         Assert.IsFalse(main.OwnedForms.OfType<FrmSettings>().Any());
         Assert.AreEqual("SIP: Angemeldet", Field<BarStaticItem>(main, "telephonyStatusItem").Caption);
+        backend.Register(new RegistrationSnapshot(RegistrationState.Registered, DateTimeOffset.UtcNow)
+        {
+            SipProfileName = "Büro", SipHost = "sip.example.invalid"
+        });
+        await main.InvokeAsync(() => Assert.AreEqual("SIP: Angemeldet · Büro (sip.example.invalid)",
+            Field<BarStaticItem>(main, "telephonyStatusItem").Caption));
+        using (var shot = WawiCallPro.App.Diagnostics.UiAudit.Capture(main))
+            shot.Save(Path.Combine(renders, workspace.Application.ProductLine + ".png"), System.Drawing.Imaging.ImageFormat.Png);
         await backend.DisconnectAsync();
         await main.InvokeAsync(() => Assert.IsTrue(action.Enabled));
     }, telephony: new ComTelephonyFixture.Backend());
@@ -52,7 +58,17 @@ public partial class AppShellTests
     {
         var logs = new LogWindowService();
         using var provider = new UiLogProvider(logs);
-        OperationEvents.Write(provider.CreateLogger("SIP"), operation);
+        var logger = provider.CreateLogger("SIP");
+        if (operation == OperationEvent.SipRegistrationStopped)
+            OperationEvents.Write(logger, operation);
+        else
+        {
+            SipRegistrationMessages.WriteAccountStatus(logger, operation, new RegistrationSnapshot(RegistrationState.Registering, DateTimeOffset.UtcNow)
+            {
+                SipProfileName = "Büro", SipHost = "sip.example.invalid"
+            });
+            message += " · Büro (sip.example.invalid)";
+        }
         var entry = logs.Drain().Single();
         Assert.AreEqual(LogLevel.Information, entry.Level);
         Assert.AreEqual(message, entry.Message);

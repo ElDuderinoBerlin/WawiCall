@@ -234,5 +234,6 @@ public static class OperationEvents
     internal sealed record SafeOperationRecord(OperationEvent Event)
     {
         internal string? Diagnostic { get; init; }
+        internal string? SipTarget { get; init; }
     }
 }

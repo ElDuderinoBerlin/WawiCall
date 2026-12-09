@@ -1,8 +1,40 @@
+using System.Globalization;
+using Microsoft.Extensions.Logging;
+using WawiCallPro.Interfaces.Telephony;
+
 namespace WawiCallPro.Utilities.Operations;
 
 /// <summary>Allowlisted registration diagnostics without SIP headers or server response text.</summary>
 public static class SipRegistrationMessages
 {
+    public static void WriteAccountStatus(ILogger logger, OperationEvent operation, RegistrationSnapshot registration)
+    {
+        if (operation is not (OperationEvent.SipRegistrationStarted or OperationEvent.SipRegistrationSucceeded))
+            throw new ArgumentOutOfRangeException(nameof(operation));
+        var record = new OperationEvents.SafeOperationRecord(operation) { SipTarget = AccountTarget(registration) };
+        logger.Log(LogLevel.Information, new EventId((int)operation), record, null, static (state, _) => state.Event.ToString());
+    }
+
+    public static string? Get(OperationEvent operation, object? state) =>
+        AppendTarget(Get(operation), (state as OperationEvents.SafeOperationRecord)?.SipTarget);
+
+    public static string? WithAccount(string? message, RegistrationSnapshot? registration) =>
+        AppendTarget(message, AccountTarget(registration));
+
+    private static string? AppendTarget(string? message, string? target) =>
+        message is not null && target is not null ? message + " · " + target : message;
+
+    private static string? AccountTarget(RegistrationSnapshot? registration)
+    {
+        var profile = registration?.SipProfileName;
+        if (profile is not { Length: > 0 and <= 80 } ||
+            profile.Any(character => char.IsControl(character) || char.GetUnicodeCategory(character) == UnicodeCategory.Format ||
+                character is '<' or '>')) profile = null;
+        var host = registration?.SipHost;
+        if (host is null || Uri.CheckHostName(host) == UriHostNameType.Unknown) host = null;
+        return profile is not null && host is not null ? $"{profile} ({host})" : profile ?? host;
+    }
+
     public static OperationEvent ForCode(string code) => code switch
     {
         "DatabaseNotReady" => OperationEvent.SipRegistrationDatabaseNotReady,

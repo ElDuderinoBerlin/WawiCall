@@ -17,6 +17,9 @@ public sealed record RegistrationSnapshot(RegistrationState State, DateTimeOffse
 {
     /// <summary>Saved profile used by this connection; later settings edits do not change it.</summary>
     public Guid? SipProfileId { get; init; }
+    /// <summary>Display name and registrar host captured when the connection starts.</summary>
+    public string? SipProfileName { get; init; }
+    public string? SipHost { get; init; }
     /// <summary>Whether a running registration can be stopped, including failures that still own a registrar.</summary>
     public bool CanDisconnect { get; init; } = State is RegistrationState.Registering or RegistrationState.Registered or RegistrationState.Reconnecting;
 }

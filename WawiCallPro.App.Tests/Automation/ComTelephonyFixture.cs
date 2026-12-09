@@ -131,6 +131,11 @@ internal sealed class ComTelephonyFixture : IAsyncDisposable
         public PhoneLineContext? GetLineContext(Guid id) => Line;
         public ImmutableArray<CallSnapshot> GetCalls() { lock (_gate) return _calls; }
         internal void Register(RegistrationState state) { Registration = new(state, DateTimeOffset.UtcNow); RegistrationChanged?.Invoke(this, new(Registration)); }
+        internal void Register(RegistrationSnapshot registration)
+        {
+            Registration = registration;
+            RegistrationChanged?.Invoke(this, new(registration));
+        }
         public Task ConnectAsync(CancellationToken token = default)
         {
             token.ThrowIfCancellationRequested(); Connects++;

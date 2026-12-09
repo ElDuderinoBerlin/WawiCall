@@ -61,6 +61,8 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
     private IDisposable? _lease;
     private SipAccountOptions? _account;
     private Guid? _sipProfileId;
+    private string? _sipProfileName;
+    private string? _sipHost;
     private AudioDeviceSettings _devices = new();
     private Agent? _agent;
     private volatile bool _stopping;
@@ -121,9 +123,15 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
                 }
                 CleanupTransport();
             }
+            _sipProfileId = null;
+            _sipProfileName = null;
+            _sipHost = null;
             var snapshot = await _settings.LoadAsync(cancellationToken).ConfigureAwait(false);
             var account = snapshot.Options.SipAccount ?? throw new TelephonyException("AccountMissing");
-            _sipProfileId = snapshot.Options.ActiveSipProfileId;
+            var profileId = snapshot.Options.ActiveSipProfileId ?? SipProfileCatalog.LegacyProfileId;
+            _sipProfileId = profileId;
+            _sipProfileName = SipProfileCatalog.Read(snapshot.Options).FirstOrDefault(profile => profile.Id == profileId)?.Name;
+            _sipHost = account.Server;
             _account = account; _devices = snapshot.Options.Devices; _stopping = false;
             _lease = _leases.Acquire(account);
             _connecting = true;
@@ -850,6 +858,8 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
             snapshot = _registration = new(state, _clock.GetUtcNow(), code)
             {
                 SipProfileId = state == RegistrationState.Stopped ? null : _sipProfileId,
+                SipProfileName = state == RegistrationState.Stopped ? null : _sipProfileName,
+                SipHost = state == RegistrationState.Stopped ? null : _sipHost,
                 CanDisconnect = state != RegistrationState.Stopped && _registrar is not null
             };
         }
@@ -866,7 +876,9 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
                 RegistrationState.Stopped => OperationEvent.SipRegistrationStopped,
                 _ => (OperationEvent?)null
             };
-            if (operation is { } notice) OperationEvents.Write(_log, notice);
+            if (operation is OperationEvent.SipRegistrationStarted or OperationEvent.SipRegistrationSucceeded)
+                SipRegistrationMessages.WriteAccountStatus(_log, operation.Value, snapshot);
+            else if (operation is { } notice) OperationEvents.Write(_log, notice);
         }
         Publish(RegistrationChanged, new(snapshot));
     }
