@@ -3736,6 +3736,7 @@ public sealed partial class AppShellTests
                 var page = Field<SettingsPage>(form, "settingsPage");
                 var previousTab = form.SettingsTabs.SelectedTabPage;
                 var sipTab = Field<XtraTabPage>(page, "sipTab");
+                var sipContainer = Field<TableLayoutPanel>(page, "sipContainer");
                 var footer = Field<TableLayoutPanel>(page, "footer");
                 var sipPages = Field<XtraTabControl>(page, "sipPages");
                 form.SelectAutomationTab("settings-sip");
@@ -3796,7 +3797,7 @@ public sealed partial class AppShellTests
                 form.SettingsTabs.SelectedTabPage = previousTab;
                 form.ClientSize = new Size(760, 880);
                 form.SettingsTabs.SelectedTabPage = sipTab;
-                form.PerformLayout(); Application.DoEvents();
+                Application.DoEvents();
                 CheckSipViewport();
                 form.Scale(new SizeF(1.5F, 1.5F)); form.PerformLayout(); Application.DoEvents(); CheckTableBounds(form);
                 CheckSipViewport();
@@ -3813,6 +3814,14 @@ public sealed partial class AppShellTests
                 Assert.IsTrue(scaledViewport.RectangleToScreen(scaledViewport.ClientRectangle).Contains(scaledButton.RectangleToScreen(scaledButton.ClientRectangle)), "At monitor limits large-font content must remain reachable.");
                 using (var scaledActions = WawiCallPro.App.Diagnostics.UiAudit.Capture(form))
                     scaledActions.Save(Path.Combine(RenderOutput(), "sip-settings", $"Sip-{skin}-{fontSize}-scaled-actions.png"), ImageFormat.Png);
+                form.SettingsTabs.SelectedTabPage = previousTab;
+                form.ClientSize = new Size(1260, 1168);
+                Application.DoEvents();
+                form.SettingsTabs.SelectedTabPage = sipTab;
+                Application.DoEvents();
+                CheckSipViewport();
+                using (var switched = WawiCallPro.App.Diagnostics.UiAudit.Capture(form))
+                    switched.Save(Path.Combine(RenderOutput(), "sip-settings", $"Sip-{skin}-{fontSize}-after-switch.png"), ImageFormat.Png);
                 await form.StopAsync();
 
                 void CheckSipViewport()
@@ -3821,8 +3830,10 @@ public sealed partial class AppShellTests
                     var tabBottom = sipTab.PointToScreen(new Point(0, sipTab.ClientSize.Height)).Y;
                     var pagesBottom = sipPages.PointToScreen(new Point(0, sipPages.Height)).Y;
                     var footerTop = footer.PointToScreen(Point.Empty).Y;
+                    Assert.AreEqual(sipTab.ClientSize.Height, sipContainer.Bottom, 1,
+                        "Der SIP-Container muss den ausgewählten Einstellungstab ausfüllen.");
                     Assert.AreEqual(tabBottom, pagesBottom, 1,
-                        "Die SIP-Untertabs müssen die verfügbare Höhe im SIP-Tab nutzen.");
+                        $"Die SIP-Untertabs füllen den Tab bei Außenhöhe {form.Height}, Containerhöhe {sipContainer.Height} und Untertabhöhe {sipPages.Height} aus.");
                     Assert.AreEqual(sipPages.SelectedTabPage.ClientSize.Height, viewport.Bottom, 1);
                     Assert.IsTrue(footerTop - pagesBottom <= form.LogicalToDeviceUnits(8),
                         $"Zwischen SIP-Untertabs und Footer bleiben {footerTop - pagesBottom} Pixel frei.");

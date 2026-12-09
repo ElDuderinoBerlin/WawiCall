@@ -7,6 +7,7 @@ public partial class SettingsPage
     internal void FitSipViewport(bool limitedByMonitor)
     {
         if (tabs.SelectedTabPage != sipTab) return;
+        sipTab.PerformLayout();
         sipContainer.PerformLayout();
         if (sipScroll.ClientSize.Height <= 0) return;
         // The dialog first requests its full content height. Only a monitor-limited large-font layout needs scrolling.
