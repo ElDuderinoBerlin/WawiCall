@@ -125,8 +125,9 @@ public sealed class StartupAppearanceTests
         var visibility = running ? BarItemVisibility.Always : BarItemVisibility.Never;
         Assert.AreEqual(visibility, progress.Visibility);
         Assert.AreEqual(visibility, text.Visibility);
-        var editor = (RepositoryItemMarqueeProgressBar)((BarEditItem)progress).Edit;
-        Assert.AreEqual(statusBar.FindForm()!.LogicalToDeviceUnits(8), editor.MaxHeight);
+        Assert.IsFalse(statusBar.AutoHeight);
+        Assert.AreEqual(-1, ((BarEditItem)progress).EditHeight);
+        Assert.AreEqual(0, ((RepositoryItemMarqueeProgressBar)((BarEditItem)progress).Edit).MaxHeight);
         if (running) Assert.AreEqual("Telefon-Cache 2/2 · Nummern verarbeiten", text.Caption);
     }
 
