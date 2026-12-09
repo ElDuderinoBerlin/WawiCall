@@ -116,7 +116,7 @@ partial class FrmStartupSplashScreen
         progressBar.Margin = new System.Windows.Forms.Padding(0);
         AutoScaleDimensions = new System.Drawing.SizeF(96F, 96F);
         AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi;
-        ClientSize = new System.Drawing.Size(480, 260);
+        ClientSize = new System.Drawing.Size(421, 260);
         Controls.Add(rootLayout);
         FormBorderStyle = System.Windows.Forms.FormBorderStyle.None;
         ControlBox = false;

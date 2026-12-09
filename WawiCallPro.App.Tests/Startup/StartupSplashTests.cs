@@ -96,7 +96,7 @@ public sealed class StartupSplashTests
                 using var form = new FrmStartupSplashScreen();
                 Assert.AreEqual(AutoScaleMode.Dpi, form.AutoScaleMode);
                 var initialSize = form.ClientSize;
-                Assert.IsTrue(form.Width <= 480 * form.DeviceDpi / 96 + 2);
+                Assert.AreEqual(form.LogicalToDeviceUnits(421), initialSize.Width, 1);
                 Assert.IsNotNull(form.IconOptions.SvgImage);
                 var artwork = Field<SvgImageBox>(form, "splashArtwork");
                 Assert.IsNotNull(artwork.SvgImage);
@@ -111,8 +111,11 @@ public sealed class StartupSplashTests
                 form.PerformLayout();
                 CheckBounds(form);
                 if (small && size == 10F && !filled)
-                    Assert.IsTrue(form.ClientSize.Height <= form.LogicalToDeviceUnits(260),
-                        $"Splash client size {form.ClientSize}, initial size {initialSize}, minimum size {form.MinimumSize}, DPI {form.DeviceDpi}, skin {skin}.");
+                {
+                    var goldenRatio = (1 + Math.Sqrt(5)) / 2;
+                    Assert.AreEqual(form.ClientSize.Width / goldenRatio, form.ClientSize.Height, 1,
+                        $"Splash client size {form.ClientSize}, DPI {form.DeviceDpi}, skin {skin}.");
+                }
                 Assert.IsTrue(artwork.Width > 0 && artwork.Height > 0);
                 Assert.IsTrue(artwork.Parent!.ClientRectangle.Contains(artwork.Bounds));
                 Assert.IsTrue(artwork.Right < Field<TableLayoutPanel>(form, "contentLayout").Left);
