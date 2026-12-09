@@ -323,6 +323,51 @@ public sealed class PlaybackLoopbackTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task LoopbackWaitsForTheActiveOutputAndCancelsCleanly(bool cancel)
+    {
+        using var fixture = new Fixture();
+        using var cancellation = new CancellationTokenSource();
+        var waiting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var sent = new SentSource();
+        var source = PlaybackRecordingSource.ForActivePlayback(sent, () =>
+        {
+            waiting.TrySetResult();
+            return ready.Task.IsCompleted
+                ? new("ready-speaker", CancellationToken.None)
+                : new(null, CancellationToken.None) { WhenReady = ready.Task };
+        });
+        var factory = fixture.Services.GetRequiredService<IDuplexPcmRecordingFactory>();
+        var request = fixture.Request();
+        var startup = factory.StartAsync(source, request, cancellation.Token);
+        try
+        {
+            await waiting.Task.WaitAsync(TimeSpan.FromSeconds(2));
+            Assert.IsFalse(startup.IsCompleted);
+            Assert.AreEqual(0, fixture.Capture.Starts);
+            sent.Send(1000, new short[160]);
+            if (cancel)
+            {
+                await cancellation.CancelAsync();
+                await Assert.ThrowsAsync<OperationCanceledException>(() => startup);
+                Assert.AreEqual(0, fixture.Capture.Starts);
+                Assert.AreEqual(0, sent.Subscribers);
+                Assert.IsFalse(File.Exists(request.Recording.WavePath));
+                return;
+            }
+            ready.SetResult();
+            await using var recording = await startup.WaitAsync(TimeSpan.FromSeconds(2));
+            Assert.AreEqual("ready-speaker", fixture.Capture.DeviceId);
+            fixture.Capture.Push(TimeSpan.Zero, new short[160]);
+            await recording.StopAsync(TimeSpan.FromMilliseconds(20));
+            Assert.IsTrue(File.Exists(request.Recording.WavePath));
+        }
+        finally { await cancellation.CancelAsync(); }
+    }
+
+    [TestMethod]
     public async Task VersionElevenDefaultsToRtpAndVersionTwelveRoundTripsLoopback()
     {
         using var fixture = new Fixture();

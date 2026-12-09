@@ -9,7 +9,7 @@ public enum CallMediaStep
     RecordingRequested, RecordingStateChanged, RecordingPreparing, RecordingAnchored, RecordingActive,
     RecordingStopping, RecordingDrained, RecordingFinalizing, RecordingCompleted, RecordingFailed, RecordingInputFailed, RecordingTrackOverlap,
     LoopbackOpening, LoopbackFormat, LoopbackStarted, LoopbackPacket, LoopbackStopped, LoopbackFailed,
-    LoopbackOutputChanged, LoopbackBindingFailed
+    LoopbackOutputChanged, LoopbackBindingFailed, LoopbackWaitingForOutput
 }
 
 /// <summary>Numeric SIP and audio measurements. No headers, addresses, device names or audio are included.</summary>

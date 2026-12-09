@@ -36,6 +36,7 @@ internal sealed class RecoveringConversationAudio : IAudioSource, IAudioSink, IS
     private AudioFormat? _sendFormat, _receiveFormat;
     private OpenDevice? _capture, _playback;
     private CancellationTokenSource? _playbackChanged;
+    private TaskCompletionSource? _playbackBindingReady;
     private Task? _dispose;
 
     internal RecoveringConversationAudio(IConversationAudioHardware hardware, Func<ConversationDeviceSelection> selection,
@@ -230,6 +231,19 @@ internal sealed class RecoveringConversationAudio : IAudioSource, IAudioSink, IS
         }
     }
 
+    internal PlaybackDeviceBinding ReadPlaybackBindingForRecording()
+    {
+        lock (_render)
+        {
+            if (_playback is { } playback && playback.Format.Equals(_receiveFormat) && _playbackChanged is { } changed)
+                return new(playback.Id, changed.Token);
+
+            _playbackBindingReady ??= new(TaskCreationOptions.RunContinuationsAsynchronously);
+            _refreshRequests.Writer.TryWrite(0);
+            return new(null, CancellationToken.None) { WhenReady = _playbackBindingReady.Task };
+        }
+    }
+
     private async Task MonitorAsync(TimeProvider clock, CancellationToken token)
     {
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1), clock);
@@ -418,6 +432,11 @@ internal sealed class RecoveringConversationAudio : IAudioSource, IAudioSink, IS
             changed = _playbackChanged;
             _playback = next;
             _playbackChanged = next is null ? null : new();
+            if (next is not null)
+            {
+                _playbackBindingReady?.TrySetResult();
+                _playbackBindingReady = null;
+            }
         }
         // SIPSorcery closes the sink at hangup before the recording owner drains loopback.
         // During the call, invalidating the playback binding still ends the current recording segment.

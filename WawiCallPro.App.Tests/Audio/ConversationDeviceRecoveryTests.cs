@@ -423,6 +423,7 @@ public sealed class ConversationDeviceRecoveryTests
         var pcmu = codec.EncodeAudio(new short[160], Pcmu);
         var g722 = new AudioFormat(SDPWellKnownMediaFormatsEnum.G722);
         var g722Payload = codec.EncodeAudio(new short[320], g722);
+        Task? playbackReady;
         try
         {
             await opening.Task.WaitAsync(TimeSpan.FromSeconds(5));
@@ -434,6 +435,9 @@ public sealed class ConversationDeviceRecoveryTests
             Assert.IsFalse(switching.IsCompleted);
             Assert.AreEqual(1, initial.Received);
             Assert.AreEqual(2, probe.Received);
+            playbackReady = audio.ReadPlaybackBindingForRecording().WhenReady;
+            Assert.IsNotNull(playbackReady);
+            Assert.IsFalse(playbackReady.IsCompleted);
         }
         finally
         {
@@ -442,6 +446,10 @@ public sealed class ConversationDeviceRecoveryTests
         }
 
         audio.RefreshDevices();
+        await playbackReady.WaitAsync(TimeSpan.FromSeconds(2));
+        var binding = audio.ReadPlaybackBindingForRecording();
+        Assert.IsNull(binding.WhenReady);
+        Assert.AreEqual("speaker-b", binding.DeviceId);
         var current = hardware.Current("speaker-b")!;
         Assert.IsTrue(hardware.Devices.Single(device => device.Id == "speaker-b" && device.Format.Equals(Pcmu)).Closed);
         Assert.AreEqual(g722, current.Format);

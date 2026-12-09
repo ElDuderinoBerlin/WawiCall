@@ -71,7 +71,7 @@ public sealed class WindowsSipMediaSessionFactory(ISipRtpPcmBridgeFactory bridge
                 { AcceptRtpFromAny = connection.AcceptRtpFromAny };
             receive = bridges.CreateForPlayback(media, audio, pcm);
             return new RecordingInputMediaSession(new PcmSipMediaSession(new AudioSession(audio, media, _feedbackOutput, _log), pcm, receive),
-                devices, audio.ReadPlaybackBinding);
+                devices, audio.ReadPlaybackBindingForRecording);
         }
         catch
         {

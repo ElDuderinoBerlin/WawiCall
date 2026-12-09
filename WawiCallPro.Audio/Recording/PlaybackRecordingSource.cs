@@ -24,7 +24,11 @@ public sealed class PlaybackRecordingSource(IConversationPcmFailureSource sent, 
         _binding is { } binding ? new(replacement, binding) : new(replacement, DeviceId);
 }
 
-internal readonly record struct PlaybackDeviceBinding(string? DeviceId, CancellationToken Changed);
+internal readonly record struct PlaybackDeviceBinding(string? DeviceId, CancellationToken Changed)
+{
+    // An in-progress device open supplies a signal to read the binding again.
+    internal Task? WhenReady { get; init; }
+}
 
 /// <summary>The call keeps its recording mode. Loopback binds to the current output when an individual segment starts.</summary>
 public sealed class RecordingInputMediaSession : ISipPcmMediaSession

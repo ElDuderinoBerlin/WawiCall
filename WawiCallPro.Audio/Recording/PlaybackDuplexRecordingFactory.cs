@@ -8,6 +8,7 @@ namespace WawiCallPro.Audio;
 public sealed class PlaybackDuplexRecordingFactory(IPcmRecordingSessionFactory sessions,
     ISentPcmRecordingBindingFactory sentBindings, IPlaybackPcmCaptureFactory capture, TimeProvider clock)
 {
+    private static readonly TimeSpan PlaybackReadyTimeout = TimeSpan.FromSeconds(3);
     private readonly ILogger? _log;
 
     public PlaybackDuplexRecordingFactory(IPcmRecordingSessionFactory sessions, ISentPcmRecordingBindingFactory sentBindings,
@@ -32,14 +33,20 @@ public sealed class PlaybackDuplexRecordingFactory(IPcmRecordingSessionFactory s
         {
             if (session is not IPcmRecordingInputGuard guard) throw new PcmRecordingException(PcmRecordingFailure.TimelineConflict);
             var observer = new PlaybackObserver(session, guard);
+            sent = sentBindings.Attach(source.Sent, session, request.Sent);
             var binding = source.ReadBinding();
+            if (binding.WhenReady is not null)
+            {
+                OperationEvents.WriteCallMediaTrace(_log, CallMediaStep.LoopbackWaitingForOutput, request.Recording.CallId,
+                    request.Recording.RecordingId, (CallMediaField.EpochUtcTicks, epoch.UtcTicks));
+                binding = await WaitForPlaybackBindingAsync(source, binding, cancellationToken).ConfigureAwait(false);
+            }
             changed = binding.Changed.Register(() =>
             {
                 OperationEvents.WriteCallMediaTrace(_log, CallMediaStep.LoopbackOutputChanged, request.Recording.CallId,
                     request.Recording.RecordingId, (CallMediaField.EpochUtcTicks, epoch.UtcTicks));
                 observer.OnFailure();
             });
-            sent = sentBindings.Attach(source.Sent, session, request.Sent);
             using var startup = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, binding.Changed);
             playback = await capture.StartAsync(binding.DeviceId, epoch, observer, startup.Token).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
@@ -64,6 +71,20 @@ public sealed class PlaybackDuplexRecordingFactory(IPcmRecordingSessionFactory s
             }
             throw;
         }
+    }
+
+    private async Task<PlaybackDeviceBinding> WaitForPlaybackBindingAsync(PlaybackRecordingSource source,
+        PlaybackDeviceBinding binding, CancellationToken cancellationToken)
+    {
+        var started = clock.GetTimestamp();
+        while (binding.WhenReady is { } ready)
+        {
+            var remaining = PlaybackReadyTimeout - clock.GetElapsedTime(started);
+            if (remaining <= TimeSpan.Zero) throw new TimeoutException();
+            await ready.WaitAsync(remaining, clock, cancellationToken).ConfigureAwait(false);
+            binding = source.ReadBinding();
+        }
+        return binding;
     }
 
     private sealed class PlaybackObserver(IPcmRecordingSession session, IPcmRecordingInputGuard guard) : IPlaybackPcmObserver
