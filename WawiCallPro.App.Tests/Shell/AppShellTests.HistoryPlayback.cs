@@ -88,6 +88,12 @@ public sealed partial class AppShellTests
         ClickDetailButton(recordedRow);
         Assert.IsFalse(view.GetMasterRowExpanded(recordedRow));
 
+        var renderPlayer = typeof(HistoryPage).GetMethod("RenderPlayer", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        view.ExpandMasterRow(recordedRow);
+        var preview = (LayoutView)view.GetDetailView(recordedRow, 0);
+        ClickWaveform(ReadWaveformBounds(preview), 0.5);
+        Assert.AreEqual("00:13", preview.GetRowCellValue(0, "Elapsed"));
+        Assert.IsFalse(player.Started.Task.IsCompleted);
         view.FocusedColumn = view.Columns["Rufnummer"];
         ClickPlaybackCell(recordedRow);
         Assert.AreEqual(available, await player.Started.Task.WaitAsync(TimeSpan.FromSeconds(3)));
@@ -99,10 +105,12 @@ public sealed partial class AppShellTests
         Assert.IsFalse(detail.OptionsView.ShowCardBorderIfCaptionHidden);
         Assert.IsFalse(detail.OptionsCustomization.AllowFilter);
         Assert.IsFalse(detail.OptionsCustomization.AllowSort);
+        AssertWaveformSeek(0.5);
+        player.Transport!.SetPosition(TimeSpan.FromSeconds(14));
+        renderPlayer.Invoke(page, []);
         Assert.AreEqual("00:14", detail.GetRowCellValue(0, "Elapsed"));
         Assert.AreEqual("00:27", detail.GetRowCellValue(0, "Duration"));
         Assert.AreEqual(RecordingArtifactFormat.Wave, player.Transport!.Media!.Format);
-        var renderPlayer = typeof(HistoryPage).GetMethod("RenderPlayer", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
         var paintedPosition = -1;
         void InspectPosition(object sender, DevExpress.XtraGrid.Views.Base.RowCellCustomDrawEventArgs e)
         {
@@ -156,6 +164,10 @@ public sealed partial class AppShellTests
         var toggle = typeof(HistoryPage).GetMethod("TogglePlayer", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
         toggle.Invoke(page, []);
         Assert.IsTrue(player.Transport.Paused);
+        ClickWaveform(ReadWaveformBounds(detail), 0.25);
+        Assert.AreEqual("00:06", detail.GetRowCellValue(0, "Elapsed"));
+        Assert.IsTrue(player.Transport.Paused);
+        AssertWaveformSeek(0.25);
         toggle.Invoke(page, []);
         Assert.IsFalse(player.Transport.Paused);
         Assert.AreEqual("Ordner öffnen", detail.GetRowCellValue(0, "File"));
@@ -254,6 +266,9 @@ public sealed partial class AppShellTests
                 var loud = bitmap.GetPixel(origin.X + waveformBounds.Left + waveformBounds.Width / 2,
                     origin.Y + waveformBounds.Top + waveformBounds.Height / 3);
                 Assert.AreNotEqual(quiet, loud, "The waveform must visually distinguish signal and silence.");
+                ClickWaveform(waveformBounds, 0.75);
+                Assert.AreEqual("00:20", rendered.GetRowCellValue(0, "Elapsed"));
+                AssertWaveformSeek(0.75);
                 Assert.AreEqual(column.Width, column.VisibleWidth);
                 page.Font = originalFont;
                 WindowsFormsSettings.DefaultFont = defaultFont;
@@ -300,6 +315,39 @@ public sealed partial class AppShellTests
         Assert.IsFalse(view.GetMasterRowExpanded(nextRow));
         Assert.AreEqual(3, player.CancelledCount);
         await host.StopAsync();
+
+        Rectangle ReadWaveformBounds(LayoutView rendered)
+        {
+            var bounds = Rectangle.Empty;
+            rendered.CustomDrawCardFieldValue += Measure;
+            using var bitmap = new Bitmap(page.Width, page.Height);
+            try { page.DrawToBitmap(bitmap, page.ClientRectangle); }
+            finally { rendered.CustomDrawCardFieldValue -= Measure; }
+            return bounds;
+
+            void Measure(object sender, DevExpress.XtraGrid.Views.Base.RowCellCustomDrawEventArgs e)
+            {
+                if (e.Column.FieldName == "Waveform") bounds = e.Bounds;
+            }
+        }
+
+        void ClickWaveform(Rectangle bounds, double fraction)
+        {
+            Assert.IsFalse(bounds.IsEmpty);
+            var inset = page.LogicalToDeviceUnits(4);
+            var x = bounds.Left + inset + (int)Math.Round((bounds.Width - 2 * inset - 1) * fraction);
+            ClickGrid(new Point(x, bounds.Top + bounds.Height / 2));
+        }
+
+        void AssertWaveformSeek(double fraction)
+        {
+            var transport = player.Transport!;
+            var target = transport.TakeSeek();
+            Assert.IsGreaterThanOrEqualTo(0, target);
+            Assert.AreEqual(27 * fraction, TimeSpan.FromTicks(target).TotalSeconds, 0.25);
+            transport.SetPosition(TimeSpan.FromTicks(target));
+            transport.CompleteSeek();
+        }
 
         void ClickPlaybackCell(int rowHandle)
         {

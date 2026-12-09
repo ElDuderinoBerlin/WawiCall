@@ -61,6 +61,7 @@ public partial class HistoryPage
         detail.OptionsBehavior.ScrollVisibility = ScrollVisibility.Never;
         detail.DetailHeight = 160;
         detail.CustomDrawCardFieldValue += Player_DrawAudio;
+        detail.MouseDown += Player_WaveformMouseDown;
         detail.HiddenEditor += (_, _) => _draggingPosition = false;
         _recordingSpectrum.LookAndFeel.ParentLookAndFeel = grid.LookAndFeel;
         recordingWaveform.LookAndFeel.ParentLookAndFeel = grid.LookAndFeel;
@@ -298,7 +299,8 @@ public partial class HistoryPage
         await _readingPreview;
         await _playing;
         if (_stopping || request != _playbackRequest || !ReferenceEquals(_player, player) || player.Playing) return;
-        _transport = new HistoryPlaybackTransport();
+        _transport = player.StartPosition is { } startPosition ? new HistoryPlaybackTransport(startPosition) : new HistoryPlaybackTransport();
+        player.StartPosition = null;
         player.Playing = true;
         playerTimer.Start();
         _playing = PlayRecordingAsync(callId, _transport);
@@ -387,7 +389,11 @@ public partial class HistoryPage
         _transport = null;
         _preview = null;
         recordingWaveform.SetLevels([]);
-        if (active is not null) active.Playing = false;
+        if (active is not null)
+        {
+            active.Playing = false;
+            active.StartPosition = null;
+        }
         _previewCancellation?.Cancel();
         _playbackCancellation?.Cancel();
     }
@@ -408,6 +414,24 @@ public partial class HistoryPage
         if (_updatingPlayer || ActivePlayerView()?.ActiveEditor is not TrackBarControl editor
             || _player is not { Playing: true } || _transport is not { Media: { CanSeek: true } media } transport) return;
         transport.Seek(TimeSpan.FromTicks((long)(media.Duration.Ticks * (editor.Value / (double)SeekScale))));
+    }
+
+    private void Player_WaveformMouseDown(object? sender, MouseEventArgs e)
+    {
+        if (_stopping || e.Button != MouseButtons.Left || sender is not LayoutView detail || detail != ActivePlayerView()
+            || _player is not { } player || _transport is not { } transport) return;
+        var media = player.Playing ? transport.Media : _preview?.Media;
+        if (media is not { CanSeek: true } || media.Duration <= TimeSpan.Zero) return;
+
+        var hit = detail.CalcHitInfo(e.Location);
+        if (!hit.InFieldValue || hit.Column?.FieldName != nameof(PlayerRow.Waveform)
+            || !recordingWaveform.TryGetPosition(WaveformBounds(hit.HitRect), e.X, out var fraction)) return;
+
+        DXMouseEventArgs.GetMouseArgs(e).Handled = true;
+        var position = media.Duration * fraction;
+        if (player.Playing) transport.Seek(position);
+        else player.StartPosition = position;
+        RenderPlayer();
     }
 
     private void OpenRecordingFolder()
@@ -448,7 +472,7 @@ public partial class HistoryPage
     {
         if (ActivePlayerView() is not { } detail || _player is not { } player || _transport is not { } transport) return;
         var media = transport.Media ?? _preview?.Media;
-        var position = transport.Position;
+        var position = player.StartPosition ?? transport.Position;
         UpdateField(nameof(PlayerRow.Elapsed), DisplayTime(position));
         UpdateField(nameof(PlayerRow.Duration), media is null ? "–" : DisplayTime(media.Duration));
         recordingWaveform.SetLevels(_preview is { } preview && preview.Media == media ? preview.Levels : []);
@@ -492,7 +516,7 @@ public partial class HistoryPage
         if (e.Column.FieldName == nameof(PlayerRow.Waveform))
         {
             e.DefaultDraw();
-            recordingWaveform.Draw(e.Cache, Rectangle.Inflate(e.Bounds, -LogicalToDeviceUnits(4), -LogicalToDeviceUnits(2)));
+            recordingWaveform.Draw(e.Cache, WaveformBounds(e.Bounds));
             e.Handled = true;
             return;
         }
@@ -524,12 +548,16 @@ public partial class HistoryPage
         e.Handled = true;
     }
 
+    private Rectangle WaveformBounds(Rectangle cellBounds) =>
+        Rectangle.Inflate(cellBounds, -LogicalToDeviceUnits(4), -LogicalToDeviceUnits(2));
+
     private static string DisplayTime(TimeSpan time) => $"{(int)time.TotalMinutes:00}:{time.Seconds:00}";
 
     private sealed class PlayerRow(Guid id)
     {
         public Guid Id { get; } = id;
         public bool Playing { get; set; }
+        public TimeSpan? StartPosition { get; set; }
         public string Action => "";
         public string Close => "";
         public string File { get; set; } = "";

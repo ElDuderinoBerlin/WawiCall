@@ -26,6 +26,14 @@ public sealed partial class AudioWaveform : XtraUserControl
         Invalidate();
     }
 
+    internal bool TryGetPosition(Rectangle bounds, int x, out double position)
+    {
+        position = 0;
+        if (_levels.IsEmpty || bounds.Width <= 1 || bounds.Height <= 0) return false;
+        position = Math.Clamp((x - bounds.Left) / (double)(bounds.Width - 1), 0, 1);
+        return true;
+    }
+
     protected override void OnPaint(PaintEventArgs e)
     {
         base.OnPaint(e);

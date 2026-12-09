@@ -28,6 +28,9 @@ public sealed class HistoryPlaybackTransport
 
     public HistoryPlaybackTransport() : this(TimeProvider.System) { }
 
+    /// <summary>Queues a starting position for when the decoder publishes the recording's duration.</summary>
+    public HistoryPlaybackTransport(TimeSpan startPosition) : this() => _seek = Math.Max(0, startPosition.Ticks);
+
     internal HistoryPlaybackTransport(TimeProvider clock)
     {
         _clock = clock;
@@ -111,7 +114,14 @@ public sealed class HistoryPlaybackTransport
     }
 
     internal void SetGain(int value) => Volatile.Write(ref _gain, value);
-    internal void SetMedia(HistoryPlaybackMedia media) => Volatile.Write(ref _media, media);
+    internal void SetMedia(HistoryPlaybackMedia media)
+    {
+        lock (_positionGate)
+        {
+            if (_seek >= 0) _seek = media.CanSeek ? Math.Min(_seek, media.Duration.Ticks) : -1;
+            Volatile.Write(ref _media, media);
+        }
+    }
     internal void SetPosition(TimeSpan position)
     {
         lock (_positionGate) _position = position.Ticks;
