@@ -1,8 +1,40 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="83" height="168" viewBox="0 0 83 168">
-  <rect width="83" height="168" fill="#086aba"/>
-  <path d="M0 125l83-52v38L0 163z" fill="#064778"/>
-  <path d="M0 125L83 73" fill="none" stroke="#61b9f5" stroke-width="2.5"/>
-  <path d="M19 11c-4-1-7 2-9 6-4 10 5 25 13 33 9 9 24 17 34 13 4-2 7-5 6-9l-12-9c-2-2-4-2-6 0l-5 5c-9-4-15-10-20-20l5-5c2-2 2-4 1-6z"
-        transform="translate(8 48) scale(.92)" fill="#ffffff"/>
-  <path d="M50 55c11 1 20 10 21 21M50 64c7 1 11 5 12 12" fill="none" stroke="#8ed3ff" stroke-width="3"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="168" height="340" viewBox="0 0 168 340" role="img" aria-labelledby="title">
+  <title id="title">Vom Anruf zum Kontakt</title>
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#2378AD"/><stop offset="1" stop-color="#092B54"/>
+    </linearGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#FCFFFF"/><stop offset="1" stop-color="#C9E6F5"/>
+    </linearGradient>
+    <linearGradient id="blue" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#3AB0E5"/><stop offset="1" stop-color="#166398"/>
+    </linearGradient>
+    <linearGradient id="mint" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#A5F1DE"/><stop offset="1" stop-color="#53CFBD"/>
+    </linearGradient>
+  </defs>
+  <rect width="168" height="340" fill="url(#background)"/>
+  <path d="M0 235 168 124v89L0 324Z" fill="#103B65" opacity=".58"/>
+  <path d="M0 259 168 149M0 307 168 197" fill="none" stroke="#5AB6D9" stroke-width="1.5" opacity=".64"/>
+  <path d="M22 37V27h10m104 0h10v10M22 303v10h10m104 0h10v-10" fill="none" stroke="#77C7E4" stroke-width="1.5" opacity=".68"/>
+  <path d="M26 74h27M26 81h17m84 193h19m-30 7h30" fill="none" stroke="#81D4EA" stroke-width="1.5" opacity=".48"/>
+  <path d="M50 134v25c0 11 7 18 18 18h35c11 0 19 7 19 19v13" fill="none" stroke="#122E50" stroke-width="9" stroke-linecap="round" opacity=".55"/>
+  <path d="M50 130v25c0 11 7 18 18 18h35c11 0 19 7 19 19v13" fill="none" stroke="#82E2D6" stroke-width="3" stroke-linecap="round"/>
+  <path d="m117 199 5 6 5-6" fill="none" stroke="#82E2D6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="64" cy="104" r="31" fill="#0A2A4A" opacity=".74"/>
+  <circle cx="60" cy="98" r="31" fill="url(#blue)" stroke="#86D2ED" stroke-width="1.2"/>
+  <path d="M19 11c-4-1-7 2-9 6-4 10 5 25 13 33 9 9 24 17 34 13 4-2 7-5 6-9l-12-9c-2-2-4-2-6 0l-5 5c-9-4-15-10-20-20l5-5c2-2 2-4 1-6z" transform="translate(36 74) scale(.67)" fill="url(#paper)"/>
+  <path d="M83 78a22 22 0 0 1 13 15m-8-22a29 29 0 0 1 16 19" fill="none" stroke="#9EF3DF" stroke-width="2.6" stroke-linecap="round"/>
+  <circle cx="84" cy="173" r="8" fill="#143F65" stroke="#82E2D6" stroke-width="1.7"/>
+  <circle cx="84" cy="173" r="3" fill="#ACF6D9"/>
+  <rect x="45" y="222" width="99" height="54" rx="9" fill="#0A2947" opacity=".75"/>
+  <rect x="41" y="214" width="99" height="54" rx="9" fill="url(#paper)"/>
+  <path d="M41 223a9 9 0 0 1 9-9h81a9 9 0 0 1 9 9v4H41Z" fill="#93CFEB"/>
+  <rect x="51" y="235" width="25" height="24" rx="6" fill="#99DFDB"/>
+  <circle cx="63.5" cy="242.5" r="4" fill="#226D88"/>
+  <path d="M56 253c0-4 3-6 7.5-6s7.5 2 7.5 6" fill="#226D88"/>
+  <path d="M84 238h43m-43 8h29m-29 8h37" fill="none" stroke="#4488AE" stroke-width="2.6" stroke-linecap="round"/>
+  <circle cx="136" cy="260" r="12" fill="url(#mint)"/>
+  <path d="m131 260 3.5 3.5 6-7" fill="none" stroke="#125D63" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
