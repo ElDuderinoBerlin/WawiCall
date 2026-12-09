@@ -1266,6 +1266,8 @@ partial class SettingsPage
         sipLayout.Controls.Add(portLabel, 0, 2);
         sipLayout.Controls.Add(portEdit, 1, 2);
         portEdit.Properties.IsFloatValue = false;
+        portEdit.Properties.MaskSettings.Set("mask", "d");
+        portEdit.Properties.UseMaskAsDisplayFormat = true;
         portEdit.Properties.MinValue = 0;
         portEdit.Properties.MaxValue = 65535;
         transportEdit.Name = "transportEdit";

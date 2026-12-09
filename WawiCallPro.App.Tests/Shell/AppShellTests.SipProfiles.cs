@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Globalization;
 using DevExpress.XtraEditors;
 using DevExpress.XtraEditors.Controls;
 using DevExpress.XtraBars;
@@ -15,6 +16,27 @@ namespace WawiCallPro.App.Tests;
 
 public partial class AppShellTests
 {
+    [TestMethod]
+    public Task SipServerPortDoesNotUseDigitGrouping() => RunStaAsync(() =>
+    {
+        var previousCulture = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
+            using var page = new SettingsPage();
+            var port = Field<SpinEdit>(page, "portEdit");
+            foreach (var value in new[] { 5060, 65535 })
+            {
+                port.Value = value;
+                var digits = value.ToString(CultureInfo.InvariantCulture);
+                Assert.AreEqual(digits, port.Text);
+                Assert.AreEqual(digits, port.Properties.GetDisplayText(port.EditValue));
+            }
+        }
+        finally { CultureInfo.CurrentCulture = previousCulture; }
+        return Task.CompletedTask;
+    });
+
     [TestMethod]
     public Task SipProfileCanBeRegisteredFromMainRibbonWithoutOpeningSettings() => WithWorkspace(async (workspace, services, _) =>
     {
