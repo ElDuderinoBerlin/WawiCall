@@ -97,7 +97,8 @@ public sealed class ApplicationConfigurationService : IHostedService, IPartyChar
             PlaybackVolumePercent = devices.PlaybackVolumePercent,
             CaptureBufferMilliseconds = devices.CaptureBufferMilliseconds,
             PlaybackBufferMilliseconds = devices.PlaybackBufferMilliseconds,
-            RtpStartBufferMilliseconds = devices.RtpStartBufferMilliseconds
+            RtpStartBufferMilliseconds = devices.RtpStartBufferMilliseconds,
+            RecordingReceiveSource = devices.RecordingReceiveSource
         });
     }
 
@@ -125,4 +126,5 @@ public sealed record ConversationDeviceSelection(string? CaptureId, string? Play
     public int? CaptureBufferMilliseconds { get; init; }
     public int? PlaybackBufferMilliseconds { get; init; }
     public int RtpStartBufferMilliseconds { get; init; } = 60;
+    public RecordingReceiveSource RecordingReceiveSource { get; init; }
 }

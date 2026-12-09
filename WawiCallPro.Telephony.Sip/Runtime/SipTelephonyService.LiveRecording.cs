@@ -12,7 +12,11 @@ public sealed partial class SipTelephonyService : ILiveCallRecordingService
         ?? new(callId, null, LiveRecordingState.Idle);
 
     private ISipMediaSession CreateCallMedia() =>
-        _media.Create(_account!, _devices with { SaveRecordingOnCallEnd = _configuration.SaveRecordingOnCallEnd });
+        _media.Create(_account!, _devices with
+        {
+            RecordingReceiveSource = _configuration.ConversationDevices.RecordingReceiveSource,
+            SaveRecordingOnCallEnd = _configuration.SaveRecordingOnCallEnd
+        });
 
     public async Task StartLiveRecordingAsync(Guid callId, CancellationToken cancellationToken = default)
     {

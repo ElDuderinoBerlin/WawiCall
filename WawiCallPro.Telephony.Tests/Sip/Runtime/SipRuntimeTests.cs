@@ -684,6 +684,11 @@ public sealed partial class SipRuntimeTests
             var saved = await _settings.LoadAsync();
             await _settings.SaveAsync(saved.Options with { Devices = saved.Options.Devices with { SaveRecordingOnCallEnd = enabled } }, saved);
         }
+        internal async Task SetRecordingReceiveSourceAsync(RecordingReceiveSource source)
+        {
+            var saved = await _settings.LoadAsync();
+            await _settings.SaveAsync(saved.Options with { Devices = saved.Options.Devices with { RecordingReceiveSource = source } }, saved);
+        }
         internal async Task SetRingtoneOutputAsync(string deviceId, int volume)
         {
             var saved = await _settings.LoadAsync();
@@ -954,9 +959,11 @@ public sealed partial class SipRuntimeTests
         internal int Created;
         internal int Closed;
         internal bool LastRecordingAutoSave;
+        internal RecordingReceiveSource LastRecordingReceiveSource;
         public ISipMediaSession Create(SipAccountOptions account, AudioDeviceSettings devices)
         {
             LastRecordingAutoSave = devices.SaveRecordingOnCallEnd;
+            LastRecordingReceiveSource = devices.RecordingReceiveSource;
             Interlocked.Increment(ref Created);
             var media = new TestMedia(() => Interlocked.Increment(ref Closed));
             return Wrap?.Invoke(media) ?? media;

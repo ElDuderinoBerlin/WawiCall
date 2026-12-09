@@ -28,7 +28,7 @@ public sealed partial class SipTelephonyService
     {
         var devices = _configuration.ConversationDevices;
         OperationEvents.WriteCallMediaTrace(_log, CallMediaStep.IncomingMediaCreating, callId, default,
-            (CallMediaField.Loopback, (int)_devices.RecordingReceiveSource),
+            (CallMediaField.Loopback, (int)devices.RecordingReceiveSource),
             (CallMediaField.CaptureBufferMs, devices?.CaptureBufferMilliseconds ?? _devices.CaptureBufferMilliseconds),
             (CallMediaField.PlaybackBufferMs, devices?.PlaybackBufferMilliseconds ?? _devices.PlaybackBufferMilliseconds),
             (CallMediaField.RtpStartBufferMs, devices?.RtpStartBufferMilliseconds ?? _devices.RtpStartBufferMilliseconds));

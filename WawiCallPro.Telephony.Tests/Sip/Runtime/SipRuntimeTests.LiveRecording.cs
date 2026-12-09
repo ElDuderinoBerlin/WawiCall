@@ -4,6 +4,7 @@ using SIPSorcery.SIP;
 using SIPSorcery.SIP.App;
 using WawiCallPro.Interfaces.Companies;
 using WawiCallPro.Interfaces.Audio;
+using WawiCallPro.Utilities.Configuration;
 using WawiCallPro.Interfaces.Telephony;
 using WawiCallPro.Telephony.Sip;
 
@@ -144,10 +145,13 @@ public sealed partial class SipRuntimeTests
     public async Task IncomingRecordingFollowsSavedOptInAndNeverStartsWhileRinging(bool enabled)
     {
         await using var fixture = await Fixture.CreateAsync();
+        var source = enabled ? RecordingReceiveSource.Rtp : RecordingReceiveSource.PlaybackLoopback;
+        await fixture.SetRecordingReceiveSourceAsync(enabled ? RecordingReceiveSource.PlaybackLoopback : RecordingReceiveSource.Rtp);
         LiveMedia? media = null;
         fixture.Media.Wrap = inner => media = new(inner);
         await fixture.Runtime.ConnectAsync();
         await UntilAsync(() => fixture.Runtime.Registration.State == RegistrationState.Registered);
+        await fixture.SetRecordingReceiveSourceAsync(source);
         if (enabled) await fixture.SetAutomaticRecordingAsync(true);
         using var peer = new SIPUserAgent();
         using var peerMedia = new TestMedia();
@@ -158,6 +162,7 @@ public sealed partial class SipRuntimeTests
         Assert.IsNull(media);
         await fixture.Runtime.AnswerAsync(id);
         Assert.IsTrue(await call.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.AreEqual(source, fixture.Media.LastRecordingReceiveSource);
         if (enabled) await UntilAsync(() => fixture.Runtime.GetRecording(id).State == LiveRecordingState.Recording);
         await fixture.Runtime.DisconnectAsync();
         Assert.IsNotNull(media);
