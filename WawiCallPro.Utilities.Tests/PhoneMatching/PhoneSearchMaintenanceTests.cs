@@ -100,6 +100,42 @@ public sealed class PhoneSearchMaintenanceTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public Task BackgroundStartupFillsMissingCachesAndRefreshesExistingData(bool cacheExists) => RunAsync(async services =>
+    {
+        await using var test = new Fixture(services);
+        await test.SelectAsync(test.A);
+        if (cacheExists) await test.SeedAsync(test.A);
+        test.Source.Number = "+49309876543";
+
+        await test.Worker.StartAsync(CancellationToken.None);
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (DateTime.UtcNow < deadline && test.Find(test.Source.Number).Candidates.IsEmpty)
+            await Task.Delay(10);
+
+        Assert.HasCount(1, test.Find(test.Source.Number).Candidates);
+        Assert.IsEmpty(test.Find("+49301234567").Candidates);
+        Assert.AreEqual(1, test.Source.PartyReads);
+    });
+
+    [TestMethod]
+    public Task MissingCommunicationsDatabaseDoesNotDelayStartupRefreshForTheFullSourceInterval() => RunAsync(async services =>
+    {
+        await using var test = new Fixture(services, new() { CheckInterval = TimeSpan.FromSeconds(30) });
+        await test.SelectAsync(test.A);
+        await test.Worker.ReconcileAsync();
+        Assert.AreEqual(0, test.Source.PartyReads);
+
+        await services.GetRequiredService<ICommunicationDatabase>().CreateAndMigrateAsync();
+        test.Clock.Now += TimeSpan.FromSeconds(30);
+        await test.Worker.ReconcileAsync();
+
+        Assert.AreEqual(1, test.Source.PartyReads);
+        Assert.HasCount(1, test.Find("+49301234567").Candidates);
+    }, false);
+
+    [TestMethod]
     public Task ScheduledRefreshDiscoversSourceEditsWithoutRewritingAnExistingDecision() => RunAsync(async services =>
     {
         await using var test = new Fixture(services);
@@ -228,7 +264,7 @@ public sealed class PhoneSearchMaintenanceTests
         internal PhoneSearchIndexService Index { get; }
         internal PhoneSearchMaintenance Worker { get; }
         private readonly ICompanyRepository _companies;
-        internal Fixture(IServiceProvider services)
+        internal Fixture(IServiceProvider services, PhoneSearchMaintenanceOptions? maintenanceOptions = null)
         {
             var application = services.GetRequiredService<ApplicationDescriptor>(); var line = Enum.Parse<LexwareProductLine>(application.ProductLine);
             A = new(new(line, "maintenance-A", Guid.NewGuid().ToString("N")), "Firma A"); B = new(new(line, "maintenance-B", Guid.NewGuid().ToString("N")), "Firma B");
@@ -240,7 +276,7 @@ public sealed class PhoneSearchMaintenanceTests
             var reindexer = new PhoneCacheReindexer(Cache, errors, Interpreter, Metadata, Settings, active, Clock);
             Index = new(Settings, active, application, Source, Cache, Matching, Metadata, Clock, new(), Changes, reindexer);
             var cache = new PhoneCacheService(Settings, active, application, services.GetRequiredService<ICommunicationDatabase>(), Source, _companies, Cache, errors, parser, Interpreter, Clock, Metadata);
-            Worker = new(Index, cache, Changes, Clock, new() { CheckInterval = TimeSpan.FromDays(1) });
+            Worker = new(Index, cache, Changes, Clock, maintenanceOptions ?? new() { CheckInterval = TimeSpan.FromDays(1) });
         }
         internal async Task SelectAsync(params Company[] companies)
         {

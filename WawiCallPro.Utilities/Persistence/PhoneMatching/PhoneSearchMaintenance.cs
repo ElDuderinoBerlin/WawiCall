@@ -31,6 +31,7 @@ public sealed class PhoneSearchMaintenance : IHostedService, IAsyncDisposable
     private readonly PhoneSearchChanges _changes;
     private readonly TimeProvider _clock;
     private readonly PhoneSearchMaintenanceOptions _options;
+    private readonly DatabaseAutoUpdateStartup? _databaseStartup;
     private readonly SemaphoreSlim _gate = new(1);
     private readonly CancellationTokenSource _stopping = new();
     private readonly Channel<bool> _wake = Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { SingleReader = true, FullMode = BoundedChannelFullMode.DropWrite });
@@ -43,10 +44,11 @@ public sealed class PhoneSearchMaintenance : IHostedService, IAsyncDisposable
     private bool _disposed;
 
     public PhoneSearchMaintenance(PhoneSearchIndexService index, IPhoneCacheService cache, PhoneSearchChanges changes,
-        TimeProvider clock, PhoneSearchMaintenanceOptions options)
+        TimeProvider clock, PhoneSearchMaintenanceOptions options, DatabaseAutoUpdateStartup? databaseStartup = null)
     {
         if (options.CheckInterval <= TimeSpan.Zero || options.SourceRefreshInterval <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(options));
         _index = index; _cache = cache; _changes = changes; _clock = clock; _options = options;
+        _databaseStartup = databaseStartup;
     }
     public Task StartAsync(CancellationToken cancellationToken)
     {
@@ -61,6 +63,8 @@ public sealed class PhoneSearchMaintenance : IHostedService, IAsyncDisposable
     {
         try
         {
+            if (_databaseStartup is not null)
+                await _databaseStartup.WaitForCompletionAsync(_stopping.Token).ConfigureAwait(false);
             while (!_stopping.IsCancellationRequested)
             {
                 while (_wake.Reader.TryRead(out _)) { }
@@ -102,6 +106,12 @@ public sealed class PhoneSearchMaintenance : IHostedService, IAsyncDisposable
             return _index.GetStatus();
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch (PhoneCacheRefreshException exception) when (exception.Failure == PhoneCacheRefreshFailure.DatabaseNotReady)
+        {
+            _nextSourceRefresh = _clock.GetUtcNow() + _options.CheckInterval;
+            _changes.Invalidate(false);
+            return _index.GetStatus();
+        }
         catch { _changes.Invalidate(false); return _index.GetStatus(); }
         finally { _gate.Release(); }
     }
