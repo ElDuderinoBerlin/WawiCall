@@ -359,8 +359,8 @@ aktive Firma bleiben erhalten.
 Die Treffer sind nach vollständigen CompanyKeys gruppiert. Gleiche Namen oder Datensatznummern
 vereinigen keine Firmen, Rollen oder Kontakte. Gruppenüberschrift und Herkunftsangaben unterscheiden
 auch gleichnamige Firmen verschiedener Installationen. Rolle, Name, Kunden-/Lieferantennummer und
-Trefferart stehen direkt in der Liste; Kontaktbesitzer, registrierte Extension, Apparat, Quellfeld,
-Installation und Cache-/Regelrevisionen unter **Trefferdetails**. Eingebaute Grid-Suche und gespeichertes Spaltenlayout
+Trefferart stehen direkt in der Liste. Kontaktbesitzer und Cachestand lassen sich als zusätzliche
+Spalten einblenden. Eingebaute Grid-Suche und gespeichertes Spaltenlayout
 verwenden den eigenen HKCU-Namen `CallerLookup-v1`; Suchtext, Daten und Auswahl werden nicht persistiert.
 
 `ICallerMatchDecisionService` ist in App und Console als Singleton registriert und arbeitet ohne I/O.

@@ -109,9 +109,7 @@ public sealed partial class AppShellTests
         var customerRow = grid.LocateByValue("Name", customer.DisplayName);
         Assert.IsGreaterThanOrEqualTo(0, customerRow);
         grid.FocusedRowHandle = customerRow;
-        var details = Field<LabelControl>(page, "detailsLabel").Text;
-        Assert.IsTrue(details.Split('\n').Any(line => line.EndsWith("Quelle: phone", StringComparison.Ordinal)));
-        Assert.Contains("Quelle: phone2", details);
+        Assert.IsTrue(Field<SimpleButton>(page, "chooseButton").Enabled);
         var owners = Enumerable.Range(0, grid.DataRowCount).Where(row => Equals(grid.GetRowCellValue(row, "Name"), "Alex Test"))
             .Select(row => grid.GetRowCellValue(row, "Organisation")).ToArray();
         CollectionAssert.AreEquivalent(new[] { "Besitzer Nord (200)", "Besitzer Süd (300)" }, owners);

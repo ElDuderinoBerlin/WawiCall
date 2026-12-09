@@ -174,7 +174,7 @@ public partial class CallerLookupPage : XtraUserControl
         if (_operation is { } operation) await operation.Completion;
         if (IsDisposed || Disposing) return;
         searchButton.Enabled = cancelButton.Enabled = false;
-        UpdateFocusedDetails();
+        UpdateChooseButton();
     }
     internal Task StopAsync() => _operation?.StopAsync() ?? Task.CompletedTask;
     private void DisposePage()
@@ -198,7 +198,7 @@ public partial class CallerLookupPage : XtraUserControl
         if (incoming is not { Kind: PhoneNumberAddressKind.Public })
         {
             _decision = null; grid.DataSource = Array.Empty<CandidateRow>();
-            selectionLabel.Text = "Keine Zuordnung."; chooseButton.Enabled = false;
+            chooseButton.Enabled = false;
             ShowStatus(_boundCall is null
                 ? "Bitte eine gültige Rufnummer mit Ländervorwahl eingeben."
                 : "Für diese Rufnummer ist keine öffentliche Anrufzuordnung möglich.",
@@ -215,7 +215,6 @@ public partial class CallerLookupPage : XtraUserControl
             cancelButton.Enabled = true;
             var previous = _boundCall is null && number == _lastNumber ? _decision?.Selection : null;
             _decision = null; grid.DataSource = Array.Empty<CandidateRow>();
-            selectionLabel.Text = "Suchstand wird geprüft …";
             try
             {
                 if (_boundCall is { } call)
@@ -237,7 +236,7 @@ public partial class CallerLookupPage : XtraUserControl
                     await _accept(decision, request.Token);
             }
             catch (OperationCanceledException) when (request.IsCancellationRequested)
-            { ShowStatus("Suche abgebrochen. Keine neue Zuordnung übernommen.", "Suche abgebrochen"); selectionLabel.Text = "Keine Zuordnung."; }
+            { ShowStatus("Suche abgebrochen. Keine neue Zuordnung übernommen.", "Suche abgebrochen"); }
             finally
             {
                 _request = null;
@@ -245,7 +244,7 @@ public partial class CallerLookupPage : XtraUserControl
                 cancelButton.Enabled = false;
             }
         });
-        if (!IsDisposed && !Disposing) UpdateFocusedDetails();
+        if (!IsDisposed && !Disposing) UpdateChooseButton();
     }
     private void Cancel_Click(object? sender, EventArgs e) => _request?.Cancel();
     private async void Choose_Click(object? sender, EventArgs e) =>
@@ -278,7 +277,7 @@ public partial class CallerLookupPage : XtraUserControl
                 completed = !token.IsCancellationRequested;
             });
             if (IsDisposed || Disposing) return;
-            UpdateFocusedDetails();
+            UpdateChooseButton();
             if (!completed) return;
             if (choice.Selection?.IsProvisional == true)
                 ShowStatus("Vorläufige Zuordnung für diesen Anruf gespeichert. Der Suchstand reicht nicht für eine bestätigte Zuordnung.",
@@ -301,13 +300,11 @@ public partial class CallerLookupPage : XtraUserControl
             if (decision.Selection is { } selected)
                 for (var handle = 0; handle < view.DataRowCount; handle++)
                     if (view.GetRow(handle) is CandidateRow row && row.Candidate.Party == selected.Party) { view.FocusedRowHandle = handle; break; }
-            selectionLabel.Text = decision.Selection is { } selection
+            var selectionText = decision.Selection is { } selection
                 ? "Zuordnung: " + string.Join(" · ", rows.Where(row => row.Candidate.Party == selection.Party).Select(row => row.Firma + " · " + row.Name + " · " + row.Rolle))
                     + (selection.Kind == CallerMatchSelectionKind.Manual ? " (manuell" : " (automatisch")
                     + (selection.IsProvisional ? ", vorläufig)" : ")")
-                : _boundCall is not null && decision.Kind == CallerMatchDecisionKind.SelectionUnavailable
-                    ? "Die gespeicherte manuelle Zuordnung bleibt erhalten."
-                    : "Keine Zuordnung übernommen. Einen Datensatz markieren und ausdrücklich übernehmen.";
+                : null;
             var decisionStatus = _boundCall is not null && decision.Kind == CallerMatchDecisionKind.SelectionUnavailable
                 ? "Die gespeicherte manuelle Zuordnung bleibt erhalten. Der Datensatz ist im aktuellen Suchergebnis nicht verfügbar."
                 : DecisionText(decision.Kind);
@@ -323,28 +320,22 @@ public partial class CallerLookupPage : XtraUserControl
                 CallerMatchDecisionKind.NoSearchCompanies => "Keine Suchfirmen",
                 _ => "Auswahl erforderlich"
             };
-            ShowStatus(decision.Selection is null ? decisionStatus : selectionLabel.Text + "\n" + decisionStatus, compactStatus);
+            ShowStatus(selectionText is null ? decisionStatus : selectionText + "\n" + decisionStatus, compactStatus);
         }
         finally { _binding = false; }
-        UpdateFocusedDetails();
+        UpdateChooseButton();
     }
 
-    private void View_FocusedRowChanged(object sender, FocusedRowChangedEventArgs e) { if (!_binding) UpdateFocusedDetails(); }
+    private void View_FocusedRowChanged(object sender, FocusedRowChangedEventArgs e) { if (!_binding) UpdateChooseButton(); }
     private void View_CustomColumnDisplayText(object sender, CustomColumnDisplayTextEventArgs e)
     {
         if (e.Column == groupColumn && e.Value is int index && _decision is not null && index >= 0 && index < _decision.Groups.Length)
             e.DisplayText = _decision.Groups[index].Company.DisplayName + " · Quelle " + (index + 1);
     }
-    private void UpdateFocusedDetails()
+    private void UpdateChooseButton()
     {
         chooseButton.Enabled = _workspace?.CanUseBusinessDirectory == true && _decision is not null
             && _operation?.IsRunning != true && view.GetFocusedRow() is CandidateRow;
-        if (view.GetFocusedRow() is not CandidateRow row) { detailsLabel.Text = "Treffer markieren, um Rufnummer, Durchwahl, Herkunft und Cachestand zu sehen."; return; }
-        detailsLabel.Text = "Mandant: " + row.Firma + " · " + row.Rolle + " · " + row.Name
-            + (row.Candidate.OwnerDisplayName is { } owner ? " · Kontakt gehört zu: " + owner + " (" + row.Candidate.OwnerNumber + ")" : "")
-            + "\n" + string.Join("\n", row.Candidate.Evidence.Select(item => MatchText(item.Match.Kind) + ": " + (item.Match.MatchedE164 ?? "Nummernblock")
-                + " · Apparat: " + (item.Match.ApparatusNumber ?? "–") + " · Extension: " + (item.RegisteredExtension ?? "–")
-                + " · Quelle: " + (item.Match.Source?.FieldName ?? "Regel")));
     }
     private static string DecisionText(CallerMatchDecisionKind kind) => kind switch
     {

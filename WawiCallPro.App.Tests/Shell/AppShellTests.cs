@@ -595,7 +595,7 @@ public sealed partial class AppShellTests
         Assert.IsTrue(SendShortcut(dialog, Keys.Alt | Keys.A));
         Assert.AreEqual(("Answer", call.Id), service.Commands.Single());
         Assert.IsTrue(SendShortcut(dialog, Keys.Alt | Keys.N));
-        Assert.AreSame(Field<NavigationPage>(dialog.Page, "notesTab"), Field<NavigationFrame>(dialog.Page, "tabs").SelectedPage);
+        Assert.AreSame(Field<XtraTabPage>(dialog.Page, "notesTab"), Field<XtraTabControl>(dialog.Page, "tabs").SelectedTabPage);
         service.Current = call with { Revision = call.Revision + 1, State = CallState.Connected };
         dialog.ObserveCall(service.Current);
         Assert.IsTrue(SendShortcut(dialog, Keys.Alt | Keys.B));
@@ -1417,7 +1417,7 @@ public sealed partial class AppShellTests
                 if (popup)
                 {
                     host.BindCall(call, (_, _) => Task.CompletedTask); host.BindNotes(detail.Notes);
-                    Field<NavigationFrame>(host.Page, "tabs").SelectedPage = Field<NavigationPage>(host.Page, "notesTab");
+                    Field<XtraTabControl>(host.Page, "tabs").SelectedTabPage = Field<XtraTabPage>(host.Page, "notesTab");
                     panel = Field<CallNotesPanel>(host.Page, "notesPanel");
                 }
                 else
@@ -1437,8 +1437,13 @@ public sealed partial class AppShellTests
                 var tabOwner = popup ? (Control)host.Page : detail;
                 var associationActions = Field<TableLayoutPanel>(tabOwner, "actions");
                 Assert.IsFalse(associationActions.Visible);
-                var tabs = Field<NavigationFrame>(tabOwner, "tabs");
-                tabs.SelectedPage = (NavigationPage)tabs.Pages[0];
+                if (popup)
+                    Field<XtraTabControl>(host.Page, "tabs").SelectedTabPage = Field<XtraTabPage>(host.Page, "resultsTab");
+                else
+                {
+                    var tabs = Field<NavigationFrame>(detail, "tabs");
+                    tabs.SelectedPage = (NavigationPage)tabs.Pages[0];
+                }
                 Assert.IsTrue(associationActions.Visible);
                 detail.Notes.DiscardDraft(); if (popup) await host.StopAsync(); await detail.StopAsync();
             }
@@ -3416,32 +3421,13 @@ public sealed partial class AppShellTests
                 var context = new CallerMatchContext(null, new(new("fixture", "line", "DE"), new(result.Index.Companies[0].Company.ProductLine, "unavailable", "1"), "Zentrale", true));
                 var decision = workspace.CallerDecisions.Evaluate(filled ? result : result with { Candidates = [] }, context);
                 page.Display(decision);
-                if (filled)
-                {
-                    var results = Field<DevExpress.XtraGrid.Views.Grid.GridView>(page, "view");
-                    results.FocusedRowHandle = 0;
-                    var details = Field<LabelControl>(page, "detailsLabel").Text;
-                    StringAssert.StartsWith(details, "Mandant: " + decision.Groups.First(group => !group.Candidates.IsEmpty).Company.DisplayName);
-                    foreach (var group in decision.Groups)
-                        Assert.DoesNotContain(group.Company.Company.InstallationId, details);
-                    Assert.DoesNotContain("Cache-/Regelrevision", details);
-                }
                 if (scale != 1F) form.Scale(new SizeF(scale, scale));
                 form.PerformLayout(); Application.DoEvents();
                 using var image = UiAudit.Capture(form);
                 image.Save(Path.Combine(output, $"caller-{width}-{fontSize:0}-{scale:0.0}-{skin}-{filled}.png"), ImageFormat.Png);
-                if (filled)
-                {
-                    var tabs = Field<XtraTabControl>(page, "tabs");
-                    CollectionAssert.AreEqual(new[] { "resultsTab", "detailsTab", "notesTab" },
-                        tabs.TabPages.Cast<XtraTabPage>().Select(tab => tab.Name).ToArray());
-                    tabs.SelectedTabPage = Field<XtraTabPage>(page, "detailsTab");
-                    form.PerformLayout(); Application.DoEvents();
-                    using var detailImage = UiAudit.Capture(form);
-                    var name = width == 720 ? "caller-detailsTab.png" : $"caller-detailsTab-{width}-{fontSize:0}-{scale:0.0}-{skin}.png";
-                    detailImage.Save(Path.Combine(output, name), ImageFormat.Png);
-                    tabs.SelectedTabPage = Field<XtraTabPage>(page, "resultsTab");
-                }
+                var tabs = Field<XtraTabControl>(page, "tabs");
+                CollectionAssert.AreEqual(new[] { "resultsTab", "notesTab" },
+                    tabs.TabPages.Cast<XtraTabPage>().Select(tab => tab.Name).ToArray());
                 var actions = Field<TableLayoutPanel>(page, "actions");
                 Assert.IsTrue(actions.Right <= page.ClientSize.Width, "Footer buttons exceed the available width.");
                 Assert.IsTrue(Field<DevExpress.XtraTab.XtraTabControl>(page, "tabs").Height > 80, $"Results need usable remaining height: {width}x{height}, font {fontSize}, scale {scale}, page {page.Size}, tabs {Field<DevExpress.XtraTab.XtraTabControl>(page, "tabs").Size}.");
