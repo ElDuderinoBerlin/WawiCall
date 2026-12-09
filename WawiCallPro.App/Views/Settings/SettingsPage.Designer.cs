@@ -162,7 +162,7 @@ partial class SettingsPage
         partyBusinessCacheEdit = new DevExpress.XtraEditors.SpinEdit();
         partyBusinessCachePreset = new DevExpress.XtraEditors.SimpleButton();
         showWindowHotkeyTrayEdit = new DevExpress.XtraEditors.CheckEdit();
-        sipContainer = new System.Windows.Forms.TableLayoutPanel();
+        sipContainer = new System.Windows.Forms.Panel();
         sipProfilesLayout = new System.Windows.Forms.TableLayoutPanel();
         sipProfileActions = new System.Windows.Forms.TableLayoutPanel();
         sipProfileLabel = new DevExpress.XtraEditors.LabelControl();
@@ -1104,16 +1104,11 @@ partial class SettingsPage
         tabs.TabPages.Add(sipTab);
         sipTab.Controls.Add(sipContainer);
         sipContainer.Dock = System.Windows.Forms.DockStyle.Fill;
-        sipContainer.ColumnCount = 1;
-        sipContainer.RowCount = 2;
         sipContainer.Margin = new System.Windows.Forms.Padding(0);
-        sipContainer.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F));
-        sipContainer.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
-        sipContainer.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100F));
-        sipContainer.Controls.Add(sipProfilesLayout, 0, 0);
-        sipContainer.Controls.Add(sipPages, 0, 1);
+        sipContainer.Controls.Add(sipPages);
+        sipContainer.Controls.Add(sipProfilesLayout);
         sipProfilesLayout.Name = "sipProfilesLayout";
-        sipProfilesLayout.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
+        sipProfilesLayout.Dock = System.Windows.Forms.DockStyle.Top;
         sipProfilesLayout.AutoSize = true;
         sipProfilesLayout.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
         sipProfilesLayout.Margin = new System.Windows.Forms.Padding(0);
@@ -2757,7 +2752,7 @@ partial class SettingsPage
     private DevExpress.XtraEditors.SpinEdit partyBusinessCacheEdit;
     private DevExpress.XtraEditors.SimpleButton partyBusinessCachePreset;
     private DevExpress.XtraEditors.CheckEdit showWindowHotkeyTrayEdit;
-    private System.Windows.Forms.TableLayoutPanel sipContainer;
+    private System.Windows.Forms.Panel sipContainer;
     private System.Windows.Forms.TableLayoutPanel sipProfilesLayout;
     private System.Windows.Forms.TableLayoutPanel sipProfileActions;
     private DevExpress.XtraEditors.LabelControl sipProfileLabel;

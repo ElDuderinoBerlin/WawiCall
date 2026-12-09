@@ -19,7 +19,7 @@ public partial class SettingsPage
 
     private void SipLayout_Layout(object? sender, LayoutEventArgs e)
     {
-        if (_sizingSipColumns || IsDisposed || sipLayout.ColumnStyles.Count != 3) return;
+        if (_sizingSipColumns || IsDisposed || sipLayout.ColumnStyles.Count != 3 || sipContainer.ClientSize.Width <= 0) return;
         _sizingSipColumns = true;
         try
         {
@@ -29,14 +29,16 @@ public partial class SettingsPage
             if (Math.Abs(sipLayout.ColumnStyles[0].Width - labelWidth) >= 1) sipLayout.ColumnStyles[0].Width = labelWidth;
             if (sipProfilesLayout.ColumnStyles[0].SizeType != SizeType.Absolute) sipProfilesLayout.ColumnStyles[0].SizeType = SizeType.Absolute;
             if (Math.Abs(sipProfilesLayout.ColumnStyles[0].Width - labelWidth) >= 1) sipProfilesLayout.ColumnStyles[0].Width = labelWidth;
-            var available = Math.Max(1, sipLayout.ClientSize.Width - sipLayout.Padding.Horizontal - labelWidth);
+            // The hidden Standard page may still have its design-time size when Erweitert opens first.
+            var padding = Math.Max(sipLayout.Padding.Horizontal, sipProfilesLayout.Padding.Horizontal);
+            var available = Math.Max(1, sipContainer.ClientSize.Width - padding - labelWidth);
             // The final percentage column absorbs extra space; editors stay readable at each font/DPI.
             var preferred = (int)Math.Ceiling(Font.GetHeight(DeviceDpi) * 24) + LogicalToDeviceUnits(24);
             var width = Math.Min(available, preferred);
             if (Math.Abs(sipLayout.ColumnStyles[1].Width - width) >= 1) sipLayout.ColumnStyles[1].Width = width;
             if (Math.Abs(sipProfilesLayout.ColumnStyles[1].Width - width) >= 1) sipProfilesLayout.ColumnStyles[1].Width = width;
-            var actionWidth = addSipProfileButton.Width + addSipProfileButton.Margin.Horizontal
-                + removeSipProfileButton.Width + removeSipProfileButton.Margin.Horizontal + sipProfileActions.Padding.Horizontal;
+            var actionWidth = addSipProfileButton.GetPreferredSize(Size.Empty).Width + addSipProfileButton.Margin.Horizontal
+                + removeSipProfileButton.GetPreferredSize(Size.Empty).Width + removeSipProfileButton.Margin.Horizontal + sipProfileActions.Padding.Horizontal;
             var columns = actionWidth <= width ? 2 : 1;
             if (sipProfileActions.ColumnCount != columns)
             {

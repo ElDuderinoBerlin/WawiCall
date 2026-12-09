@@ -3736,23 +3736,43 @@ public sealed partial class AppShellTests
                 var page = Field<SettingsPage>(form, "settingsPage");
                 var previousTab = form.SettingsTabs.SelectedTabPage;
                 var sipTab = Field<XtraTabPage>(page, "sipTab");
-                var sipContainer = Field<TableLayoutPanel>(page, "sipContainer");
+                var sipContainer = Field<Panel>(page, "sipContainer");
+                var profilePanel = Field<TableLayoutPanel>(page, "sipProfilesLayout");
+                var profile = Field<LookUpEdit>(page, "sipProfileEdit");
+                var profileName = Field<TextEdit>(page, "sipProfileNameEdit");
+                var addProfile = Field<SimpleButton>(page, "addSipProfileButton");
+                var removeProfile = Field<SimpleButton>(page, "removeSipProfileButton");
                 var footer = Field<TableLayoutPanel>(page, "footer");
                 var sipPages = Field<XtraTabControl>(page, "sipPages");
-                form.SelectAutomationTab("settings-sip");
+                form.SelectAutomationTab("settings-sip-advanced");
                 Assert.IsTrue(await form.PrepareAsync());
                 // Apply the saved bounds during Load, as the real window persistence does.
                 form.Load += (_, _) => form.ClientSize = new Size(840, 900);
                 form.Show(); Application.DoEvents();
                 Assert.AreSame(sipTab, form.SettingsTabs.SelectedTabPage);
-                CheckSipViewport();
+                Assert.AreEqual(1, sipPages.SelectedTabPageIndex);
+                var standardLayout = Field<TableLayoutPanel>(page, "sipLayout");
+                var standardViewport = Field<XtraScrollableControl>(page, "sipScroll");
+                Assert.IsFalse(standardLayout.Visible);
+                // A hidden Standard page can retain an old, narrow size after a window or DPI change.
+                standardViewport.SuspendLayout();
+                try
+                {
+                    standardLayout.Width = form.LogicalToDeviceUnits(80);
+                    Assert.AreEqual(form.LogicalToDeviceUnits(80), standardLayout.ClientSize.Width);
+                    profilePanel.PerformLayout();
+                    CheckSipViewport();
+                }
+                finally { standardViewport.ResumeLayout(true); }
+                var destination = Path.Combine(RenderOutput(), "sip-settings");
+                Directory.CreateDirectory(destination);
+                using (var advanced = WawiCallPro.App.Diagnostics.UiAudit.Capture(form))
+                    advanced.Save(Path.Combine(destination, $"Sip-{skin}-{fontSize}-advanced-first.png"), ImageFormat.Png);
                 for (var index = 0; index < 2; index++)
                 {
                     sipPages.SelectedTabPageIndex = index;
                     form.PerformLayout(); Application.DoEvents(); CheckTableBounds(form);
                     CheckSipViewport();
-                    var destination = Path.Combine(RenderOutput(), "sip-settings");
-                    Directory.CreateDirectory(destination);
                     using var bitmap = WawiCallPro.App.Diagnostics.UiAudit.Capture(form);
                     bitmap.Save(Path.Combine(destination, $"Sip-{skin}-{fontSize}-{index}.png"), ImageFormat.Png);
                     if (index == 0)
@@ -3830,6 +3850,15 @@ public sealed partial class AppShellTests
                     var tabBottom = sipTab.PointToScreen(new Point(0, sipTab.ClientSize.Height)).Y;
                     var pagesBottom = sipPages.PointToScreen(new Point(0, sipPages.Height)).Y;
                     var footerTop = footer.PointToScreen(Point.Empty).Y;
+                    var profileBounds = profilePanel.RectangleToScreen(profilePanel.ClientRectangle);
+                    foreach (var control in new Control[] { profile, profileName, addProfile, removeProfile })
+                    {
+                        Assert.IsTrue(control.Visible && control.Width >= form.LogicalToDeviceUnits(80),
+                            $"{control.Name} muss im SIP-Untertab {sipPages.SelectedTabPageIndex} vollständig bedienbar bleiben.");
+                        Assert.IsTrue(profileBounds.Contains(control.RectangleToScreen(control.ClientRectangle)));
+                    }
+                    Assert.AreEqual(profile.Left, profileName.Left);
+                    Assert.AreEqual(profilePanel.Bottom, sipPages.Top, 1);
                     Assert.AreEqual(sipTab.ClientSize.Height, sipContainer.Bottom, 1,
                         "Der SIP-Container muss den ausgewählten Einstellungstab ausfüllen.");
                     Assert.AreEqual(tabBottom, pagesBottom, 1,
