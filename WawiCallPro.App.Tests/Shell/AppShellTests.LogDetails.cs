@@ -99,16 +99,23 @@ public sealed partial class AppShellTests
                 {
                     SipProfileName = "Büro", SipHost = "sip.example.invalid"
                 });
+            SipRegistrationMessages.WriteAccountStatus(logger, OperationEvent.SipRegistrationRetry,
+                new(WawiCallPro.Interfaces.Telephony.RegistrationState.Reconnecting, DateTimeOffset.UtcNow)
+                {
+                    SipProfileName = "Büro", SipHost = "sip.example.invalid"
+                });
             var logs = host.Services.GetRequiredService<ILogWindowService>();
             logs.LogNormal("Sichtbarer Infotext.");
             var rows = logs.Drain();
-            Assert.HasCount(4, rows);
+            Assert.HasCount(5, rows);
             Assert.AreEqual("SIP-Konto angemeldet. · Büro (sip.example.invalid)", rows[2].Message);
+            Assert.AreEqual(LogLevel.Warning, rows[3].Level);
+            Assert.Contains("Büro (sip.example.invalid)", rows[3].Message);
             Assert.AreEqual(rows[0].Message, rows[1].Message);
             Assert.Contains(nameof(IOException), rows[0].FileRecord!.ReadDetails()!);
             Assert.Contains(nameof(TimeoutException), rows[1].FileRecord!.ReadDetails()!);
             var path = Directory.GetFiles(paths.LogsDirectory, "*.jsonl").Single();
-            Assert.HasCount(4, File.ReadAllLines(path));
+            Assert.HasCount(5, File.ReadAllLines(path));
             var logPath = Directory.GetFiles(paths.LogsDirectory, "*.log").Single();
             var lines = await File.ReadAllLinesAsync(logPath);
             var text = string.Join(Environment.NewLine, lines);

@@ -51,10 +51,13 @@ public partial class AppShellTests
     }, telephony: new ComTelephonyFixture.Backend());
 
     [TestMethod]
-    [DataRow(OperationEvent.SipRegistrationStarted, "SIP-Anmeldung läuft …")]
-    [DataRow(OperationEvent.SipRegistrationSucceeded, "SIP-Konto angemeldet.")]
-    [DataRow(OperationEvent.SipRegistrationStopped, "SIP-Konto nicht angemeldet.")]
-    public void SipProfileStatusAppearsInOutput(OperationEvent operation, string message)
+    [DataRow(OperationEvent.SipRegistrationStarted, LogLevel.Information, "SIP-Anmeldung läuft …")]
+    [DataRow(OperationEvent.SipRegistrationSucceeded, LogLevel.Information, "SIP-Konto angemeldet.")]
+    [DataRow(OperationEvent.SipRegistrationStopped, LogLevel.Information, "SIP-Konto nicht angemeldet.")]
+    [DataRow(OperationEvent.SipRegistrationRetry, LogLevel.Warning, "Der SIP-Server hat die Anmeldung noch nicht bestätigt. WawiCallPro versucht es erneut.")]
+    [DataRow(OperationEvent.SipRegistrationFailed, LogLevel.Warning, "Der SIP-Server hat die Anmeldung nicht bestätigt. Prüfen Sie Serveradresse, Transport und Kontodaten.")]
+    [DataRow(OperationEvent.SipRegistrationTlsHandshakeFailed, LogLevel.Warning, "Die SIP-Anmeldung über TLS ist fehlgeschlagen. Prüfen Sie, ob der Server am eingestellten Port SIP über TLS anbietet und sein Zertifikat für die Serveradresse gültig ist.")]
+    public void SipProfileStatusAppearsInOutput(OperationEvent operation, LogLevel level, string message)
     {
         var logs = new LogWindowService();
         using var provider = new UiLogProvider(logs);
@@ -70,7 +73,7 @@ public partial class AppShellTests
             message += " · Büro (sip.example.invalid)";
         }
         var entry = logs.Drain().Single();
-        Assert.AreEqual(LogLevel.Information, entry.Level);
+        Assert.AreEqual(level, entry.Level);
         Assert.AreEqual(message, entry.Message);
     }
 

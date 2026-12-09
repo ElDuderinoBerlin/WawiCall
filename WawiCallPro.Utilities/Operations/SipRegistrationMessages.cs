@@ -9,10 +9,10 @@ public static class SipRegistrationMessages
 {
     public static void WriteAccountStatus(ILogger logger, OperationEvent operation, RegistrationSnapshot registration)
     {
-        if (operation is not (OperationEvent.SipRegistrationStarted or OperationEvent.SipRegistrationSucceeded))
+        if (Get(operation) is null)
             throw new ArgumentOutOfRangeException(nameof(operation));
         var record = new OperationEvents.SafeOperationRecord(operation) { SipTarget = AccountTarget(registration) };
-        logger.Log(LogLevel.Information, new EventId((int)operation), record, null, static (state, _) => state.Event.ToString());
+        OperationEvents.Write(logger, record);
     }
 
     public static string? Get(OperationEvent operation, object? state) =>

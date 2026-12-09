@@ -865,7 +865,7 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
         }
         if (code is not null)
         {
-            OperationEvents.Write(_log, SipRegistrationMessages.ForCode(code));
+            SipRegistrationMessages.WriteAccountStatus(_log, SipRegistrationMessages.ForCode(code), snapshot);
         }
         else if (state != previous)
         {

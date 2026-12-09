@@ -137,8 +137,12 @@ internal enum RecordingConversionPhase { Start, Execution, Disposal }
 /// <summary>Closed event vocabulary. No user-provided message or state is included.</summary>
 public static class OperationEvents
 {
-    public static void Write(ILogger logger, OperationEvent operation, Exception? exception = null)
+    public static void Write(ILogger logger, OperationEvent operation, Exception? exception = null) =>
+        Write(logger, new SafeOperationRecord(operation), exception);
+
+    internal static void Write(ILogger logger, SafeOperationRecord record, Exception? exception = null)
     {
+        var operation = record.Event;
         if (!Enum.IsDefined(operation)) throw new ArgumentOutOfRangeException(nameof(operation));
         var level = operation is OperationEvent.SettingsCompaniesConfigurationRequired or OperationEvent.SettingsCompaniesSourceAccess
             or OperationEvent.SettingsCompaniesInstallationUnavailable or OperationEvent.SettingsCompaniesAuthenticationFailed
@@ -173,7 +177,7 @@ public static class OperationEvents
             or OperationEvent.StartupSplashOpenFailed or OperationEvent.StartupSplashLoopFailed
             or OperationEvent.StartupSplashCloseTimedOut or OperationEvent.StartupSplashCloseFailed ? LogLevel.Warning
             : exception is null ? LogLevel.Information : LogLevel.Error;
-        logger.Log(level, new EventId((int)operation), new SafeOperationRecord(operation), exception, static (record, _) => record.Event.ToString());
+        logger.Log(level, new EventId((int)operation), record, exception, static (state, _) => state.Event.ToString());
     }
 
     /// <summary>Reads only the closed event vocabulary without formatting arbitrary logger state.</summary>
