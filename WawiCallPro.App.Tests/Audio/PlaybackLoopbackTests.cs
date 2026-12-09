@@ -112,26 +112,32 @@ public sealed class PlaybackLoopbackTests
     }
 
     [TestMethod]
-    [DataRow(96000, 80667)]
-    [DataRow(188800, 149817)]
-    public void DeviceClockHandlesShortDiscontinuousFirstPacketWithTransportClock(int firstPosition, int secondQpcOffset)
+    [DataRow(96000, 80667, false)]
+    [DataRow(188800, 149817, false)]
+    [DataRow(3840, 79676, true)]
+    [DataRow(91680, 79990, true)]
+    public void DeviceClockHandlesShortDiscontinuousFirstPacketWithTransportClock(int firstPosition, int secondQpcOffset, bool secondDiscontinuous)
     {
         const long startQpc = 100_000_000;
         var timeline = new PlaybackPacketTimeline(48000, startQpc, TimeSpan.Zero);
         Assert.AreEqual(TimeSpan.Zero, timeline.Map(firstPosition, startQpc, 462, true));
-        Assert.AreEqual(TimeSpan.FromMilliseconds(10), timeline.Map(firstPosition + 160, startQpc + secondQpcOffset, 480, false));
+        Assert.AreEqual(TimeSpan.FromMilliseconds(10), timeline.Map(firstPosition + 160, startQpc + secondQpcOffset, 480, secondDiscontinuous));
         Assert.AreEqual(TimeSpan.FromMilliseconds(20), timeline.Map(firstPosition + 320, startQpc + 200_000, 480, false));
         Assert.AreEqual(TimeSpan.FromMilliseconds(40), timeline.Map(firstPosition + 640, startQpc + 400_000, 480, false));
         Assert.Throws<PcmRecordingException>(() => timeline.Map(firstPosition + 720, startQpc + 450_000, 480, false));
+        var discontinuity = Assert.Throws<PcmRecordingException>(() => timeline.Map(firstPosition + 800, startQpc + 500_000, 480, true));
+        Assert.AreEqual(PcmRecordingFailure.TimelineConflict, discontinuity.Failure);
     }
 
     [TestMethod]
-    public void DeviceClockStillRejectsAnActualOverlapAfterAShortDiscontinuousFirstPacket()
+    [DataRow(false)]
+    [DataRow(true)]
+    public void DeviceClockStillRejectsAnActualOverlapAfterAShortDiscontinuousFirstPacket(bool secondDiscontinuous)
     {
         const long startQpc = 100_000_000;
         var timeline = new PlaybackPacketTimeline(48000, startQpc, TimeSpan.Zero);
         timeline.Map(96000, startQpc, 462, true);
-        var error = Assert.Throws<PcmRecordingException>(() => timeline.Map(96160, startQpc + 33_333, 480, false));
+        var error = Assert.Throws<PcmRecordingException>(() => timeline.Map(96160, startQpc + 33_333, 480, secondDiscontinuous));
         Assert.AreEqual(PcmRecordingFailure.TimelineConflict, error.Failure);
     }
 

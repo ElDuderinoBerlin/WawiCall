@@ -235,9 +235,9 @@ public sealed class PlaybackPacketTimeline(int sampleRate, long referenceQpc, Ti
         Rejection = PlaybackTimelineRejection.None;
         if (sampleRate is < 8000 or > 192000 || frames is < 1 || frames > sampleRate / 2 || devicePosition < 0 || qpc <= 0)
             throw Reject(PlaybackTimelineRejection.InvalidPacket);
-        if (_started)
+        var continuing = _started;
+        if (continuing)
         {
-            if (discontinuity) throw Reject(PlaybackTimelineRejection.Discontinuity);
             if (devicePosition < _firstDevice) throw Reject(PlaybackTimelineRejection.DevicePositionBeforeStart);
             if (qpc < _lastQpc) throw Reject(PlaybackTimelineRejection.QpcReversed);
         }
@@ -249,12 +249,19 @@ public sealed class PlaybackPacketTimeline(int sampleRate, long referenceQpc, Ti
             _started = true;
         }
         var deviceOffset = devicePosition - _firstDevice;
+        var confirmedPartialStart = false;
         if (_endFrame > 0 && _deviceRate is null)
         {
             _deviceRate = ConfirmTransportRate(deviceOffset, qpc - _firstQpc);
             if (_deviceRate == sampleRate && _firstPacketDiscontinuous && frames > _endFrame && deviceOffset > 0 && deviceOffset < _endFrame)
+            {
                 _deviceRate = ConfirmTransportRateAfterPartialStart(deviceOffset, qpc - _firstQpc, frames);
+                confirmedPartialStart = _deviceRate != sampleRate;
+            }
         }
+        // Some endpoints flag both startup packets. Accept the second flag only when the partial first
+        // packet and the new full period have already been corroborated by the counter and QPC.
+        if (continuing && discontinuity && !confirmedPartialStart) throw Reject(PlaybackTimelineRejection.Discontinuity);
         var deviceRate = _deviceRate ?? sampleRate;
         var frameOffset = ((Int128)deviceOffset * sampleRate + deviceRate / 2) / deviceRate;
         if (frameOffset < _endFrame) throw Reject(PlaybackTimelineRejection.FrameOverlap);
