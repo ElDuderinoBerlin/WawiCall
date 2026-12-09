@@ -404,7 +404,6 @@ partial class HistoryPage
         playbackColumn.OptionsFilter.AllowFilter = false;
         playbackColumn.ShowButtonMode = DevExpress.XtraGrid.Views.Base.ShowButtonModeEnum.ShowAlways;
         playEditor.Name = "playEditor";
-        playEditor.ButtonsStyle = DevExpress.XtraEditors.Controls.BorderStyles.Simple;
         playEditor.TextEditStyle = DevExpress.XtraEditors.Controls.TextEditStyles.HideTextEditor;
         playEditor.Buttons.Clear();
         DevExpress.XtraEditors.Controls.EditorButton playButton = new DevExpress.XtraEditors.Controls.EditorButton(DevExpress.XtraEditors.Controls.ButtonPredefines.Glyph);
