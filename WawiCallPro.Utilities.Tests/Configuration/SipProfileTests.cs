@@ -9,6 +9,38 @@ namespace WawiCallPro.Utilities.Tests;
 [TestClass]
 public sealed class SipProfileTests
 {
+#if DEBUG
+    [TestMethod]
+    public async Task DebugProfileIsAddedWithoutChangingTheSavedActiveAccount()
+    {
+        using var files = new Files();
+        var profiles = files.Profiles();
+        var location = new ConfigurationLocation(files.Root, Path.Combine(files.Root, "build"));
+        var store = new ConfigurationStore(location, new(files.Protector));
+        var debugLocation = new ConfigurationLocation(Path.GetDirectoryName(location.ProductFilePath!)!);
+        var debugStore = new ConfigurationStore(debugLocation, new(files.Protector));
+        await debugStore.SaveAsync(SipProfileCatalog.Select(new(), [profiles[1]], profiles[1].Id));
+        File.Move(debugLocation.FilePath, Path.ChangeExtension(debugLocation.FilePath, ".Debug.json"));
+
+        var fresh = await store.LoadAsync();
+        Assert.AreEqual(profiles[1].Id, fresh.Options.ActiveSipProfileId);
+        Assert.IsFalse(fresh.Options.SipAccount!.RegisterOnStartup);
+        Assert.IsFalse(File.Exists(location.FilePath));
+
+        await store.SaveAsync(new() { SipAccount = profiles[0].Account, CallerLineAssignment = profiles[0].LineAssignment });
+        var saved = await store.LoadAsync();
+        Assert.AreEqual(SipProfileCatalog.LegacyProfileId, saved.Options.ActiveSipProfileId);
+        Assert.AreEqual(profiles[0].Account!.Server, saved.Options.SipAccount!.Server);
+        Assert.AreEqual(profiles[0].LineAssignment, saved.Options.CallerLineAssignment);
+        var mergedProfiles = SipProfileCatalog.Read(saved.Options);
+        CollectionAssert.AreEqual(new[] { "Standard", profiles[1].Name }, mergedProfiles.Select(profile => profile.Name).ToArray());
+        Assert.AreEqual(profiles[1].Account!.Server, mergedProfiles[1].Account!.Server);
+
+        await store.SaveAsync(saved.Options, saved);
+        Assert.AreEqual(2, (await store.LoadAsync()).Options.SipProfiles.Length);
+    }
+#endif
+
     [TestMethod]
     public async Task ProfilesRoundTripSeparateSecretsDiscardLegacyLinesAndKeepSelectedAccountAtRoot()
     {

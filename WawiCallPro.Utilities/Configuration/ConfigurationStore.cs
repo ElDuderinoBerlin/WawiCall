@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using WawiCallPro.Utilities.Persistence;
 
 namespace WawiCallPro.Utilities.Configuration;
@@ -126,12 +127,13 @@ public sealed class ConfigurationStore(
                 var merged = ConfigurationFormat.Decode(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(target));
                 snapshot = snapshot with { Options = merged.Options with { ProductClientKeyAvailable = defaults.Options.ProductClientKeyAvailable } };
             }
+            snapshot = ApplyDebugSipProfile(snapshot);
             validator.Validate(snapshot.Options);
             return snapshot with { SourceFile = location.FilePath, ProductFile = location.ProductFilePath };
         }
         catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
         {
-            var defaults = ApplyProductDefaults(new ConfigurationSnapshot(new ApplicationOptions(), false));
+            var defaults = ApplyDebugSipProfile(ApplyProductDefaults(new ConfigurationSnapshot(new ApplicationOptions(), false)));
             validator.Validate(defaults.Options);
             return defaults with { SourceFile = location.FilePath, ProductFile = location.ProductFilePath };
         }
@@ -139,6 +141,40 @@ public sealed class ConfigurationStore(
         {
             throw ConfigurationException.FileError("Die Datei konnte nicht gelesen werden.");
         }
+    }
+
+    private ConfigurationSnapshot ApplyDebugSipProfile(ConfigurationSnapshot snapshot)
+    {
+#if DEBUG
+        if (location.ProductFilePath is null) return snapshot;
+        var path = Path.ChangeExtension(location.ProductFilePath, ".Debug.json");
+        var document = new ProductAppSettings(path).Read();
+        if (document.Count == 0) return snapshot;
+        var debug = ConfigurationFormat.Decode(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(document)).Options;
+        if (debug.SipProfiles.IsEmpty) return snapshot;
+        validator.Validate(debug);
+        var profile = SipProfileCatalog.Read(debug).Single(item => item.Id == debug.ActiveSipProfileId);
+        var options = snapshot.Options;
+        if (options.SipAccount is null)
+            return options.SipProfiles.IsEmpty && options.ActiveSipProfileId is null
+                ? snapshot with { Options = SipProfileCatalog.Select(options, [profile], profile.Id) }
+                : snapshot;
+        var profiles = options.SipProfiles.IsEmpty
+            ? ImmutableArray.Create(new SipAccountProfile(SipProfileCatalog.LegacyProfileId, "Standard"))
+            : options.SipProfiles;
+        if (profiles.Length >= SipProfileCatalog.MaximumProfiles || profiles.Any(item => item.Id == profile.Id ||
+            string.Equals(item.Name, profile.Name, StringComparison.OrdinalIgnoreCase))) return snapshot;
+        return snapshot with
+        {
+            Options = options with
+            {
+                SipProfiles = profiles.Add(profile),
+                ActiveSipProfileId = options.ActiveSipProfileId ?? SipProfileCatalog.LegacyProfileId
+            }
+        };
+#else
+        return snapshot;
+#endif
     }
 
     /// <summary>Creates a file only. Updating an existing file requires the snapshot overload to prevent lost updates.</summary>

@@ -88,7 +88,7 @@ $manifest = Get-Content -LiteralPath (Join-Path $fixtureRoot 'assets.win.json') 
 Assert-True ($manifest.RelativeFileName -eq "$packageId-1.2.3-win-Setup.exe") 'Assetsmanifest angepasst'
 $bad = Join-Path $fixtureRoot 'bad publish'
 New-Item -ItemType Directory -Path $bad | Out-Null
-foreach ($name in @('connection.local.json', 'secret.snk', 'MMS.Core.dll', 'Quantarix.Pcfk.Core.dll', 'WawiCallPro.App.FinOffice.dll',
+foreach ($name in @('connection.local.json', 'appsettings.Debug.json', 'appsettings.Debug.Local.json', 'secret.snk', 'MMS.Core.dll', 'Quantarix.Pcfk.Core.dll', 'WawiCallPro.App.FinOffice.dll',
     'plugins/WawiCallPro.Plugins.Lexware.Pro/DevExpress_License.txt',
     'System.Data.SQLite.dll', 'x86/System.Data.SQLite.dll.config', 'runtimes/win-x64/native/SQLite.Interop.dll',
     'plugins/WawiCallPro.Plugins.JtlWawi/private.dll', 'plugins/WawiCallPro.Plugins.Dummy/WawiCallPro.Plugins.Dummy.dll',

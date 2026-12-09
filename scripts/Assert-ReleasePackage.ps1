@@ -22,6 +22,9 @@ $sensitive = '(?i)(^|/)(connection\.local\.json|startup\.local\.json|workstation
 $fixtures = '(?i)(^|/)WawiCallPro\.(Plugins\.(JtlWawi|Dummy)|Functions\.(DummyStatus|DummyClock)|PhoneMenu)([./]|$)'
 function Assert-FileName([string]$Name) {
     $leaf = ($Name -split '/')[-1]
+    if ($leaf -in 'appsettings.Debug.json', 'appsettings.Debug.Local.json') {
+        throw "Unzulässiger Paketinhalt: $Name"
+    }
     if ($Name -match $sensitive -or $Name -match $fixtures -or $leaf -match '^MMS\.' -or $leaf -match $forbidden -or $leaf -match "^WawiCallPro\..*\.$other(\.|$)") {
         throw "Unzulässiger Paketinhalt: $Name"
     }
