@@ -174,10 +174,17 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
             activeTransport.SIPRequestInTraceEvent += (_, _, request) =>
             {
                 if (request.Method == SIPMethodsEnum.BYE) CaptureEarlyRemoteBye(activeTransport, request);
-                if (request.Method is SIPMethodsEnum.BYE or SIPMethodsEnum.CANCEL)
-                    _log.LogDebug("SIP-Abbruchsignal empfangen ({Method}).", request.Method);
+                TraceSipMessage(activeTransport, CallMediaStep.SipRequestReceived, request.Header, request.Method);
             };
-            activeTransport.SIPResponseOutTraceEvent += (_, _, response) => ObserveByeResponse(activeTransport, response);
+            activeTransport.SIPRequestOutTraceEvent += (_, _, request) =>
+                TraceSipMessage(activeTransport, CallMediaStep.SipRequestSent, request.Header, request.Method);
+            activeTransport.SIPResponseOutTraceEvent += (_, _, response) =>
+            {
+                ObserveByeResponse(activeTransport, response);
+                TraceSipMessage(activeTransport, CallMediaStep.SipResponseSent, response.Header, response.Header.CSeqMethod, (int)response.Status);
+            };
+            activeTransport.SIPResponseInTraceEvent += (_, _, response) =>
+                TraceSipMessage(activeTransport, CallMediaStep.SipResponseReceived, response.Header, response.Header.CSeqMethod, (int)response.Status);
             activeTransport.SIPTransportRequestReceived += async (_, _, request) =>
             {
                 Agent? incoming;
@@ -353,22 +360,40 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
 
     public async Task AnswerAsync(Guid callId, CancellationToken cancellationToken = default)
     {
+        var started = _clock.GetTimestamp();
+        OperationEvents.WriteCallMediaTrace(_log, CallMediaStep.IncomingAnswerRequested, callId);
         await _commands.WaitAsync(cancellationToken).ConfigureAwait(false);
         Agent? agent = null;
+        var stage = CallMediaStep.IncomingAnswerRequested;
         try
         {
             var ringing = GetAgent(callId, CallState.Ringing);
             if (ringing.Incoming is null) throw new TelephonyException("NotIncoming");
             await EnqueueAsync(() => StopRingtoneAsync(ringing)).ConfigureAwait(false);
             agent = GetAgent(callId, CallState.Ringing);
+            stage = CallMediaStep.IncomingMediaCreating;
+            TraceIncomingMediaSettings(callId);
             agent.Media = CreateCallMedia();
+            ObserveIncomingRtp(callId, agent.Media.Session);
             using var registration = cancellationToken.Register(() => agent.UserAgent.Hangup());
+            stage = CallMediaStep.IncomingAnswerSubmitted;
+            OperationEvents.WriteCallMediaTrace(_log, stage, callId, default,
+                (CallMediaField.ElapsedMs, (long)_clock.GetElapsedTime(started).TotalMilliseconds));
             if (!await agent.UserAgent.Answer(agent.Incoming, agent.Media.Session).ConfigureAwait(false)) throw new TelephonyException("AnswerFailed");
+            stage = CallMediaStep.IncomingAnswerAccepted;
+            OperationEvents.WriteCallMediaTrace(_log, stage, callId, default,
+                (CallMediaField.ElapsedMs, (long)_clock.GetElapsedTime(started).TotalMilliseconds));
             agent.Media.ApplyPlaybackSettings();
+            stage = CallMediaStep.IncomingPlaybackApplied;
+            TraceIncomingPlayback(callId, agent.Media.Session);
             await EnqueueAsync(() => CompleteMediaConnectionAsync(agent)).ConfigureAwait(false);
         }
-        catch
+        catch (Exception error)
         {
+            OperationEvents.WriteCallMediaTrace(_log, CallMediaStep.IncomingAnswerFailed, callId, default,
+                (CallMediaField.Stage, (int)stage), (CallMediaField.HResult, error.HResult),
+                (CallMediaField.Cancelled, cancellationToken.IsCancellationRequested ? 1 : 0),
+                (CallMediaField.ElapsedMs, (long)_clock.GetElapsedTime(started).TotalMilliseconds));
             if (agent is not null)
             {
                 try { agent.Incoming?.Reject(SIPResponseStatusCodesEnum.TemporarilyUnavailable, null); }
@@ -538,11 +563,12 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
             if ((int)response.Status is >= 200 and < 300) Queue(() => ChangeAsync(agent, CallState.Connected));
         };
         agent.UserAgent.ClientCallFailed += (_, _, response) => agent.FailureStatus = response?.Status;
-        agent.UserAgent.OnCallHungup += _ =>
+        agent.UserAgent.OnCallHungup += dialog =>
         {
             agent.Stopping.Cancel();
             (agent.Media as ISipLiveRecordingMediaSession)?.CancelPendingStart();
             if (agent.LocalHangupRequested) return;
+            if (dialog?.DialogueState == SIPDialogueStateEnum.Terminated) LogEarlyRemoteBye(agent);
             Queue(() => ChangeAsync(agent,
                 agent.ShutdownRequested ? CallState.Failed : CallState.Ended,
                 agent.ShutdownRequested ? CallEndReason.Interrupted : agent.TransferAccepted ? CallEndReason.Transferred : CallEndReason.RemoteHangup));
@@ -589,6 +615,12 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
                 _log.LogDebug("SIP-Rufnummer {Presentation} ({Transport}, P-Asserted-Identity vorhanden: {HasAssertedIdentity}).",
                     caller.Presentation, request.RemoteSIPEndPoint?.Protocol, request.Header.PassertedIdentity.Count > 0);
             Begin(agent, CallDirection.Incoming, caller.OriginalValue, null);
+            agent.IncomingSipCallId = request.Header.CallId;
+            OperationEvents.WriteCallMediaTrace(_log, CallMediaStep.IncomingOffer, agent.Id, default,
+                (CallMediaField.Sequence, request.Header.CSeq),
+                (CallMediaField.SipProtocol, (int?)request.RemoteSIPEndPoint?.Protocol ?? -1),
+                (CallMediaField.SecureOffer, request.Body?.Contains("RTP/SAVP", StringComparison.OrdinalIgnoreCase) == true ? 1 : 0),
+                (CallMediaField.RequireSrtp, _account?.Connection.RequireSrtp == true ? 1 : 0));
             if (caller.Presentation == NumberPresentation.Withheld)
                 agent.State = _states.Create(agent.State!.Current with { RemoteAddress = caller });
             Queue(() => PublishAsync(agent));
@@ -670,6 +702,10 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
         var now = _clock.GetUtcNow();
         if (now < current.StateChangedAtUtc) now = current.StateChangedAtUtc;
         if (agent.State.Apply(new(current.Revision + 1, state, now, reason)) != CallChangeResult.Applied) return;
+        OperationEvents.WriteCallMediaTrace(_log, CallMediaStep.CallStateChanged, agent.Id, default,
+            (CallMediaField.Direction, (int)current.Direction), (CallMediaField.PreviousState, (int)current.State),
+            (CallMediaField.State, (int)state), (CallMediaField.EndReason, (int?)reason ?? -1),
+            (CallMediaField.ElapsedMs, (long)(now - current.StartedAtUtc).TotalMilliseconds));
         var terminal = state is CallState.Ended or CallState.Failed;
         if (terminal)
         {
@@ -961,6 +997,7 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
         internal Guid Id;
         internal ICallStateSession? State;
         internal SIPServerUserAgent? Incoming;
+        internal string? IncomingSipCallId;
         internal ISipMediaSession? Media;
         internal (CancellationTokenSource Cancellation, Task Playback)? Ringtone;
         internal Task? AutomaticRecordingStart;

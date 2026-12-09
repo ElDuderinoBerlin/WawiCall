@@ -130,7 +130,8 @@ public enum OperationEvent
     DatabaseAutoUpdateCheckFailed,
     DatabaseAutoUpdateBackupFailed,
     DatabaseAutoUpdateMigrationFailed,
-    SipIncomingCallEndedImmediately
+    SipIncomingCallEndedImmediately,
+    CallMediaTrace
 }
 
 internal enum RecordingConversionPhase { Start, Execution, Disposal }
@@ -138,6 +139,19 @@ internal enum RecordingConversionPhase { Start, Execution, Disposal }
 /// <summary>Closed event vocabulary. No user-provided message or state is included.</summary>
 public static class OperationEvents
 {
+    /// <summary>Writes a debug trace with only local correlation IDs and allowlisted numeric measurements.</summary>
+    public static void WriteCallMediaTrace(ILogger? logger, CallMediaStep step, Guid callId = default,
+        Guid recordingId = default, params (CallMediaField Field, long Value)[] measurements)
+    {
+        if (logger?.IsEnabled(LogLevel.Debug) != true) return;
+        var details = new List<string>(measurements.Length + 3) { step.ToString() };
+        if (callId != Guid.Empty) details.Add($"Call={callId:N}");
+        if (recordingId != Guid.Empty) details.Add($"Recording={recordingId:N}");
+        foreach (var (field, value) in measurements) details.Add(FormattableString.Invariant($"{field}={value}"));
+        var record = new SafeOperationRecord(OperationEvent.CallMediaTrace) { Diagnostic = string.Join(" · ", details) };
+        logger.Log(LogLevel.Debug, new EventId((int)record.Event), record, null, static (state, _) => state.Diagnostic!);
+    }
+
     public static void Write(ILogger logger, OperationEvent operation, Exception? exception = null) =>
         Write(logger, new SafeOperationRecord(operation), exception);
 

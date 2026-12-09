@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -24,6 +25,42 @@ public sealed class OperationsTests
     public void Cleanup()
     {
         if (Directory.Exists(_root)) Directory.Delete(_root, true);
+    }
+
+    [TestMethod]
+    public void MediaDebugTracePreservesSafeDetailsInBothLogFormats()
+    {
+        const string secret = "private SIP header value";
+        var settings = new RuntimeLoggingSettings(Paths);
+        var options = new UserSettings { LogLevel = LogLevel.Debug };
+        settings.Apply(options);
+        settings.ApplyProduct(JsonNode.Parse("""
+            {"Serilog":{"WriteTo":[{"Name":"File","Args":{"path":"logs/WawiCallPro-.log"}}]}}
+            """)!.AsObject(), options);
+        using var provider = new SafeFileLoggerProvider(Paths, new(), settings);
+        var logger = provider.CreateLogger("test-media");
+        var callId = Guid.NewGuid();
+        var recordingId = Guid.NewGuid();
+        OperationEvents.WriteCallMediaTrace(logger, CallMediaStep.LoopbackFailed, callId, recordingId,
+            (CallMediaField.Flags, 4), (CallMediaField.HResult, -1));
+        logger.LogDebug("Foreign SDK message {Header}", secret);
+
+        var file = Directory.GetFiles(settings.Directory, "operations-*.jsonl").Single();
+        var lines = File.ReadAllLines(file);
+        Assert.HasCount(2, lines);
+        using var record = JsonDocument.Parse(lines[0]);
+        Assert.AreEqual("CallMediaTrace", record.RootElement.GetProperty("Event").GetString());
+        Assert.AreEqual("Debug", record.RootElement.GetProperty("Level").GetString());
+        var details = $"LoopbackFailed · Call={callId:N} · Recording={recordingId:N} · Flags=4 · HResult=-1";
+        Assert.AreEqual(details, record.RootElement.GetProperty("Details").GetString());
+        Assert.DoesNotContain(secret, lines[1]);
+        var text = File.ReadAllText(Directory.GetFiles(settings.Directory, "WawiCallPro-*.log").Single());
+        Assert.Contains(details, text);
+        Assert.DoesNotContain(secret, text);
+
+        settings.Apply(options with { LogLevel = LogLevel.Information });
+        OperationEvents.WriteCallMediaTrace(logger, CallMediaStep.LoopbackStopped, callId, recordingId);
+        CollectionAssert.AreEqual(lines, File.ReadAllLines(file));
     }
 
     [TestMethod]

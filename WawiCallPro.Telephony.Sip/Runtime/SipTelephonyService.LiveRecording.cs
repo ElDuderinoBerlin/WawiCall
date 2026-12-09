@@ -16,6 +16,8 @@ public sealed partial class SipTelephonyService : ILiveCallRecordingService
 
     public async Task StartLiveRecordingAsync(Guid callId, CancellationToken cancellationToken = default)
     {
+        OperationEvents.WriteCallMediaTrace(_log, CallMediaStep.RecordingRequested, callId, default,
+            (CallMediaField.Automatic, 0));
         Task? start = null;
         // Only the state check runs under the command lock and in the SIP event loop. Waiting for both PCM inputs
         // must neither hold back BYE, hold or DTMF of the remote party nor other commands, like the automatic start.
@@ -53,6 +55,8 @@ public sealed partial class SipTelephonyService : ILiveCallRecordingService
                     && agent.AutomaticRecordingStart is null && agent.ManualRecordingStart is not { IsCompleted: false } && GetRecording(agent.Id).State == LiveRecordingState.Idle)
                 {
                     // Waiting for both PCM inputs must not occupy the SIP event queue.
+                    OperationEvents.WriteCallMediaTrace(_log, CallMediaStep.RecordingRequested, agent.Id, default,
+                        (CallMediaField.Automatic, 1));
                     agent.AutomaticRecordingStart = Task.Run(() => StartRecordingOnMediaAsync(agent, stopping), stopping);
                 }
                 return Task.CompletedTask;
@@ -111,6 +115,9 @@ public sealed partial class SipTelephonyService : ILiveCallRecordingService
     private void LiveRecording_Changed(object? sender, LiveRecordingChangedEventArgs e)
     {
         if (e.Snapshot.CallId == Guid.Empty) return;
+        OperationEvents.WriteCallMediaTrace(_log, CallMediaStep.RecordingStateChanged, e.Snapshot.CallId,
+            e.Snapshot.RecordingId.GetValueOrDefault(), (CallMediaField.State, (int)e.Snapshot.State),
+            (CallMediaField.RecordingFailure, (int?)e.Snapshot.Failure ?? -1));
         _recordingStates[e.Snapshot.CallId] = e.Snapshot;
         foreach (var old in _recordingStates.Keys.Where(id => !_calls.ContainsKey(id) && id != e.Snapshot.CallId))
             _recordingStates.TryRemove(old, out _);

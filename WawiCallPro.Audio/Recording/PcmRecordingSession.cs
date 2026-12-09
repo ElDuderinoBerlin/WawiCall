@@ -1,6 +1,8 @@
 using System.Collections.Immutable;
 using System.Threading.Channels;
+using Microsoft.Extensions.Logging;
 using WawiCallPro.Interfaces.Audio;
+using WawiCallPro.Utilities.Operations;
 
 namespace WawiCallPro.Audio;
 
@@ -10,6 +12,7 @@ internal sealed class PcmRecordingSession : IPcmRecordingSession, IPcmRecordingI
     private readonly IPcmSegmentSinkFactory _sinks;
     private readonly IConversationWaveMixer _mixer;
     private readonly Channel<Block> _queue;
+    private readonly ILogger? _log;
     private readonly CancellationTokenSource _abort;
     private readonly TaskCompletionSource _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly Task<ImmutableArray<ConversationWaveSegment>> _capture;
@@ -25,9 +28,11 @@ internal sealed class PcmRecordingSession : IPcmRecordingSession, IPcmRecordingI
     public long InputFrameCount => Interlocked.Read(ref _inputFrames);
     private bool UsesAlignedTracks => _request.Layout == ConversationWaveLayout.MixedMono;
 
-    internal PcmRecordingSession(PcmRecordingRequest request, IPcmSegmentSinkFactory sinks, IConversationWaveMixer mixer, CancellationToken token)
+    internal PcmRecordingSession(PcmRecordingRequest request, IPcmSegmentSinkFactory sinks, IConversationWaveMixer mixer,
+        CancellationToken token, ILogger? log)
     {
         _request = request; _sinks = sinks; _mixer = mixer;
+        _log = log;
         _abort = CancellationTokenSource.CreateLinkedTokenSource(token);
         SegmentDirectory = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(request.WavePath))!,
             ".wawi-record-" + request.RecordingId.ToString("N") + "-" + Guid.NewGuid().ToString("N"));
@@ -222,7 +227,14 @@ internal sealed class PcmRecordingSession : IPcmRecordingSession, IPcmRecordingI
     private void AppendAligned(Segment track, Block block, ReadOnlySpan<short> zeros, Span<short> resampled)
     {
         var start = ConversationWaveMixValidation.FrameAt(block.Start, _request.SampleRate);
-        if (start < track.Frames) throw new PcmRecordingException(PcmRecordingFailure.TimelineConflict);
+        if (start < track.Frames)
+        {
+            OperationEvents.WriteCallMediaTrace(_log, CallMediaStep.RecordingTrackOverlap, _request.CallId, _request.RecordingId,
+                (CallMediaField.Track, (int)block.Side), (CallMediaField.PreviousEndFrame, track.Frames),
+                (CallMediaField.Position, start), (CallMediaField.PositionTicks, block.Start.Ticks),
+                (CallMediaField.SampleRate, block.Rate), (CallMediaField.Frames, block.Samples.Length));
+            throw new PcmRecordingException(PcmRecordingFailure.TimelineConflict);
+        }
         PadTrack(track, start, zeros);
         if (block.Rate == _request.SampleRate)
         {
@@ -277,6 +289,9 @@ internal sealed class PcmRecordingSession : IPcmRecordingSession, IPcmRecordingI
         }
         Interlocked.Exchange(ref _accepting, 0);
         _queue.Writer.TryComplete();
+        OperationEvents.WriteCallMediaTrace(_log, CallMediaStep.RecordingInputFailed, _request.CallId, _request.RecordingId,
+            (CallMediaField.PcmFailure, (int)failure), (CallMediaField.InputFrames, InputFrameCount),
+            (CallMediaField.StopFrames, Interlocked.Read(ref _stopFrames)));
     }
 
     private void SetTerminalState(PcmRecordingState state)

@@ -49,13 +49,18 @@ public sealed partial class SipTelephonyService
 
         // The stack has accepted the remote BYE. Its hangup event normally follows, but a media
         // cleanup failure can prevent that callback. Both observations converge on one terminal state.
-        if (Interlocked.Exchange(ref agent.EarlyBye, null) is { } bye && bye.Sequence == response.Header.CSeq)
-            SipCallMessages.WriteEarlyRemoteBye(_log, bye.Elapsed, bye.SipStatus, bye.Q850Cause);
+        LogEarlyRemoteBye(agent, response.Header.CSeq);
         _log.LogDebug("SIP-BYE der Gegenstelle bestätigt.");
         agent.Stopping.Cancel();
         (agent.Media as ISipLiveRecordingMediaSession)?.CancelPendingStart();
         Queue(() => ChangeAsync(agent, agent.ShutdownRequested ? CallState.Failed : CallState.Ended,
             agent.ShutdownRequested ? CallEndReason.Interrupted : agent.TransferAccepted ? CallEndReason.Transferred : CallEndReason.RemoteHangup));
+    }
+
+    private void LogEarlyRemoteBye(Agent agent, int? sequence = null)
+    {
+        if (Interlocked.Exchange(ref agent.EarlyBye, null) is { } bye && (sequence is null || bye.Sequence == sequence))
+            SipCallMessages.WriteEarlyRemoteBye(_log, bye.Elapsed, bye.SipStatus, bye.Q850Cause);
     }
 
     private sealed record EarlyRemoteBye(int Sequence, TimeSpan Elapsed, int? SipStatus, int? Q850Cause);

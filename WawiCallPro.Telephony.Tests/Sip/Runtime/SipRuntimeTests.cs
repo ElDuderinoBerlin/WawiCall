@@ -227,8 +227,15 @@ public sealed partial class SipRuntimeTests
     public async Task IncomingTcpCallCanBeEndedByRemoteBye(bool synchronousMediaCloseFails)
     {
         await using var fixture = await Fixture.CreateAsync();
-        var paths = new ApplicationPaths(new ConfigurationLocation(fixture.Root));
-        using var loggerFactory = LoggerFactory.Create(builder => builder.AddProvider(new SafeFileLoggerProvider(paths, new RuntimeFailureState())));
+        var location = new ConfigurationLocation(fixture.Root);
+        var paths = new ApplicationPaths(location);
+        var store = new ConfigurationStore(location, new(new WindowsUserSecretProtector()));
+        var saved = await store.LoadAsync();
+        await store.SaveAsync(saved.Options with { User = saved.Options.User with { LogLevel = LogLevel.Debug } }, saved);
+        var logging = new RuntimeLoggingSettings(paths);
+        await new ApplicationConfigurationService(store, logging).StartAsync(default);
+        using var loggerFactory = LoggerFactory.Create(builder => builder.SetMinimumLevel(LogLevel.Debug)
+            .AddProvider(new SafeFileLoggerProvider(paths, new RuntimeFailureState(), logging)));
         fixture.Logger = loggerFactory.CreateLogger<SipTelephonyService>();
         await fixture.RestartAsync();
         await fixture.UseTcpAsync();
@@ -246,6 +253,7 @@ public sealed partial class SipRuntimeTests
         await fixture.Runtime.AnswerAsync(incoming.Id).WaitAsync(TimeSpan.FromSeconds(8));
         Assert.IsTrue(await outgoing.WaitAsync(TimeSpan.FromSeconds(5)));
         Assert.AreEqual(SIPProtocolsEnum.tcp, peer.Dialogue.RemoteTarget.Protocol);
+        var privateSipCallId = peer.Dialogue.CallId;
         const string privateReasonText = "synthetic private peer reason";
         if (synchronousMediaCloseFails)
         {
@@ -260,10 +268,17 @@ public sealed partial class SipRuntimeTests
         await UntilAsync(() => fixture.Media.Closed == fixture.Media.Created);
         Assert.AreEqual(CallEndReason.RemoteHangup, fixture.Runtime.GetCalls().Single().EndReason);
         if (faultingMedia is not null) Assert.IsTrue(faultingMedia.CloseFailed);
-        var logged = File.ReadAllLines(Directory.GetFiles(paths.LogsDirectory).Single())
-            .Single(line => line.Contains(nameof(OperationEvent.SipIncomingCallEndedImmediately), StringComparison.Ordinal));
+        var logLines = File.ReadAllLines(Directory.GetFiles(paths.LogsDirectory).Single());
+        var logged = logLines.Single(line => line.Contains(nameof(OperationEvent.SipIncomingCallEndedImmediately), StringComparison.Ordinal));
         Assert.Contains(synchronousMediaCloseFails ? "Q.850 88" : "kein numerischer Grundcode", logged);
-        Assert.DoesNotContain(privateReasonText, logged);
+        var logText = string.Join('\n', logLines);
+        Assert.DoesNotContain(privateReasonText, logText);
+        Assert.DoesNotContain(privateSipCallId, logText);
+        Assert.IsTrue(logLines.Any(line => line.Contains(nameof(CallMediaStep.IncomingOffer), StringComparison.Ordinal)
+            && line.Contains($"Call={incoming.Id:N}", StringComparison.Ordinal)));
+        Assert.IsTrue(logLines.Any(line => line.Contains(nameof(CallMediaStep.IncomingAnswerAccepted), StringComparison.Ordinal)));
+        Assert.IsTrue(logLines.Any(line => line.Contains(nameof(CallMediaStep.SipRequestReceived), StringComparison.Ordinal)
+            && line.Contains($"SipMethod={(int)SIPMethodsEnum.BYE}", StringComparison.Ordinal)));
     }
 
     [TestMethod]

@@ -1,4 +1,6 @@
+using Microsoft.Extensions.Logging;
 using WawiCallPro.Interfaces.Audio;
+using WawiCallPro.Utilities.Operations;
 
 namespace WawiCallPro.Audio;
 
@@ -6,6 +8,12 @@ namespace WawiCallPro.Audio;
 public sealed class PlaybackDuplexRecordingFactory(IPcmRecordingSessionFactory sessions,
     ISentPcmRecordingBindingFactory sentBindings, IPlaybackPcmCaptureFactory capture, TimeProvider clock)
 {
+    private readonly ILogger? _log;
+
+    public PlaybackDuplexRecordingFactory(IPcmRecordingSessionFactory sessions, ISentPcmRecordingBindingFactory sentBindings,
+        IPlaybackPcmCaptureFactory capture, TimeProvider clock, ILogger<PlaybackDuplexRecordingFactory> log)
+        : this(sessions, sentBindings, capture, clock) => _log = log;
+
     public async Task<IDuplexPcmRecording> StartAsync(PlaybackRecordingSource source, DuplexPcmRecordingRequest request,
         CancellationToken cancellationToken = default)
     {
@@ -25,17 +33,28 @@ public sealed class PlaybackDuplexRecordingFactory(IPcmRecordingSessionFactory s
             if (session is not IPcmRecordingInputGuard guard) throw new PcmRecordingException(PcmRecordingFailure.TimelineConflict);
             var observer = new PlaybackObserver(session, guard);
             var binding = source.ReadBinding();
-            changed = binding.Changed.Register(observer.OnFailure);
+            changed = binding.Changed.Register(() =>
+            {
+                OperationEvents.WriteCallMediaTrace(_log, CallMediaStep.LoopbackOutputChanged, request.Recording.CallId,
+                    request.Recording.RecordingId, (CallMediaField.EpochUtcTicks, epoch.UtcTicks));
+                observer.OnFailure();
+            });
             sent = sentBindings.Attach(source.Sent, session, request.Sent);
             using var startup = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, binding.Changed);
             playback = await capture.StartAsync(binding.DeviceId, epoch, observer, startup.Token).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
             if (session.State != PcmRecordingState.Capturing || playback.Completion.IsCompleted || sent.Completion.IsCompleted)
                 throw new PcmRecordingException(session.Failure ?? PcmRecordingFailure.TimelineConflict);
-            return new Recording(session, sent, playback, changed, guard, request.Recording);
+            return new Recording(session, sent, playback, changed, guard, request.Recording, _log);
         }
-        catch
+        catch (Exception error)
         {
+            OperationEvents.WriteCallMediaTrace(_log, CallMediaStep.LoopbackBindingFailed, request.Recording.CallId,
+                request.Recording.RecordingId, (CallMediaField.EpochUtcTicks, epoch.UtcTicks),
+                (CallMediaField.State, (int)session.State), (CallMediaField.PcmFailure, (int?)session.Failure ?? -1),
+                (CallMediaField.CaptureTaskStatus, (int?)playback?.Completion.Status ?? -1),
+                (CallMediaField.SentTaskStatus, (int?)sent?.Completion.Status ?? -1),
+                (CallMediaField.HResult, error.HResult));
             changed.Dispose();
             try { if (playback is not null) await playback.DisposeAsync().ConfigureAwait(false); }
             finally
@@ -62,6 +81,7 @@ public sealed class PlaybackDuplexRecordingFactory(IPcmRecordingSessionFactory s
         private readonly CancellationTokenRegistration _deviceChanged;
         private readonly IPcmRecordingInputGuard _guard;
         private readonly PcmRecordingRequest _request;
+        private readonly ILogger? _log;
         private readonly object _gate = new();
         private Task<PcmRecordingResult>? _stop;
         private Task? _dispose;
@@ -76,17 +96,28 @@ public sealed class PlaybackDuplexRecordingFactory(IPcmRecordingSessionFactory s
         public PcmRecordingFailure? Failure => _session.Failure;
         public Task InputCompletion { get; }
         internal Recording(IPcmRecordingSession session, ISentPcmRecordingBinding sent, IPlaybackPcmCapture playback,
-            CancellationTokenRegistration deviceChanged, IPcmRecordingInputGuard guard, PcmRecordingRequest request)
-        { _session = session; _sent = sent; _playback = playback; _deviceChanged = deviceChanged; _guard = guard; _request = request; InputCompletion = ObserveAsync(); }
+            CancellationTokenRegistration deviceChanged, IPcmRecordingInputGuard guard, PcmRecordingRequest request, ILogger? log)
+        { _session = session; _sent = sent; _playback = playback; _deviceChanged = deviceChanged; _guard = guard; _request = request; _log = log; InputCompletion = ObserveAsync(); }
 
         private async Task ObserveAsync()
         {
             try
             {
                 await Task.WhenAll(_playback.Completion, _sent.Completion).ConfigureAwait(false);
-                if (await _sent.Completion.ConfigureAwait(false) is not null) _guard.RejectInput(PcmRecordingFailure.TimelineConflict);
+                if (await _sent.Completion.ConfigureAwait(false) is { } failure)
+                {
+                    OperationEvents.WriteCallMediaTrace(_log, CallMediaStep.LoopbackBindingFailed, _request.CallId,
+                        _request.RecordingId, (CallMediaField.ObservationFailure, (int)failure));
+                    _guard.RejectInput(PcmRecordingFailure.TimelineConflict);
+                }
             }
-            catch { _guard.RejectInput(PcmRecordingFailure.TimelineConflict); }
+            catch (Exception error)
+            {
+                OperationEvents.WriteCallMediaTrace(_log, CallMediaStep.LoopbackBindingFailed, _request.CallId, _request.RecordingId,
+                    (CallMediaField.CaptureTaskStatus, (int)_playback.Completion.Status),
+                    (CallMediaField.SentTaskStatus, (int)_sent.Completion.Status), (CallMediaField.HResult, error.HResult));
+                _guard.RejectInput(PcmRecordingFailure.TimelineConflict);
+            }
         }
 
         public Task<PcmRecordingResult> StopAsync(TimeSpan duration, CancellationToken cancellationToken = default)
