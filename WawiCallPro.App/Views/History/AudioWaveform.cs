@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Drawing.Drawing2D;
 using DevExpress.LookAndFeel;
 using DevExpress.Skins;
 using DevExpress.Utils.Colors;
@@ -11,6 +12,8 @@ namespace WawiCallPro.App.Views;
 public sealed partial class AudioWaveform : XtraUserControl
 {
     private ImmutableArray<int> _levels = [];
+    private GraphicsPath? _outline;
+    private Rectangle _outlineBounds;
 
     public AudioWaveform()
     {
@@ -23,6 +26,8 @@ public sealed partial class AudioWaveform : XtraUserControl
     {
         if (_levels == levels) return;
         _levels = levels.IsDefault ? [] : levels;
+        _outline?.Dispose();
+        _outline = null;
         Invalidate();
     }
 
@@ -53,18 +58,57 @@ public sealed partial class AudioWaveform : XtraUserControl
 
         var center = bounds.Top + bounds.Height / 2;
         cache.FillRectangle(Color.FromArgb(64, foreground), new Rectangle(bounds.Left, center, bounds.Width, 1));
-        var columns = Math.Min(_levels.Length, bounds.Width);
+        if (bounds.Width < 2) return;
+
+        if (_outline is null || _outlineBounds != bounds)
+        {
+            var outline = CreateOutline(bounds);
+            _outline?.Dispose();
+            _outline = outline;
+            _outlineBounds = bounds;
+        }
+
+        using var fill = new SolidBrush(accent);
+        var previousSmoothing = cache.SmoothingMode;
+        try
+        {
+            cache.SmoothingMode = SmoothingMode.AntiAlias;
+            cache.FillPath(fill, _outline);
+        }
+        finally { cache.SmoothingMode = previousSmoothing; }
+    }
+
+    private GraphicsPath CreateOutline(Rectangle bounds)
+    {
+        var center = bounds.Top + bounds.Height / 2f;
+        var columns = Math.Clamp(_levels.Length, 2, bounds.Width);
+        var points = new PointF[3 * (columns - 1) + 1];
         for (var column = 0; column < columns; column++)
         {
-            var end = (column + 1) * _levels.Length / columns;
+            var start = column * _levels.Length / columns;
+            var end = Math.Max(start + 1, (column + 1) * _levels.Length / columns);
             var peak = 0;
-            for (var index = column * _levels.Length / columns; index < end; index++)
+            for (var index = start; index < end; index++)
                 peak = Math.Max(peak, _levels[index]);
-            if (peak == 0) continue;
-            var height = Math.Max(1, (int)Math.Round(bounds.Height * Math.Min(peak, 100) / 100d));
-            var left = column * bounds.Width / columns;
-            var right = (column + 1) * bounds.Width / columns;
-            cache.FillRectangle(accent, new Rectangle(bounds.Left + left, center - height / 2, right - left, height));
+
+            var point = column * 3;
+            var x = bounds.Left + (bounds.Width - 1f) * column / (columns - 1);
+            var y = center - bounds.Height * Math.Min(peak, 100) / 200f;
+            points[point] = new PointF(x, y);
+            if (point == 0) continue;
+
+            // Horizontal tangents join the samples smoothly without overshooting their levels.
+            var middle = (points[point - 3].X + x) / 2f;
+            points[point - 2] = new PointF(middle, points[point - 3].Y);
+            points[point - 1] = new PointF(middle, y);
         }
+
+        var outline = new GraphicsPath();
+        outline.AddBeziers(points);
+        Array.Reverse(points);
+        for (var index = 0; index < points.Length; index++) points[index].Y = 2 * center - points[index].Y;
+        outline.AddBeziers(points);
+        outline.CloseFigure();
+        return outline;
     }
 }

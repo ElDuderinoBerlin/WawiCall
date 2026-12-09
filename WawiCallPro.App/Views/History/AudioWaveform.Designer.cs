@@ -2,6 +2,12 @@ namespace WawiCallPro.App.Views;
 
 partial class AudioWaveform
 {
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) _outline?.Dispose();
+        base.Dispose(disposing);
+    }
+
     private void InitializeComponent()
     {
         SuspendLayout();
