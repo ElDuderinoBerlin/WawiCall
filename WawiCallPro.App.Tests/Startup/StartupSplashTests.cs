@@ -96,7 +96,7 @@ public sealed class StartupSplashTests
                 using var form = new FrmStartupSplashScreen();
                 Assert.AreEqual(AutoScaleMode.Dpi, form.AutoScaleMode);
                 var initialSize = form.ClientSize;
-                Assert.AreEqual(form.LogicalToDeviceUnits(421), initialSize.Width, 1);
+                Assert.AreEqual(form.LogicalToDeviceUnits(467), initialSize.Width, 1);
                 Assert.IsNotNull(form.IconOptions.SvgImage);
                 var artwork = Field<SvgImageBox>(form, "splashArtwork");
                 Assert.IsNotNull(artwork.SvgImage);
@@ -112,8 +112,7 @@ public sealed class StartupSplashTests
                 CheckBounds(form);
                 if (small && size == 10F && !filled)
                 {
-                    var goldenRatio = (1 + Math.Sqrt(5)) / 2;
-                    Assert.AreEqual(form.ClientSize.Width / goldenRatio, form.ClientSize.Height, 1,
+                    Assert.AreEqual(form.LogicalToDeviceUnits(273), form.ClientSize.Height, 1,
                         $"Splash client size {form.ClientSize}, DPI {form.DeviceDpi}, skin {skin}.");
                 }
                 Assert.IsTrue(artwork.Width > 0 && artwork.Height > 0);
@@ -130,6 +129,16 @@ public sealed class StartupSplashTests
                     $"Progress overlaps status: {progress.Bounds}");
                 var name = $"Splash-{skin}-{size:0}-{small}-{filled}";
                 Save(form, name);
+                if (small && size == 10F && !filled)
+                {
+                    var targetScale = 144F / form.DeviceDpi;
+                    form.Scale(new SizeF(targetScale, targetScale));
+                    form.PerformLayout();
+                    Assert.AreEqual(700, form.ClientSize.Width, 1);
+                    Assert.AreEqual(410, form.ClientSize.Height, 1);
+                    CheckBounds(form);
+                    Save(form, name + "-dpi144");
+                }
                 if (small && filled)
                 {
                     form.Scale(new SizeF(1.5F, 1.5F));
