@@ -445,7 +445,12 @@ public partial class HistoryPage
                 _log?.LogWarning("Der Aufnahmeordner ist nicht mehr verfügbar.");
                 return;
             }
-            using var process = Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true });
+            var explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
+            var start = File.Exists(path)
+                ? new ProcessStartInfo(explorer, $"/select,\"{path}\"")
+                : new ProcessStartInfo(folder);
+            start.UseShellExecute = true;
+            using var process = Process.Start(start);
         }
         catch (Exception error) when (error is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
