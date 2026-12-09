@@ -154,6 +154,26 @@ public sealed partial class AppShellTests
     });
 
     [TestMethod]
+    public Task EndedCallShowsTheLateRecordingResultAndReleasesTheSubscription() => RunStaAsync(async () =>
+    {
+        var call = CommandCall() with { State = CallState.Connected };
+        var service = new RecordingTelephony(call);
+        using var panel = new CallControlPanel();
+        panel.CreateControl();
+        var running = new LiveRecordingSnapshot(call.Id, Guid.NewGuid(), LiveRecordingState.Recording);
+        service.Publish(running);
+        panel.Bind(service, call);
+        panel.Observe(call with { State = CallState.Ended, Revision = call.Revision + 1 });
+        await panel.StopAsync();
+        Assert.IsFalse(Field<SimpleButton>(panel, "recordingButton").Enabled);
+        Assert.AreEqual("Aufnahme wird abgeschlossen …", Field<LabelControl>(panel, "recordingStatus").Text);
+        Assert.AreEqual(1, service.RecordingSubscribers);
+        service.Publish(running with { State = LiveRecordingState.Completed });
+        await WaitForDialStateAsync(() => Field<LabelControl>(panel, "recordingStatus").Text == "Aufnahme gespeichert.");
+        Assert.AreEqual(0, service.RecordingSubscribers);
+    });
+
+    [TestMethod]
     public Task RecordingRequiresConsentAndAnOngoingCallAfterThePrompt() => RunStaAsync(async () =>
     {
         var call = CommandCall() with { State = CallState.Connected };

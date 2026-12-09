@@ -200,6 +200,10 @@ public partial class CallControlPanel : XtraUserControl
         var recordings = _telephony as ILiveCallRecordingService;
         var snapshot = _call is null ? null : recordings?.GetRecording(_call.Id);
         var state = snapshot?.State ?? LiveRecordingState.Idle;
+        // The SIP runtime publishes the ended call before it finishes writing the recording.
+        if (recordings is not null && _lifetime.IsCancellationRequested
+            && (_call is null || !IsEnded(_call) || state is not (LiveRecordingState.Starting or LiveRecordingState.Recording or LiveRecordingState.Stopping)))
+            recordings.RecordingChanged -= Recording_Changed;
         _displayedRecordingState = state;
         recordingButton.Text = state switch
         {
@@ -212,6 +216,8 @@ public partial class CallControlPanel : XtraUserControl
                 || _call?.State is CallState.Connected or CallState.Held && state is LiveRecordingState.Starting or LiveRecordingState.Recording);
         recordingStatus.Text = recordings is null ? "Aufnahme nicht verfügbar." : state switch
         {
+            LiveRecordingState.Starting or LiveRecordingState.Recording when _call is { } ended && IsEnded(ended)
+                => "Aufnahme wird abgeschlossen …",
             LiveRecordingState.Starting => "Aufnahme wird vorbereitet …",
             LiveRecordingState.Recording => "Aufnahme läuft · beide Gesprächsseiten",
             LiveRecordingState.Stopping => "Aufnahme wird abgeschlossen …",
@@ -223,8 +229,8 @@ public partial class CallControlPanel : XtraUserControl
     }
     private async void Recording_Changed(object? sender, LiveRecordingChangedEventArgs e)
     {
-        if (_disposed || _stopTask is not null || !IsHandleCreated || _call?.Id != e.Snapshot.CallId) return;
-        try { await InvokeAsync(UpdateRecording, _lifetime.Token); }
+        if (_disposed || !IsHandleCreated || _call?.Id != e.Snapshot.CallId) return;
+        try { await InvokeAsync(UpdateRecording, CancellationToken.None); }
         catch (OperationCanceledException) { }
         catch (ObjectDisposedException) { }
     }
@@ -381,7 +387,6 @@ public partial class CallControlPanel : XtraUserControl
     private async Task StopCoreAsync()
     {
         if (_telephony is not null) _telephony.CallChanged -= Call_Changed;
-        if (_telephony is ILiveCallRecordingService recordings) recordings.RecordingChanged -= Recording_Changed;
         await _lifetime.CancelAsync();
         UpdateButtons();
         await Task.WhenAll(_operation.StopAsync(), _recordingOperation.StopAsync(), _dtmfOperation.StopAsync(), _audioOperation.StopAsync());
