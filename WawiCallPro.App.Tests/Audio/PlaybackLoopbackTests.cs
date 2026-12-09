@@ -112,6 +112,30 @@ public sealed class PlaybackLoopbackTests
     }
 
     [TestMethod]
+    [DataRow(96000, 80667)]
+    [DataRow(188800, 149817)]
+    public void DeviceClockHandlesShortDiscontinuousFirstPacketWithTransportClock(int firstPosition, int secondQpcOffset)
+    {
+        const long startQpc = 100_000_000;
+        var timeline = new PlaybackPacketTimeline(48000, startQpc, TimeSpan.Zero);
+        Assert.AreEqual(TimeSpan.Zero, timeline.Map(firstPosition, startQpc, 462, true));
+        Assert.AreEqual(TimeSpan.FromMilliseconds(10), timeline.Map(firstPosition + 160, startQpc + secondQpcOffset, 480, false));
+        Assert.AreEqual(TimeSpan.FromMilliseconds(20), timeline.Map(firstPosition + 320, startQpc + 200_000, 480, false));
+        Assert.AreEqual(TimeSpan.FromMilliseconds(40), timeline.Map(firstPosition + 640, startQpc + 400_000, 480, false));
+        Assert.Throws<PcmRecordingException>(() => timeline.Map(firstPosition + 720, startQpc + 450_000, 480, false));
+    }
+
+    [TestMethod]
+    public void DeviceClockStillRejectsAnActualOverlapAfterAShortDiscontinuousFirstPacket()
+    {
+        const long startQpc = 100_000_000;
+        var timeline = new PlaybackPacketTimeline(48000, startQpc, TimeSpan.Zero);
+        timeline.Map(96000, startQpc, 462, true);
+        var error = Assert.Throws<PcmRecordingException>(() => timeline.Map(96160, startQpc + 33_333, 480, false));
+        Assert.AreEqual(PcmRecordingFailure.TimelineConflict, error.Failure);
+    }
+
+    [TestMethod]
     [DataRow("overlap")]
     [DataRow("discontinuity")]
     [DataRow("clock")]

@@ -222,7 +222,7 @@ public sealed class PlaybackPacketTimeline(int sampleRate, long referenceQpc, Ti
 {
     private static readonly int[] AudioClockRates =
         [8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000, 64000, 88200, 96000, 176400, 192000];
-    private bool _started;
+    private bool _started, _firstPacketDiscontinuous;
     private long _firstDevice, _firstQpc, _lastQpc;
     private Int128 _endFrame;
     private int? _deviceRate;
@@ -241,10 +241,20 @@ public sealed class PlaybackPacketTimeline(int sampleRate, long referenceQpc, Ti
             if (devicePosition < _firstDevice) throw Reject(PlaybackTimelineRejection.DevicePositionBeforeStart);
             if (qpc < _lastQpc) throw Reject(PlaybackTimelineRejection.QpcReversed);
         }
-        if (!_started) { _firstDevice = devicePosition; _firstQpc = qpc; _started = true; }
+        if (!_started)
+        {
+            _firstDevice = devicePosition;
+            _firstQpc = qpc;
+            _firstPacketDiscontinuous = discontinuity;
+            _started = true;
+        }
         var deviceOffset = devicePosition - _firstDevice;
         if (_endFrame > 0 && _deviceRate is null)
+        {
             _deviceRate = ConfirmTransportRate(deviceOffset, qpc - _firstQpc);
+            if (_deviceRate == sampleRate && _firstPacketDiscontinuous && frames > _endFrame && deviceOffset > 0 && deviceOffset < _endFrame)
+                _deviceRate = ConfirmTransportRateAfterPartialStart(deviceOffset, qpc - _firstQpc, frames);
+        }
         var deviceRate = _deviceRate ?? sampleRate;
         var frameOffset = ((Int128)deviceOffset * sampleRate + deviceRate / 2) / deviceRate;
         if (frameOffset < _endFrame) throw Reject(PlaybackTimelineRejection.FrameOverlap);
@@ -283,6 +293,19 @@ public sealed class PlaybackPacketTimeline(int sampleRate, long referenceQpc, Ti
             return Math.Abs(qpcElapsed - packetTicks) <= tolerance ? rate : sampleRate;
         }
         return sampleRate;
+    }
+
+    private int ConfirmTransportRateAfterPartialStart(long deviceOffset, long qpcElapsed, int nextPacketFrames)
+    {
+        // Loopback can begin with a short, discontinuous packet on an already running endpoint.
+        // The counter still advances by a full period, so corroborate that period with the next packet and QPC.
+        var periodTicks = (long)nextPacketFrames * TimeSpan.TicksPerSecond / sampleRate;
+        var unscaledTicks = deviceOffset * TimeSpan.TicksPerSecond / sampleRate;
+        var error = Math.Abs(qpcElapsed - periodTicks);
+        if (error > Math.Min(periodTicks / 2, TimeSpan.FromMilliseconds(5).Ticks) || error >= Math.Abs(qpcElapsed - unscaledTicks))
+            return sampleRate;
+
+        return AudioClockRates.FirstOrDefault(rate => deviceOffset * sampleRate == (long)nextPacketFrames * rate, sampleRate);
     }
 }
 
