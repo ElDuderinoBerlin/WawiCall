@@ -1187,8 +1187,7 @@ partial class SettingsPage
         removeSipProfileButton.AutoSize = true;
         removeSipProfileButton.Margin = new System.Windows.Forms.Padding(4, 4, 4, 6);
         removeSipProfileButton.Click += RemoveSipProfile_Click;
-        sipPages.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom
-            | System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
+        sipPages.Dock = System.Windows.Forms.DockStyle.Fill;
         sipPages.Margin = System.Windows.Forms.Padding.Empty;
         sipPages.TabPages.Add(sipStandard);
         sipPages.TabPages.Add(sipAdvanced);
