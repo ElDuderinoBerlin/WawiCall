@@ -45,6 +45,7 @@ public sealed class TelephonyException(string code) : Exception(code switch
     "CallNotActive" => "Dieses Gespräch ist nicht mehr aktiv.",
     "HoldRejected" => "Die Gegenstelle hat Halten/Fortsetzen abgelehnt.",
     "HoldTimedOut" => "Halten/Fortsetzen wurde von der Gegenstelle nicht bestätigt.",
+    "ConsultationUnavailable" => "Ein zweites Gespräch ist für dieses Telefoniekonto nicht verfügbar.",
     "TransferRejected" => "Die Gegenstelle hat die Weiterleitung nicht angenommen.",
     "InvalidDtmf" => "Erlaubte DTMF-Zeichen sind 0–9, *, # und A–D.",
     "DtmfInfoRejected" => "Die Gegenstelle hat DTMF per SIP INFO abgelehnt.",

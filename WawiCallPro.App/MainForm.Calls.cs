@@ -34,6 +34,7 @@ public partial class MainForm
     internal async Task ObserveCallAsync(CallSnapshot call)
     {
         if (_closing || _workspace is null) return;
+        if (_workspace.Telephony is ICallConsultationService consultation && consultation.IsConsultationCall(call.Id)) return;
         if (_callPages.TryGetValue(call.Id, out var existing))
         {
             await existing.Page.ObserveAsync(call);

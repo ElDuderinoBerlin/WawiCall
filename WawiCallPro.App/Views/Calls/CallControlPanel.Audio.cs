@@ -8,6 +8,7 @@ public partial class CallControlPanel
     private bool _refreshingAudio;
     private int? _pendingVolume;
     private int? _pendingMicrophoneVolume;
+    private Guid? AudioCallId => ConsultationCallId ?? _call?.Id;
 
     private bool CanControlAudio => !_disposed && _stopTask is null && !_lifetime.IsCancellationRequested
         && _call?.State is CallState.Connected or CallState.Held && _telephony is IConversationAudioService;
@@ -19,9 +20,9 @@ public partial class CallControlPanel
         if (_disposed) return;
         var canControlAudio = CanControlAudio;
         audioTimer.Enabled = canControlAudio && Visible;
-        var audio = canControlAudio ? ((IConversationAudioService)_telephony!).GetAudio(_call!.Id) : null;
+        var audio = canControlAudio && AudioCallId is { } id ? ((IConversationAudioService)_telephony!).GetAudio(id) : null;
         conversationVolume.Enabled = microphoneVolume.Enabled = audio is not null;
-        if (audio is null || _call?.State != CallState.Connected)
+        if (audio is null || ConsultationCallId is null && _call?.State != CallState.Connected)
         {
             microphonePeak.Clear();
             playbackPeak.Clear();
@@ -80,20 +81,20 @@ public partial class CallControlPanel
 
     internal async Task ToggleMicrophoneMuteAsync()
     {
-        if (!CanControlAudio || _audioOperation.IsRunning) return;
-        var audio = ((IConversationAudioService)_telephony!).GetAudio(_call!.Id);
+        if (!CanControlAudio || _audioOperation.IsRunning || AudioCallId is not { } callId) return;
+        var audio = ((IConversationAudioService)_telephony!).GetAudio(callId);
         if (audio is not null) await ApplyAudioAsync(!audio.MicrophoneMuted);
     }
 
     private async Task ApplyAudioAsync(bool? muted)
     {
         var audio = (IConversationAudioService)_telephony!;
-        var callId = _call!.Id;
+        if (AudioCallId is not { } callId) return;
         await _audioOperation.RunAsync(async token =>
         {
             muteMicrophone.Enabled = false;
             if (muted is { } value) await audio.SetMicrophoneMutedAsync(callId, value, token);
-            while (CanControlAudio && _call?.Id == callId && (_pendingVolume.HasValue || _pendingMicrophoneVolume.HasValue))
+            while (CanControlAudio && AudioCallId == callId && (_pendingVolume.HasValue || _pendingMicrophoneVolume.HasValue))
             {
                 var playback = _pendingVolume;
                 var microphone = _pendingMicrophoneVolume;

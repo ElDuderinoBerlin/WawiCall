@@ -61,7 +61,7 @@ internal sealed class AppTelephonyAccess(IProductLicenseService licenses, Licens
 internal sealed class AppTelephonyService(ITelephonyService backend, ITelephonyConnection connection, AppTelephonyAccess access,
     ICompanyRepository historyCompanies, TimeProvider clock)
     : ITelephonyService, ITelephonyConnection, IIdleTelephonyDisconnect, ICallLineContextProvider, IDtmfReceiver, ICallRecordingService, ILiveCallRecordingService,
-        IConversationAudioService, IAsyncDisposable
+        IConversationAudioService, ICallConsultationService, IAsyncDisposable
 {
     private readonly SemaphoreSlim _commands = new(1);
     private readonly DatabaseAutoUpdateStartup? _databaseUpdate;
@@ -72,6 +72,19 @@ internal sealed class AppTelephonyService(ITelephonyService backend, ITelephonyC
         : this(backend, connection, access, historyCompanies, clock) => _databaseUpdate = databaseUpdate;
     public RegistrationSnapshot Registration => backend.Registration;
     public string? LastFailureCode => connection.LastFailureCode;
+    public bool SupportsConsultation => backend is ICallConsultationService { SupportsConsultation: true };
+    public Guid? GetConsultationCallId(Guid callId) => (backend as ICallConsultationService)?.GetConsultationCallId(callId);
+    public bool IsConsultationCall(Guid callId) => (backend as ICallConsultationService)?.IsConsultationCall(callId) == true;
+    public async Task<Guid> StartConsultationAsync(Guid callId, string destination, CancellationToken cancellationToken = default)
+    {
+        await access.CheckLicenseAsync(cancellationToken).ConfigureAwait(false);
+        if (backend is not ICallConsultationService consultation) throw new TelephonyException("ConsultationUnavailable");
+        return await consultation.StartConsultationAsync(callId, destination, cancellationToken).ConfigureAwait(false);
+    }
+
+    public Task CancelConsultationAsync(Guid callId, CancellationToken cancellationToken = default) =>
+        backend is ICallConsultationService consultation ? consultation.CancelConsultationAsync(callId, cancellationToken)
+            : throw new TelephonyException("ConsultationUnavailable");
     public ImmutableArray<CallSnapshot> GetCalls() => backend.GetCalls();
     public PhoneLineContext? GetLineContext(Guid callId) => (backend as ICallLineContextProvider)?.GetLineContext(callId);
     public event EventHandler<RegistrationChangedEventArgs>? RegistrationChanged

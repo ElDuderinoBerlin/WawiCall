@@ -105,6 +105,7 @@ public sealed partial class AppShellTests
                 dialog.PrepareForBackgroundRun();
                 var call = CommandCall() with { State = CallState.Connected };
                 var service = new CallAudioDouble(call);
+                service.SupportsConsultation = true;
                 dialog.BindCall(call, (_, _) => Task.CompletedTask);
                 var panel = Field<CallControlPanel>(dialog, "callControls");
                 panel.Bind(service, call);
@@ -186,14 +187,32 @@ public sealed partial class AppShellTests
                 using (var callerImage = UiAudit.Capture(dialog)) callerImage.Save(Path.Combine(output, prefix + "-caller.png"));
                 using (var detailsImage = UiAudit.Capture(detailsHost)) detailsImage.Save(Path.Combine(output, prefix + "-details.png"));
 
+                var secondNumber = Field<TextEdit>(panel, "consultationNumber");
+                var consultation = Field<SimpleButton>(panel, "consultationButton");
+                Assert.IsTrue(secondNumber.Visible && consultation.Visible);
+                Assert.IsFalse(consultation.Enabled);
+                secondNumber.Text = "0305550100";
+                consultation.PerformClick();
+                await WaitForOperationAsync(panel);
+                Assert.AreEqual("0305550100", service.ConsultationDestination);
+                Assert.AreEqual("Zum ersten Gespräch", consultation.Text);
+                Assert.IsFalse(hold.Enabled);
+                Assert.IsTrue(consultation.Right <= table.ClientSize.Width);
+                using (var consultationImage = UiAudit.Capture(dialog))
+                    consultationImage.Save(Path.Combine(output, prefix + "-consultation.png"));
+                consultation.PerformClick();
+                await WaitForOperationAsync(panel);
+                Assert.IsNull(service.GetConsultationCallId(call.Id));
+                Assert.AreEqual("Teilnehmer hinzufügen", consultation.Text);
+
                 var firstKey = Field<SimpleButton>(panel, "dtmfOne");
                 var keypadBounds = firstKey.Bounds;
                 var actionBounds = Field<SimpleButton>(panel, "answerButton").Bounds;
-                panel.Observe(call with { State = CallState.Held, Revision = call.Revision + 1 });
+                panel.Observe(call with { State = CallState.Held, Revision = call.Revision + 3 });
                 Assert.IsFalse(firstKey.Enabled);
                 Assert.AreEqual(keypadBounds, firstKey.Bounds, $"{width}/{fontSize}/{scale}");
                 Assert.AreEqual(actionBounds, Field<SimpleButton>(panel, "answerButton").Bounds);
-                panel.Observe(call with { State = CallState.Ended, Revision = call.Revision + 2 });
+                panel.Observe(call with { State = CallState.Ended, Revision = call.Revision + 4 });
                 Assert.IsTrue(firstKey.Visible);
                 Assert.IsTrue(Field<Quantarix.DevExpressExtensions.Controls.AudioLevelMeter>(panel, "playbackPeak").Visible);
                 Assert.AreEqual(0, Field<Quantarix.DevExpressExtensions.Controls.AudioLevelMeter>(panel, "playbackPeak").Position);
@@ -213,7 +232,7 @@ public sealed partial class AppShellTests
         }
     });
 
-    private sealed class CallAudioDouble(CallSnapshot call) : ITelephonyService, IConversationAudioService
+    private sealed class CallAudioDouble(CallSnapshot call) : ITelephonyService, IConversationAudioService, ICallConsultationService
     {
         internal ConversationAudioSnapshot Audio { get; set; } = new(75, false, 43, 65) { MicrophoneVolumePercent = 80 };
         public ConversationAudioSnapshot? GetAudio(Guid callId) => callId == call.Id ? Audio : null;
@@ -224,7 +243,27 @@ public sealed partial class AppShellTests
         public Task SetMicrophoneVolumeAsync(Guid callId, int percent, CancellationToken token)
         { Assert.AreEqual(call.Id, callId); Audio = Audio with { MicrophoneVolumePercent = percent }; return Task.CompletedTask; }
         public RegistrationSnapshot Registration { get; } = new(RegistrationState.Registered, DateTimeOffset.UtcNow);
-        public ImmutableArray<CallSnapshot> GetCalls() => [call];
+        private CallSnapshot? _consultation;
+        public bool SupportsConsultation { get; set; }
+        public string? ConsultationDestination { get; private set; }
+        public ImmutableArray<CallSnapshot> GetCalls() => _consultation is { } second ? [call, second] : [call];
+        public Guid? GetConsultationCallId(Guid callId) => call.Id == callId ? _consultation?.Id : null;
+        public bool IsConsultationCall(Guid callId) => _consultation?.Id == callId;
+        public Task<Guid> StartConsultationAsync(Guid callId, string destination, CancellationToken token)
+        {
+            Assert.AreEqual(call.Id, callId);
+            ConsultationDestination = destination;
+            call = call with { State = CallState.Held, Revision = call.Revision + 1 };
+            _consultation = call with { Id = Guid.NewGuid(), State = CallState.Ringing, Direction = CallDirection.Outgoing };
+            return Task.FromResult(_consultation.Id);
+        }
+        public Task CancelConsultationAsync(Guid callId, CancellationToken token)
+        {
+            Assert.AreEqual(call.Id, callId);
+            _consultation = null;
+            call = call with { State = CallState.Connected, Revision = call.Revision + 1 };
+            return Task.CompletedTask;
+        }
         public event EventHandler<RegistrationChangedEventArgs>? RegistrationChanged { add { } remove { } }
         public event EventHandler<CallChangedEventArgs>? CallChanged { add { } remove { } }
         public Task<Guid> DialAsync(CompanyKey company, string destination, CancellationToken token) => throw new NotSupportedException();

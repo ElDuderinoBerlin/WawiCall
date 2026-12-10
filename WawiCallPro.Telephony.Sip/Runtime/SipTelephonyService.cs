@@ -8,6 +8,7 @@ using SIPSorcery.Net;
 using SIPSorcery.SIP;
 using SIPSorcery.SIP.App;
 using WawiCallPro.Database;
+using WawiCallPro.Interfaces.Audio;
 using WawiCallPro.Interfaces.Companies;
 using WawiCallPro.Interfaces.History;
 using WawiCallPro.Interfaces.PhoneNumbers;
@@ -18,7 +19,7 @@ using WawiCallPro.Utilities.Operations;
 
 namespace WawiCallPro.Telephony.Sip;
 
-/// <summary>One account and one live call per workstation. Observations are persisted and published in queue order.</summary>
+/// <summary>One registered account with a primary call and an optional consultation dialog.</summary>
 public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyConnection, IIdleTelephonyDisconnect, IDtmfReceiver, ICallLineContextProvider, IAsyncDisposable
 {
     private readonly ConfigurationStore _settings;
@@ -291,14 +292,19 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
         try
         {
             Agent? agent;
+            Agent? consultation;
             lock (_gate)
             {
-                if (idleOnly && _agent?.State?.Current.State is { } state && state is not (CallState.Ended or CallState.Failed))
+                if (idleOnly && (_consultation is not null
+                    || _agent?.State?.Current.State is { } state && state is not (CallState.Ended or CallState.Failed)))
                     throw new TelephonyException("Busy");
                 _stopping = true;
                 disconnectStarted = true;
                 agent = idleOnly ? null : _agent;
+                consultation = idleOnly ? null : _consultation;
             }
+            if (consultation?.State is not null)
+                await EndConsultationForShutdownAsync(consultation).ConfigureAwait(false);
             if (agent?.State is not null)
             {
                 // SIPUserAgent raises OnCallHungup synchronously for our own Hangup, too.
@@ -347,7 +353,7 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
             lock (_gate)
             {
                 agent = RequireReadyAgent();
-                if (agent.State is not null) throw new TelephonyException("Busy");
+                if (agent.State is not null || _consultation is not null) throw new TelephonyException("Busy");
                 Begin(agent, CallDirection.Outgoing, destination, company);
             }
             await EnqueueAsync(() => PublishAsync(agent)).ConfigureAwait(false);
@@ -440,10 +446,18 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
 
     private Task SetHoldAsync(Guid callId, bool hold, CancellationToken token) => CommandAsync(callId, async agent =>
     {
+        if (_consultation is not null) throw new TelephonyException("Busy");
         if (agent.State!.Current.State != (hold ? CallState.Connected : CallState.Held)) throw new TelephonyException("InvalidState");
+        await SetDialogHoldAsync(agent, hold, token).ConfigureAwait(false);
+        if (!hold) await RestoreConsultationAudioAsync(agent).ConfigureAwait(false);
+    }, token);
+
+    private async Task SetDialogHoldAsync(Agent agent, bool hold, CancellationToken token)
+    {
+        if (agent.UserAgent.Dialogue is not { } dialog) throw new TelephonyException("NotConnected");
         var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var expectedSequence = agent.UserAgent.Dialogue.CSeq + 1;
-        var dialogId = agent.UserAgent.Dialogue.CallId;
+        var expectedSequence = dialog.CSeq + 1;
+        var dialogId = dialog.CallId;
         var transport = _transport ?? throw new TelephonyException("NotRegistered");
         void Observe(SIPEndPoint local, SIPEndPoint remote, SIPResponse response)
         {
@@ -466,10 +480,11 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
         catch (OperationCanceledException) when (agent.Stopping.IsCancellationRequested && !token.IsCancellationRequested)
         { throw new TelephonyException("NotConnected"); }
         finally { transport.SIPResponseInTraceEvent -= Observe; }
-    }, token);
+    }
 
     public Task TransferAsync(Guid callId, string destination, CancellationToken cancellationToken = default) => CommandAsync(callId, async agent =>
     {
+        if (_consultation is not null) throw new TelephonyException("Busy");
         if (agent.State!.Current.AnsweredAtUtc is null) throw new TelephonyException("NotConnected");
         var transport = _transport ?? throw new TelephonyException("NotRegistered");
         var dialogId = agent.UserAgent.Dialogue.CallId;
@@ -590,7 +605,8 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
             agent.ShutdownRequested ? CallEndReason.Interrupted : CallEndReason.Missed));
         agent.UserAgent.ServerCallRingTimeout += _ => Queue(() => ChangeAsync(agent, CallState.Failed, CallEndReason.NetworkFailure));
         agent.UserAgent.RemotePutOnHold += () => Queue(() => ChangeAsync(agent, CallState.Held));
-        agent.UserAgent.RemoteTookOffHold += () => Queue(() => ChangeAsync(agent, CallState.Connected));
+        agent.UserAgent.RemoteTookOffHold += () => Queue(() => agent.UserAgent.IsOnLocalHold
+            ? Task.CompletedTask : ChangeAsync(agent, CallState.Connected));
         agent.UserAgent.OnDtmfTone += (tone, duration) => Queue(() =>
         {
             if (tone < 16 && agent.State?.Current.State is CallState.Connected or CallState.Held)
@@ -645,14 +661,24 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
     {
         try
         {
-            agent.Media = CreateCallMedia();
+            if (agent.Stopping.IsCancellationRequested || agent.LocalHangupRequested) return;
+            var media = CreateCallMedia(agent.ConsultationAudioSettings);
+            agent.Media = media;
+            if (agent.Stopping.IsCancellationRequested || agent.LocalHangupRequested) return;
             using var password = _secrets.Unprotect(_account!.Password!, SipAccountOptions.PasswordPurpose);
             var descriptor = new SIPCallDescriptor(_account.Username, password.Reveal(), target, Address(_account.Username!).ToString(), target,
                 null, null, _account.AuthenticationUsername ?? _account.Username, SIPCallDirection.Out, SDP.SDP_MIME_CONTENTTYPE, null, null);
-            var connected = await agent.UserAgent.Call(descriptor, agent.Media.Session, _account.Connection.RingTimeoutSeconds).ConfigureAwait(false);
+            Task<bool> dial;
+            lock (_gate)
+            {
+                if (agent.Stopping.IsCancellationRequested || agent.LocalHangupRequested) return;
+                dial = agent.UserAgent.Call(descriptor, media.Session, _account.Connection.RingTimeoutSeconds);
+            }
+            var connected = await dial.ConfigureAwait(false);
             if (connected)
             {
-                agent.Media.ApplyPlaybackSettings();
+                if (agent.Stopping.IsCancellationRequested || agent.LocalHangupRequested) return;
+                media.ApplyPlaybackSettings();
                 await EnqueueAsync(() => CompleteMediaConnectionAsync(agent)).ConfigureAwait(false);
             }
             else if (!agent.LocalHangupRequested)
@@ -723,18 +749,7 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
         catch { Failure("AudioCleanupFailed"); }
         finally
         {
-            lock (_gate)
-            {
-                if (ReferenceEquals(_agent, agent))
-                {
-                    _agent = null;
-                    try { agent.UserAgent.Dispose(); }
-                    finally
-                    {
-                        if (!_stopping && ReferenceEquals(_transport, agent.Transport)) _agent = CreateAgent();
-                    }
-                }
-            }
+            await RetireCallAgentAsync(agent).ConfigureAwait(false);
         }
     }
 
@@ -752,7 +767,7 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
         _calls[snapshot.Id] = snapshot;
         if (_calls.Count > 128)
             foreach (var old in _calls.Values.Where(call => call.State is CallState.Ended or CallState.Failed).OrderBy(call => call.StartedAtUtc).Take(_calls.Count - 128))
-            { _calls.TryRemove(old.Id, out _); _callLines.TryRemove(old.Id, out _); }
+            { _calls.TryRemove(old.Id, out _); _callLines.TryRemove(old.Id, out _); _consultationParents.TryRemove(old.Id, out _); }
         Publish(CallChanged, new(snapshot));
         // Keep both observations in order, but let the UI see ringing before delivering them to history.
         if (incomingAlert && snapshot.State == CallState.Ringing)
@@ -790,8 +805,8 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
                     Publish(CallChanged, new(saved));
                 }
                 lock (_gate)
-                    if (_agent?.Id == saved.Id && _agent.State?.Current.Revision == saved.Revision)
-                        _agent.State = _states.Create(saved);
+                    if (FindAgent(saved.Id) is { } owner && owner.State?.Current.Revision == saved.Revision)
+                        owner.State = _states.Create(saved);
             }
             catch (Exception error) when (IsPermanentRejection(error))
             {
@@ -846,8 +861,8 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
     {
         lock (_gate)
         {
-            var agent = _agent;
-            if (agent?.State is null || agent.Id != id) throw new TelephonyException("CallNotActive");
+            var agent = FindAgent(id);
+            if (agent?.State is null) throw new TelephonyException("CallNotActive");
             if (states.Length > 0 && !states.Contains(agent.State.Current.State)) throw new TelephonyException("InvalidState");
             return agent;
         }
@@ -1007,6 +1022,8 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
         internal volatile bool TransferAccepted;
         internal volatile bool ShutdownRequested;
         internal volatile bool LocalHangupRequested;
+        internal bool ConsultationAudioPaused;
+        internal ConversationAudioSnapshot? ConsultationAudioSettings;
         internal CancellationTokenSource Stopping { get; } = new();
     }
 

@@ -26,7 +26,7 @@ Für regelmäßige Konferenzen mit vier oder mehr Personen ist der Raum auf der 
 
 ## Was heute vorhanden ist
 
-- Pro Arbeitsplatz verwaltet `SipTelephonyService` eine Registrierung und einen aktiven `Agent`. Bei einem gleichzeitigen eingehenden Anruf antwortet der Dienst mit „besetzt“. Auch die Desktop-Anwendung sperrt einen zweiten Wählvorgang während eines aktiven Gesprächs. Die bestehende Blindvermittlung übergibt ein Gespräch an ein Ziel. [SIP-Laufzeit](../WawiCallPro.Telephony.Sip/Runtime/SipTelephonyService.cs) · [Desktop-Telefoniedienst](../WawiCallPro.App/Hosting/AppTelephonyService.cs)
+- Pro Arbeitsplatz verwaltet `SipTelephonyService` eine Registrierung und einen Hauptdialog. Über „Teilnehmer hinzufügen“ kommt höchstens ein Rückfragedialog hinzu. Normale Wahlversuche und weitere eingehende Gespräche bleiben während eines aktiven Gesprächs gesperrt. Die bestehende Blindvermittlung übergibt ein Gespräch an ein Ziel. [SIP-Laufzeit](../WawiCallPro.Telephony.Sip/Runtime/SipTelephonyService.cs) · [Desktop-Telefoniedienst](../WawiCallPro.App/Hosting/AppTelephonyService.cs)
 - SIPSorcery und CSCore stellen die Medienverbindung, Aufnahme und Wiedergabe bereit. Der vorhandene `ConversationWaveRenderer` verarbeitet zeitlich ausgerichtete Aufnahmesegmente der Sende- und Empfangsseite. Eine lokale Konferenz braucht pro Teilnehmer einen Live-Mix, der dessen eigene Stimme ausspart. [Medienfabrik](../WawiCallPro.Audio/SipMedia/WindowsSipMediaSessionFactory.cs) · [WAV-Renderer](../WawiCallPro.Audio/Processing/ConversationWaveRenderer.cs)
 - TLS und SRTP sind bereits pro SIP-Profil konfigurierbar. Beim Prüfen einer Konferenz muss die ausgehandelte Verschlüsselung für jede von WawiCallPro gehaltene Verbindung erfasst werden. Bei einem Anlagenraum ist die Anlage der Medienendpunkt für WawiCallPro. Die übrigen Verbindungen unterliegen der Konfiguration der Anlage und der Teilnehmer. [SIP-Einstellungen](SIP-Einstellungen.md)
 
@@ -41,7 +41,7 @@ Für regelmäßige Konferenzen mit vier oder mehr Personen ist der Raum auf der 
 - [ ] Dreierkonferenz am angeschlossenen FRITZ!-Telefon praktisch prüfen. Für die Anbindung aus WawiCallPro zunächst einen unterstützten SIP-Steuerweg bestätigen. Bei Easybell einen solchen Steuerweg für den konkreten Tarif und die eingesetzte Anlage beim Anbieter klären. Hinzufügen und Entfernen sowie das Verhalten beim Auflegen des Initiators im jeweiligen Ablauf prüfen.
 - [x] ✅ Zwei parallele eingehende Gespräche über dasselbe Easybell-Profil mit TLS und SRTP nachgewiesen (10.12.2026, 17:23–17:24 Uhr). Der Konsolentest nahm zuerst den Festnetzanruf und dann den Mobilfunkanruf über dieselbe Registrierung an. Beide initialen `INVITE`s kamen vom registrierten Easybell-Server und waren vor dem Filter sichtbar. Beide Dialoge nutzten PCMA mit eigenem SRTP-Kontext und waren 15,1 Sekunden gleichzeitig verbunden. Der Test zählte pro Dialog empfangene Audiopakete und eingespeiste Testframes (Ruf 1: 1.584/1.592, Ruf 2: 741/760). Anschließend beendete der Test beide Dialoge.
 - [x] ✅ Ein laufender eingehender Festnetzanruf und ein zweiter ausgehender Mobilfunkanruf über dasselbe Easybell-Profil mit TLS und SRTP nachgewiesen (10.12.2026, 19:58–19:59 Uhr). Der Konsolentest nahm den Festnetzanruf an und wählte über dieselbe Registrierung das Handy an. Beide PCMA-/SRTP-Dialoge waren 15,1 Sekunden gleichzeitig verbunden. Der Test zählte 1.275 beziehungsweise 758 empfangene Audiopakete sowie 1.287 beziehungsweise 762 eingespeiste Testframes. Halten, Zusammenführen und Live-Mischung bleiben Teil der Umsetzung.
-- [ ] Zwei zeitgleiche Gespräche über dasselbe FRITZ!Box-SIP-Profil mit den eingesetzten Codecs nachweisen. Der aktuelle WawiCallPro-Dienst unterstützt ein aktives Gespräch. Für den Kanaltest wird ein mehrdialogfähiger SIP-Testclient benötigt.
+- [ ] Zwei zeitgleiche Gespräche über dasselbe FRITZ!Box-SIP-Profil mit den eingesetzten Codecs nachweisen.
 - [ ] **Ergebnis festhalten** · Raumeinwahl, Anlagenintegration oder lokaler Dreier-Mix auswählen. Bedienablauf und nachgewiesene Sprachkanäle dokumentieren.
 
 ## Phase A · Konferenz auf der Anlage · 1–3 oder 4–8 PT nach Phase 0
@@ -50,12 +50,12 @@ Für regelmäßige Konferenzen mit vier oder mehr Personen ist der Raum auf der 
 - [ ] Bei bestätigter Anlagenfunktion „Teilnehmer hinzufügen“, Einladungen und Rückmeldungen anbinden. Teilnehmerstatus anzeigen, soweit die Anlage ihn liefert. Die geschätzten 4–8 PT umfassen die Raumeinwahl für diese Variante.
 - [ ] **Abnahme** · Drei Personen hören und sprechen in derselben Runde. Verlassen des Raums, abgelehnte Einladungen und belegte oder unerreichbare Ziele entsprechen dem in Phase 0 bestätigten Anlagenverhalten.
 
-## Phase 1 · Mehrere SIP-Dialoge im selben Profil · 3–5 PT
+## Phase 1 · Mehrere SIP-Dialoge im selben Profil · 3–5 PT ✅
 
-- [ ] Die lokale Konferenz als Sitzung mit zwei identifizierbaren SIP-Dialogen aufbauen. Wählen, Antworten, Halten, Wiederaufnehmen und Auflegen jeweils dem richtigen Dialog zuordnen.
-- [ ] Aus dem verbundenen Gespräch einen zweiten Teilnehmer anrufen, während der erste gehalten wird. Bei Ablehnung, Timeout oder Abbruch der Rückfrage zum ersten Gespräch zurückkehren.
-- [ ] Einzelgespräche und SIP-Registrierung als Regression prüfen.
-- [ ] **Abnahme** · Beide Dialoge funktionieren mit lokalen SIP-Gegenstellen unabhängig. Gleichzeitiges Auflegen, späte Antworten und fehlende Sprachkanäle hinterlassen keine offenen Dialoge.
+- [x] ✅ Hauptgespräch und Rückfrage führen getrennte SIP-Dialoge samt eigener Medienverbindung über dieselbe Registrierung. Der Gesprächsverlauf behält die beiden Gesprächs-IDs.
+- [x] ✅ „Teilnehmer hinzufügen“ hält das Hauptgespräch, isoliert dessen lokale Audioein- und -ausgabe und wählt die zweite Rufnummer. „Zum ersten Gespräch“ beendet die Rückfrage. Ablehnung, Zeitüberschreitung und Auflegen der zweiten Gegenstelle führen ebenfalls zur Rückkehr. Endet das Hauptgespräch zuerst, beendet WawiCallPro die Rückfrage.
+- [x] ✅ Einzelgespräche und SIP-Registrierung mit der SIP-Laufzeittestsuite geprüft. Die Anrufzuordnung wurde mit dunklem Skin, größerer Schrift und simulierter Skalierung im Hintergrund gerendert.
+- [x] ✅ **Isolierte Abnahme** · Zwei lokale SIP-Gegenstellen mit getrennten Call-IDs und dem gleichen lokalen SIP-Transport geprüft. Erfolgreicher Rückruf, Abbruch beim Klingeln und nach Annahme, Besetzt, Zeitüberschreitung sowie Auflegen beider Gegenstellen sind abgedeckt. Der Produktablauf über Easybell oder FRITZ!Box wird in der Praxisabnahme geprüft.
 
 ## Phase 2 · Live-Audiomischung für drei Personen · 4–7 PT
 

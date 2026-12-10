@@ -43,6 +43,7 @@ public partial class CallControlPanel : XtraUserControl
             dtmfSeven, dtmfEight, dtmfNine, dtmfStar, dtmfZero, dtmfHash];
         UiButtonSizing.Attach(this);
         UiButtonSizing.Apply(answerButton, endButton, holdButton, recordingButton, muteMicrophone);
+        UiButtonSizing.Apply(consultationButton);
         UiButtonSizing.Apply(_dtmfButtons);
         _operation = new(this, statusLabel);
         _recordingOperation = new(this, recordingStatus);
@@ -91,7 +92,8 @@ public partial class CallControlPanel : XtraUserControl
         endButton.Enabled = available && (IsIncomingRinging || _call!.Direction == CallDirection.Outgoing
             || _call.State is CallState.Connected or CallState.Held);
         holdButton.Text = _call?.State == CallState.Held ? "Fortsetzen" : "Halten";
-        holdButton.Enabled = available && (_call!.State is CallState.Connected or CallState.Held);
+        holdButton.Enabled = available && (_call!.State is CallState.Connected or CallState.Held) && ConsultationCallId is null;
+        UpdateConsultation();
         if (!CanSendDtmf)
         {
             _dtmfQueue.Clear();
@@ -281,7 +283,12 @@ public partial class CallControlPanel : XtraUserControl
     private async void Call_Changed(object? sender, CallChangedEventArgs e)
     {
         if (_disposed || _stopTask is not null || !IsHandleCreated) return;
-        try { await InvokeAsync(() => Observe(e.Call), _lifetime.Token); }
+        try { await InvokeAsync(() =>
+        {
+            if (_telephony is ICallConsultationService consultation && consultation.IsConsultationCall(e.Call.Id))
+                UpdateButtons();
+            else Observe(e.Call);
+        }, _lifetime.Token); }
         catch (OperationCanceledException) { }
         catch (ObjectDisposedException) { }
     }
@@ -312,8 +319,52 @@ public partial class CallControlPanel : XtraUserControl
     }
     private async void Hold_Click(object? sender, EventArgs e)
     {
+        if (!holdButton.Enabled) return;
         if (_call?.State == CallState.Held) await CommandAsync((service, id, token) => service.ResumeAsync(id, token));
         else if (_call?.State == CallState.Connected) await CommandAsync((service, id, token) => service.HoldAsync(id, token));
+    }
+
+    private Guid? ConsultationCallId => _call is { } call
+        ? (_telephony as ICallConsultationService)?.GetConsultationCallId(call.Id) : null;
+
+    private void UpdateConsultation()
+    {
+        var supported = _telephony is ICallConsultationService { SupportsConsultation: true };
+        var secondId = ConsultationCallId;
+        var active = supported && _call is { } primary && !IsEnded(primary)
+            && (secondId.HasValue || primary.State == CallState.Connected);
+        consultationNumber.Visible = consultationButton.Visible = active;
+        consultationNumber.Enabled = active && !secondId.HasValue && !_busy;
+        consultationButton.Enabled = active && !_busy && _stopTask is null
+            && (secondId.HasValue || !string.IsNullOrWhiteSpace(consultationNumber.Text));
+        consultationButton.Text = secondId.HasValue ? "Zum ersten Gespräch" : "Teilnehmer hinzufügen";
+        consultationButton.ToolTip = secondId.HasValue
+            ? "Zweites Gespräch beenden und das erste Gespräch fortsetzen."
+            : "Das erste Gespräch halten und die zweite Rufnummer anrufen.";
+        var second = secondId is { } id ? _telephony?.GetCalls().FirstOrDefault(call => call.Id == id) : null;
+        consultationStatus.Text = second?.State switch
+        {
+            CallState.Connected => "Zweites Gespräch verbunden",
+            CallState.Ringing => "Zweiter Teilnehmer wird gerufen",
+            _ when secondId.HasValue => "Zweites Gespräch wird aufgebaut …",
+            _ => ""
+        };
+        consultationStatus.Visible = _externalStatus is null && consultationStatus.Text.Length > 0;
+    }
+
+    private void ConsultationNumber_TextChanged(object? sender, EventArgs e) => UpdateConsultation();
+
+    private async void Consultation_Click(object? sender, EventArgs e)
+    {
+        if (!consultationButton.Enabled) return;
+        var destination = consultationNumber.Text.Trim();
+        var returning = ConsultationCallId.HasValue;
+        await CommandAsync(async (service, id, token) =>
+        {
+            if (service is not ICallConsultationService consultation) return;
+            if (returning) await consultation.CancelConsultationAsync(id, token);
+            else await consultation.StartConsultationAsync(id, destination, token);
+        });
     }
 
     internal bool TryCallShortcut(Keys key, bool canExecute)
@@ -360,7 +411,7 @@ public partial class CallControlPanel : XtraUserControl
                 LiveRecordingState.Failed => "Aufnahmefehler",
                 _ => ""
             };
-            return string.Join(" · ", new[] { call, recording, dtmfStatus.Text }.Where(text => text.Length > 0));
+            return string.Join(" · ", new[] { call, recording, dtmfStatus.Text, consultationStatus.Text }.Where(text => text.Length > 0));
         }
     }
 
@@ -370,7 +421,7 @@ public partial class CallControlPanel : XtraUserControl
         _externalStatus = display;
         if (!alreadyAttached)
         {
-            foreach (var label in new[] { statusLabel, recordingStatus, dtmfStatus })
+            foreach (var label in new[] { statusLabel, recordingStatus, dtmfStatus, consultationStatus })
             {
                 label.Visible = false;
                 layout.Controls.Remove(label);
@@ -383,7 +434,7 @@ public partial class CallControlPanel : XtraUserControl
     private void PublishExternalStatus()
     {
         if (_externalStatus is null) return;
-        var parts = new[] { statusLabel.Text, recordingStatus.Text, dtmfStatus.Text };
+        var parts = new[] { statusLabel.Text, recordingStatus.Text, dtmfStatus.Text, consultationStatus.Text };
         _externalStatus(string.Join(" · ", parts.Where(text => !string.IsNullOrWhiteSpace(text))));
     }
 
@@ -410,6 +461,7 @@ public partial class CallControlPanel : XtraUserControl
             statusLabel.Dispose();
             recordingStatus.Dispose();
             dtmfStatus.Dispose();
+            consultationStatus.Dispose();
         }
     }
 }

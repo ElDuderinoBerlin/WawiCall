@@ -11,7 +11,8 @@ public sealed partial class SipTelephonyService
     private void CaptureEarlyRemoteBye(SIPTransport transport, SIPRequest request)
     {
         Agent? agent;
-        lock (_gate) agent = ReferenceEquals(transport, _transport) ? _agent : null;
+        lock (_gate) agent = ReferenceEquals(transport, _transport)
+            ? FindDialogAgent(request.Header.CallId) : null;
         if (agent?.State?.Current is not { Direction: CallDirection.Incoming, State: CallState.Connected or CallState.Held,
                 AnsweredAtUtc: { } answered }
             || agent.UserAgent.Dialogue is not { } dialog || request.Header.CallId != dialog.CallId
@@ -41,7 +42,8 @@ public sealed partial class SipTelephonyService
             return;
 
         Agent? agent;
-        lock (_gate) agent = ReferenceEquals(transport, _transport) ? _agent : null;
+        lock (_gate) agent = ReferenceEquals(transport, _transport)
+            ? FindDialogAgent(response.Header.CallId) : null;
         if (agent?.UserAgent.Dialogue is not { DialogueState: SIPDialogueStateEnum.Terminated } dialog
             || response.Header.CallId != dialog.CallId || response.Header.To?.ToTag != dialog.LocalTag
             || response.Header.From?.FromTag != dialog.RemoteTag)
@@ -62,6 +64,10 @@ public sealed partial class SipTelephonyService
         if (Interlocked.Exchange(ref agent.EarlyBye, null) is { } bye && (sequence is null || bye.Sequence == sequence))
             SipCallMessages.WriteEarlyRemoteBye(_log, bye.Elapsed, bye.SipStatus, bye.Q850Cause);
     }
+
+    private Agent? FindDialogAgent(string callId) =>
+        _agent?.UserAgent.Dialogue?.CallId == callId ? _agent
+        : _consultation?.UserAgent.Dialogue?.CallId == callId ? _consultation : null;
 
     private sealed record EarlyRemoteBye(int Sequence, TimeSpan Elapsed, int? SipStatus, int? Q850Cause);
 }

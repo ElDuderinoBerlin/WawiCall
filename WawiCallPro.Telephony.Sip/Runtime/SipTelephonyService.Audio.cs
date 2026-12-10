@@ -10,7 +10,7 @@ public sealed partial class SipTelephonyService : IConversationAudioService
         ISipConversationAudio? audio = null;
         lock (_gate)
         {
-            if (_agent is { } agent && agent.Id == callId && HasLiveAudio(agent))
+            if (FindAgent(callId) is { } agent && HasLiveAudio(agent))
                 audio = agent.Media?.ConversationAudio;
         }
         return audio?.GetAudio();
