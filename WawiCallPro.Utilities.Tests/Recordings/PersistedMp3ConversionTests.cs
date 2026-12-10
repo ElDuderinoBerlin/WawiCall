@@ -5,7 +5,9 @@ using WawiCallPro.Database.Contracts;
 using WawiCallPro.Database.Repositories;
 using WawiCallPro.Interfaces.Audio;
 using WawiCallPro.Interfaces.History;
+using WawiCallPro.Utilities.Configuration;
 using WawiCallPro.Utilities.Persistence;
+using WawiCallPro.Utilities.Security;
 
 namespace WawiCallPro.Utilities.Tests;
 
@@ -14,6 +16,38 @@ public sealed class PersistedMp3ConversionTests
 {
     [TestMethod] public async Task OwnedOutputAndExactMetadataRetrySurviveUncertainConfirmation()
     { using var source = await WaveArtifactFixture.Create(); await PersistedMp3Acceptance.RunAsync(source.Target); }
+
+    [TestMethod]
+    [DataRow(true, true)]
+    [DataRow(false, true)]
+    [DataRow(true, false)]
+    public async Task DeletesWaveOnlyWhenEnabledAndConversionIsConfirmed(bool deleteWave, bool succeeds)
+    {
+        using var ready = await Mp3AttemptFixture.Create();
+        var store = new ConfigurationStore(new(ready.File.Paths.RootDirectory), new(new WindowsUserSecretProtector()));
+        var configuration = new ApplicationConfigurationService(store);
+        await configuration.StartAsync(default);
+        Assert.IsTrue(configuration.DeleteWaveAfterConversion);
+        if (!deleteWave)
+            await store.SaveAsync(configuration.Current.Options with { Devices = new() { DeleteWaveAfterConversion = false } }, configuration.Current);
+
+        var converter = new AttemptConverter
+        {
+            Handler = (request, _) => succeeds
+                ? Task.FromResult(AttemptConverter.Publish(request))
+                : throw new Mp3ConversionException(Mp3ConversionFailure.EncodingFailed)
+        };
+        await using var attempt = await ready.Factory(converter, ready.Workstation, configuration: configuration)
+            .StartAsync(ready.Pair.Conversion.Job.Id);
+        var result = await attempt.RunAsync();
+
+        Assert.AreEqual(succeeds ? RecordingConversionState.Completed : RecordingConversionState.Failed, result.Conversion.Job.State);
+        Assert.AreEqual(succeeds, File.Exists(ready.Output));
+        var source = await ready.File.Artifacts.GetAsync(ready.Pair.Conversion.Job.SourceArtifactId);
+        var shouldDelete = deleteWave && succeeds;
+        Assert.AreEqual(!shouldDelete, File.Exists(ready.File.Wave));
+        Assert.AreEqual(shouldDelete ? RecordingAvailability.Missing : RecordingAvailability.Available, source!.Artifact.Availability);
+    }
 
     [TestMethod]
     [DataRow("missing")][DataRow("changed")][DataRow("locked")][DataRow("existing")]
@@ -188,9 +222,11 @@ internal sealed class Mp3AttemptFixture(WaveArtifactFixture file, Guid workstati
         }
         catch { file.Dispose(); throw; }
     }
-    internal PersistedMp3ConversionFactory Factory(IMp3Converter converter, Guid? local, IRecordingConversionJournal? journal = null) =>
+    internal PersistedMp3ConversionFactory Factory(IMp3Converter converter, Guid? local, IRecordingConversionJournal? journal = null,
+        ApplicationConfigurationService? configuration = null) =>
         new(Jobs, file.Artifacts, file.Captures, new DapperCallRepository(new(file.Target, new())), new Identity(local), file.Paths,
-            file.Outbox, new LocalRecordingFileProbe(file.Paths), converter, journal ?? new DurableRecordingConversionJournal(Journal, file.ConversionOutbox()), TimeProvider.System, file.ConversionOutbox());
+            file.Outbox, new LocalRecordingFileProbe(file.Paths), converter, journal ?? new DurableRecordingConversionJournal(Journal, file.ConversionOutbox()),
+            TimeProvider.System, file.ConversionOutbox(), configuration: configuration);
     public void Dispose() => file.Dispose();
     private sealed class Identity(Guid? local) : IWorkstationIdentity
     { public Task<Guid?> GetAsync(CancellationToken token = default) => Task.FromResult(local); public Task<Guid> InitializeAsync(CancellationToken token = default) => throw new AssertFailedException("Must not create an identity."); }

@@ -64,7 +64,14 @@ public sealed class RecordingArtifactReconciliation(IRecordingArtifactAuditQuery
                             RecordingArtifactFileState.Missing or RecordingArtifactFileState.Changed => RecordingAvailability.Missing,
                             _ => throw new RecordingOutboxException()
                         };
-                        unavailable |= availability == RecordingAvailability.Missing;
+                        if (availability == RecordingAvailability.Missing)
+                        {
+                            var convertedWave = item.Format == RecordingArtifactFormat.Wave && observed.State == RecordingArtifactFileState.Missing
+                                && item.Availability == RecordingAvailability.Missing
+                                && (await artifacts.GetForRecordingAsync(item.RecordingId, cancellationToken).ConfigureAwait(false))
+                                    .Any(other => other.Artifact.Format != RecordingArtifactFormat.Wave && other.Artifact.Availability == RecordingAvailability.Available);
+                            unavailable |= !convertedWave;
+                        }
                         if (item.Availability == availability) { unchanged++; continue; }
                         var changed = clock.GetUtcNow(); if (changed < saved.UpdatedAtUtc) changed = saved.UpdatedAtUtc;
                         var next = new RecordingArtifact(item.Id, item.RecordingId, item.CallId, item.Format, item.RelativePath, availability, item.ByteLength, item.Sha256);

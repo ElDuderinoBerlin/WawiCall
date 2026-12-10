@@ -469,6 +469,7 @@ public partial class SettingsPage : XtraUserControl
         automaticRecordingEdit.Checked = options.Devices.RecordConnectedCallsAutomatically;
         confirmManualRecordingConsentEdit.Checked = options.Devices.ConfirmManualRecordingConsent;
         saveRecordingOnCallEndEdit.Checked = options.Devices.SaveRecordingOnCallEnd;
+        deleteWaveAfterConversionEdit.Checked = options.Devices.DeleteWaveAfterConversion;
         recordingFormatEdit.SelectedIndex = (int)options.GetRecordingOutput().Format - 1;
         ApplyRecordingStorage(options.RecordingStorage);
         recordingSourceEdit.SelectedIndex = (int)options.Devices.RecordingReceiveSource;
@@ -530,6 +531,7 @@ public partial class SettingsPage : XtraUserControl
                 RecordConnectedCallsAutomatically = automaticRecordingEdit.Checked,
                 ConfirmManualRecordingConsent = confirmManualRecordingConsentEdit.Checked,
                 SaveRecordingOnCallEnd = saveRecordingOnCallEndEdit.Checked,
+                DeleteWaveAfterConversion = deleteWaveAfterConversionEdit.Checked,
                 RecordingReceiveSource = (RecordingReceiveSource)recordingSourceEdit.SelectedIndex, CaptureDeviceId = ReadDevice(captureDeviceEdit), PlaybackDeviceId = ReadDevice(playbackDeviceEdit), RingDeviceId = ReadDevice(ringDeviceEdit),
                 CaptureDeviceName = ReadDeviceName(captureDeviceEdit), PlaybackDeviceName = ReadDeviceName(playbackDeviceEdit), RingDeviceName = ReadDeviceName(ringDeviceEdit),
                 WindowsRingtoneFile = SelectedWindowsRingtone, CustomRingtonePath = SelectedCustomRingtone,

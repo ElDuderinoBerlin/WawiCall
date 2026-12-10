@@ -123,6 +123,7 @@ public sealed record AudioDeviceSettings
     public bool RecordConnectedCallsAutomatically { get; init; }
     public bool ConfirmManualRecordingConsent { get; init; }
     public bool SaveRecordingOnCallEnd { get; init; } = true;
+    public bool DeleteWaveAfterConversion { get; init; } = true;
     public RecordingReceiveSource RecordingReceiveSource { get; init; } = RecordingReceiveSource.Rtp;
     public AnnouncementAudioSettings Announcements { get; init; } = new();
     public override string ToString() => nameof(AudioDeviceSettings);

@@ -18,7 +18,8 @@ internal sealed class PersistedMp3Conversion(
     ApplicationPaths paths,
     IRecordingFileProbe probe,
     TimeProvider clock,
-    IRecordingConversionOutbox conversions) : IPersistedMp3Conversion, IMp3PublicationObserver
+    IRecordingConversionOutbox conversions,
+    Func<Task>? removeSource) : IPersistedMp3Conversion, IMp3PublicationObserver
 {
     private readonly object _gate = new();
     private readonly CancellationTokenSource _stop = new();
@@ -43,9 +44,23 @@ internal sealed class PersistedMp3Conversion(
         if (_publicationAttempted && !_readyForConfirmation) throw new RecordingConversionOutboxException();
         if (_artifactWrite is null || _jobWrite is null) throw new InvalidOperationException("Das Konvertierungsergebnis liegt noch nicht vor.");
         if (_confirmationTask is null || _confirmationTask.IsFaulted || _confirmationTask.IsCanceled)
-            _confirmationTask = journal.WriteAsync(_artifactWrite, _jobWrite, token);
+            _confirmationTask = ConfirmAndCleanAsync(_artifactWrite, _jobWrite, token);
         return _confirmationTask;
     }
+
+    private async Task<StoredRecordingConversionJournal> ConfirmAndCleanAsync(RecordingArtifactWrite artifact,
+        RecordingConversionWrite conversion, CancellationToken token)
+    {
+        var saved = await journal.WriteAsync(artifact, conversion, token).ConfigureAwait(false);
+        if (saved.Conversion.Job.State == RecordingConversionState.Completed && removeSource is not null)
+        {
+            // Keep the recording lease and the verified target open while removing the source.
+            await wave.DisposeAsync().ConfigureAwait(false);
+            await removeSource().ConfigureAwait(false);
+        }
+        return saved;
+    }
+
     private async Task<StoredRecordingConversionJournal> RunCoreAsync(CancellationToken token)
     {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, _stop.Token);

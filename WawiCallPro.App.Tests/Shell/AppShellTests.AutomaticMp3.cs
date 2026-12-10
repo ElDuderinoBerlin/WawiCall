@@ -29,6 +29,8 @@ public sealed partial class AppShellTests
             page.SettingsTabs.SelectedTabPage = Field<XtraTabPage>(page, "audioTab"); Field<XtraTabControl>(page, "audioPages").SelectedTabPage = Field<XtraTabPage>(page, "audioLevelsTab");
             var automatic = Field<CheckEdit>(page, "automaticRecordingEdit");
             var consent = Field<CheckEdit>(page, "confirmManualRecordingConsentEdit");
+            var deleteWave = Field<CheckEdit>(page, "deleteWaveAfterConversionEdit");
+            Assert.IsTrue(deleteWave.Checked);
             Assert.IsFalse(automatic.Checked);
             Assert.IsFalse(consent.Checked);
             Assert.IsFalse(workspace.Configuration.ConfirmManualRecordingConsent);
@@ -39,11 +41,14 @@ public sealed partial class AppShellTests
             page.ConfirmAutomaticRecording = () => true;
             automatic.Checked = true;
             consent.Checked = true;
+            deleteWave.Checked = false;
             await page.SaveAsync(CancellationToken.None);
             page.ConfirmAutomaticRecording = () => throw new AssertFailedException("Loading an enabled setting must not prompt.");
             await page.ReloadAsync();
             Assert.IsTrue(automatic.Checked);
             Assert.IsTrue(consent.Checked);
+            Assert.IsFalse(deleteWave.Checked);
+            Assert.IsFalse(workspace.Configuration.DeleteWaveAfterConversion);
             Assert.IsTrue(workspace.Configuration.ConfirmManualRecordingConsent);
             Assert.IsTrue((await workspace.Settings.LoadAsync()).Options.Devices.RecordConnectedCallsAutomatically);
             Assert.IsTrue((await workspace.Settings.LoadAsync()).Options.Devices.ConfirmManualRecordingConsent);

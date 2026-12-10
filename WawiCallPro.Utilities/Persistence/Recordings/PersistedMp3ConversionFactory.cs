@@ -1,9 +1,11 @@
 using System.Security.Cryptography;
+using Microsoft.Extensions.Logging;
 using WawiCallPro.Core.Audio;
 using WawiCallPro.Database.Contracts;
 using WawiCallPro.Interfaces.Audio;
 using WawiCallPro.Interfaces.History;
 using WawiCallPro.Interfaces.Telephony;
+using WawiCallPro.Utilities.Configuration;
 using WawiCallPro.Utilities.Operations;
 
 namespace WawiCallPro.Utilities.Persistence;
@@ -21,7 +23,9 @@ public sealed class PersistedMp3ConversionFactory(
     IRecordingConversionJournal journal,
     TimeProvider clock,
     IRecordingConversionOutbox conversions,
-    IRecordingFormatConverters? encoders = null) : IPersistedMp3ConversionFactory
+    IRecordingFormatConverters? encoders = null,
+    ApplicationConfigurationService? configuration = null,
+    ILogger<PersistedMp3ConversionFactory>? log = null) : IPersistedMp3ConversionFactory
 {
     public async Task<IPersistedMp3Conversion> StartAsync(Guid jobId, CancellationToken cancellationToken = default)
     {
@@ -67,7 +71,8 @@ public sealed class PersistedMp3ConversionFactory(
             var changed = clock.GetUtcNow(); if (changed < saved.UpdatedAtUtc) changed = saved.UpdatedAtUtc;
             var claimed = await jobs.WriteAsync(new(attempt, saved.Version, changed), cancellationToken).ConfigureAwait(false);
             return new PersistedMp3Conversion(claimed, target, header.Duration, new(paths.ResolveRecordingPath(source.Artifact.RelativePath), output, job.Format),
-                wave, lease, selectedEncoder, journal, paths, probe, clock, conversions);
+                wave, lease, selectedEncoder, journal, paths, probe, clock, conversions,
+                configuration?.DeleteWaveAfterConversion == true ? () => RemoveConvertedWaveAsync(source) : null);
         }
         catch (Exception error)
         {
@@ -78,5 +83,31 @@ public sealed class PersistedMp3ConversionFactory(
             throw new RecordingOutboxException();
         }
     }
+
+    private async Task RemoveConvertedWaveAsync(StoredRecordingArtifact source)
+    {
+        var wave = source.Artifact;
+        try
+        {
+            var siblings = await artifacts.GetForRecordingAsync(wave.RecordingId).ConfigureAwait(false);
+            if (siblings.Any(item => item.Artifact.Format != RecordingArtifactFormat.Wave
+                && item.Artifact.Availability == RecordingAvailability.Pending))
+                return;
+
+            if (probe.IsAbsent(wave.RelativePath)) return;
+            File.Delete(paths.ResolveRecordingPath(wave.RelativePath));
+
+            var removed = new RecordingArtifact(wave.Id, wave.RecordingId, wave.CallId, wave.Format,
+                wave.RelativePath, RecordingAvailability.Missing, wave.ByteLength, wave.Sha256);
+            var changed = clock.GetUtcNow();
+            await artifacts.WriteAsync(new(removed, source.Version, changed < source.UpdatedAtUtc ? source.UpdatedAtUtc : changed)).ConfigureAwait(false);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or RepositoryConflictException
+            or WawiCallPro.Database.DatabaseOperationException or RecordingOutboxException)
+        {
+            log?.LogWarning("Die WAV-Datei konnte nach der Konvertierung nicht vollständig bereinigt werden.");
+        }
+    }
+
     private static void Conflict() => throw new RepositoryConflictException(RepositoryConflictKind.SnapshotMismatch);
 }

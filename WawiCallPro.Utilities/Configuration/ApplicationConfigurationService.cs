@@ -29,6 +29,7 @@ public sealed class ApplicationConfigurationService : IHostedService, IPartyChar
     private bool _allowComTelephony;
     private bool _hasSipAccount;
     private bool _saveRecordingOnCallEnd = true;
+    private bool _deleteWaveAfterConversion = true;
     private bool _confirmManualRecordingConsent;
     private UserSettings _userSettings = new();
     private PartyBusinessCachePolicy _businessCache = PartyBusinessCachePolicy.Disabled;
@@ -42,6 +43,7 @@ public sealed class ApplicationConfigurationService : IHostedService, IPartyChar
     public bool AllowComTelephony => Volatile.Read(ref _allowComTelephony);
     public bool HasSipAccount => Volatile.Read(ref _hasSipAccount);
     public bool SaveRecordingOnCallEnd => Volatile.Read(ref _saveRecordingOnCallEnd);
+    public bool DeleteWaveAfterConversion => Volatile.Read(ref _deleteWaveAfterConversion);
     public bool ConfirmManualRecordingConsent => Volatile.Read(ref _confirmManualRecordingConsent);
     public UserSettings UserSettings => Volatile.Read(ref _userSettings);
     public PartyChartPreferences ChartPreferences => UserSettings.ChartPreferences;
@@ -89,6 +91,7 @@ public sealed class ApplicationConfigurationService : IHostedService, IPartyChar
     private void ApplyConversationDevices(AudioDeviceSettings devices)
     {
         Volatile.Write(ref _saveRecordingOnCallEnd, devices.SaveRecordingOnCallEnd);
+        Volatile.Write(ref _deleteWaveAfterConversion, devices.DeleteWaveAfterConversion);
         Volatile.Write(ref _confirmManualRecordingConsent, devices.ConfirmManualRecordingConsent);
         Volatile.Write(ref _conversationDevices, new(devices.CaptureDeviceId, devices.PlaybackDeviceId)
         {
