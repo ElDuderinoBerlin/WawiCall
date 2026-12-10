@@ -2024,7 +2024,7 @@ partial class SettingsPage
         audioLayout.Controls.Add(recordingSourceLabel, 0, 9);
         recordingSourceEdit.Name = "recordingSourceEdit";
         recordingSourceEdit.Properties.TextEditStyle = DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor;
-        recordingSourceEdit.Properties.Items.AddRange(new object[] { "RTP / Medienpfad", "CSCore-Loopback" });
+        recordingSourceEdit.Properties.Items.AddRange(new object[] { "RTP / Medienpfad", "WASAPI-Loopback" });
         recordingSourceEdit.ToolTipController = recordingSourceToolTips;
         recordingSourceEdit.EditValueChanged += RecordingSource_Changed;
         recordingSourceEdit.Popup += RecordingSource_Popup;
