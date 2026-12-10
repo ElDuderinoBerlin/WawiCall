@@ -87,6 +87,11 @@ internal sealed class WindowsConferenceMedia : IAsyncDisposable
         }
         finally
         {
+            // The first endpoint owns the local controls throughout the conference.
+            var localSettings = _first.Audio.GetAudio();
+            _second.Audio.SetMicrophoneMuted(localSettings.MicrophoneMuted);
+            _second.Audio.SetMicrophoneVolume(localSettings.MicrophoneVolumePercent);
+            _second.Audio.SetPlaybackVolume(localSettings.PlaybackVolumePercent);
             _second.Audio.SetConferenceRoute(ConferenceAudioRoute.Normal);
             _first.Audio.SetConferenceRoute(ConferenceAudioRoute.Normal);
             _second.Dispose();
@@ -132,7 +137,11 @@ internal sealed class WindowsConferenceMedia : IAsyncDisposable
             }
             else if (format.ClockRate != ConferencePcmMixer.SampleRate) return;
             var duration = (uint)(format.RtpClockRate * ConferencePcmMixer.FrameMilliseconds / 1000);
-            session.SendAudio(duration, (_encoder ??= new()).EncodeAudio(samples, format));
+            var payload = (_encoder ??= new()).EncodeAudio(samples, format);
+            if (session is ConversationVoipMediaSession conversation)
+                conversation.SendConferenceAudio(duration, payload);
+            else
+                session.SendAudio(duration, payload);
         }
 
         public void Dispose() => _encoder?.Dispose();

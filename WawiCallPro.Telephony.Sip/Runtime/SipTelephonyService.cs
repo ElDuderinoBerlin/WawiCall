@@ -505,16 +505,25 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
         finally { transport.SIPResponseInTraceEvent -= Observe; }
     }, cancellationToken);
 
-    public Task SendDtmfAsync(Guid callId, char digit, CancellationToken cancellationToken = default) => CommandAsync(callId, async agent =>
+    public Task SendDtmfAsync(Guid callId, char digit, CancellationToken cancellationToken = default) =>
+        SendDtmfAsync(callId, digit, cancellationToken, null);
+
+    private Task SendDtmfAsync(Guid callId, char digit, CancellationToken cancellationToken, Guid? conferenceCallId) => CommandAsync(callId, async agent =>
     {
-        if (IsConferenceActive(callId)) throw new TelephonyException("ConferenceDtmfUnavailable");
+        if (conferenceCallId is { } owner)
+        {
+            RequireConference(owner, callId);
+            if (agent.State!.Current.State != CallState.Connected) throw new TelephonyException("NotConnected");
+        }
+        else if (IsConferenceActive(callId)) throw new TelephonyException("ConferenceDtmfUnavailable");
         if (agent.State!.Current.State is not (CallState.Connected or CallState.Held)) throw new TelephonyException("NotConnected");
         const string digits = "0123456789*#ABCD";
         var code = digits.IndexOf(char.ToUpperInvariant(digit));
         if (code < 0) throw new TelephonyException("InvalidDtmf");
         using var stopping = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, agent.Stopping.Token);
-        var feedback = agent.Media?.ConversationAudio?.PlayDtmfFeedbackAsync(digits[code], stopping.Token)
-            ?? Task.CompletedTask;
+        var feedback = conferenceCallId is null
+            ? agent.Media?.ConversationAudio?.PlayDtmfFeedbackAsync(digits[code], stopping.Token) ?? Task.CompletedTask
+            : Task.CompletedTask;
         try
         {
             if (_account!.Connection.DtmfMethod == SipDtmfMethod.SipInfo
@@ -769,7 +778,12 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
         _calls[snapshot.Id] = snapshot;
         if (_calls.Count > 128)
             foreach (var old in _calls.Values.Where(call => call.State is CallState.Ended or CallState.Failed).OrderBy(call => call.StartedAtUtc).Take(_calls.Count - 128))
-            { _calls.TryRemove(old.Id, out _); _callLines.TryRemove(old.Id, out _); _consultationParents.TryRemove(old.Id, out _); }
+            {
+                _calls.TryRemove(old.Id, out _);
+                _callLines.TryRemove(old.Id, out _);
+                _consultationParents.TryRemove(old.Id, out _);
+                _conferenceSuccessors.TryRemove(old.Id, out _);
+            }
         Publish(CallChanged, new(snapshot));
         // Keep both observations in order, but let the UI see ringing before delivering them to history.
         if (incomingAlert && snapshot.State == CallState.Ringing)

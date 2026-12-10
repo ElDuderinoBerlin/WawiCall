@@ -242,6 +242,22 @@ public sealed class ConversationDeviceRecoveryTests
                 && hardware.Current("speaker-b")?.Format.Equals(ConversationPlaybackEncoder.ConferenceFormat) == true);
             Assert.AreEqual(2, hardware.Devices.Count(device => !device.Closed));
             Assert.IsTrue(firstPeer.IsSecureContextReady() && secondPeer.IsSecureContextReady());
+
+            var mixedPlayback = hardware.Current("speaker-b")!;
+            var remainingPackets = 0;
+            secondPeer.OnAudioFrameReceived += _ => Interlocked.Increment(ref remainingPackets);
+            await conference.DisposeAsync();
+            await first.DisposeAsync();
+            await UntilAsync(() => mixedPlayback.Closed && hardware.Current("mic-b") is { Running: true, Closed: false }
+                && hardware.Current("speaker-b") is { Closed: false } output
+                && !output.Format.Equals(ConversationPlaybackEncoder.ConferenceFormat));
+            var remainingPlayback = hardware.Current("speaker-b")!;
+            var packetsBefore = Volatile.Read(ref remainingPackets);
+            var remainingCapture = hardware.Current("mic-b")!;
+            remainingCapture.Send(Tone(remainingCapture.Format.ClockRate, 350));
+            secondPeer.SendAudio(160, secondEncoder.EncodeAudio(Tone(16000, 1400), formatB));
+            await UntilAsync(() => Volatile.Read(ref remainingPackets) > packetsBefore && Volatile.Read(ref remainingPlayback.Received) > 0);
+            Assert.IsTrue(secondPeer.IsSecureContextReady());
         }
         finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
 

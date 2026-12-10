@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using WawiCallPro.Interfaces.Telephony;
 
 namespace WawiCallPro.Telephony.Sip;
@@ -6,10 +7,40 @@ public sealed partial class SipTelephonyService : ICallConferenceService
 {
     private volatile Conference? _conference;
     private volatile bool _joiningConference;
+    private readonly ConcurrentDictionary<Guid, Guid> _conferenceSuccessors = new();
 
     public bool SupportsConference => _media is ISipConferenceMediaFactory;
 
     public bool IsConferenceActive(Guid callId) => _conference?.Includes(callId) == true;
+
+    public Guid? GetConferenceSuccessor(Guid callId) =>
+        _conferenceSuccessors.TryGetValue(callId, out var survivor) ? survivor : null;
+
+    public Task SendConferenceDtmfAsync(Guid callId, Guid participantCallId, char digit, CancellationToken cancellationToken = default) =>
+        SendDtmfAsync(participantCallId, digit, cancellationToken, callId);
+
+    public Task RemoveConferenceParticipantAsync(Guid callId, Guid participantCallId, CancellationToken cancellationToken = default) =>
+        CommandAsync(participantCallId, participant => EnqueueAsync(() =>
+        {
+            RequireConference(callId, participantCallId);
+            return EndConsultationAsync(participant);
+        }), cancellationToken);
+
+    public Task EndConferenceAsync(Guid callId, CancellationToken cancellationToken = default) =>
+        CommandAsync(callId, primary => EnqueueAsync(async () =>
+        {
+            var conference = RequireConference(callId, callId);
+            if (_consultation is { } second && second.Id == conference.Consultation)
+                await EndConsultationAsync(second).ConfigureAwait(false);
+            await EndConsultationAsync(primary).ConfigureAwait(false);
+        }), cancellationToken);
+
+    private Conference RequireConference(Guid callId, Guid participantCallId)
+    {
+        if (_conference is { } conference && conference.Primary == callId && conference.Includes(participantCallId))
+            return conference;
+        throw new TelephonyException("ConferenceNotReady");
+    }
 
     public Task MergeConsultationAsync(Guid callId, CancellationToken cancellationToken = default) =>
         CommandAsync(callId, async primary =>
@@ -65,6 +96,18 @@ public sealed partial class SipTelephonyService : ICallConferenceService
         _conference = null;
         try { await conference.Media.DisposeAsync().ConfigureAwait(false); }
         catch (Exception) { Failure("ConferenceAudioCleanupFailed"); }
+        if (conference.Primary != callId) return;
+
+        lock (_gate)
+        {
+            if (_stopping || _agent?.Id != callId || _consultation is not { } survivor
+                || survivor.Id != conference.Consultation || survivor.Stopping.IsCancellationRequested
+                || survivor.State?.Current.State is not (CallState.Connected or CallState.Held))
+                return;
+            _agent = survivor;
+            _consultation = null;
+            _conferenceSuccessors[callId] = survivor.Id;
+        }
     }
 
     private sealed record Conference(Guid Primary, Guid Consultation, IAsyncDisposable Media)

@@ -67,10 +67,10 @@ Für regelmäßige Konferenzen mit vier oder mehr Personen ist der Raum auf der 
 
 ## Phase 3 · Bedienung der Dreierkonferenz · 3–5 PT
 
-- [ ] „Teilnehmer hinzufügen“, „Zusammenführen“ und „Konferenz beenden“ im Gespräch anbieten. Den Verbindungsstatus der Gegenstellen anzeigen und ein eindeutiges DTMF-Ziel auswählbar machen.
-- [ ] Einzelnes Auflegen mit Rückkehr zum verbleibenden Gespräch ermöglichen. Die lokal gehostete Konferenz endet mit der Trennung ihres Arbeitsplatzes.
-- [ ] Primäre Gesprächszuordnung und Notizen prüfen. Bis Phase 6 eine laufende Einzelaufnahme beim Zusammenführen abschließen.
-- [ ] **Abnahme** · Der Ablauf vom ersten Gespräch über Rückfrage und Zusammenführen bis zum Auflegen ist ohne Wechsel zwischen Fenstern bedienbar. Die Oberfläche zeigt den tatsächlichen SIP-Zustand an.
+- [x] ✅ „Teilnehmer hinzufügen“, „Zusammenführen“ und „Konferenz beenden“ stehen im Gespräch zur Verfügung. Jede Gegenstelle hat eine Statuszeile. Der ausgewählte Teilnehmer empfängt die Tonwahl über seinen SIP-Dialog.
+- [x] ✅ Jede Gegenstelle kann einzeln getrennt werden. Der verbleibende Dialog läuft mit lokalem Audio weiter. „Konferenz beenden“ und das Trennen des Arbeitsplatzes beenden beide Dialoge.
+- [x] ✅ Gesprächszuordnung und Notizen bleiben an ihre Gesprächs-ID gebunden. Beim Zusammenführen wird eine laufende Einzelaufnahme abgeschlossen. Die Anrufzuordnung zeigt den verbleibenden Dialog im selben Fenster mit dessen eigenen Notizen.
+- [x] ✅ **Isolierte Abnahme** · SIP-Loopback prüft gezielte Tonwahl, lokales Trennen und Auflegen durch beide Gegenstellen. Der SRTP-Medientest prüft das weiterlaufende Zweiergespräch. Der UI-Test prüft den Fensterwechsel der Gesprächsbindung und rendert die Statuszeilen bei großer Schrift und 150 % Skalierung.
 
 ## Phase 4 · Praxisabnahme und Stabilisierung · 3–5 PT
 

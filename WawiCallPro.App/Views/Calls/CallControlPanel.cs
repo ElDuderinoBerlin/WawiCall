@@ -15,7 +15,7 @@ public partial class CallControlPanel : XtraUserControl
     private readonly PageOperation _recordingOperation;
     private readonly PageOperation _dtmfOperation;
     private readonly PageOperation _audioOperation;
-    private readonly Queue<char> _dtmfQueue = new();
+    private readonly Queue<(char Digit, Guid? Participant)> _dtmfQueue = new();
     private bool _recordingBusy;
     private bool _confirmingRecording;
     private readonly Func<bool> _confirmRecordingConsent;
@@ -44,6 +44,7 @@ public partial class CallControlPanel : XtraUserControl
         UiButtonSizing.Attach(this);
         UiButtonSizing.Apply(answerButton, endButton, holdButton, recordingButton, muteMicrophone);
         UiButtonSizing.Apply(consultationButton, mergeConferenceButton);
+        UiButtonSizing.Apply(removeFirstParticipant, removeSecondParticipant);
         UiButtonSizing.Apply(_dtmfButtons);
         _operation = new(this, statusLabel);
         _recordingOperation = new(this, recordingStatus);
@@ -88,7 +89,7 @@ public partial class CallControlPanel : XtraUserControl
         if (_disposed) return;
         var available = !_busy && _stopTask is null && !_lifetime.IsCancellationRequested && _telephony is not null && _call is not null && !IsEnded(_call);
         answerButton.Enabled = available && IsIncomingRinging;
-        endButton.Text = IsIncomingRinging ? "Ablehnen" : "Auflegen";
+        endButton.Text = IsIncomingRinging ? "Ablehnen" : ConferenceActive ? "Konferenz beenden" : "Auflegen";
         endButton.Enabled = available && (IsIncomingRinging || _call!.Direction == CallDirection.Outgoing
             || _call.State is CallState.Connected or CallState.Held);
         holdButton.Text = _call?.State == CallState.Held ? "Fortsetzen" : "Halten";
@@ -128,6 +129,10 @@ public partial class CallControlPanel : XtraUserControl
         layout.SuspendLayout();
         try
         {
+            var targetWidth = TextRenderer.MeasureText("Zweites Gespräch · +491234567890123", dtmfTarget.Font).Width
+                + LogicalToDeviceUnits(30);
+            var usableTargetWidth = Math.Min(targetWidth, Math.Max(0, available - keysPerRow * audioSlot - dtmfTarget.Margin.Horizontal));
+            if (dtmfTarget.Width != usableTargetWidth) dtmfTarget.Width = usableTargetWidth;
             for (var column = 0; column < audioColumns + keysPerRow; column++)
             {
                 var width = column < audioColumns ? audioSlot :
@@ -166,7 +171,8 @@ public partial class CallControlPanel : XtraUserControl
     }
 
     private bool CanSendDtmf => !_disposed && _stopTask is null && !_lifetime.IsCancellationRequested
-        && _telephony is not null && _call?.State == CallState.Connected && !ConferenceActive;
+        && _telephony is not null && _call is { } call && !IsEnded(call)
+        && (ConferenceActive ? dtmfTarget.SelectedItem is ConferenceTarget : call.State == CallState.Connected);
 
     private async void DtmfButton_Click(object? sender, EventArgs e)
     {
@@ -185,7 +191,7 @@ public partial class CallControlPanel : XtraUserControl
     {
         if (!CanSendDtmf || _dtmfQueue.Count >= 32 || !"0123456789*#ABCD".Contains(digit))
             return Task.CompletedTask;
-        _dtmfQueue.Enqueue(digit);
+        _dtmfQueue.Enqueue((digit, (dtmfTarget.SelectedItem as ConferenceTarget)?.Id));
         if (_dtmfOperation.IsRunning) return Task.CompletedTask;
         var callId = _call!.Id;
         var service = _telephony!;
@@ -193,8 +199,13 @@ public partial class CallControlPanel : XtraUserControl
         {
             try
             {
-                while (CanSendDtmf && _call?.Id == callId && _dtmfQueue.TryDequeue(out var next))
-                    await service.SendDtmfAsync(callId, next, token);
+                while (_call is { } call && call.Id == callId && !IsEnded(call) && _dtmfQueue.TryDequeue(out var next))
+                {
+                    if (next.Participant is { } participant && service is ICallConferenceService conference)
+                        await conference.SendConferenceDtmfAsync(callId, participant, next.Digit, token);
+                    else
+                        await service.SendDtmfAsync(callId, next.Digit, token);
+                }
                 dtmfStatus.Text = "";
             }
             finally { _dtmfQueue.Clear(); }
@@ -285,9 +296,9 @@ public partial class CallControlPanel : XtraUserControl
         if (_disposed || _stopTask is not null || !IsHandleCreated) return;
         try { await InvokeAsync(() =>
         {
-            if (_telephony is ICallConsultationService consultation && consultation.IsConsultationCall(e.Call.Id))
+            if (_call?.Id == e.Call.Id) Observe(e.Call);
+            else if (_telephony is ICallConsultationService consultation && consultation.IsConsultationCall(e.Call.Id))
                 UpdateButtons();
-            else Observe(e.Call);
         }, _lifetime.Token); }
         catch (OperationCanceledException) { }
         catch (ObjectDisposedException) { }
@@ -315,6 +326,7 @@ public partial class CallControlPanel : XtraUserControl
     {
         if (!endButton.Enabled) return;
         if (IsIncomingRinging) await CommandAsync((service, id, token) => service.RejectAsync(id, token));
+        else if (ConferenceActive) await CommandAsync((service, id, token) => ((ICallConferenceService)service).EndConferenceAsync(id, token));
         else await CommandAsync((service, id, token) => service.HangUpAsync(id, token));
     }
     private async void Hold_Click(object? sender, EventArgs e)
@@ -336,16 +348,18 @@ public partial class CallControlPanel : XtraUserControl
         var secondId = ConsultationCallId;
         var active = supported && _call is { } primary && !IsEnded(primary)
             && (secondId.HasValue || primary.State == CallState.Connected);
-        consultationNumber.Visible = consultationButton.Visible = active;
+        var merged = ConferenceActive;
+        consultationNumber.Visible = active && !secondId.HasValue;
+        consultationButton.Visible = active && !merged;
         consultationNumber.Enabled = active && !secondId.HasValue && !_busy;
         consultationButton.Enabled = active && !_busy && _stopTask is null
             && (secondId.HasValue || !string.IsNullOrWhiteSpace(consultationNumber.Text));
-        var merged = ConferenceActive;
-        consultationButton.Text = merged ? "Konferenz beenden" : secondId.HasValue ? "Zum ersten Gespräch" : "Teilnehmer hinzufügen";
+        consultationButton.Text = secondId.HasValue ? "Zum ersten Gespräch" : "Teilnehmer hinzufügen";
         consultationButton.ToolTip = secondId.HasValue
             ? "Zweites Gespräch beenden und das erste Gespräch fortsetzen."
             : "Das erste Gespräch halten und die zweite Rufnummer anrufen.";
         var second = secondId is { } id ? _telephony?.GetCalls().FirstOrDefault(call => call.Id == id) : null;
+        UpdateConferenceParticipants(second, merged);
         mergeConferenceButton.Visible = active && !merged && second?.State == CallState.Connected
             && _telephony is ICallConferenceService { SupportsConference: true };
         mergeConferenceButton.Enabled = !_busy && _stopTask is null;

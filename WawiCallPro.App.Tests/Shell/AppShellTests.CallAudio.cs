@@ -211,16 +211,35 @@ public sealed partial class AppShellTests
                 merge.PerformClick();
                 await WaitForOperationAsync(panel);
                 Assert.IsTrue(service.IsConferenceActive(call.Id));
-                Assert.AreEqual("Konferenz beenden", consultation.Text);
+                Assert.AreEqual("Konferenz beenden", end.Text);
                 Assert.IsFalse(merge.Visible);
                 Assert.IsFalse(record.Enabled);
-                consultation.PerformClick();
+                var firstKey = Field<SimpleButton>(panel, "dtmfOne");
+                var target = Field<ComboBoxEdit>(panel, "dtmfTarget");
+                var removeSecond = Field<SimpleButton>(panel, "removeSecondParticipant");
+                Assert.IsTrue(removeSecond.Visible && removeSecond.Enabled);
+                Assert.IsTrue(Field<SimpleButton>(panel, "removeFirstParticipant").Enabled);
+                Assert.IsTrue(Field<LabelControl>(panel, "firstParticipant").Text.EndsWith("Verbunden", StringComparison.Ordinal));
+                Assert.IsTrue(Field<LabelControl>(panel, "secondParticipant").Text.EndsWith("Verbunden", StringComparison.Ordinal));
+                Assert.IsFalse(firstKey.Enabled);
+                Assert.AreEqual(2, target.Properties.Items.Count);
+                target.SelectedIndex = 0;
+                Assert.IsTrue(firstKey.Enabled);
+                await panel.SendDtmfAsync('1');
+                target.SelectedIndex = 1;
+                await panel.SendDtmfAsync('2');
+                var secondId = service.GetConsultationCallId(call.Id)!.Value;
+                CollectionAssert.AreEqual(new[] { (call.Id, '1'), (secondId, '2') }, service.ConferenceDigits);
+                Assert.IsTrue(target.Right <= table.ClientSize.Width);
+                Assert.IsTrue(removeSecond.Right <= table.ClientSize.Width);
+                using (var participantsImage = UiAudit.Capture(dialog))
+                    participantsImage.Save(Path.Combine(output, prefix + "-participants.png"));
+                removeSecond.PerformClick();
                 await WaitForOperationAsync(panel);
                 Assert.IsNull(service.GetConsultationCallId(call.Id));
                 Assert.IsFalse(service.IsConferenceActive(call.Id));
                 Assert.AreEqual("Teilnehmer hinzufügen", consultation.Text);
 
-                var firstKey = Field<SimpleButton>(panel, "dtmfOne");
                 var keypadBounds = firstKey.Bounds;
                 var actionBounds = Field<SimpleButton>(panel, "answerButton").Bounds;
                 panel.Observe(call with { State = CallState.Held, Revision = call.Revision + 4 });
@@ -247,6 +266,41 @@ public sealed partial class AppShellTests
         }
     });
 
+    [TestMethod]
+    public Task ConferenceSuccessorReusesTheCallerDialogWithSeparateNotes()
+    {
+        var phone = new CallAudioDouble(CommandCall());
+        return WithWorkspace(async (workspace, services, _) =>
+        {
+            await SeedCallerCachesAsync(workspace, services);
+            var primary = (await CreateWorkspaceCallAsync(services)) with { State = CallState.Ringing, Revision = 1 };
+            phone.SetCall(primary);
+            using var form = new MainForm(workspace.Application, workspace.Configuration, workspace, services.GetRequiredService<AppUiState>());
+            form.PrepareForBackgroundRun();
+            form.Show();
+            await form.ObserveCallAsync(primary);
+            var dialog = form.PhoneWindows<FrmCallerLookup>().Single();
+            Assert.IsTrue(dialog.Visible);
+            var notes = Field<CallNotesPanel>(dialog.Page, "notesPanel");
+            Field<MemoEdit>(notes, "draftEdit").Text = "Notiz zum ersten Gespräch";
+            var second = await CreateWorkspaceCallAsync(services);
+            phone.Promote(primary, second with { State = CallState.Connected });
+
+            var survivor = phone.GetCalls().Single();
+            await form.ObserveCallAsync(survivor);
+            Assert.AreEqual(primary.Id, dialog.CallId);
+            await form.ObserveCallAsync(primary with { Revision = primary.Revision + 1, State = CallState.Ended });
+
+            Assert.AreSame(dialog, form.PhoneWindows<FrmCallerLookup>().Single());
+            Assert.AreEqual(second.Id, dialog.CallId);
+            Assert.AreEqual("", Field<MemoEdit>(Field<CallNotesPanel>(dialog.Page, "notesPanel"), "draftEdit").Text);
+            Assert.AreEqual("Notiz zum ersten Gespräch", (await workspace.History.GetCallAsync(primary.Id))!.Notes.Single().Text);
+            Assert.IsTrue((await workspace.History.GetCallAsync(second.Id))!.Notes.IsEmpty);
+            phone.SetCall(survivor with { State = CallState.Ended });
+            await form.PrepareToCloseAsync();
+        }, phone);
+    }
+
     private sealed class CallAudioDouble(CallSnapshot call) : ITelephonyService, IConversationAudioService, ICallConsultationService, ICallConferenceService
     {
         internal ConversationAudioSnapshot Audio { get; set; } = new(75, false, 43, 65) { MicrophoneVolumePercent = 80 };
@@ -259,14 +313,35 @@ public sealed partial class AppShellTests
         { Assert.AreEqual(call.Id, callId); Audio = Audio with { MicrophoneVolumePercent = percent }; return Task.CompletedTask; }
         public RegistrationSnapshot Registration { get; } = new(RegistrationState.Registered, DateTimeOffset.UtcNow);
         private CallSnapshot? _consultation;
+        private Guid? _previousPrimary;
         private bool _conference;
         public bool SupportsConsultation { get; set; }
         public bool SupportsConference => SupportsConsultation;
         public bool IsConferenceActive(Guid callId) => _conference && callId == call.Id;
+        public Guid? GetConferenceSuccessor(Guid callId) => _previousPrimary == callId ? call.Id : null;
+        internal void SetCall(CallSnapshot snapshot) => call = snapshot;
+        internal void Promote(CallSnapshot first, CallSnapshot second)
+        {
+            _previousPrimary = first.Id;
+            call = second;
+        }
+        public List<(Guid, char)> ConferenceDigits { get; } = [];
+        public Task SendConferenceDtmfAsync(Guid callId, Guid participantCallId, char digit, CancellationToken token)
+        {
+            Assert.AreEqual(call.Id, callId);
+            ConferenceDigits.Add((participantCallId, digit));
+            return Task.CompletedTask;
+        }
+        public Task RemoveConferenceParticipantAsync(Guid callId, Guid participantCallId, CancellationToken token)
+        {
+            Assert.AreEqual(_consultation!.Id, participantCallId);
+            return CancelConsultationAsync(callId, token);
+        }
+        public Task EndConferenceAsync(Guid callId, CancellationToken token) => throw new NotSupportedException();
         public string? ConsultationDestination { get; private set; }
         public ImmutableArray<CallSnapshot> GetCalls() => _consultation is { } second ? [call, second] : [call];
         public Guid? GetConsultationCallId(Guid callId) => call.Id == callId ? _consultation?.Id : null;
-        public bool IsConsultationCall(Guid callId) => _consultation?.Id == callId;
+        public bool IsConsultationCall(Guid callId) => _consultation?.Id == callId || _previousPrimary.HasValue && call.Id == callId;
         internal void ConnectConsultation() => _consultation = _consultation! with { State = CallState.Connected };
         public Task MergeConsultationAsync(Guid callId, CancellationToken token)
         {
@@ -281,7 +356,8 @@ public sealed partial class AppShellTests
             Assert.AreEqual(call.Id, callId);
             ConsultationDestination = destination;
             call = call with { State = CallState.Held, Revision = call.Revision + 1 };
-            _consultation = call with { Id = Guid.NewGuid(), State = CallState.Ringing, Direction = CallDirection.Outgoing };
+            _consultation = call with { Id = Guid.NewGuid(), State = CallState.Ringing, Direction = CallDirection.Outgoing,
+                RemoteAddress = new(NumberPresentation.Available, destination) };
             return Task.FromResult(_consultation.Id);
         }
         public Task CancelConsultationAsync(Guid callId, CancellationToken token)

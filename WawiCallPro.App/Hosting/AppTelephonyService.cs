@@ -75,6 +75,14 @@ internal sealed class AppTelephonyService(ITelephonyService backend, ITelephonyC
     public bool SupportsConsultation => backend is ICallConsultationService { SupportsConsultation: true };
     public bool SupportsConference => backend is ICallConferenceService { SupportsConference: true };
     public bool IsConferenceActive(Guid callId) => (backend as ICallConferenceService)?.IsConferenceActive(callId) == true;
+    public Guid? GetConferenceSuccessor(Guid callId) => (backend as ICallConferenceService)?.GetConferenceSuccessor(callId);
+    public Task SendConferenceDtmfAsync(Guid callId, Guid participantCallId, char digit, CancellationToken cancellationToken = default) =>
+        Conference.SendConferenceDtmfAsync(callId, participantCallId, digit, cancellationToken);
+    public Task RemoveConferenceParticipantAsync(Guid callId, Guid participantCallId, CancellationToken cancellationToken = default) =>
+        Conference.RemoveConferenceParticipantAsync(callId, participantCallId, cancellationToken);
+    public Task EndConferenceAsync(Guid callId, CancellationToken cancellationToken = default) =>
+        Conference.EndConferenceAsync(callId, cancellationToken);
+    private ICallConferenceService Conference => backend as ICallConferenceService ?? throw new TelephonyException("ConferenceAudioUnavailable");
     public async Task MergeConsultationAsync(Guid callId, CancellationToken cancellationToken = default)
     {
         await access.CheckLicenseAsync(cancellationToken).ConfigureAwait(false);

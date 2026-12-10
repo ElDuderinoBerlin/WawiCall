@@ -34,7 +34,6 @@ public partial class MainForm
     internal async Task ObserveCallAsync(CallSnapshot call)
     {
         if (_closing || _workspace is null) return;
-        if (_workspace.Telephony is ICallConsultationService consultation && consultation.IsConsultationCall(call.Id)) return;
         if (_callPages.TryGetValue(call.Id, out var existing))
         {
             await existing.Page.ObserveAsync(call);
@@ -52,11 +51,23 @@ public partial class MainForm
                 await lookup.CompleteCallAsync(call.Id);
                 if (!lookup.Visible && lookup.CallId == call.Id && existing.Page.Context is null) lookup.Dispose();
             }
+            if (current.State is CallState.Ended or CallState.Failed
+                && _workspace.Telephony is ICallConferenceService conference
+                && conference.GetConferenceSuccessor(current.Id) is { } survivorId
+                && _workspace.Telephony.GetCalls().FirstOrDefault(candidate => candidate.Id == survivorId
+                    && candidate.State is CallState.Connected or CallState.Held) is { } survivor)
+            {
+                var survivorPage = _callPages.TryGetValue(survivorId, out var tracked) ? tracked.Page : TrackCall(survivor);
+                if (FindCallLookup(current.Id) is { CanReuse: true })
+                    await OpenCallLookupAsync(survivorPage, false);
+            }
+            if (existing.Page.IsDisposed) return;
             await ShowCallNotificationAsync(existing.Page);
             if (current.State is CallState.Ended or CallState.Failed && FindCallLookup(current.Id) is null)
                 await ReleaseUnassignedCallAsync(current.Id);
             return;
         }
+        if (_workspace.Telephony is ICallConsultationService consultation && consultation.IsConsultationCall(call.Id)) return;
         if (call.State is CallState.Ended or CallState.Failed) return;
         var page = TrackCall(call);
         await OpenCallLookupAsync(page, true);
@@ -193,6 +204,9 @@ public partial class MainForm
         using var waiting = incoming ? null : new UiWaitCursor(this);
         var preferences = _workspace!.Configuration.UserSettings;
         FrmCallerLookup? reusable = null;
+        if (!incoming && _workspace.Telephony is ICallConferenceService conference)
+            reusable = PhoneWindows<FrmCallerLookup>().LastOrDefault(form => form.CanReuse
+                && form.CallId is { } previousId && conference.GetConferenceSuccessor(previousId) == page.Call.Id);
         if (incoming && page.Call.Direction == CallDirection.Incoming
             && preferences.ShowCallNotifications)
         {

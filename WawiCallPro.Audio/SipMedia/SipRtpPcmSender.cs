@@ -50,6 +50,16 @@ internal sealed class SipRtpPcmSender : IAsyncDisposable
     private void Send(uint duration, byte[] payload) => Submit(duration, payload, extras: false);
     private void SendExtras(uint duration, byte[] payload) => Submit(duration, payload, extras: true);
 
+    internal void SendConferenceAudio(uint duration, byte[] payload)
+    {
+        if (!_serial.Wait(0)) return;
+        try
+        {
+            if (!_dtmfActive && !_media.IsClosed) _media.SendAudio(duration, payload);
+        }
+        finally { _serial.Release(); }
+    }
+
     internal async Task SendDuringDtmfAsync(Func<Task> send, CancellationToken token)
     {
         await _serial.WaitAsync(token).ConfigureAwait(false);

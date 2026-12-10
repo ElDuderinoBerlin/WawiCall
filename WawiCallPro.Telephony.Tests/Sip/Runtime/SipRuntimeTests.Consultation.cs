@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using SIPSorcery.SIP;
 using SIPSorcery.SIP.App;
@@ -19,6 +20,11 @@ public sealed partial class SipRuntimeTests
     [DataRow("shutdown")]
     [DataRow("conference")]
     [DataRow("conference-remote")]
+    [DataRow("conference-remote-first")]
+    [DataRow("conference-remove-first")]
+    [DataRow("conference-remove-second")]
+    [DataRow("conference-end-all")]
+    [DataRow("conference-dtmf")]
     [DataRow("conference-failure")]
     public async Task ConsultationKeepsSeparateDialogsAndReturnsToPrimary(string outcome)
     {
@@ -40,6 +46,10 @@ public sealed partial class SipRuntimeTests
         var firstInvite = new TaskCompletionSource<SIPRequest>(TaskCreationOptions.RunContinuationsAsynchronously);
         var secondInvite = new TaskCompletionSource<SIPRequest>(TaskCreationOptions.RunContinuationsAsynchronously);
         var secondEnded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var firstDigits = new ConcurrentQueue<byte>();
+        var secondDigits = new ConcurrentQueue<byte>();
+        firstPeer.OnDtmfTone += (tone, _) => firstDigits.Enqueue(tone);
+        secondPeer.OnDtmfTone += (tone, _) => secondDigits.Enqueue(tone);
         firstPeer.OnIncomingCall += async (agent, request) =>
         {
             firstInvite.TrySetResult(request);
@@ -100,7 +110,7 @@ public sealed partial class SipRuntimeTests
             Assert.IsTrue(secondPeer.IsCallActive);
         }
 
-        if (outcome is "conference" or "conference-remote")
+        if (outcome.StartsWith("conference", StringComparison.Ordinal) && outcome != "conference-failure")
         {
             await fixture.Runtime.MergeConsultationAsync(primary);
             Assert.AreEqual(CallState.Connected, Call(primary).State);
@@ -118,12 +128,25 @@ public sealed partial class SipRuntimeTests
             Assert.IsFalse(fixture.Runtime.IsConferenceActive(primary));
         }
 
+        if (outcome == "conference-dtmf")
+        {
+            await Assert.ThrowsExactlyAsync<TelephonyException>(() => fixture.Runtime.SendConferenceDtmfAsync(primary, Guid.NewGuid(), '5'));
+            await Assert.ThrowsExactlyAsync<TelephonyException>(() => fixture.Runtime.SendDtmfAsync(primary, '5'));
+            await fixture.Runtime.SendConferenceDtmfAsync(primary, secondary, '5');
+            await UntilAsync(() => !secondDigits.IsEmpty);
+            await fixture.Runtime.SendConferenceDtmfAsync(primary, primary, '7');
+            await UntilAsync(() => !firstDigits.IsEmpty);
+            CollectionAssert.AreEqual(new byte[] { 5 }, secondDigits.ToArray());
+            CollectionAssert.AreEqual(new byte[] { 7 }, firstDigits.ToArray());
+        }
+
         switch (outcome)
         {
             case "connected":
             case "incoming":
             case "cancel":
             case "conference":
+            case "conference-dtmf":
             case "conference-failure":
                 await fixture.Runtime.CancelConsultationAsync(primary);
                 await secondEnded.Task.WaitAsync(TimeSpan.FromSeconds(5));
@@ -131,6 +154,20 @@ public sealed partial class SipRuntimeTests
             case "remote":
             case "conference-remote":
                 secondPeer.Hangup();
+                break;
+            case "conference-remove-second":
+                await fixture.Runtime.RemoveConferenceParticipantAsync(primary, secondary);
+                await secondEnded.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                break;
+            case "conference-remove-first":
+                await fixture.Runtime.RemoveConferenceParticipantAsync(primary, primary);
+                break;
+            case "conference-remote-first":
+                firstPeer.Hangup();
+                break;
+            case "conference-end-all":
+                await fixture.Runtime.EndConferenceAsync(primary);
+                await secondEnded.Task.WaitAsync(TimeSpan.FromSeconds(5));
                 break;
             case "primary":
                 firstPeer.Hangup();
@@ -142,9 +179,21 @@ public sealed partial class SipRuntimeTests
                 break;
         }
 
+        if (outcome is "conference-remove-first" or "conference-remote-first")
+        {
+            await UntilAsync(() => Call(primary).State == CallState.Ended);
+            Assert.AreEqual(secondary, fixture.Runtime.GetConferenceSuccessor(primary));
+            Assert.AreEqual(CallState.Connected, Call(secondary).State);
+            Assert.IsTrue(secondPeer.IsCallActive);
+            Assert.IsFalse(fixture.Runtime.IsConferenceActive(secondary));
+            await fixture.Runtime.SendDtmfAsync(secondary, '3');
+            await UntilAsync(() => !secondDigits.IsEmpty);
+            CollectionAssert.AreEqual(new byte[] { 3 }, secondDigits.ToArray());
+            await fixture.Runtime.HangUpAsync(secondary);
+        }
         await UntilAsync(() => Call(secondary).State is CallState.Ended or CallState.Failed);
         await UntilAsync(() => fixture.Runtime.GetConsultationCallId(primary) is null);
-        if (outcome is "primary" or "shutdown")
+        if (outcome is "primary" or "shutdown" or "conference-remove-first" or "conference-remote-first" or "conference-end-all")
         {
             Assert.AreEqual(outcome == "shutdown" ? CallState.Failed : CallState.Ended, Call(primary).State);
         }

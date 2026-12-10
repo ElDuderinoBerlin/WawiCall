@@ -93,7 +93,9 @@ public sealed partial class AppShellTests
         panel.Observe(call with { State = CallState.Connected, Revision = 2 });
         Assert.IsTrue(keypad.Enabled);
         panel.PerformLayout();
-        CheckTableBounds(panel);
+        var layout = Field<TableLayoutPanel>(panel, "layout");
+        foreach (var control in layout.Controls.Cast<Control>().Where(control => control.Visible))
+            Assert.IsTrue(layout.ClientRectangle.Contains(control.Bounds), $"Clipped {control.Name}: {control.Bounds}");
         var output = Path.Combine(RenderOutput(), "dtmf");
         Directory.CreateDirectory(output);
         using (var shot = WawiCallPro.App.Diagnostics.UiAudit.Capture(dialog))

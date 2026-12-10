@@ -50,7 +50,7 @@ public sealed class TelephonyException(string code) : Exception(code switch
     "ConferenceNotReady" => "Das zweite Gespräch muss verbunden sein, bevor die Gespräche zusammengeschaltet werden können.",
     "ConferenceRecordingUnavailable" => "Aufnahmen sind während einer lokalen Konferenz noch nicht verfügbar.",
     "ConferenceRecordingActive" => "Beende die laufende Aufnahme vor dem Zusammenführen.",
-    "ConferenceDtmfUnavailable" => "Die Tonwahl ist in der lokalen Konferenz noch nicht verfügbar.",
+    "ConferenceDtmfUnavailable" => "Für die Tonwahl in einer Konferenz muss ein Teilnehmer ausgewählt sein.",
     "TransferRejected" => "Die Gegenstelle hat die Weiterleitung nicht angenommen.",
     "InvalidDtmf" => "Erlaubte DTMF-Zeichen sind 0–9, *, # und A–D.",
     "DtmfInfoRejected" => "Die Gegenstelle hat DTMF per SIP INFO abgelehnt.",

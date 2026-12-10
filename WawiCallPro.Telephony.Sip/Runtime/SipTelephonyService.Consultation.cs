@@ -125,7 +125,7 @@ public sealed partial class SipTelephonyService : ICallConsultationService
                 _agent = null;
                 second = _consultation;
             }
-            else return;
+            else if (!_conferenceSuccessors.ContainsKey(agent.Id)) return;
 
         }
         try { agent.UserAgent.Dispose(); }
