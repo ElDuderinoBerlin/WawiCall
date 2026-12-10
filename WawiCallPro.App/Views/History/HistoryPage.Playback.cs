@@ -411,27 +411,37 @@ public partial class HistoryPage
 
     private void SeekFromEditor()
     {
-        if (_updatingPlayer || ActivePlayerView()?.ActiveEditor is not TrackBarControl editor
-            || _player is not { Playing: true } || _transport is not { Media: { CanSeek: true } media } transport) return;
-        transport.Seek(TimeSpan.FromTicks((long)(media.Duration.Ticks * (editor.Value / (double)SeekScale))));
+        if (_updatingPlayer || ActivePlayerView()?.ActiveEditor is not TrackBarControl editor) return;
+        SeekPlayer(editor.Value / (double)SeekScale);
     }
 
     private void Player_WaveformMouseDown(object? sender, MouseEventArgs e)
     {
-        if (_stopping || e.Button != MouseButtons.Left || sender is not LayoutView detail || detail != ActivePlayerView()
-            || _player is not { } player || _transport is not { } transport) return;
-        var media = player.Playing ? transport.Media : _preview?.Media;
-        if (media is not { CanSeek: true } || media.Duration <= TimeSpan.Zero) return;
+        if (e.Button != MouseButtons.Left || sender is not LayoutView detail || detail != ActivePlayerView()) return;
 
         var hit = detail.CalcHitInfo(e.Location);
         if (!hit.InFieldValue || hit.Column?.FieldName != nameof(PlayerRow.Waveform)
             || !recordingWaveform.TryGetPosition(WaveformBounds(hit.HitRect), e.X, out var fraction)) return;
 
-        DXMouseEventArgs.GetMouseArgs(e).Handled = true;
-        var position = media.Duration * fraction;
+        if (SeekPlayer(fraction)) DXMouseEventArgs.GetMouseArgs(e).Handled = true;
+    }
+
+    private bool SeekPlayer(double fraction)
+    {
+        if (_stopping || _player is not { } player || _transport is not { } transport
+            || SeekableMedia(player, transport) is not { } media) return false;
+
+        var position = TimeSpan.FromTicks((long)(media.Duration.Ticks * fraction));
         if (player.Playing) transport.Seek(position);
         else player.StartPosition = position;
         RenderPlayer();
+        return true;
+    }
+
+    private HistoryPlaybackMedia? SeekableMedia(PlayerRow player, HistoryPlaybackTransport transport)
+    {
+        var media = transport.Media ?? (player.Playing ? null : _preview?.Media);
+        return media is { CanSeek: true } && media.Duration > TimeSpan.Zero ? media : null;
     }
 
     private void OpenRecordingFolder()
@@ -498,7 +508,7 @@ public partial class HistoryPage
             }
             finally { _updatingPlayer = false; }
         }
-        detail.Columns[nameof(PlayerRow.Progress)].OptionsColumn.AllowEdit = player.Playing && transport.Media?.CanSeek == true;
+        detail.Columns[nameof(PlayerRow.Progress)].OptionsColumn.AllowEdit = SeekableMedia(player, transport) is not null;
         var bands = playing ? transport.ReadSpectrum() : AudioSpectrum.Silence;
         if (!bands.AsSpan().SequenceEqual(_spectrumBands.AsSpan()))
         {

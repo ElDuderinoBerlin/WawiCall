@@ -94,6 +94,14 @@ public sealed partial class AppShellTests
         ClickWaveform(ReadWaveformBounds(preview), 0.5);
         Assert.AreEqual("00:13", preview.GetRowCellValue(0, "Elapsed"));
         Assert.IsFalse(player.Started.Task.IsCompleted);
+        preview.FocusedColumn = preview.Columns["Progress"];
+        preview.ShowEditor();
+        Assert.IsInstanceOfType<TrackBarControl>(preview.ActiveEditor);
+        ((TrackBarControl)preview.ActiveEditor!).Value = 2500;
+        Assert.AreEqual("00:06", preview.GetRowCellValue(0, "Elapsed"));
+        Assert.AreEqual(2500, preview.GetRowCellValue(0, "Progress"));
+        Assert.IsFalse(player.Started.Task.IsCompleted);
+        preview.HideEditor();
         view.FocusedColumn = view.Columns["Rufnummer"];
         ClickPlaybackCell(recordedRow);
         Assert.AreEqual(available, await player.Started.Task.WaitAsync(TimeSpan.FromSeconds(3)));
@@ -105,7 +113,7 @@ public sealed partial class AppShellTests
         Assert.IsFalse(detail.OptionsView.ShowCardBorderIfCaptionHidden);
         Assert.IsFalse(detail.OptionsCustomization.AllowFilter);
         Assert.IsFalse(detail.OptionsCustomization.AllowSort);
-        AssertWaveformSeek(0.5);
+        AssertWaveformSeek(0.25);
         player.Transport!.SetPosition(TimeSpan.FromSeconds(14));
         renderPlayer.Invoke(page, []);
         Assert.AreEqual("00:14", detail.GetRowCellValue(0, "Elapsed"));
@@ -168,6 +176,14 @@ public sealed partial class AppShellTests
         Assert.AreEqual("00:06", detail.GetRowCellValue(0, "Elapsed"));
         Assert.IsTrue(player.Transport.Paused);
         AssertWaveformSeek(0.25);
+        detail.FocusedColumn = detail.Columns["Progress"];
+        detail.ShowEditor();
+        Assert.IsInstanceOfType<TrackBarControl>(detail.ActiveEditor);
+        ((TrackBarControl)detail.ActiveEditor!).Value = 7500;
+        Assert.AreEqual("00:20", detail.GetRowCellValue(0, "Elapsed"));
+        Assert.IsTrue(player.Transport.Paused);
+        AssertWaveformSeek(0.75);
+        detail.HideEditor();
         toggle.Invoke(page, []);
         Assert.IsFalse(player.Transport.Paused);
         Assert.AreEqual("Ordner öffnen", detail.GetRowCellValue(0, "File"));
