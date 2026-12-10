@@ -10,4 +10,9 @@ public interface ISipLiveRecordingMediaSession : ISipRecordingMediaSession
     void CancelPendingStart();
     Task StartLiveAsync(Guid callId, CancellationToken cancellationToken);
     Task StopLiveAsync(CancellationToken cancellationToken);
+    async Task PrepareConferenceAsync(CancellationToken cancellationToken)
+    {
+        CancelPendingStart();
+        await StopLiveAsync(cancellationToken).ConfigureAwait(false);
+    }
 }

@@ -200,19 +200,34 @@ public sealed partial class AppShellTests
                 Assert.IsTrue(consultation.Right <= table.ClientSize.Width);
                 using (var consultationImage = UiAudit.Capture(dialog))
                     consultationImage.Save(Path.Combine(output, prefix + "-consultation.png"));
+                var merge = Field<SimpleButton>(panel, "mergeConferenceButton");
+                Assert.IsFalse(merge.Visible);
+                service.ConnectConsultation();
+                panel.Observe(service.GetCalls()[0]);
+                Assert.IsTrue(merge.Visible && merge.Enabled);
+                Assert.IsTrue(merge.Right <= table.ClientSize.Width);
+                using (var mergeImage = UiAudit.Capture(dialog))
+                    mergeImage.Save(Path.Combine(output, prefix + "-merge.png"));
+                merge.PerformClick();
+                await WaitForOperationAsync(panel);
+                Assert.IsTrue(service.IsConferenceActive(call.Id));
+                Assert.AreEqual("Konferenz beenden", consultation.Text);
+                Assert.IsFalse(merge.Visible);
+                Assert.IsFalse(record.Enabled);
                 consultation.PerformClick();
                 await WaitForOperationAsync(panel);
                 Assert.IsNull(service.GetConsultationCallId(call.Id));
+                Assert.IsFalse(service.IsConferenceActive(call.Id));
                 Assert.AreEqual("Teilnehmer hinzufügen", consultation.Text);
 
                 var firstKey = Field<SimpleButton>(panel, "dtmfOne");
                 var keypadBounds = firstKey.Bounds;
                 var actionBounds = Field<SimpleButton>(panel, "answerButton").Bounds;
-                panel.Observe(call with { State = CallState.Held, Revision = call.Revision + 3 });
+                panel.Observe(call with { State = CallState.Held, Revision = call.Revision + 4 });
                 Assert.IsFalse(firstKey.Enabled);
                 Assert.AreEqual(keypadBounds, firstKey.Bounds, $"{width}/{fontSize}/{scale}");
                 Assert.AreEqual(actionBounds, Field<SimpleButton>(panel, "answerButton").Bounds);
-                panel.Observe(call with { State = CallState.Ended, Revision = call.Revision + 4 });
+                panel.Observe(call with { State = CallState.Ended, Revision = call.Revision + 5 });
                 Assert.IsTrue(firstKey.Visible);
                 Assert.IsTrue(Field<Quantarix.DevExpressExtensions.Controls.AudioLevelMeter>(panel, "playbackPeak").Visible);
                 Assert.AreEqual(0, Field<Quantarix.DevExpressExtensions.Controls.AudioLevelMeter>(panel, "playbackPeak").Position);
@@ -232,7 +247,7 @@ public sealed partial class AppShellTests
         }
     });
 
-    private sealed class CallAudioDouble(CallSnapshot call) : ITelephonyService, IConversationAudioService, ICallConsultationService
+    private sealed class CallAudioDouble(CallSnapshot call) : ITelephonyService, IConversationAudioService, ICallConsultationService, ICallConferenceService
     {
         internal ConversationAudioSnapshot Audio { get; set; } = new(75, false, 43, 65) { MicrophoneVolumePercent = 80 };
         public ConversationAudioSnapshot? GetAudio(Guid callId) => callId == call.Id ? Audio : null;
@@ -244,11 +259,23 @@ public sealed partial class AppShellTests
         { Assert.AreEqual(call.Id, callId); Audio = Audio with { MicrophoneVolumePercent = percent }; return Task.CompletedTask; }
         public RegistrationSnapshot Registration { get; } = new(RegistrationState.Registered, DateTimeOffset.UtcNow);
         private CallSnapshot? _consultation;
+        private bool _conference;
         public bool SupportsConsultation { get; set; }
+        public bool SupportsConference => SupportsConsultation;
+        public bool IsConferenceActive(Guid callId) => _conference && callId == call.Id;
         public string? ConsultationDestination { get; private set; }
         public ImmutableArray<CallSnapshot> GetCalls() => _consultation is { } second ? [call, second] : [call];
         public Guid? GetConsultationCallId(Guid callId) => call.Id == callId ? _consultation?.Id : null;
         public bool IsConsultationCall(Guid callId) => _consultation?.Id == callId;
+        internal void ConnectConsultation() => _consultation = _consultation! with { State = CallState.Connected };
+        public Task MergeConsultationAsync(Guid callId, CancellationToken token)
+        {
+            Assert.AreEqual(call.Id, callId);
+            Assert.AreEqual(CallState.Connected, _consultation!.State);
+            _conference = true;
+            call = call with { State = CallState.Connected, Revision = call.Revision + 1 };
+            return Task.CompletedTask;
+        }
         public Task<Guid> StartConsultationAsync(Guid callId, string destination, CancellationToken token)
         {
             Assert.AreEqual(call.Id, callId);
@@ -261,6 +288,7 @@ public sealed partial class AppShellTests
         {
             Assert.AreEqual(call.Id, callId);
             _consultation = null;
+            _conference = false;
             call = call with { State = CallState.Connected, Revision = call.Revision + 1 };
             return Task.CompletedTask;
         }

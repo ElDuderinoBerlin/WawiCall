@@ -48,6 +48,7 @@ partial class CallControlPanel
         dtmfStatus = new DevExpress.XtraEditors.LabelControl();
         consultationNumber = new DevExpress.XtraEditors.TextEdit();
         consultationButton = new DevExpress.XtraEditors.SimpleButton();
+        mergeConferenceButton = new DevExpress.XtraEditors.SimpleButton();
         consultationStatus = new DevExpress.XtraEditors.LabelControl();
         audioTimer = new System.Windows.Forms.Timer(components);
         ((System.ComponentModel.ISupportInitialize)conversationVolume.Properties).BeginInit();
@@ -56,7 +57,7 @@ partial class CallControlPanel
         layout.SuspendLayout();
         SuspendLayout();
         layout.ColumnCount = 10;
-        layout.RowCount = 15;
+        layout.RowCount = 16;
         layout.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.AutoSize));
         layout.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.AutoSize));
         layout.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.AutoSize));
@@ -310,10 +311,19 @@ partial class CallControlPanel
         consultationButton.Click += Consultation_Click;
         layout.Controls.Add(consultationButton, 3, 13);
         layout.SetColumnSpan(consultationButton, 7);
+        layout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
+        mergeConferenceButton.Name = "mergeConferenceButton";
+        mergeConferenceButton.Text = "Zusammenführen";
+        mergeConferenceButton.ToolTip = "Beide Gespräche lokal zu einer Dreierkonferenz verbinden.";
+        mergeConferenceButton.Anchor = System.Windows.Forms.AnchorStyles.Left;
+        mergeConferenceButton.Visible = false;
+        mergeConferenceButton.Click += MergeConference_Click;
+        layout.Controls.Add(mergeConferenceButton, 3, 14);
+        layout.SetColumnSpan(mergeConferenceButton, 7);
         consultationStatus.Name = "consultationStatus";
         consultationStatus.AutoSizeMode = DevExpress.XtraEditors.LabelAutoSizeMode.Vertical;
         consultationStatus.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
-        layout.Controls.Add(consultationStatus, 0, 14);
+        layout.Controls.Add(consultationStatus, 0, 15);
         layout.SetColumnSpan(consultationStatus, 10);
         audioTimer.Interval = 250;
         audioTimer.Tick += AudioTimer_Tick;
@@ -361,6 +371,7 @@ partial class CallControlPanel
     private DevExpress.XtraEditors.LabelControl dtmfStatus;
     private DevExpress.XtraEditors.TextEdit consultationNumber;
     private DevExpress.XtraEditors.SimpleButton consultationButton;
+    private DevExpress.XtraEditors.SimpleButton mergeConferenceButton;
     private DevExpress.XtraEditors.LabelControl consultationStatus;
     private System.Windows.Forms.Timer audioTimer;
 }

@@ -33,6 +33,7 @@ public sealed partial class SipTelephonyService : ILiveCallRecordingService
             cancellationToken.ThrowIfCancellationRequested();
             if (_stopping || !ReferenceEquals(_agent, agent) || agent.State?.Current.State != CallState.Connected)
                 throw new TelephonyException("CallNotConnected");
+            if (IsConferenceActive(callId)) throw new TelephonyException("ConferenceRecordingUnavailable");
             if (agent.AutomaticRecordingStart is { IsCompleted: false } || agent.ManualRecordingStart is { IsCompleted: false })
                 throw new TelephonyException("RecordingAlreadyActive");
             start = agent.ManualRecordingStart = Task.Run(() => StartRecordingOnMediaAsync(agent, cancellationToken), CancellationToken.None);
@@ -58,7 +59,7 @@ public sealed partial class SipTelephonyService : ILiveCallRecordingService
 
             await EnqueueAsync(() =>
             {
-                if (!_stopping && ReferenceEquals(_agent, agent) && agent.State?.Current.State == CallState.Connected
+                if (!_stopping && !_joiningConference && ReferenceEquals(_agent, agent) && agent.State?.Current.State == CallState.Connected && !IsConferenceActive(agent.Id)
                     && agent.AutomaticRecordingStart is null && agent.ManualRecordingStart is not { IsCompleted: false } && GetRecording(agent.Id).State == LiveRecordingState.Idle)
                 {
                     // Waiting for both PCM inputs must not occupy the SIP event queue.

@@ -167,6 +167,130 @@ public sealed class ConversationDeviceRecoveryTests
     }
 
     [TestMethod]
+    public async Task ConferenceMixesThreeVoicesAcrossDifferentSrtpCodecsAndRecoversDevices()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "wcp-conference-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var settings = new ConfigurationStore(new ConfigurationLocation(root), new ApplicationOptionsValidator(new WindowsUserSecretProtector()));
+            await settings.SaveAsync(new() { Devices = new() { CaptureDeviceId = "mic-a", PlaybackDeviceId = "speaker-a" } });
+            var configuration = new ApplicationConfigurationService(settings);
+            await configuration.StartAsync(CancellationToken.None);
+            using var services = new ServiceCollection().AddAudioConversion().AddLogging().BuildServiceProvider();
+            var hardware = new Hardware();
+            var factory = new WindowsSipMediaSessionFactory(services.GetRequiredService<ISipRtpPcmBridgeFactory>(), hardware,
+                configuration, TimeProvider.System, NullLogger.Instance);
+            var account = new SipAccountOptions
+            {
+                Transport = SipTransport.Tls,
+                Connection = new() { BindAddress = "127.0.0.1", RequireSrtp = true }
+            };
+            await using var first = factory.Create(account, configuration.Current.Options.Devices);
+            await using var second = factory.Create(account, configuration.Current.Options.Devices);
+            using var firstPeer = CreatePeer(AudioCodecsEnum.PCMA);
+            using var secondPeer = CreatePeer(AudioCodecsEnum.G722);
+            await ConnectAsync(first, firstPeer);
+            await ConnectAsync(second, secondPeer);
+            await using var conference = await factory.JoinAsync(first, second);
+            await UntilAsync(() => hardware.Current("speaker-a")?.Format.Equals(ConversationPlaybackEncoder.ConferenceFormat) == true
+                && hardware.Devices.Count(device => !device.Closed && device.Id == "mic-a") == 1
+                && hardware.Devices.Count(device => !device.Closed && device.Id == "speaker-a") == 1);
+            var playback = hardware.Current("speaker-a")!;
+            var microphone = hardware.Devices.Single(device => !device.Closed && device.Id == "mic-a");
+
+            var firstMix = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var secondMix = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var localMix = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var firstDecoder = new AudioEncoder();
+            using var secondDecoder = new AudioEncoder();
+            firstPeer.OnAudioFrameReceived += frame =>
+            {
+                if (ContainsMix(firstDecoder.DecodeAudio(frame.EncodedAudio, frame.AudioFormat), frame.AudioFormat.ClockRate, 350, 1400, 800))
+                    firstMix.TrySetResult();
+            };
+            secondPeer.OnAudioFrameReceived += frame =>
+            {
+                if (ContainsMix(secondDecoder.DecodeAudio(frame.EncodedAudio, frame.AudioFormat), frame.AudioFormat.ClockRate, 350, 800, 1400))
+                    secondMix.TrySetResult();
+            };
+            playback.ConferencePcm = samples =>
+            {
+                if (ContainsMix(samples, 16000, 800, 1400, 350)) localMix.TrySetResult();
+            };
+            using var firstEncoder = new AudioEncoder();
+            using var secondEncoder = new AudioEncoder();
+            var formatA = firstPeer.AudioStream.NegotiatedFormat.ToAudioFormat();
+            var formatB = secondPeer.AudioStream.NegotiatedFormat.ToAudioFormat();
+            Assert.AreEqual(AudioCodecsEnum.PCMA, formatA.Codec);
+            Assert.AreEqual(AudioCodecsEnum.G722, formatB.Codec);
+            using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(20));
+            for (var frame = 0; frame < 150 && !(firstMix.Task.IsCompleted && secondMix.Task.IsCompleted && localMix.Task.IsCompleted); frame++)
+            {
+                await timer.WaitForNextTickAsync();
+                microphone.Send(Tone(microphone.Format.ClockRate, 350));
+                firstPeer.SendAudio(160, firstEncoder.EncodeAudio(Tone(8000, 800), formatA));
+                secondPeer.SendAudio(160, secondEncoder.EncodeAudio(Tone(16000, 1400), formatB));
+            }
+            Assert.IsTrue(firstMix.Task.IsCompleted, "PCMA peer hears only microphone and G.722 peer.");
+            Assert.IsTrue(secondMix.Task.IsCompleted, "G.722 peer hears only microphone and PCMA peer.");
+            Assert.IsTrue(localMix.Task.IsCompleted, "Local playback hears only both peers.");
+
+            var snapshot = await settings.LoadAsync();
+            await settings.SaveAsync(snapshot.Options with { Devices = snapshot.Options.Devices with
+                { CaptureDeviceId = "mic-b", PlaybackDeviceId = "speaker-b" } }, snapshot);
+            await UntilAsync(() => microphone.Closed && playback.Closed && hardware.Current("mic-b")?.Running == true
+                && hardware.Current("speaker-b")?.Format.Equals(ConversationPlaybackEncoder.ConferenceFormat) == true);
+            Assert.AreEqual(2, hardware.Devices.Count(device => !device.Closed));
+            Assert.IsTrue(firstPeer.IsSecureContextReady() && secondPeer.IsSecureContextReady());
+        }
+        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+
+        static VoIPMediaSession CreatePeer(AudioCodecsEnum codec)
+        {
+            var session = new VoIPMediaSession(WindowsSipMediaSessionFactory.CreateMediaConfig(
+                new SipConnectionOptions { BindAddress = "127.0.0.1", RequireSrtp = true }, new MediaEndPoints()));
+            // Supply a source track so the peer can inject encoded test audio without a native device.
+            using var encoder = new AudioEncoder();
+            session.addTrack(new MediaStreamTrack(encoder.SupportedFormats.Single(format => format.Codec == codec)));
+            return session;
+        }
+
+        static async Task ConnectAsync(ISipMediaSession owner, VoIPMediaSession peer)
+        {
+            var session = (VoIPMediaSession)owner.Session;
+            Assert.AreEqual(SetDescriptionResultEnum.OK, peer.SetRemoteDescription(SdpType.offer, session.CreateOffer(IPAddress.Loopback)));
+            Assert.AreEqual(SetDescriptionResultEnum.OK, session.SetRemoteDescription(SdpType.answer, peer.CreateAnswer(IPAddress.Loopback)));
+            await peer.Start();
+            await session.Start();
+            owner.ApplyPlaybackSettings();
+            Assert.IsTrue(session.IsSecureContextReady() && peer.IsSecureContextReady());
+            // Prime the peer's sending format without advancing either stateful test encoder.
+            peer.SendAudio(160, []);
+        }
+
+        static short[] Tone(int rate, int frequency) => Enumerable.Range(0, rate / 50)
+            .Select(i => (short)(8000 * Math.Sin(Math.Tau * frequency * i / rate))).ToArray();
+
+        static bool ContainsMix(short[] samples, int rate, int first, int second, int excluded)
+        {
+            if (samples.Length < rate / 50) return false;
+            return Magnitude(first) > 1600 && Magnitude(second) > 1600 && Magnitude(excluded) < 800;
+
+            double Magnitude(int frequency)
+            {
+                double cos = 0, sin = 0;
+                for (var i = 0; i < samples.Length; i++)
+                {
+                    var phase = Math.Tau * frequency * i / rate;
+                    cos += samples[i] * Math.Cos(phase);
+                    sin += samples[i] * Math.Sin(phase);
+                }
+                return 2 * Math.Sqrt(cos * cos + sin * sin) / samples.Length;
+            }
+        }
+    }
+
+    [TestMethod]
     public async Task SavedDevicesSwitchAndRecoverDuringOneRtpSession()
     {
         var root = Path.Combine(Path.GetTempPath(), "wcp-device-" + Guid.NewGuid().ToString("N"));
@@ -575,18 +699,21 @@ public sealed class ConversationDeviceRecoveryTests
 
     private sealed class Device(string id, PcmObservingAudioEncoder encoder, AudioFormat format) : IConversationAudioDevice, IAudioSource, IAudioSink
     {
+        private readonly ConversationPlaybackEncoder _playback = new(encoder);
         internal string Id => id;
         internal AudioFormat Format => format;
         internal volatile bool Running;
         internal volatile bool Closed;
         internal int Received;
         internal float Volume;
+        internal Action<short[]>? ConferencePcm;
         bool IConversationAudioDevice.Running => Running;
         public IAudioSource Source => this;
         public IAudioSink Sink => this;
         public void SetVolume(float volume) => Volume = volume;
         public void Dispose() { Running = false; Closed = true; }
         internal void Send() => OnAudioSourceEncodedSample?.Invoke(160, encoder.EncodeAudio(Enumerable.Repeat((short)16000, 160).ToArray(), format));
+        internal void Send(short[] samples) => OnAudioSourceEncodedSample?.Invoke(160, encoder.EncodeAudio(samples, format));
         public event EncodedSampleDelegate? OnAudioSourceEncodedSample;
         public event Action<EncodedAudioFrame>? OnAudioSourceEncodedFrameReady { add { } remove { } }
         public event RawAudioSampleDelegate? OnAudioSourceRawSample { add { } remove { } }
@@ -611,7 +738,9 @@ public sealed class ConversationDeviceRecoveryTests
         public void GotAudioRtp(IPEndPoint endpoint, uint ssrc, uint sequence, uint timestamp, int payloadId, bool marker, byte[] payload) => throw new NotSupportedException();
         public void GotEncodedMediaFrame(EncodedAudioFrame frame)
         {
-            encoder.DecodeAudio(frame.EncodedAudio, frame.AudioFormat);
+            if (format.Equals(ConversationPlaybackEncoder.ConferenceFormat))
+                ConferencePcm?.Invoke(_playback.DecodeAudio(frame.EncodedAudio, frame.AudioFormat));
+            else encoder.DecodeAudio(frame.EncodedAudio, frame.AudioFormat);
             Interlocked.Increment(ref Received);
         }
     }

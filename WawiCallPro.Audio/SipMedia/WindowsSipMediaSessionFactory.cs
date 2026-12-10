@@ -14,7 +14,7 @@ using WawiCallPro.Utilities.Configuration;
 namespace WawiCallPro.Audio;
 
 /// <summary>Creates one SIP media session with independently recoverable CSCore capture and playback.</summary>
-public sealed class WindowsSipMediaSessionFactory(ISipRtpPcmBridgeFactory bridges) : ISipMediaSessionFactory
+public sealed class WindowsSipMediaSessionFactory(ISipRtpPcmBridgeFactory bridges) : ISipMediaSessionFactory, ISipConferenceMediaFactory
 {
     private readonly IConversationAudioHardware? _hardware;
     private readonly ApplicationConfigurationService? _configuration;
@@ -104,6 +104,9 @@ public sealed class WindowsSipMediaSessionFactory(ISipRtpPcmBridgeFactory bridge
             RtpSecureMediaOption = connection.RequireSrtp ? RtpSecureMediaOptionEnum.SdpCryptoNegotiation : RtpSecureMediaOptionEnum.None
         };
     }
+
+    public Task<IAsyncDisposable> JoinAsync(ISipMediaSession first, ISipMediaSession second) =>
+        WindowsConferenceMedia.JoinAsync(first, second, _clock, _log);
 
     private sealed class AudioSession(RecoveringConversationAudio audio, VoIPMediaSession media,
         IHistoryRecordingOutput? feedbackOutput, ILogger log) : ISipMediaSession, ISipConversationAudio

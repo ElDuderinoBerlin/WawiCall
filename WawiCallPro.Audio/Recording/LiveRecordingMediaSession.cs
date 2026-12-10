@@ -188,6 +188,19 @@ public sealed class LiveRecordingMediaSession(ISipPcmMediaSession inner, IDuplex
         try { await StopCoreAsync().ConfigureAwait(false); }
         finally { _commands.Release(); }
     }
+
+    public async Task PrepareConferenceAsync(CancellationToken cancellationToken)
+    {
+        CancelPendingStart();
+        await _commands.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (_legacyRecording is { State: PcmRecordingState.Capturing or PcmRecordingState.Stopping })
+                throw new TelephonyException("ConferenceRecordingActive");
+            await StopCoreAsync().ConfigureAwait(false);
+        }
+        finally { _commands.Release(); }
+    }
     private async Task StopCoreAsync()
     {
         if (_recording is not { } recording) return;
@@ -269,7 +282,7 @@ public sealed class LiveRecordingMediaSession(ISipPcmMediaSession inner, IDuplex
 
 /// <summary>Production hosts share one factory; each call receives one independently owned media/recording scope.</summary>
 public sealed class LivePersistedSipMediaSessionFactory(WindowsSipMediaSessionFactory media,
-    IPersistedDuplexPcmRecordingFactory recordings, LivePcmRecordingFactory live, ApplicationPaths paths) : ISipMediaSessionFactory
+    IPersistedDuplexPcmRecordingFactory recordings, LivePcmRecordingFactory live, ApplicationPaths paths) : ISipMediaSessionFactory, ISipConferenceMediaFactory
 {
     private readonly ICallRepository? _calls;
     private readonly ICompanyRepository? _companies;
@@ -296,4 +309,6 @@ public sealed class LivePersistedSipMediaSessionFactory(WindowsSipMediaSessionFa
         {
             SaveRecordingOnCallEnd = devices.SaveRecordingOnCallEnd
         };
+
+    public Task<IAsyncDisposable> JoinAsync(ISipMediaSession first, ISipMediaSession second) => media.JoinAsync(first, second);
 }

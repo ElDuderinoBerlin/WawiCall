@@ -953,11 +953,14 @@ public sealed partial class SipRuntimeTests
         public IDisposable Acquire(SipAccountOptions account) { Assert.IsFalse(Active); Active = true; return new Lease(this); }
         private sealed class Lease(LeaseFactory owner) : IDisposable { public void Dispose() => owner.Active = false; }
     }
-    private sealed class MediaFactory : ISipMediaSessionFactory
+    private sealed class MediaFactory : ISipMediaSessionFactory, ISipConferenceMediaFactory
     {
         internal Func<ISipMediaSession, ISipMediaSession>? Wrap;
         internal int Created;
         internal int Closed;
+        internal int ConferencesCreated;
+        internal int ConferencesClosed;
+        internal bool FailConference;
         internal bool LastRecordingAutoSave;
         internal RecordingReceiveSource LastRecordingReceiveSource;
         public ISipMediaSession Create(SipAccountOptions account, AudioDeviceSettings devices)
@@ -967,6 +970,22 @@ public sealed partial class SipRuntimeTests
             Interlocked.Increment(ref Created);
             var media = new TestMedia(() => Interlocked.Increment(ref Closed));
             return Wrap?.Invoke(media) ?? media;
+        }
+        public Task<IAsyncDisposable> JoinAsync(ISipMediaSession first, ISipMediaSession second)
+        {
+            if (FailConference) throw new TelephonyException("ConferenceAudioUnavailable");
+            Assert.AreNotSame(first.Session, second.Session);
+            Interlocked.Increment(ref ConferencesCreated);
+            return Task.FromResult<IAsyncDisposable>(new TestConference(this));
+        }
+
+        private sealed class TestConference(MediaFactory factory) : IAsyncDisposable
+        {
+            public ValueTask DisposeAsync()
+            {
+                Interlocked.Increment(ref factory.ConferencesClosed);
+                return ValueTask.CompletedTask;
+            }
         }
     }
     private sealed class TestMedia(Action? closed = null) : ISipMediaSession, IDisposable

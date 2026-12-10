@@ -43,7 +43,7 @@ public partial class CallControlPanel : XtraUserControl
             dtmfSeven, dtmfEight, dtmfNine, dtmfStar, dtmfZero, dtmfHash];
         UiButtonSizing.Attach(this);
         UiButtonSizing.Apply(answerButton, endButton, holdButton, recordingButton, muteMicrophone);
-        UiButtonSizing.Apply(consultationButton);
+        UiButtonSizing.Apply(consultationButton, mergeConferenceButton);
         UiButtonSizing.Apply(_dtmfButtons);
         _operation = new(this, statusLabel);
         _recordingOperation = new(this, recordingStatus);
@@ -166,7 +166,7 @@ public partial class CallControlPanel : XtraUserControl
     }
 
     private bool CanSendDtmf => !_disposed && _stopTask is null && !_lifetime.IsCancellationRequested
-        && _telephony is not null && _call?.State == CallState.Connected;
+        && _telephony is not null && _call?.State == CallState.Connected && !ConferenceActive;
 
     private async void DtmfButton_Click(object? sender, EventArgs e)
     {
@@ -217,7 +217,7 @@ public partial class CallControlPanel : XtraUserControl
             LiveRecordingState.Recording => "Aufnahme stoppen",
             _ => "Aufnahme starten"
         };
-        recordingButton.Enabled = !_recordingBusy && _stopTask is null && recordings is not null
+        recordingButton.Enabled = !_recordingBusy && !ConferenceActive && _stopTask is null && recordings is not null
             && (_call?.State == CallState.Connected && state is LiveRecordingState.Idle or LiveRecordingState.Completed or LiveRecordingState.Failed
                 || _call?.State is CallState.Connected or CallState.Held && state is LiveRecordingState.Starting or LiveRecordingState.Recording);
         recordingStatus.Text = recordings is null ? "Aufnahme nicht verfügbar." : state switch
@@ -327,6 +327,9 @@ public partial class CallControlPanel : XtraUserControl
     private Guid? ConsultationCallId => _call is { } call
         ? (_telephony as ICallConsultationService)?.GetConsultationCallId(call.Id) : null;
 
+    private bool ConferenceActive => _call is { } call && _telephony is ICallConferenceService conference
+        && conference.IsConferenceActive(call.Id);
+
     private void UpdateConsultation()
     {
         var supported = _telephony is ICallConsultationService { SupportsConsultation: true };
@@ -337,12 +340,16 @@ public partial class CallControlPanel : XtraUserControl
         consultationNumber.Enabled = active && !secondId.HasValue && !_busy;
         consultationButton.Enabled = active && !_busy && _stopTask is null
             && (secondId.HasValue || !string.IsNullOrWhiteSpace(consultationNumber.Text));
-        consultationButton.Text = secondId.HasValue ? "Zum ersten Gespräch" : "Teilnehmer hinzufügen";
+        var merged = ConferenceActive;
+        consultationButton.Text = merged ? "Konferenz beenden" : secondId.HasValue ? "Zum ersten Gespräch" : "Teilnehmer hinzufügen";
         consultationButton.ToolTip = secondId.HasValue
             ? "Zweites Gespräch beenden und das erste Gespräch fortsetzen."
             : "Das erste Gespräch halten und die zweite Rufnummer anrufen.";
         var second = secondId is { } id ? _telephony?.GetCalls().FirstOrDefault(call => call.Id == id) : null;
-        consultationStatus.Text = second?.State switch
+        mergeConferenceButton.Visible = active && !merged && second?.State == CallState.Connected
+            && _telephony is ICallConferenceService { SupportsConference: true };
+        mergeConferenceButton.Enabled = !_busy && _stopTask is null;
+        consultationStatus.Text = merged ? "Dreierkonferenz verbunden" : second?.State switch
         {
             CallState.Connected => "Zweites Gespräch verbunden",
             CallState.Ringing => "Zweiter Teilnehmer wird gerufen",
@@ -350,6 +357,13 @@ public partial class CallControlPanel : XtraUserControl
             _ => ""
         };
         consultationStatus.Visible = _externalStatus is null && consultationStatus.Text.Length > 0;
+    }
+
+    private async void MergeConference_Click(object? sender, EventArgs e)
+    {
+        if (!mergeConferenceButton.Visible || !mergeConferenceButton.Enabled) return;
+        await CommandAsync((service, id, token) => service is ICallConferenceService conference
+            ? conference.MergeConsultationAsync(id, token) : Task.CompletedTask);
     }
 
     private void ConsultationNumber_TextChanged(object? sender, EventArgs e) => UpdateConsultation();

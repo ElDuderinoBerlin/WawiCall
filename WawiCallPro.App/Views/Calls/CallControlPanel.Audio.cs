@@ -8,7 +8,7 @@ public partial class CallControlPanel
     private bool _refreshingAudio;
     private int? _pendingVolume;
     private int? _pendingMicrophoneVolume;
-    private Guid? AudioCallId => ConsultationCallId ?? _call?.Id;
+    private Guid? AudioCallId => ConferenceActive ? _call?.Id : ConsultationCallId ?? _call?.Id;
 
     private bool CanControlAudio => !_disposed && _stopTask is null && !_lifetime.IsCancellationRequested
         && _call?.State is CallState.Connected or CallState.Held && _telephony is IConversationAudioService;

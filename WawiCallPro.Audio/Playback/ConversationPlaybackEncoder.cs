@@ -1,4 +1,5 @@
 using SIPSorceryMedia.Abstractions;
+using System.Runtime.InteropServices;
 
 namespace WawiCallPro.Audio;
 
@@ -6,6 +7,7 @@ namespace WawiCallPro.Audio;
 internal sealed class ConversationPlaybackEncoder(IAudioEncoder inner) : IAudioEncoder
 {
     private const int FadeMilliseconds = 15;
+    internal static readonly AudioFormat ConferenceFormat = new(AudioCodecsEnum.PCM_S16LE, 119, ConferencePcmMixer.SampleRate);
     private int _fadePosition;
 
     public List<AudioFormat> SupportedFormats => inner.SupportedFormats;
@@ -14,7 +16,9 @@ internal sealed class ConversationPlaybackEncoder(IAudioEncoder inner) : IAudioE
     public short[] DecodeAudio(byte[] encoded, AudioFormat format)
     {
         // The underlying encoder publishes original PCM to the RTP recording and meter before playback.
-        var decoded = inner.DecodeAudio(encoded, format);
+        var decoded = format.Equals(ConferenceFormat)
+            ? MemoryMarshal.Cast<byte, short>(encoded).ToArray()
+            : inner.DecodeAudio(encoded, format);
         var channels = format.ChannelCount;
         var fadeFrames = format.ClockRate * FadeMilliseconds / 1000;
         if (fadeFrames < 2 || channels is not (1 or 2) || decoded.Length % channels != 0 ||

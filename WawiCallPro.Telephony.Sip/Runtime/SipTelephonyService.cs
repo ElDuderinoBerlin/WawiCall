@@ -507,6 +507,7 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
 
     public Task SendDtmfAsync(Guid callId, char digit, CancellationToken cancellationToken = default) => CommandAsync(callId, async agent =>
     {
+        if (IsConferenceActive(callId)) throw new TelephonyException("ConferenceDtmfUnavailable");
         if (agent.State!.Current.State is not (CallState.Connected or CallState.Held)) throw new TelephonyException("NotConnected");
         const string digits = "0123456789*#ABCD";
         var code = digits.IndexOf(char.ToUpperInvariant(digit));
@@ -736,6 +737,7 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
         if (terminal)
         {
             agent.Stopping.Cancel();
+            await StopConferenceAsync(agent.Id).ConfigureAwait(false);
             await StopRingtoneAsync(agent).ConfigureAwait(false);
         }
         else if (state == CallState.Ringing && current.Direction == CallDirection.Incoming) StartRingtone(agent);

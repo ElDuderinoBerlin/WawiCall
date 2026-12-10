@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Net;
+using System.Runtime.InteropServices;
 using System.Threading.Channels;
 using Microsoft.Extensions.Logging;
 using SIPSorceryMedia.Abstractions;
@@ -33,7 +34,9 @@ internal sealed class RecoveringConversationAudio : IAudioSource, IAudioSink, IS
     private List<AudioFormat> _formats;
     private bool _captureStarted, _capturePaused, _captureUnavailable;
     private bool _playbackStarted, _playbackPaused, _playbackUnavailable;
-    private AudioFormat? _sendFormat, _receiveFormat;
+    private volatile ConferenceAudioRoute _conferenceRoute;
+    private SendFormat? _sendFormat;
+    private AudioFormat? _receiveFormat;
     private OpenDevice? _capture, _playback;
     private CancellationTokenSource? _playbackChanged;
     private TaskCompletionSource? _playbackBindingReady;
@@ -64,6 +67,10 @@ internal sealed class RecoveringConversationAudio : IAudioSource, IAudioSink, IS
     public event SourceErrorDelegate? OnAudioSinkError { add { } remove { } }
 
     public bool HasEncodedAudioSubscribers() => OnAudioSourceEncodedSample is not null;
+    internal IConversationPcmSource ConferencePcmSource => _encoder;
+    internal AudioFormat? ConferenceSendFormat => Volatile.Read(ref _sendFormat)?.Format;
+    internal bool ConferenceMicrophoneEnabled => !Volatile.Read(ref _microphoneMuted)
+        && !Volatile.Read(ref _capturePaused) && Volatile.Read(ref _capture) is not null;
     public bool IsAudioSourcePaused() { lock (_commands) return _capturePaused; }
     public List<AudioFormat> GetAudioSourceFormats() { lock (_commands) return [.. _formats]; }
     public List<AudioFormat> GetAudioSinkFormats() => GetAudioSourceFormats();
@@ -80,7 +87,10 @@ internal sealed class RecoveringConversationAudio : IAudioSource, IAudioSink, IS
     public void ExternalAudioSourceRawSample(AudioSamplingRatesEnum samplingRate, uint durationMilliseconds, short[] sample) =>
         throw new NotSupportedException();
 
-    public void SetAudioSourceFormat(AudioFormat audioFormat) { lock (_commands) _sendFormat = audioFormat; }
+    public void SetAudioSourceFormat(AudioFormat audioFormat)
+    {
+        lock (_commands) Volatile.Write(ref _sendFormat, new(audioFormat));
+    }
     public void SetAudioSinkFormat(AudioFormat audioFormat) { lock (_render) _receiveFormat = audioFormat; }
     public Task StartAudio() { lock (_commands) _captureStarted = true; return Task.CompletedTask; }
     public Task StartAudioSink() { lock (_commands) Volatile.Write(ref _playbackStarted, true); return Task.CompletedTask; }
@@ -90,7 +100,7 @@ internal sealed class RecoveringConversationAudio : IAudioSource, IAudioSink, IS
         if (format.IsEmpty()) return;
         lock (_commands)
         {
-            _sendFormat ??= format;
+            if (_sendFormat is null) SetAudioSourceFormat(format);
             lock (_render) _receiveFormat ??= format;
             _captureStarted = true;
             Volatile.Write(ref _playbackStarted, true);
@@ -206,10 +216,36 @@ internal sealed class RecoveringConversationAudio : IAudioSource, IAudioSink, IS
                 _receiveFormat = format;
                 _refreshRequests.Writer.TryWrite(0);
             }
-            if (!_playbackPaused && _playback is { } current && current.Format.Equals(format))
+            if (_conferenceRoute == ConferenceAudioRoute.Normal && !_playbackPaused && _playback is { } current && current.Format.Equals(format))
                 current.Device.Sink.GotEncodedMediaFrame(frame);
             else
                 _encoder.DecodeAudio(frame.EncodedAudio, format);
+        }
+    }
+
+    internal void SetConferenceRoute(ConferenceAudioRoute route)
+    {
+        lock (_commands)
+        {
+            lock (_render) _conferenceRoute = route;
+            if (route == ConferenceAudioRoute.RemoteOnly)
+            {
+                ReplaceCapture(null);
+                ReplacePlayback(null);
+            }
+            _refreshRequests.Writer.TryWrite(0);
+        }
+    }
+
+    internal void PlayConferencePcm(Span<short> pcm)
+    {
+        lock (_render)
+        {
+            var format = ConversationPlaybackEncoder.ConferenceFormat;
+            if (_conferenceRoute == ConferenceAudioRoute.Local && !_playbackPaused
+                && _playback is { } current && current.Format.Equals(format))
+                current.Device.Sink.GotEncodedMediaFrame(new EncodedAudioFrame(0, format,
+                    ConferencePcmMixer.FrameMilliseconds, MemoryMarshal.AsBytes(pcm).ToArray()));
         }
     }
 
@@ -288,9 +324,10 @@ internal sealed class RecoveringConversationAudio : IAudioSource, IAudioSink, IS
                 _configuredMicrophoneVolumePercent = microphoneVolume;
                 SetMicrophoneVolume(microphoneVolume);
             }
-            if (_captureStarted && !_microphoneMuted && _sendFormat is { } send && !send.IsEmpty()) RefreshCapture(preferred.CaptureId, send);
+            if (_conferenceRoute == ConferenceAudioRoute.RemoteOnly) return;
+            if (_captureStarted && !_microphoneMuted && _sendFormat?.Format is { } send && !send.IsEmpty()) RefreshCapture(preferred.CaptureId, send);
             AudioFormat? receive;
-            lock (_render) receive = _receiveFormat;
+            lock (_render) receive = PlaybackFormat;
             if (_playbackStarted && receive is { } format && !format.IsEmpty()) RefreshPlayback(preferred.PlaybackId, format);
         }
     }
@@ -398,8 +435,15 @@ internal sealed class RecoveringConversationAudio : IAudioSource, IAudioSink, IS
         device.Device.Source.OnAudioSourceEncodedFrameReady += ForwardFrame;
     }
 
-    private void ForwardSample(uint duration, byte[] payload) => OnAudioSourceEncodedSample?.Invoke(duration, payload);
-    private void ForwardFrame(EncodedAudioFrame frame) => OnAudioSourceEncodedFrameReady?.Invoke(frame);
+    private void ForwardSample(uint duration, byte[] payload)
+    {
+        if (_conferenceRoute == ConferenceAudioRoute.Normal) OnAudioSourceEncodedSample?.Invoke(duration, payload);
+    }
+
+    private void ForwardFrame(EncodedAudioFrame frame)
+    {
+        if (_conferenceRoute == ConferenceAudioRoute.Normal) OnAudioSourceEncodedFrameReady?.Invoke(frame);
+    }
 
     private void ReplaceCapture(OpenDevice? next)
     {
@@ -427,7 +471,7 @@ internal sealed class RecoveringConversationAudio : IAudioSource, IAudioSink, IS
         CancellationTokenSource? changed;
         lock (_render)
         {
-            if (expected is { } format && !format.Equals(_receiveFormat)) return false;
+            if (expected is { } format && !format.Equals(PlaybackFormat)) return false;
             previous = _playback;
             changed = _playbackChanged;
             _playback = next;
@@ -495,4 +539,9 @@ internal sealed class RecoveringConversationAudio : IAudioSource, IAudioSink, IS
     }
 
     private sealed record OpenDevice(string Id, AudioFormat Format, IConversationAudioDevice Device);
+    private sealed record SendFormat(AudioFormat Format);
+    private AudioFormat? PlaybackFormat => _conferenceRoute == ConferenceAudioRoute.Local
+        ? ConversationPlaybackEncoder.ConferenceFormat : _receiveFormat;
 }
+
+internal enum ConferenceAudioRoute { Normal, Local, RemoteOnly }

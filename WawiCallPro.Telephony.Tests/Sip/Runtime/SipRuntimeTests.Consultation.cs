@@ -17,9 +17,13 @@ public sealed partial class SipRuntimeTests
     [DataRow("remote")]
     [DataRow("primary")]
     [DataRow("shutdown")]
+    [DataRow("conference")]
+    [DataRow("conference-remote")]
+    [DataRow("conference-failure")]
     public async Task ConsultationKeepsSeparateDialogsAndReturnsToPrimary(string outcome)
     {
         await using var fixture = await Fixture.CreateAsync();
+        fixture.Media.FailConference = outcome == "conference-failure";
         await fixture.Runtime.ConnectAsync();
         await UntilAsync(() => fixture.Runtime.Registration.State == RegistrationState.Registered);
 
@@ -53,7 +57,7 @@ public sealed partial class SipRuntimeTests
             incoming.CallCancelled += (_, _) => secondEnded.TrySetResult();
             if (outcome == "busy")
                 incoming.Reject(SIPResponseStatusCodesEnum.BusyHere, null);
-            else if (outcome is "connected" or "incoming" or "remote" or "primary" or "shutdown")
+            else if (outcome is "connected" or "incoming" or "remote" or "primary" or "shutdown" || outcome.StartsWith("conference", StringComparison.Ordinal))
                 await agent.Answer(incoming, secondMedia.Session);
             else
                 incoming.Progress(SIPResponseStatusCodesEnum.Ringing, null, null, null, null);
@@ -90,10 +94,28 @@ public sealed partial class SipRuntimeTests
             await Assert.ThrowsExactlyAsync<TelephonyException>(() => fixture.Runtime.ResumeAsync(primary));
         }
 
-        if (outcome is "connected" or "incoming" or "remote" or "primary" or "shutdown")
+        if (outcome is "connected" or "incoming" or "remote" or "primary" or "shutdown" || outcome.StartsWith("conference", StringComparison.Ordinal))
         {
             await UntilAsync(() => Call(secondary).State == CallState.Connected);
             Assert.IsTrue(secondPeer.IsCallActive);
+        }
+
+        if (outcome is "conference" or "conference-remote")
+        {
+            await fixture.Runtime.MergeConsultationAsync(primary);
+            Assert.AreEqual(CallState.Connected, Call(primary).State);
+            Assert.AreEqual(CallState.Connected, Call(secondary).State);
+            Assert.IsTrue(fixture.Runtime.IsConferenceActive(primary));
+            Assert.IsTrue(fixture.Runtime.IsConferenceActive(secondary));
+            Assert.AreEqual(1, fixture.Media.ConferencesCreated);
+            Assert.AreEqual(0, fixture.Media.ConferencesClosed);
+        }
+        else if (outcome == "conference-failure")
+        {
+            await Assert.ThrowsExactlyAsync<TelephonyException>(() => fixture.Runtime.MergeConsultationAsync(primary));
+            Assert.AreEqual(CallState.Held, Call(primary).State);
+            Assert.AreEqual(CallState.Connected, Call(secondary).State);
+            Assert.IsFalse(fixture.Runtime.IsConferenceActive(primary));
         }
 
         switch (outcome)
@@ -101,10 +123,13 @@ public sealed partial class SipRuntimeTests
             case "connected":
             case "incoming":
             case "cancel":
+            case "conference":
+            case "conference-failure":
                 await fixture.Runtime.CancelConsultationAsync(primary);
                 await secondEnded.Task.WaitAsync(TimeSpan.FromSeconds(5));
                 break;
             case "remote":
+            case "conference-remote":
                 secondPeer.Hangup();
                 break;
             case "primary":
@@ -130,6 +155,8 @@ public sealed partial class SipRuntimeTests
             await fixture.Runtime.HangUpAsync(primary);
         }
         await UntilAsync(() => fixture.Media.Created == fixture.Media.Closed);
+        Assert.IsFalse(fixture.Runtime.IsConferenceActive(primary));
+        Assert.AreEqual(fixture.Media.ConferencesCreated, fixture.Media.ConferencesClosed);
         Assert.AreEqual(outcome == "shutdown" ? RegistrationState.Stopped : RegistrationState.Registered, fixture.Runtime.Registration.State);
     }
 }

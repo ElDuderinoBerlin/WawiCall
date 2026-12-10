@@ -57,13 +57,13 @@ Für regelmäßige Konferenzen mit vier oder mehr Personen ist der Raum auf der 
 - [x] ✅ Einzelgespräche und SIP-Registrierung mit der SIP-Laufzeittestsuite geprüft. Die Anrufzuordnung wurde mit dunklem Skin, größerer Schrift und simulierter Skalierung im Hintergrund gerendert.
 - [x] ✅ **Isolierte Abnahme** · Zwei lokale SIP-Gegenstellen mit getrennten Call-IDs und dem gleichen lokalen SIP-Transport geprüft. Erfolgreicher Rückruf, Abbruch beim Klingeln und nach Annahme, Besetzt, Zeitüberschreitung sowie Auflegen beider Gegenstellen sind abgedeckt. Der Produktablauf über Easybell oder FRITZ!Box wird in der Praxisabnahme geprüft.
 
-## Phase 2 · Live-Audiomischung für drei Personen · 4–7 PT
+## Phase 2 · Live-Audiomischung für drei Personen · 4–7 PT ✅
 
-- [ ] Mikrofon und Lautsprecher einmal pro Konferenz über CSCore betreiben. Empfang pro SIP-Dialog unabhängig puffern und dekodieren. Für die Mischung eine gemeinsame Abtastrate und für die Ausgabe den Codec des jeweiligen Dialogs verwenden.
-- [ ] Beide externen Stimmen lokal wiedergeben. Jeder externen Gegenstelle das Mikrofon und die Stimme der jeweils anderen Gegenstelle senden.
-- [ ] Die vorhandenen RTP-Puffer und PCM-Schnittstellen bei der Konferenzanbindung nutzen. Jeder Eingang liefert PCM an den gemeinsamen Mischzeitgeber. Pro Gegenstelle werden die gemischten Frames mit eigener Encoderinstanz und der RTP-Taktrate ihres Codecs ausgegeben. Die vorhandene WAV-Mischung dient der Dateiausgabe. [PCM-Empfang](../WawiCallPro.Audio/SipMedia/SipRtpPcmBridge.cs) · [RTP-Sendepfad](../WawiCallPro.Audio/SipMedia/SipRtpPcmSender.cs)
-- [ ] Pegelreserven, Jitter, Drift und Headset-Wechsel prüfen. Bei einem verlorenen Audioeingang können die verbleibenden Teilnehmer weiter sprechen.
-- [ ] **Abnahme** · Synthetische Signale weisen alle sechs gerichteten Sprechwege und das Ausbleiben der eigenen Stimme im zurückgesendeten Mix nach. Zwei unterschiedliche Codecs und verschlüsselte SIP-Dialoge sind abgedeckt.
+- [x] ✅ „Zusammenführen“ hebt das Halten des ersten Dialogs auf und schaltet die verbundenen Gespräche lokal zusammen. Die Konferenz nutzt das Mikrofon und den Lautsprecher des ersten Gesprächs über CSCore. Bei der Rückkehr zum ersten Gespräch übernimmt dessen normaler Audiopfad wieder.
+- [x] ✅ Der Lautsprecher erhält beide externen Stimmen. Jede Gegenstelle erhält das Mikrofon und die Stimme der anderen Gegenstelle. Die eigene Stimme ist aus dem jeweiligen Ausgangsmix ausgespart.
+- [x] ✅ Vorhandene RTP-Puffer und PCM-Empfangsverarbeitung pro Dialog angebunden. Ein gemeinsamer Takt verarbeitet 20-ms-Blöcke mit 16 kHz. Jeder SIP-Ausgang verwendet seinen ausgehandelten Codec und dessen RTP-Taktrate. [RTP/PCM-Empfang](../WawiCallPro.Audio/SipMedia/SipRtpPcmBridge.cs) · [Konferenzmedien](../WawiCallPro.Audio/SipMedia/WindowsConferenceMedia.cs)
+- [x] ✅ Begrenzte PCM-Puffer überbrücken Schwankungen der Ankunftszeiten und verwerfen bei Überlauf alte Samples. Fehlende Samples werden durch Stille ersetzt. Feste Pegelreserve verhindert Übersteuerung beim Addieren. Gerätewechsel, fehlende Eingänge und stummgeschaltetes Mikrofon mit isolierten Geräten und Testsignalen geprüft.
+- [x] ✅ **Isolierte Abnahme** · Drei getrennte Testtöne weisen alle sechs Sprechwege und das Ausbleiben des Eigensignals nach. Zwei gleichzeitig verschlüsselte Loopback-Medienverbindungen mit PCMA und G.722 geprüft. Akustische Abnahme mit echten Anschlüssen und Headsets bleibt Phase 4.
 
 ## Phase 3 · Bedienung der Dreierkonferenz · 3–5 PT
 
