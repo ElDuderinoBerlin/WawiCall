@@ -2451,6 +2451,11 @@ Konfiguration; Profildaten werden nicht in das portable Exportformat aufgenommen
   ✅ Der Wechsel zur Windows-Akzentfarbe behält die von DevExpress gesetzte Primärfarbe. Beim Wiederherstellen
   übernimmt der Windows-Modus die aktuelle Systemfarbe. Die Farbauswahl im Ribbon wurde mit Bézier / Twenty Gold geprüft.
 
+- [ ] Später: Kontext-Hervorhebungen im Ribbon nach dem LxTranslate-Muster aktivieren. Kontextbezogene
+  Tabs unter einer farbigen `RibbonPageCategory` zusammenfassen und die Kategorie nur für die aktive
+  passende Dokumentansicht einblenden. Dokumentwechsel und Schließen sowie Darstellung mit hellem und
+  dunklem Skin prüfen. Referenz: `LxTranslate.App/FrmMain.Designer.cs` und `FrmMain.cs`.
+
 - [x] ✅ Nutzerauftrag vom 09.11.2026: Splash entsprechend LxTranslate mit SVG-Logo,
   Anwendungstitel, Status, Version und animiertem Quantarix-Fortschrittsbalken ergänzt.
   Eigener STA-Thread hält die Animation während des Hoststarts am Leben. Gespeicherte Schrift,
