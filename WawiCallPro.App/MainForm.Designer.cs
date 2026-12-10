@@ -145,7 +145,7 @@ partial class MainForm
         mailCacheGroup.ItemLinks.Add(mailCacheRebuildItem);
         mailCacheCancelItem.Caption = "Vorgang abbrechen";
         mailCacheCancelItem.Hint = "Den laufenden Mailabruf oder Cache-Neuaufbau geordnet abbrechen.";
-        mailCacheCancelItem.RibbonStyle = DevExpress.XtraBars.Ribbon.RibbonItemStyles.SmallWithText;
+        mailCacheCancelItem.RibbonStyle = DevExpress.XtraBars.Ribbon.RibbonItemStyles.Large;
         mailCacheCancelItem.Enabled = false;
         mailCacheCancelItem.ItemClick += MailCacheCancel_Click;
         ribbon.Items.Add(mailCacheCancelItem);
