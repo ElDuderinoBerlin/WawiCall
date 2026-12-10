@@ -22,6 +22,8 @@ Für regelmäßige Konferenzen mit vier oder mehr Personen ist der Raum auf der 
 
 **SIPSorcery liefert die Bausteine für SIP-Dialoge und RTP-Medien.** Die hier eingebundene Bibliothek bietet etwa Halten und Wiederaufnehmen sowie Blind- und Rückfragevermittlung. In der geprüften Bibliotheksversion ist keine fertige Mehrteilnehmerkonferenz mit Teilnehmerverwaltung und Live-Audiomischung als Standardfunktion dokumentiert. Einen vorhandenen Konferenzraum kann WawiCallPro wie ein normales SIP-Ziel anwählen. Für eine lokal gehostete Konferenz muss die Anwendung die einzelnen Dialoge koordinieren und für jede Gegenstelle den passenden Ton mischen. [SIPSorcery SIPUserAgent](../src/sipsorcery/src/SIPSorcery/app/SIPUserAgents/SIPUserAgent.cs) · [SIPSorcery VoIPMediaSession](../src/sipsorcery/src/SIPSorcery/app/Media/VoIPMediaSession.cs)
 
+**Gewählter Weg für „Teilnehmer hinzufügen“ ist die lokale Dreierkonferenz.** Eine SIP-Registrierung und ein gemeinsamer `SIPTransport` bedienen zwei getrennte `SIPUserAgent`-Instanzen. Jede Verbindung hat ihre eigene `VoIPMediaSession` mit eigener Codec-Aushandlung, RTP-Zeitachse und eigenem SRTP-Kontext. Medienempfang und -versand sind zwischen den Dialogen unabhängig. `OnAudioFrameReceived` liefert empfangene codierte Frames, `SendAudio` übernimmt codierte Ausgangsframes mit ihrer Dauer in RTP-Zeiteinheiten. `AudioExtrasSource.SendAudioFromStream` eignet sich für Ansagen aus einem Stream. Für die Konferenz werden die Teilnehmerströme in einem laufenden PCM-Mix verarbeitet. [SIPSorcery-Medienanbindung](https://sipsorcery-org.github.io/sipsorcery/articles/voipmediasession.html) · [RTP-Empfang und -Versand](https://sipsorcery-org.github.io/sipsorcery/api/SIPSorcery.Net.RTPSession.html)
+
 ## Was heute vorhanden ist
 
 - Pro Arbeitsplatz verwaltet `SipTelephonyService` eine Registrierung und einen aktiven `Agent`. Bei einem gleichzeitigen eingehenden Anruf antwortet der Dienst mit „besetzt“. Auch die Desktop-Anwendung sperrt einen zweiten Wählvorgang während eines aktiven Gesprächs. Die bestehende Blindvermittlung übergibt ein Gespräch an ein Ziel. [SIP-Laufzeit](../WawiCallPro.Telephony.Sip/Runtime/SipTelephonyService.cs) · [Desktop-Telefoniedienst](../WawiCallPro.App/Hosting/AppTelephonyService.cs)
@@ -38,6 +40,7 @@ Für regelmäßige Konferenzen mit vier oder mehr Personen ist der Raum auf der 
 - [ ] Raum-Einwahl und PIN-Eingabe per DTMF mit Testanschlüssen prüfen.
 - [ ] Dreierkonferenz am angeschlossenen FRITZ!-Telefon praktisch prüfen. Für die Anbindung aus WawiCallPro zunächst einen unterstützten SIP-Steuerweg bestätigen. Bei Easybell einen solchen Steuerweg für den konkreten Tarif und die eingesetzte Anlage beim Anbieter klären. Hinzufügen und Entfernen sowie das Verhalten beim Auflegen des Initiators im jeweiligen Ablauf prüfen.
 - [ ] Zwei zeitgleiche Gespräche über dasselbe SIP-Profil mit den eingesetzten Codecs und gegebenenfalls TLS/SRTP nachweisen. Der aktuelle WawiCallPro-Dienst unterstützt ein aktives Gespräch. Für den Kanaltest wird ein mehrdialogfähiger SIP-Testclient benötigt.
+  Der Konsolentest vom 10.12.2026 verwendete eine gemeinsame Easybell-Registrierung mit TLS und erforderlichem SRTP für beide Dialoge. Die Registrierung und ihre Erneuerungen wurden bestätigt. Während des vierminütigen Testfensters ging im Testclient kein Anruf ein. Die Kanalprüfung bleibt offen.
 - [ ] **Ergebnis festhalten** · Raumeinwahl, Anlagenintegration oder lokaler Dreier-Mix auswählen. Bedienablauf und nachgewiesene Sprachkanäle dokumentieren.
 
 ## Phase A · Konferenz auf der Anlage · 1–3 oder 4–8 PT nach Phase 0
@@ -57,6 +60,7 @@ Für regelmäßige Konferenzen mit vier oder mehr Personen ist der Raum auf der 
 
 - [ ] Mikrofon und Lautsprecher einmal pro Konferenz über CSCore betreiben. Empfang pro SIP-Dialog unabhängig puffern und dekodieren. Für die Mischung eine gemeinsame Abtastrate und für die Ausgabe den Codec des jeweiligen Dialogs verwenden.
 - [ ] Beide externen Stimmen lokal wiedergeben. Jeder externen Gegenstelle das Mikrofon und die Stimme der jeweils anderen Gegenstelle senden.
+- [ ] Die vorhandenen RTP-Puffer und PCM-Schnittstellen bei der Konferenzanbindung nutzen. Jeder Eingang liefert PCM an den gemeinsamen Mischzeitgeber. Pro Gegenstelle werden die gemischten Frames mit eigener Encoderinstanz und der RTP-Taktrate ihres Codecs ausgegeben. Die vorhandene WAV-Mischung dient der Dateiausgabe. [PCM-Empfang](../WawiCallPro.Audio/SipMedia/SipRtpPcmBridge.cs) · [RTP-Sendepfad](../WawiCallPro.Audio/SipMedia/SipRtpPcmSender.cs)
 - [ ] Pegelreserven, Jitter, Drift und Headset-Wechsel prüfen. Bei einem verlorenen Audioeingang können die verbleibenden Teilnehmer weiter sprechen.
 - [ ] **Abnahme** · Synthetische Signale weisen alle sechs gerichteten Sprechwege und das Ausbleiben der eigenen Stimme im zurückgesendeten Mix nach. Zwei unterschiedliche Codecs und verschlüsselte SIP-Dialoge sind abgedeckt.
 
