@@ -16,6 +16,8 @@
     <AssemblyOriginatorKeyFile>$(WawiCallPluginKeyFile)</AssemblyOriginatorKeyFile>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Microsoft.Data.SqlClient 8.0.0 brings 10.0.15. Keep the patched dependency for CVE-2026-128145. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" Condition="'$(MSBuildProjectName)' == 'WawiCallPro.Database'" />
     <SharedPackage Include="Serilog" />
     <SharedPackage Include="Microsoft.Extensions.Http" Condition="'$(LexwareProductLinePro)' == 'true'" />
     <SharedProjectAssembly Include="WawiCallPro.Interfaces;Quantarix.Plugin.Abstractions;WawiCallPro.Plugin.Windows" />
