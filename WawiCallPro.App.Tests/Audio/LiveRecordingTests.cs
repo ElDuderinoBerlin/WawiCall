@@ -295,6 +295,31 @@ public sealed class LiveRecordingTests
     }
 
     [TestMethod]
+    public async Task FinalizationWaitsForAudioEndWhenTimerFiresEarly()
+    {
+        var clock = new LiveRecordingClock();
+        var timers = System.Threading.Channels.Channel.CreateUnbounded<TimerCallback>();
+        clock.OnTimerCreated = (callback, state) =>
+        {
+            timers.Writer.TryWrite(_ => callback(state));
+            return new System.Threading.Timer(static _ => { });
+        };
+        await using var preparation = new LiveRecordingPreparation(new LiveRecordingSourceDouble(), clock);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        var wait = preparation.WaitForInputEndAsync(TimeSpan.FromMilliseconds(17));
+        var firstTick = await timers.Reader.ReadAsync(timeout.Token);
+        clock.Advance(16);
+        firstTick(null);
+        var nextTick = await timers.Reader.ReadAsync(timeout.Token);
+        Assert.IsFalse(wait.IsCompleted);
+        clock.Advance(1);
+        nextTick(null);
+        await wait.WaitAsync(timeout.Token);
+        await Assert.ThrowsExactlyAsync<PcmRecordingException>(() =>
+            preparation.WaitForInputEndAsync(TimeSpan.FromSeconds(1)));
+    }
+
+    [TestMethod]
     public async Task StartAndStopCreateBothWaveChannelsPreserveRtpGapsAndDrainOnce()
     {
         using var fixture = new Fixture();
@@ -557,10 +582,13 @@ internal sealed class LiveRecordingClock : TimeProvider
 {
     private long _ticks;
     internal TimeSpan UtcShift;
+    internal Func<TimerCallback, object?, ITimer>? OnTimerCreated;
     public override long TimestampFrequency => TimeSpan.TicksPerSecond;
     public override long GetTimestamp() => _ticks;
     public override DateTimeOffset GetUtcNow() => new DateTimeOffset(2026, 11, 22, 0, 0, 0, TimeSpan.Zero).AddTicks(_ticks) + UtcShift;
     internal void Advance(int milliseconds) => _ticks += TimeSpan.FromMilliseconds(milliseconds).Ticks;
+    public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) =>
+        OnTimerCreated?.Invoke(callback, state) ?? base.CreateTimer(callback, state, dueTime, period);
 }
 
 internal sealed class LiveRecordingSourceDouble : IConversationPcmFailureSource

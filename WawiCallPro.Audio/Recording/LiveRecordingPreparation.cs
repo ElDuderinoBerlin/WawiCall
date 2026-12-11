@@ -36,8 +36,12 @@ public sealed class LiveRecordingPreparation : IConversationPcmFailureSource, IS
     {
         var remaining = end - GetElapsed();
         if (remaining > MaximumInputLead) throw new PcmRecordingException(PcmRecordingFailure.TimelineConflict);
-        if (remaining > TimeSpan.Zero) await Task.Delay(remaining + TimeSpan.FromMilliseconds(1), _clock).ConfigureAwait(false);
-        if (end > GetElapsed()) throw new PcmRecordingException(PcmRecordingFailure.TimelineConflict);
+        // The timer can wake before the monotonic audio deadline.
+        while (remaining > TimeSpan.Zero)
+        {
+            await Task.Delay(remaining + TimeSpan.FromMilliseconds(1), _clock).ConfigureAwait(false);
+            remaining = end - GetElapsed();
+        }
     }
     public long FailureCount => LastFailure is null ? 0 : 1;
     public PcmObservationFailure? LastFailure { get; private set; }
