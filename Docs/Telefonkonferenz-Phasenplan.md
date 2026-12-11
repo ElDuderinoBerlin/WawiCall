@@ -41,7 +41,7 @@ Für regelmäßige Konferenzen mit vier oder mehr Personen ist der Raum auf der 
 - [ ] Dreierkonferenz am angeschlossenen FRITZ!-Telefon praktisch prüfen. Für die Anbindung aus WawiCallPro zunächst einen unterstützten SIP-Steuerweg bestätigen. Bei Easybell einen solchen Steuerweg für den konkreten Tarif und die eingesetzte Anlage beim Anbieter klären. Hinzufügen und Entfernen sowie das Verhalten beim Auflegen des Initiators im jeweiligen Ablauf prüfen.
 - [x] ✅ Zwei parallele eingehende Gespräche über dasselbe Easybell-Profil mit TLS und SRTP nachgewiesen (10.12.2026, 17:23–17:24 Uhr). Der Konsolentest nahm zuerst den Festnetzanruf und dann den Mobilfunkanruf über dieselbe Registrierung an. Beide initialen `INVITE`s kamen vom registrierten Easybell-Server und waren vor dem Filter sichtbar. Beide Dialoge nutzten PCMA mit eigenem SRTP-Kontext und waren 15,1 Sekunden gleichzeitig verbunden. Der Test zählte pro Dialog empfangene Audiopakete und eingespeiste Testframes (Ruf 1: 1.584/1.592, Ruf 2: 741/760). Anschließend beendete der Test beide Dialoge.
 - [x] ✅ Ein laufender eingehender Festnetzanruf und ein zweiter ausgehender Mobilfunkanruf über dasselbe Easybell-Profil mit TLS und SRTP nachgewiesen (10.12.2026, 19:58–19:59 Uhr). Der Konsolentest nahm den Festnetzanruf an und wählte über dieselbe Registrierung das Handy an. Beide PCMA-/SRTP-Dialoge waren 15,1 Sekunden gleichzeitig verbunden. Der Test zählte 1.275 beziehungsweise 758 empfangene Audiopakete sowie 1.287 beziehungsweise 762 eingespeiste Testframes. Halten, Zusammenführen und Live-Mischung bleiben Teil der Umsetzung.
-- [ ] Zwei zeitgleiche Gespräche über dasselbe FRITZ!Box-SIP-Profil mit den eingesetzten Codecs nachweisen.
+- [x] ✅ Zwei zeitgleiche Gespräche über das FRITZ!Box-SIP-Profil „Standard“ bestätigt (11.12.2026). WawiCallPro hielt den eingehenden Festnetzanruf und rief das Handy an. Nach dem Zusammenführen waren beide Dialoge bis zum gemeinsamen Auflegen rund zwölf Sekunden gleichzeitig verbunden. Der erste Dialog empfing RTP mit G.722.
 - [ ] **Ergebnis festhalten** · Raumeinwahl, Anlagenintegration oder lokaler Dreier-Mix auswählen. Bedienablauf und nachgewiesene Sprachkanäle dokumentieren.
 
 ## Phase A · Konferenz auf der Anlage · 1–3 oder 4–8 PT nach Phase 0
@@ -75,6 +75,7 @@ Für regelmäßige Konferenzen mit vier oder mehr Personen ist der Raum auf der 
 ## Phase 4 · Praxisabnahme und Stabilisierung · 3–5 PT
 
 - [ ] Mit echten Testanschlüssen und unterstützten Headsets prüfen, dass beide Gegenstellen einander und den lokalen Teilnehmer hören.
+  - [x] ✅ FRITZ!Box 6660 Cable · Festnetz, Handy und PC hörten einander im Praxislauf am 11.12.2026. „Konferenz beenden“ beendete beide Dialoge. Das gezielte Trennen eines einzelnen Teilnehmers bleibt praktisch zu prüfen.
 - [ ] Halten, Einladungsabbruch, Auflegen während des Aufbaus, Auflegen durch die Gegenstelle, längere Gespräche und Audio-Gerätewechsel prüfen.
 - [ ] Debug-Log mit lokalen IDs für Konferenz und Dialoge prüfen. Sprachkanalgrenzen und vereinbarte Fehlerfälle mit verständlichen Meldungen abdecken.
 - [ ] **Abnahme** · Dreierkonferenz auf dem bestätigten Anschluss testen. Einzelgespräch, normalen Aufnahmeablauf und Vermittlung als Regression prüfen.
