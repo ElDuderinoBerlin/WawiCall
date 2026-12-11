@@ -287,7 +287,7 @@ public partial class CallControlPanel : XtraUserControl
     private async void Recording_Changed(object? sender, LiveRecordingChangedEventArgs e)
     {
         if (_disposed || !IsHandleCreated || _call?.Id != e.Snapshot.CallId) return;
-        try { await InvokeAsync(UpdateRecording, CancellationToken.None); }
+        try { await InvokeAsync(UpdateRecording, _lifetime.Token); }
         catch (OperationCanceledException) { }
         catch (ObjectDisposedException) { }
     }
