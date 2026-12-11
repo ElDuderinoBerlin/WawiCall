@@ -48,6 +48,7 @@ public partial class FrmCallerLookup : XtraForm
         callerPage.BindCall(call, accept);
         callControls.UseStatusBar(DisplayCallStatus);
         callControls.RecordingConsentRequired = () => _workspace?.Configuration.ConfirmManualRecordingConsent == true;
+        callControls.ConfigureRecentNumbers(_workspace, _state);
         callControls.Bind(_telephony, call);
         callControls.Visible = true;
         UpdateCaption(call);

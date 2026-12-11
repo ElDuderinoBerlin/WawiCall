@@ -38,6 +38,7 @@ internal static class PortableSettingsFormat
                 HistoryHotkey = options.User.HistoryHotkey,
                 MuteMicrophoneHotkey = options.User.MuteMicrophoneHotkey,
                 ReuseCallDialog = options.User.ReuseCallDialog,
+                RecentDialNumberCount = options.User.RecentDialNumberCount,
                 ShowIncomingCallToasts = options.User.ShowIncomingCallToasts,
                 CallerWindowAttention = options.User.CallerWindowAttention,
                 MainWindowAttention = options.User.MainWindowAttention
@@ -64,6 +65,7 @@ internal static class PortableSettingsFormat
                     PartyBusinessCacheMinutes = user.PartyBusinessCacheMinutes ?? local.User.PartyBusinessCacheMinutes,
                     ShowCallNotifications = user.ShowCallNotifications, StartMinimized = user.StartMinimized,
                     ReuseCallDialog = user.ReuseCallDialog ?? local.User.ReuseCallDialog,
+                    RecentDialNumberCount = user.RecentDialNumberCount ?? local.User.RecentDialNumberCount,
                     ShowIncomingCallToasts = user.ShowIncomingCallToasts ?? local.User.ShowIncomingCallToasts,
                     CallerWindowAttention = user.CallerWindowAttention ?? local.User.CallerWindowAttention,
                     MainWindowAttention = user.MainWindowAttention ?? local.User.MainWindowAttention,
@@ -94,6 +96,7 @@ internal static class PortableSettingsFormat
         public string? HistoryHotkey { get; init; }
         public string? MuteMicrophoneHotkey { get; init; }
         public bool? ReuseCallDialog { get; init; }
+        public int? RecentDialNumberCount { get; init; }
         public bool? ShowIncomingCallToasts { get; init; }
         public IncomingWindowAttention? CallerWindowAttention { get; init; }
         public IncomingWindowAttention? MainWindowAttention { get; init; }

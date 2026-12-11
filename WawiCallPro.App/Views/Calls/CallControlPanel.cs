@@ -40,13 +40,13 @@ public partial class CallControlPanel : XtraUserControl
     internal CallControlPanel(Func<bool>? confirmRecordingConsent)
     {
         InitializeComponent();
+        consultationNumber.Properties.DataSource = _numberChoices;
         _confirmRecordingConsent = confirmRecordingConsent ?? ConfirmRecordingConsent;
         _dtmfButtons = [dtmfOne, dtmfTwo, dtmfThree, dtmfFour, dtmfFive, dtmfSix,
             dtmfSeven, dtmfEight, dtmfNine, dtmfStar, dtmfZero, dtmfHash];
         UiButtonSizing.Attach(this);
         UiButtonSizing.Apply(answerButton, endButton, holdButton, recordingButton, muteMicrophone);
-        UiButtonSizing.Apply(consultationButton, mergeConferenceButton);
-        UiButtonSizing.Apply(cancelConsultationNumber);
+        UiButtonSizing.Apply(consultationButton, cancelConsultationNumber, mergeConferenceButton);
         UiButtonSizing.Apply(removeFirstParticipant, removeSecondParticipant);
         UiButtonSizing.Apply(_dtmfButtons);
         _operation = new(this, statusLabel);
@@ -125,13 +125,26 @@ public partial class CallControlPanel : XtraUserControl
         var available = layout.ClientSize.Width - layout.Padding.Horizontal;
         var sideBySide = audioColumns * audioSlot + keysPerRow * keyWidth + gap <= available;
         var keyColumn = sideBySide ? audioColumns : 0;
-        var keyRow = sideBySide ? 0 : rowsAboveKeypad;
+        var numberRow = sideBySide ? 0 : rowsAboveKeypad;
+        var keyRow = numberRow + (_enteringConsultationNumber ? 1 : 0);
         var keypadMoved = layout.GetRow(dtmfOne) != keyRow;
 
         _arrangingControls = true;
         layout.SuspendLayout();
         try
         {
+            if (_enteringConsultationNumber)
+            {
+                var numberCell = new TableLayoutPanelCellPosition(keyColumn, numberRow);
+                var numberMargin = new Padding(margin.Left + (sideBySide ? gap : 0), margin.Top, margin.Right, margin.Bottom);
+                var numberWidth = TextRenderer.MeasureText("+491234567890123", consultationNumber.Font).Width + LogicalToDeviceUnits(30);
+                var numberSize = new Size(numberWidth, 0);
+                if (layout.GetCellPosition(consultationNumber) != numberCell) layout.SetCellPosition(consultationNumber, numberCell);
+                if (layout.GetColumnSpan(consultationNumber) != (sideBySide ? 4 : 6))
+                    layout.SetColumnSpan(consultationNumber, sideBySide ? 4 : 6);
+                if (consultationNumber.Margin != numberMargin) consultationNumber.Margin = numberMargin;
+                if (consultationNumber.MaximumSize != numberSize) consultationNumber.MaximumSize = numberSize;
+            }
             var targetWidth = TextRenderer.MeasureText("Zweites Gespräch · +491234567890123", dtmfTarget.Font).Width
                 + LogicalToDeviceUnits(30);
             var usableTargetWidth = Math.Min(targetWidth, Math.Max(0, available - keysPerRow * audioSlot - dtmfTarget.Margin.Horizontal));
@@ -205,7 +218,9 @@ public partial class CallControlPanel : XtraUserControl
         if (!consultationNumber.Enabled || !"0123456789*#".Contains(digit)
             || consultationNumber.Text.Length >= consultationNumber.Properties.MaxLength)
             return Task.CompletedTask;
-        consultationNumber.Text += digit;
+        var number = consultationNumber.Text + digit;
+        EnsureEditableNumber(number);
+        consultationNumber.EditValue = number;
         return SendDtmfAsync(digit, localOnly: true);
     }
 
@@ -433,13 +448,14 @@ public partial class CallControlPanel : XtraUserControl
     {
         _enteringConsultationNumber = false;
         _dtmfQueue.Clear();
-        consultationNumber.Text = "";
+        consultationNumber.EditValue = null;
         UpdateButtons();
         answerButton.Focus();
     }
 
     private void ConsultationNumber_KeyDown(object? sender, KeyEventArgs e)
     {
+        if (consultationNumber.IsPopupOpen) return;
         if (e.KeyCode == Keys.Enter && consultationButton.Enabled)
             consultationButton.PerformClick();
         else if (e.KeyCode == Keys.Escape)
@@ -457,6 +473,7 @@ public partial class CallControlPanel : XtraUserControl
         {
             _enteringConsultationNumber = true;
             _dtmfQueue.Clear();
+            LoadNumberChoices();
             UpdateButtons();
             consultationNumber.Focus();
             return;
@@ -468,7 +485,8 @@ public partial class CallControlPanel : XtraUserControl
             else
             {
                 await consultation.StartConsultationAsync(id, destination, token);
-                consultationNumber.Text = "";
+                RememberConsultationNumber(destination);
+                consultationNumber.EditValue = null;
             }
         });
     }

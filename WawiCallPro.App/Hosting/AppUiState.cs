@@ -15,7 +15,7 @@ using WawiCallPro.Utilities.Configuration;
 namespace WawiCallPro.App.Hosting;
 
 /// <summary>Versioned per-user appearance/layout preferences. Diagnostics and render runs never persist them.</summary>
-public sealed class AppUiState(ApplicationDescriptor application, StartupExecutionMode mode)
+public sealed partial class AppUiState(ApplicationDescriptor application, StartupExecutionMode mode)
 {
     private readonly IWindowDisplayEnvironment _displays = new WindowDisplayEnvironment();
 

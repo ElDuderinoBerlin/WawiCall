@@ -83,6 +83,8 @@ public partial class SettingsPage
     {
         RequireCleanPluginDraft();
         var imported = await _workspace!.Settings.ImportPortableAsync(path, _snapshot!, token);
+        if (imported.Options.User.RecentDialNumberCount < _snapshot!.Options.User.RecentDialNumberCount)
+            _state?.TrimRecentDialNumbers(_workspace.Secrets, imported.Options.User.RecentDialNumberCount);
         AppToolTips.SetEnabled(imported.Options.User.ShowToolTips);
         Apply(imported);
         LoadAutoStart();

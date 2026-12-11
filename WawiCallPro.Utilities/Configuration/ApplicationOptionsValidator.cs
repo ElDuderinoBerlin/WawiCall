@@ -21,6 +21,8 @@ public sealed class ApplicationOptionsValidator(ISecretProtector secrets)
                 || !float.IsFinite(user.FontSize) || user.FontSize is < 6 or > 48)
                 issues.Add(new("user.font", "Schriftfamilie und Schriftgröße (6 bis 48 Punkt) prüfen."));
             if (!Enum.IsDefined(user.LogLevel)) issues.Add(new("user.logLevel", "Ein gültiges Log-Level auswählen."));
+            if (user.RecentDialNumberCount is < 0 or > UserSettings.MaxRecentDialNumberCount)
+                issues.Add(new("user.recentDialNumberCount", $"Die Anzahl zuletzt gewählter Rufnummern muss zwischen 0 und {UserSettings.MaxRecentDialNumberCount} liegen."));
             if (!CallTabTitlePattern.IsValid(user.CallTabTitle))
                 issues.Add(new("user.callTabTitle", CallTabTitlePattern.ValidationMessage));
             if (!Enum.IsDefined(user.CustomerStartView))

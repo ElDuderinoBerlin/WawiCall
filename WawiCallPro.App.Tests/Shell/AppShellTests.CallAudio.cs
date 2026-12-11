@@ -188,12 +188,15 @@ public sealed partial class AppShellTests
                 using (var callerImage = UiAudit.Capture(dialog)) callerImage.Save(Path.Combine(output, prefix + "-caller.png"));
                 using (var detailsImage = UiAudit.Capture(detailsHost)) detailsImage.Save(Path.Combine(output, prefix + "-details.png"));
 
-                var secondNumber = Field<TextEdit>(panel, "consultationNumber");
+                var secondNumber = Field<LookUpEdit>(panel, "consultationNumber");
                 var consultation = Field<SimpleButton>(panel, "consultationButton");
                 Assert.IsTrue(!secondNumber.Visible && !consultation.Visible && answer.Enabled);
                 Assert.AreEqual("Teilnehmer hinzufügen", answer.Text);
                 answer.PerformClick();
                 Assert.IsTrue(secondNumber.Visible);
+                Assert.HasCount(1, secondNumber.Properties.Buttons);
+                Assert.AreEqual(keypad.Left, secondNumber.Left);
+                Assert.IsTrue(secondNumber.Bottom <= keypad.Top);
                 Assert.IsFalse(consultation.Enabled);
                 keypad.PerformClick();
                 await Field<PageOperation>(panel, "_dtmfOperation").Completion;

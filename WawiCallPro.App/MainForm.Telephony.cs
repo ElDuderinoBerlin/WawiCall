@@ -29,6 +29,7 @@ public partial class MainForm
         _state?.AttachWindow(dialog, "FrmDial");
         if (_workspace is not null) dialog.ConfigureCompanyScope(_workspace.Settings);
         dialog.ConfigurePhoneSearch(_workspace?.PartySearch, _state);
+        dialog.ConfigureRecentNumbers(_workspace, _state);
         return dialog;
     }
     private void Dial_Click(object sender, DevExpress.XtraBars.ItemClickEventArgs e)

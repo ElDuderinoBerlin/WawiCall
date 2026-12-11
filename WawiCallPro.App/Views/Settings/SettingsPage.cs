@@ -426,6 +426,7 @@ public partial class SettingsPage : XtraUserControl
         mainWindowAttentionEdit.SelectedIndex = (int)options.User.MainWindowAttention;
         reuseCallDialogEdit.Checked = options.User.ReuseCallDialog;
         incomingCallToastEdit.Checked = options.User.ShowIncomingCallToasts;
+        recentDialNumberCountEdit.Value = options.User.RecentDialNumberCount;
         showToolTipsEdit.Checked = options.User.ShowToolTips;
         callTabTitleEdit.Text = options.User.CallTabTitle;
         customerStartViewEdit.EditValue = options.User.CustomerStartView;
@@ -515,6 +516,7 @@ public partial class SettingsPage : XtraUserControl
                 AllowComIncomingCalls = comIncomingCallsEdit.Checked,
                 ReuseCallDialog = reuseCallDialogEdit.Checked,
                 ShowIncomingCallToasts = incomingCallToastEdit.Checked,
+                RecentDialNumberCount = (int)recentDialNumberCountEdit.Value,
                 LogLevel = (Microsoft.Extensions.Logging.LogLevel)logLevelEdit.SelectedIndex,
                 LogDirectory = string.IsNullOrWhiteSpace(logDirectoryEdit.Text) || logDirectoryEdit.Text.Trim() == _workspace?.Paths.LogsDirectory ? null : logDirectoryEdit.Text.Trim(),
                 ShowWindowHotkey = ReadHotkey(showWindowHotkeyEdit),
@@ -745,6 +747,8 @@ public partial class SettingsPage : XtraUserControl
             var options = ReadOptions();
             await ValidateRecordingDestinationAsync(options.RecordingStorage, token);
             await _workspace!.Settings.SaveAsync(options, _snapshot!, token);
+            if (options.User.RecentDialNumberCount < _snapshot!.Options.User.RecentDialNumberCount)
+                _state?.TrimRecentDialNumbers(_workspace.Secrets, options.User.RecentDialNumberCount);
             AppToolTips.SetEnabled(options.User.ShowToolTips);
             CallTabTitleSaved?.Invoke(this, EventArgs.Empty);
             Apply(await _workspace.Settings.LoadAsync(token));

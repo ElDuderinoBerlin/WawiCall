@@ -124,6 +124,15 @@ public partial class FrmDial : XtraForm
         UpdateAvailability();
     });
 
+    private AppWorkspace? _numberWorkspace;
+    private AppUiState? _numberState;
+
+    internal void ConfigureRecentNumbers(AppWorkspace? workspace, AppUiState? state)
+    {
+        _numberWorkspace = workspace;
+        _numberState = state;
+    }
+
     internal Task DialAsync()
     {
         if (_stopping || _busy || CallId.HasValue) return Task.CompletedTask;
@@ -138,6 +147,11 @@ public partial class FrmDial : XtraForm
             try
             {
                 CallId = await _telephony!.DialAsync(company.Key, destination, token);
+                if (_numberWorkspace is { } workspace && _numberState is { } state)
+                {
+                    var region = workspace.Configuration.Current.Options.FindCompanySettings(company.Key)?.DefaultPhoneRegion ?? "DE";
+                    state.RememberDialNumber(workspace.Secrets, workspace.Configuration.UserSettings.RecentDialNumberCount, destination, region);
+                }
                 if (!_stopping) statusLabel.Text = "Rufaufbau gestartet.";
             }
             finally { SetBusy(false); }
