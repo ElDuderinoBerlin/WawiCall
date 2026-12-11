@@ -76,6 +76,8 @@ Für regelmäßige Konferenzen mit vier oder mehr Personen ist der Raum auf der 
 
 - [ ] Mit echten Testanschlüssen und unterstützten Headsets prüfen, dass beide Gegenstellen einander und den lokalen Teilnehmer hören.
   - [x] ✅ FRITZ!Box 6660 Cable · Festnetz, Handy und PC hörten einander im Praxislauf am 11.12.2026. „Konferenz beenden“ beendete beide Dialoge. Das gezielte Trennen eines einzelnen Teilnehmers bleibt praktisch zu prüfen.
+  - [x] ✅ Nachtest der Einzelaufnahme am 11.12.2026 um 19:22 Uhr · Die automatische WASAPI-Aufnahme wurde nach 24,1 Sekunden abgeschlossen, bevor WawiCallPro den Festnetzanruf hielt und das Handy anwählte. Die MP3 lag anschließend im Aufnahmeordner.
+  - [ ] Beim Nachtest wurden Audioaussetzer gemeldet. Das Festnetz wurde zuerst getrennt und der Handydialog blieb weitere 23 Sekunden verbunden. Der Gegenversuch mit getrenntem Handy und fortgesetztem Festnetz bleibt offen.
 - [ ] Halten, Einladungsabbruch, Auflegen während des Aufbaus, Auflegen durch die Gegenstelle, längere Gespräche und Audio-Gerätewechsel prüfen.
 - [ ] Debug-Log mit lokalen IDs für Konferenz und Dialoge prüfen. Sprachkanalgrenzen und vereinbarte Fehlerfälle mit verständlichen Meldungen abdecken.
 - [ ] **Abnahme** · Dreierkonferenz auf dem bestätigten Anschluss testen. Einzelgespräch, normalen Aufnahmeablauf und Vermittlung als Regression prüfen.
