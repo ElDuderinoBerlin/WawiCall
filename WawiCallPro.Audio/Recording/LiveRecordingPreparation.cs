@@ -140,7 +140,12 @@ public sealed class LiveRecordingPreparation : IConversationPcmFailureSource, IS
         else
         {
             if (_pending.Count >= 128 || _sampleCount + samples.Length > 524288)
-            { Fail(PcmObservationFailure.ObserverRejected); return false; }
+            {
+                if (_sent is null || _received is null)
+                    _ready.TrySetException(new TimeoutException("Für die Aufnahme fehlt ein Gesprächssignal."));
+                Fail(PcmObservationFailure.ObserverRejected);
+                return false;
+            }
             _pending.Enqueue(new(side, rate, channels, samples.ToArray(), sent, received));
             _sampleCount += samples.Length;
         }

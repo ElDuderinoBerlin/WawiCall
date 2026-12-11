@@ -24,6 +24,7 @@ public partial class CallControlPanel : XtraUserControl
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     internal Func<bool>? RecordingConsentRequired { get; set; }
     private LiveRecordingState _displayedRecordingState;
+    private LiveRecordingFailure? _displayedRecordingFailure;
     private readonly CancellationTokenSource _lifetime = new();
     private Task? _stopTask;
     private bool _busy;
@@ -116,7 +117,7 @@ public partial class CallControlPanel : XtraUserControl
         var margin = endButton.Margin;
         var meterMargin = new Padding(margin.Left, LogicalToDeviceUnits(2), margin.Right, LogicalToDeviceUnits(2));
         var keyWidth = dtmfOne.MinimumSize.Width + margin.Horizontal;
-        var actionTextWidth = TextRenderer.MeasureText("Aufnahme abbrechen", recordingButton.Font).Width;
+        var actionTextWidth = TextRenderer.MeasureText("Aufnahme wiederholen", recordingButton.Font).Width;
         var coveredWidth = Math.Max(actionTextWidth + recordingButton.Padding.Horizontal, recordingButton.MinimumSize.Width)
             + margin.Horizontal;
         var audioSlot = Math.Max(keyWidth, (coveredWidth + keysPerRow - 1) / keysPerRow);
@@ -251,10 +252,12 @@ public partial class CallControlPanel : XtraUserControl
             && (_call is null || !IsEnded(_call) || state is not (LiveRecordingState.Starting or LiveRecordingState.Recording or LiveRecordingState.Stopping)))
             recordings.RecordingChanged -= Recording_Changed;
         _displayedRecordingState = state;
+        _displayedRecordingFailure = snapshot?.Failure;
         recordingButton.Text = state switch
         {
             LiveRecordingState.Starting => "Aufnahme abbrechen",
             LiveRecordingState.Recording => "Aufnahme stoppen",
+            LiveRecordingState.Failed => "Aufnahme wiederholen",
             _ => "Aufnahme starten"
         };
         recordingButton.Enabled = !_recordingBusy && !ConferenceActive && _stopTask is null && recordings is not null
@@ -272,6 +275,7 @@ public partial class CallControlPanel : XtraUserControl
             LiveRecordingState.Failed => WawiCallPro.Utilities.Operations.LiveRecordingMessages.Failure(snapshot?.Failure),
             _ => "Keine Aufnahme"
         };
+        recordingButton.ToolTip = recordingStatus.Text;
     }
     private async void Recording_Changed(object? sender, LiveRecordingChangedEventArgs e)
     {
@@ -501,6 +505,7 @@ public partial class CallControlPanel : XtraUserControl
                 LiveRecordingState.Stopping => "Speichert Aufnahme",
                 LiveRecordingState.Completed => "Aufnahme gespeichert",
                 LiveRecordingState.NotSaved => "Aufnahme nicht gespeichert",
+                LiveRecordingState.Failed when _displayedRecordingFailure == LiveRecordingFailure.SignalMissing => "Aufnahme: Audiosignal fehlt",
                 LiveRecordingState.Failed => "Aufnahmefehler",
                 _ => ""
             };

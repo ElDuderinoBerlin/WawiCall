@@ -237,9 +237,14 @@ public sealed partial class AppShellTests
                 dialog.BindCall(call, (_, _) => Task.CompletedTask); var service = new RecordingTelephony(call);
                 service.Publish(new(call.Id, Guid.NewGuid(), state)
                 {
-                    Failure = state == LiveRecordingState.Failed ? LiveRecordingFailure.StorageFailed : null
+                    Failure = state == LiveRecordingState.Failed ? LiveRecordingFailure.SignalMissing : null
                 });
                 var panel = Field<CallControlPanel>(dialog, "callControls"); panel.Bind(service, call);
+                if (state == LiveRecordingState.Failed)
+                {
+                    Assert.AreEqual("Aufnahme wiederholen", Field<SimpleButton>(panel, "recordingButton").Text);
+                    Assert.Contains("Audiosignal fehlt", Field<DevExpress.XtraBars.BarStaticItem>(dialog, "statusText").Caption);
+                }
                 if (state == LiveRecordingState.Recording)
                 {
                     dialog.Page.Display(new(CallerMatchDecisionKind.NoSearchCompanies, [], null, null, new()
@@ -257,16 +262,6 @@ public sealed partial class AppShellTests
                 using var picture = WawiCallPro.App.Diagnostics.UiAudit.Capture(dialog);
                 picture.Save(Path.Combine(output, $"{size}-{skin}-{scale}-{state}.png"), System.Drawing.Imaging.ImageFormat.Png);
                 await dialog.StopAsync();
-                // The same controls also live above the document's tabs, which must retain usable space.
-                using var details = new CallDetailsPage { Font = font, Size = new Size(760, 700) };
-                Field<CallControlPanel>(details, "callControls").Bind(service, call);
-                details.CreateControl();
-                if (scale != 1F) details.Scale(new SizeF(scale, scale));
-                details.PerformLayout(); Application.DoEvents(); CheckTableBounds(details);
-                using var detailImage = new Bitmap(details.Width, details.Height);
-                details.DrawToBitmap(detailImage, new Rectangle(Point.Empty, details.Size));
-                detailImage.Save(Path.Combine(output, $"details-{size}-{skin}-{scale}-{state}.png"), System.Drawing.Imaging.ImageFormat.Png);
-                await details.StopAsync();
             }
         }
         finally

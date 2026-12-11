@@ -190,6 +190,21 @@ public sealed class LiveRecordingTests
     }
 
     [TestMethod]
+    public async Task LiveRecordingReportsMissingMicrophoneWhenOnlyReceivedAudioFillsTheBuffer()
+    {
+        using var fixture = new Fixture();
+        var native = new NativeMedia(fixture.Source);
+        var paths = new ApplicationPaths(new ConfigurationLocation(fixture.Root));
+        await using var media = new LiveRecordingMediaSession(native, fixture.Persisted, fixture.Factory, paths);
+        var start = media.StartLiveAsync(Guid.NewGuid(), CancellationToken.None);
+        for (ushort packet = 0; packet < 129; packet++)
+            fixture.Source.Receive(packet, (uint)packet * 160, 300);
+        await Assert.ThrowsExactlyAsync<TimeoutException>(() => start);
+        Assert.AreEqual(LiveRecordingFailure.SignalMissing, media.RecordingStatus.Failure);
+        Assert.AreEqual(0, fixture.Source.Subscribers);
+    }
+
+    [TestMethod]
     public async Task LiveRecordingInputFailureRetiresCaptureWhileKeepingMediaOpen()
     {
         using var fixture = new Fixture();
@@ -358,7 +373,7 @@ public sealed class LiveRecordingTests
         using var fixture = new Fixture();
         var start = fixture.Factory.StartAsync(fixture.Source, fixture.Request());
         for (uint i = 0; i < 140 && fixture.Source.Subscribers > 0; i++) fixture.Source.Send(1000 + i * 160, 100);
-        await Assert.ThrowsAsync<PcmRecordingException>(() => start);
+        await Assert.ThrowsExactlyAsync<TimeoutException>(() => start);
         Assert.AreEqual(0, fixture.Source.Subscribers); Assert.IsFalse(File.Exists(fixture.Path));
     }
 
