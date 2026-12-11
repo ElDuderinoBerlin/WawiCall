@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using DevExpress.Utils.Svg;
 using DevExpress.XtraEditors;
 using DevExpress.XtraEditors.Controls;
 using WawiCallPro.Database;
@@ -11,14 +12,23 @@ namespace WawiCallPro.App.Views
         public UcDbStep1DbType()
         {
             InitializeComponent();
-            cmbDbType.Properties.Items.AddRange(new ImageComboBoxItem[]
-            {
-                new("SQLite", DatabaseType.Sqlite), new("SQL Server", DatabaseType.SqlServer),
-                new("MySQL / MariaDB", DatabaseType.MySql), new("PostgreSQL", DatabaseType.PostgreSql)
-            });
+            AddDatabaseType(DatabaseType.Sqlite, "SQLite", "DatabaseSQLite");
+            AddDatabaseType(DatabaseType.SqlServer, "SQL Server", "DatabaseSqlServer");
+            AddDatabaseType(DatabaseType.MySql, "MySQL / MariaDB", "DatabaseMySql");
+            AddDatabaseType(DatabaseType.PostgreSql, "PostgreSQL", "DatabasePostgreSql");
             cmbDbType.SelectedIndexChanged += CmbDbType_SelectedIndexChanged;
             cmbDbType.SelectedIndex = 0;
         }
+
+        private void AddDatabaseType(DatabaseType type, string label, string iconName)
+        {
+            using var stream = typeof(UcDbStep1DbType).Assembly.GetManifestResourceStream($"WawiCallPro.App.Icons.{iconName}.svg")
+                ?? throw new InvalidOperationException($"Datenbanksymbol {iconName}.svg fehlt.");
+            var imageIndex = databaseTypeImages.Count;
+            databaseTypeImages.Add(iconName, SvgImage.FromStream(stream));
+            cmbDbType.Properties.Items.Add(new ImageComboBoxItem(label, type, imageIndex));
+        }
+
         [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public DatabaseType SelectedDbType
         {

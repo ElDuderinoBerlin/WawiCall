@@ -17,12 +17,14 @@ namespace WawiCallPro.App.Views
         /// </summary>
         private void InitializeComponent()
         {
+            components = new System.ComponentModel.Container();
             System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(UcDbStep1DbType));
             tablePanelRoot = new System.Windows.Forms.TableLayoutPanel();
             lblDbType = new DevExpress.XtraEditors.LabelControl();
             cmbDbType = new DevExpress.XtraEditors.ImageComboBoxEdit();
             lblDbInfo = new DevExpress.XtraEditors.LabelControl();
             lblDbDescription = new DevExpress.XtraEditors.LabelControl();
+            databaseTypeImages = new DevExpress.Utils.SvgImageCollection(components);
 
             ((System.ComponentModel.ISupportInitialize)cmbDbType.Properties).BeginInit();
             SuspendLayout();
@@ -69,7 +71,9 @@ namespace WawiCallPro.App.Views
             cmbDbType.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
             cmbDbType.Name = "cmbDbType";
             cmbDbType.Properties.Buttons.AddRange(new DevExpress.XtraEditors.Controls.EditorButton[] { new DevExpress.XtraEditors.Controls.EditorButton(DevExpress.XtraEditors.Controls.ButtonPredefines.DropDown) });
+            cmbDbType.Properties.SmallImages = databaseTypeImages;
             cmbDbType.Properties.TextEditStyle = DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor;
+            databaseTypeImages.ImageSize = new System.Drawing.Size(20, 20);
 
             cmbDbType.Size = new System.Drawing.Size(622, 26);
             cmbDbType.TabIndex = 1;
@@ -123,6 +127,7 @@ namespace WawiCallPro.App.Views
         private System.Windows.Forms.TableLayoutPanel tablePanelRoot;
         private DevExpress.XtraEditors.LabelControl lblDbType;
         private DevExpress.XtraEditors.ImageComboBoxEdit cmbDbType;
+        private DevExpress.Utils.SvgImageCollection databaseTypeImages;
         private DevExpress.XtraEditors.LabelControl lblDbInfo;
         private DevExpress.XtraEditors.LabelControl lblDbDescription;
     }

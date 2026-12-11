@@ -3663,10 +3663,25 @@ public sealed partial class AppShellTests
                 }
                 Capture("provider");
                 var first = Field<UcDbStep1DbType>(form, "_ucStep1");
+                var providerEditor = Field<ImageComboBoxEdit>(first, "cmbDbType");
+                var providerIcons = (DevExpress.Utils.SvgImageCollection)providerEditor.Properties.SmallImages;
+                Assert.AreEqual(4, providerIcons.Count);
+                CollectionAssert.AreEquivalent(new[] { 0, 1, 2, 3 },
+                    providerEditor.Properties.Items.Cast<DevExpress.XtraEditors.Controls.ImageComboBoxItem>()
+                        .Select(item => item.ImageIndex).ToArray());
                 var second = Field<UcDbStep2Connection>(form, "_ucStep2");
                 foreach (var type in new[] { DatabaseType.Sqlite, DatabaseType.SqlServer, DatabaseType.MySql, DatabaseType.PostgreSql })
                 {
                     first.SelectedDbType = type;
+                    if (skin == "Office 2019 Black" && fontSize == 16F)
+                    {
+                        form.Scale(new SizeF(1.5F, 1.5F));
+                        Capture(type + "-provider-scale150");
+                        form.Scale(new SizeF(2F / 3F, 2F / 3F));
+                        form.ClientSize = new Size(960, 740);
+                    }
+                    else
+                        Capture(type + "-provider");
                     Field<SimpleButton>(form, "btnNext").PerformClick();
                     var connection = type switch
                     {
