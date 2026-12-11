@@ -51,7 +51,7 @@ public partial class CallControlPanel
 
     private void DtmfTarget_Changed(object? sender, EventArgs e)
     {
-        foreach (var button in _dtmfButtons) button.Enabled = CanSendDtmf;
+        UpdateKeypad();
     }
 
     private async void RemoveParticipant_Click(object? sender, EventArgs e)

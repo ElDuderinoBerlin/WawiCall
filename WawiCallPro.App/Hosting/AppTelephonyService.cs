@@ -127,6 +127,8 @@ internal sealed class AppTelephonyService(ITelephonyService backend, ITelephonyC
         backend is ILiveCallRecordingService recordings ? recordings.StopLiveRecordingAsync(callId, cancellationToken)
             : throw new TelephonyException("RecordingUnavailable");
     public ConversationAudioSnapshot? GetAudio(Guid callId) => (backend as IConversationAudioService)?.GetAudio(callId);
+    public Task PlayDialPadToneAsync(Guid callId, char digit, CancellationToken cancellationToken = default) =>
+        (backend as IConversationAudioService)?.PlayDialPadToneAsync(callId, digit, cancellationToken) ?? Task.CompletedTask;
     public Task SetPlaybackVolumeAsync(Guid callId, int percent, CancellationToken cancellationToken = default) =>
         backend is IConversationAudioService audio ? audio.SetPlaybackVolumeAsync(callId, percent, cancellationToken)
             : throw new TelephonyException("AudioUnavailable");

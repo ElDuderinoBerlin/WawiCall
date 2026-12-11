@@ -15,7 +15,8 @@ public partial class CallControlPanel : XtraUserControl
     private readonly PageOperation _recordingOperation;
     private readonly PageOperation _dtmfOperation;
     private readonly PageOperation _audioOperation;
-    private readonly Queue<(char Digit, Guid? Participant)> _dtmfQueue = new();
+    private readonly Queue<(char Digit, Guid? Participant, bool LocalOnly)> _dtmfQueue = new();
+    private bool _enteringConsultationNumber;
     private bool _recordingBusy;
     private bool _confirmingRecording;
     private readonly Func<bool> _confirmRecordingConsent;
@@ -44,6 +45,7 @@ public partial class CallControlPanel : XtraUserControl
         UiButtonSizing.Attach(this);
         UiButtonSizing.Apply(answerButton, endButton, holdButton, recordingButton, muteMicrophone);
         UiButtonSizing.Apply(consultationButton, mergeConferenceButton);
+        UiButtonSizing.Apply(cancelConsultationNumber);
         UiButtonSizing.Apply(removeFirstParticipant, removeSecondParticipant);
         UiButtonSizing.Apply(_dtmfButtons);
         _operation = new(this, statusLabel);
@@ -100,7 +102,7 @@ public partial class CallControlPanel : XtraUserControl
             _dtmfQueue.Clear();
             dtmfStatus.Text = "";
         }
-        foreach (var digit in _dtmfButtons) digit.Enabled = CanSendDtmf;
+        UpdateKeypad();
         UpdateRecording();
         UpdateAudio();
     }
@@ -174,9 +176,18 @@ public partial class CallControlPanel : XtraUserControl
         && _telephony is not null && _call is { } call && !IsEnded(call)
         && (ConferenceActive ? dtmfTarget.SelectedItem is ConferenceTarget : call.State == CallState.Connected);
 
+    private void UpdateKeypad()
+    {
+        foreach (var button in _dtmfButtons)
+        {
+            button.Enabled = _enteringConsultationNumber ? consultationNumber.Enabled : CanSendDtmf;
+            button.ToolTip = _enteringConsultationNumber ? "Ziffer zur Rückrufnummer hinzufügen." : "Tonwahl senden.";
+        }
+    }
+
     private async void DtmfButton_Click(object? sender, EventArgs e)
     {
-        if (sender is SimpleButton { Text.Length: 1 } button) await SendDtmfAsync(button.Text[0]);
+        if (sender is SimpleButton { Text.Length: 1 } button) await EnterKeypadDigitAsync(button.Text[0]);
     }
 
     private async void DtmfButton_KeyPress(object? sender, KeyPressEventArgs e)
@@ -184,14 +195,27 @@ public partial class CallControlPanel : XtraUserControl
         var digit = char.ToUpperInvariant(e.KeyChar);
         if (!"0123456789*#ABCD".Contains(digit)) return;
         e.Handled = true;
-        await SendDtmfAsync(digit);
+        await EnterKeypadDigitAsync(digit);
     }
 
-    internal Task SendDtmfAsync(char digit)
+    private Task EnterKeypadDigitAsync(char digit)
     {
-        if (!CanSendDtmf || _dtmfQueue.Count >= 32 || !"0123456789*#ABCD".Contains(digit))
+        if (!_enteringConsultationNumber) return SendDtmfAsync(digit);
+        if (!consultationNumber.Enabled || !"0123456789*#".Contains(digit)
+            || consultationNumber.Text.Length >= consultationNumber.Properties.MaxLength)
             return Task.CompletedTask;
-        _dtmfQueue.Enqueue((digit, (dtmfTarget.SelectedItem as ConferenceTarget)?.Id));
+        consultationNumber.Text += digit;
+        return SendDtmfAsync(digit, localOnly: true);
+    }
+
+    internal Task SendDtmfAsync(char digit) => SendDtmfAsync(digit, localOnly: false);
+
+    private Task SendDtmfAsync(char digit, bool localOnly)
+    {
+        if (!CanSendDtmf || (!localOnly && _enteringConsultationNumber)
+            || _dtmfQueue.Count >= 32 || !"0123456789*#ABCD".Contains(digit))
+            return Task.CompletedTask;
+        _dtmfQueue.Enqueue((digit, (dtmfTarget.SelectedItem as ConferenceTarget)?.Id, localOnly));
         if (_dtmfOperation.IsRunning) return Task.CompletedTask;
         var callId = _call!.Id;
         var service = _telephony!;
@@ -201,7 +225,12 @@ public partial class CallControlPanel : XtraUserControl
             {
                 while (_call is { } call && call.Id == callId && !IsEnded(call) && _dtmfQueue.TryDequeue(out var next))
                 {
-                    if (next.Participant is { } participant && service is ICallConferenceService conference)
+                    if (next.LocalOnly)
+                    {
+                        if (_enteringConsultationNumber && service is IConversationAudioService audio)
+                            await audio.PlayDialPadToneAsync(callId, next.Digit, token);
+                    }
+                    else if (next.Participant is { } participant && service is ICallConferenceService conference)
                         await conference.SendConferenceDtmfAsync(callId, participant, next.Digit, token);
                     else
                         await service.SendDtmfAsync(callId, next.Digit, token);
@@ -349,15 +378,20 @@ public partial class CallControlPanel : XtraUserControl
         var active = supported && _call is { } primary && !IsEnded(primary)
             && (secondId.HasValue || primary.State == CallState.Connected);
         var merged = ConferenceActive;
-        consultationNumber.Visible = active && !secondId.HasValue;
+        if (!active || secondId.HasValue) _enteringConsultationNumber = false;
+        consultationNumber.Visible = active && _enteringConsultationNumber;
+        cancelConsultationNumber.Visible = consultationNumber.Visible;
         consultationButton.Visible = active && !merged;
-        consultationNumber.Enabled = active && !secondId.HasValue && !_busy;
+        consultationNumber.Enabled = active && _enteringConsultationNumber && !_busy && _stopTask is null;
+        cancelConsultationNumber.Enabled = consultationNumber.Enabled;
         consultationButton.Enabled = active && !_busy && _stopTask is null
-            && (secondId.HasValue || !string.IsNullOrWhiteSpace(consultationNumber.Text));
-        consultationButton.Text = secondId.HasValue ? "Zum ersten Gespräch" : "Teilnehmer hinzufügen";
+            && (!_enteringConsultationNumber || !string.IsNullOrWhiteSpace(consultationNumber.Text));
+        consultationButton.Text = secondId.HasValue ? "Zum ersten Gespräch" :
+            _enteringConsultationNumber ? "Anrufen" : "Teilnehmer hinzufügen";
         consultationButton.ToolTip = secondId.HasValue
             ? "Zweites Gespräch beenden und das erste Gespräch fortsetzen."
-            : "Das erste Gespräch halten und die zweite Rufnummer anrufen.";
+            : _enteringConsultationNumber ? "Das erste Gespräch halten und die eingegebene Nummer anrufen."
+                : "Rückrufnummer mit dem Tastenfeld eingeben.";
         var second = secondId is { } id ? _telephony?.GetCalls().FirstOrDefault(call => call.Id == id) : null;
         UpdateConferenceParticipants(second, merged);
         mergeConferenceButton.Visible = active && !merged && second?.State == CallState.Connected
@@ -382,16 +416,47 @@ public partial class CallControlPanel : XtraUserControl
 
     private void ConsultationNumber_TextChanged(object? sender, EventArgs e) => UpdateConsultation();
 
+    private void CancelConsultationNumber_Click(object? sender, EventArgs e)
+    {
+        _enteringConsultationNumber = false;
+        _dtmfQueue.Clear();
+        consultationNumber.Text = "";
+        UpdateButtons();
+        consultationButton.Focus();
+    }
+
+    private void ConsultationNumber_KeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.KeyCode == Keys.Enter && consultationButton.Enabled)
+            consultationButton.PerformClick();
+        else if (e.KeyCode == Keys.Escape)
+            CancelConsultationNumber_Click(sender, EventArgs.Empty);
+        else return;
+        e.SuppressKeyPress = true;
+    }
+
     private async void Consultation_Click(object? sender, EventArgs e)
     {
         if (!consultationButton.Enabled) return;
         var destination = consultationNumber.Text.Trim();
         var returning = ConsultationCallId.HasValue;
+        if (!returning && !_enteringConsultationNumber)
+        {
+            _enteringConsultationNumber = true;
+            _dtmfQueue.Clear();
+            UpdateButtons();
+            consultationNumber.Focus();
+            return;
+        }
         await CommandAsync(async (service, id, token) =>
         {
             if (service is not ICallConsultationService consultation) return;
             if (returning) await consultation.CancelConsultationAsync(id, token);
-            else await consultation.StartConsultationAsync(id, destination, token);
+            else
+            {
+                await consultation.StartConsultationAsync(id, destination, token);
+                consultationNumber.Text = "";
+            }
         });
     }
 

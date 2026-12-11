@@ -48,6 +48,7 @@ partial class CallControlPanel
         dtmfStatus = new DevExpress.XtraEditors.LabelControl();
         consultationNumber = new DevExpress.XtraEditors.TextEdit();
         consultationButton = new DevExpress.XtraEditors.SimpleButton();
+        cancelConsultationNumber = new DevExpress.XtraEditors.SimpleButton();
         mergeConferenceButton = new DevExpress.XtraEditors.SimpleButton();
         consultationStatus = new DevExpress.XtraEditors.LabelControl();
         firstParticipant = new DevExpress.XtraEditors.LabelControl();
@@ -309,6 +310,7 @@ partial class CallControlPanel
         consultationNumber.MaximumSize = new System.Drawing.Size(240, 0);
         consultationNumber.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
         consultationNumber.TextChanged += ConsultationNumber_TextChanged;
+        consultationNumber.KeyDown += ConsultationNumber_KeyDown;
         layout.Controls.Add(consultationNumber, 0, 13);
         layout.SetColumnSpan(consultationNumber, 3);
         consultationButton.Name = "consultationButton";
@@ -318,6 +320,13 @@ partial class CallControlPanel
         consultationButton.Click += Consultation_Click;
         layout.Controls.Add(consultationButton, 3, 13);
         layout.SetColumnSpan(consultationButton, 7);
+        cancelConsultationNumber.Name = "cancelConsultationNumber";
+        cancelConsultationNumber.Text = "Abbrechen";
+        cancelConsultationNumber.Anchor = System.Windows.Forms.AnchorStyles.Left;
+        cancelConsultationNumber.Visible = false;
+        cancelConsultationNumber.Click += CancelConsultationNumber_Click;
+        layout.Controls.Add(cancelConsultationNumber, 0, 14);
+        layout.SetColumnSpan(cancelConsultationNumber, 3);
         layout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
         mergeConferenceButton.Name = "mergeConferenceButton";
         mergeConferenceButton.Text = "Zusammenführen";
@@ -430,6 +439,7 @@ partial class CallControlPanel
     private DevExpress.XtraEditors.LabelControl dtmfStatus;
     private DevExpress.XtraEditors.TextEdit consultationNumber;
     private DevExpress.XtraEditors.SimpleButton consultationButton;
+    private DevExpress.XtraEditors.SimpleButton cancelConsultationNumber;
     private DevExpress.XtraEditors.SimpleButton mergeConferenceButton;
     private DevExpress.XtraEditors.LabelControl consultationStatus;
     private DevExpress.XtraEditors.LabelControl firstParticipant;

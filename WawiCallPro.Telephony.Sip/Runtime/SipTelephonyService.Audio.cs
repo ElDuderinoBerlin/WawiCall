@@ -26,6 +26,15 @@ public sealed partial class SipTelephonyService : IConversationAudioService
     public Task SetMicrophoneMutedAsync(Guid callId, bool muted, CancellationToken cancellationToken = default) =>
         ChangeAudioAsync(callId, audio => audio.SetMicrophoneMuted(muted), cancellationToken);
 
+    public async Task PlayDialPadToneAsync(Guid callId, char digit, CancellationToken cancellationToken = default)
+    {
+        if (!"0123456789*#".Contains(digit)) throw new TelephonyException("InvalidDtmf");
+        var agent = GetAgent(callId, CallState.Connected);
+        if (agent.Media?.ConversationAudio is not { } audio) return;
+        using var stopping = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, agent.Stopping.Token);
+        await audio.PlayDtmfFeedbackAsync(digit, stopping.Token).ConfigureAwait(false);
+    }
+
     public Task SetMicrophoneVolumeAsync(Guid callId, int percent, CancellationToken cancellationToken = default)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(percent, 0);

@@ -125,7 +125,6 @@ public sealed partial class AppShellTests
                 detailsHost.ClientSize = new(width, height);
                 if (scale != 1F) { dialog.Scale(new SizeF(scale, scale)); detailsHost.Scale(new SizeF(scale, scale)); }
                 details.PerformLayout(); dialog.PerformLayout();
-                CheckTableBounds(panel);
                 Assert.IsFalse(detailsPanel.Visible);
                 Assert.IsFalse(Field<LabelControl>(details, "callLabel").Visible);
                 var answer = Field<SimpleButton>(panel, "answerButton");
@@ -139,6 +138,8 @@ public sealed partial class AppShellTests
                 var muteButton = Field<SimpleButton>(panel, "muteMicrophone");
                 var keypad = Field<SimpleButton>(panel, "dtmfOne");
                 var table = Field<TableLayoutPanel>(panel, "layout");
+                foreach (var control in table.Controls.Cast<Control>().Where(control => control.Visible))
+                    Assert.IsTrue(table.ClientRectangle.Contains(control.Bounds), $"Clipped {control.Name}: {control.Bounds}");
                 var microphone = Field<Quantarix.DevExpressExtensions.Controls.AudioLevelMeter>(panel, "microphonePeak");
                 var playback = Field<Quantarix.DevExpressExtensions.Controls.AudioLevelMeter>(panel, "playbackPeak");
                 Assert.AreSame(table, answer.Parent);
@@ -189,9 +190,25 @@ public sealed partial class AppShellTests
 
                 var secondNumber = Field<TextEdit>(panel, "consultationNumber");
                 var consultation = Field<SimpleButton>(panel, "consultationButton");
-                Assert.IsTrue(secondNumber.Visible && consultation.Visible);
+                Assert.IsTrue(!secondNumber.Visible && consultation.Visible && consultation.Enabled);
+                consultation.PerformClick();
+                Assert.IsTrue(secondNumber.Visible);
                 Assert.IsFalse(consultation.Enabled);
-                secondNumber.Text = "0305550100";
+                keypad.PerformClick();
+                await Field<PageOperation>(panel, "_dtmfOperation").Completion;
+                Assert.AreEqual("1", secondNumber.Text);
+                CollectionAssert.AreEqual(new[] { '1' }, service.DialPadTones);
+                Assert.IsNull(service.ConsultationDestination);
+                Field<SimpleButton>(panel, "cancelConsultationNumber").PerformClick();
+                Assert.IsFalse(secondNumber.Visible);
+                consultation.PerformClick();
+                Assert.AreEqual("", secondNumber.Text);
+                Field<SimpleButton>(panel, "dtmfZero").PerformClick();
+                secondNumber.Text += "305550100";
+                foreach (var control in table.Controls.Cast<Control>().Where(control => control.Visible))
+                    Assert.IsTrue(table.ClientRectangle.Contains(control.Bounds), $"Clipped {control.Name}: {control.Bounds}");
+                using (var dialPad = UiAudit.Capture(dialog))
+                    dialPad.Save(Path.Combine(output, prefix + "-dial-pad.png"));
                 consultation.PerformClick();
                 await WaitForOperationAsync(panel);
                 Assert.AreEqual("0305550100", service.ConsultationDestination);
@@ -304,6 +321,13 @@ public sealed partial class AppShellTests
     private sealed class CallAudioDouble(CallSnapshot call) : ITelephonyService, IConversationAudioService, ICallConsultationService, ICallConferenceService
     {
         internal ConversationAudioSnapshot Audio { get; set; } = new(75, false, 43, 65) { MicrophoneVolumePercent = 80 };
+        public List<char> DialPadTones { get; } = [];
+        public Task PlayDialPadToneAsync(Guid callId, char digit, CancellationToken token)
+        {
+            Assert.AreEqual(call.Id, callId);
+            DialPadTones.Add(digit);
+            return Task.CompletedTask;
+        }
         public ConversationAudioSnapshot? GetAudio(Guid callId) => callId == call.Id ? Audio : null;
         public Task SetPlaybackVolumeAsync(Guid callId, int percent, CancellationToken token)
         { Assert.AreEqual(call.Id, callId); Audio = Audio with { PlaybackVolumePercent = percent }; return Task.CompletedTask; }

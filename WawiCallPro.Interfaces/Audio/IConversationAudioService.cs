@@ -17,4 +17,6 @@ public interface IConversationAudioService
     Task SetPlaybackVolumeAsync(Guid callId, int percent, CancellationToken cancellationToken = default);
     Task SetMicrophoneVolumeAsync(Guid callId, int percent, CancellationToken cancellationToken = default);
     Task SetMicrophoneMutedAsync(Guid callId, bool muted, CancellationToken cancellationToken = default);
+    /// <summary>Plays a key tone on the call's local playback device without sending a SIP or RTP event.</summary>
+    Task PlayDialPadToneAsync(Guid callId, char digit, CancellationToken cancellationToken = default) => Task.CompletedTask;
 }

@@ -521,9 +521,8 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
         var code = digits.IndexOf(char.ToUpperInvariant(digit));
         if (code < 0) throw new TelephonyException("InvalidDtmf");
         using var stopping = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, agent.Stopping.Token);
-        var feedback = conferenceCallId is null
-            ? agent.Media?.ConversationAudio?.PlayDtmfFeedbackAsync(digits[code], stopping.Token) ?? Task.CompletedTask
-            : Task.CompletedTask;
+        var localAudio = conferenceCallId is null ? agent.Media?.ConversationAudio : _agent?.Media?.ConversationAudio;
+        var feedback = localAudio?.PlayDtmfFeedbackAsync(digits[code], stopping.Token) ?? Task.CompletedTask;
         try
         {
             if (_account!.Connection.DtmfMethod == SipDtmfMethod.SipInfo
