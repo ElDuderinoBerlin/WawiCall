@@ -224,7 +224,7 @@ public sealed class PlaybackPacketTimeline(int sampleRate, long referenceQpc, Ti
         [8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000, 64000, 88200, 96000, 176400, 192000];
     private bool _started, _firstPacketDiscontinuous;
     private long _firstDevice, _firstQpc, _lastQpc;
-    private Int128 _endFrame;
+    private Int128 _startFrame, _endFrame;
     private int? _deviceRate;
     internal int? DeviceRate => _deviceRate;
     internal long PreviousEndFrame => (long)_endFrame;
@@ -259,12 +259,19 @@ public sealed class PlaybackPacketTimeline(int sampleRate, long referenceQpc, Ti
                 confirmedPartialStart = _deviceRate != sampleRate;
             }
         }
-        // Some endpoints flag both startup packets. Accept the second flag only when the partial first
-        // packet and the new full period have already been corroborated by the counter and QPC.
-        if (continuing && discontinuity && !confirmedPartialStart) throw Reject(PlaybackTimelineRejection.Discontinuity);
         var deviceRate = _deviceRate ?? sampleRate;
         var frameOffset = ((Int128)deviceOffset * sampleRate + deviceRate / 2) / deviceRate;
         if (frameOffset < _endFrame) throw Reject(PlaybackTimelineRejection.FrameOverlap);
+
+        // A flagged packet can follow an ordinary device overrun. Keep its absolute position so
+        // the missing frames stay silent, but only when both clocks agree across the short gap.
+        if (continuing && discontinuity && !confirmedPartialStart)
+        {
+            var gap = frameOffset - _endFrame;
+            var expected = (frameOffset - _startFrame) * TimeSpan.TicksPerSecond / sampleRate;
+            if (gap > sampleRate / 4 || Int128.Abs((Int128)qpc - _lastQpc - expected) > TimeSpan.FromMilliseconds(5).Ticks)
+                throw Reject(PlaybackTimelineRejection.Discontinuity);
+        }
 
         var elapsed = frameOffset * TimeSpan.TicksPerSecond / sampleRate;
         if (Int128.Abs((Int128)qpc - _firstQpc - elapsed) > TimeSpan.FromMilliseconds(50).Ticks)
@@ -272,6 +279,7 @@ public sealed class PlaybackPacketTimeline(int sampleRate, long referenceQpc, Ti
         var ticks = (Int128)referenceOffset.Ticks + _firstQpc - referenceQpc + elapsed;
         if (ticks < -TimeSpan.FromSeconds(2).Ticks || ticks + (Int128)frames * TimeSpan.TicksPerSecond / sampleRate > TimeSpan.FromHours(8).Ticks)
             throw Reject(PlaybackTimelineRejection.OutsideRecordingRange);
+        _startFrame = frameOffset;
         _endFrame = frameOffset + frames;
         _lastQpc = qpc;
         return TimeSpan.FromTicks((long)ticks);

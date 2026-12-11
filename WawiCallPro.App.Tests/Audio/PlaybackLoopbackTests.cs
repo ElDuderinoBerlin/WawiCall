@@ -14,6 +14,17 @@ namespace WawiCallPro.App.Tests;
 public sealed class PlaybackLoopbackTests
 {
     [TestMethod]
+    public void DeviceClockContinuesAfterFlaggedContiguousAndMissingPackets()
+    {
+        const long startQpc = 55_033_656_678;
+        var timeline = new PlaybackPacketTimeline(48000, startQpc, TimeSpan.Zero);
+        Assert.AreEqual(TimeSpan.Zero, timeline.Map(1_682_880, startQpc, 480, true));
+        Assert.AreEqual(TimeSpan.FromMilliseconds(10), timeline.Map(1_683_360, startQpc + 99_761, 480, true));
+        Assert.AreEqual(TimeSpan.FromMilliseconds(30), timeline.Map(1_684_320, startQpc + 299_700, 480, true));
+        Assert.AreEqual(TimeSpan.FromMilliseconds(40), timeline.Map(1_684_800, startQpc + 400_000, 480, false));
+    }
+
+    [TestMethod]
     public async Task SelectedNativeLoopbackReceivesKnownOutputAndCanReopen()
     {
         var deviceName = Environment.GetEnvironmentVariable("WCP_LOOPBACK_OUTPUT_DEVICE");
@@ -125,7 +136,8 @@ public sealed class PlaybackLoopbackTests
         Assert.AreEqual(TimeSpan.FromMilliseconds(20), timeline.Map(firstPosition + 320, startQpc + 200_000, 480, false));
         Assert.AreEqual(TimeSpan.FromMilliseconds(40), timeline.Map(firstPosition + 640, startQpc + 400_000, 480, false));
         Assert.Throws<PcmRecordingException>(() => timeline.Map(firstPosition + 720, startQpc + 450_000, 480, false));
-        var discontinuity = Assert.Throws<PcmRecordingException>(() => timeline.Map(firstPosition + 800, startQpc + 500_000, 480, true));
+        Assert.AreEqual(TimeSpan.FromMilliseconds(50), timeline.Map(firstPosition + 800, startQpc + 500_000, 480, true));
+        var discontinuity = Assert.Throws<PcmRecordingException>(() => timeline.Map(firstPosition + 880, startQpc + 550_000, 480, true));
         Assert.AreEqual(PcmRecordingFailure.TimelineConflict, discontinuity.Failure);
     }
 
@@ -151,7 +163,7 @@ public sealed class PlaybackLoopbackTests
         var timeline = new PlaybackPacketTimeline(48000, 100_000_000, TimeSpan.Zero);
         timeline.Map(1000, 100_000_000, 480, false);
         Assert.Throws<PcmRecordingException>(() => timeline.Map(reason == "overlap" ? 1200 : reason == "negative" ? -1 : 1480,
-            reason == "clock" ? 110_000_000 : 100_100_000, 480, reason == "discontinuity"));
+            reason is "clock" or "discontinuity" ? 110_000_000 : 100_100_000, 480, reason == "discontinuity"));
     }
 
     [TestMethod]
