@@ -59,7 +59,8 @@ public sealed partial class SipTelephonyService : ILiveCallRecordingService
 
             await EnqueueAsync(() =>
             {
-                if (!_stopping && !_joiningConference && ReferenceEquals(_agent, agent) && agent.State?.Current.State == CallState.Connected && !IsConferenceActive(agent.Id)
+                if (!_stopping && !_joiningConference && !_startingConsultation && ReferenceEquals(_agent, agent)
+                    && agent.State?.Current.State == CallState.Connected && !IsConferenceActive(agent.Id)
                     && agent.AutomaticRecordingStart is null && agent.ManualRecordingStart is not { IsCompleted: false } && GetRecording(agent.Id).State == LiveRecordingState.Idle)
                 {
                     // Waiting for both PCM inputs must not occupy the SIP event queue.

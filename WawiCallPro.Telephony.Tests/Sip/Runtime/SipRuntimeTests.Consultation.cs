@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Net;
 using SIPSorcery.SIP;
 using SIPSorcery.SIP.App;
+using WawiCallPro.Interfaces.Audio;
 using WawiCallPro.Interfaces.Companies;
 using WawiCallPro.Interfaces.Telephony;
 
@@ -25,11 +26,13 @@ public sealed partial class SipRuntimeTests
     [DataRow("conference-remove-second")]
     [DataRow("conference-end-all")]
     [DataRow("conference-dtmf")]
+    [DataRow("conference-recording")]
     [DataRow("conference-failure")]
     public async Task ConsultationKeepsSeparateDialogsAndReturnsToPrimary(string outcome)
     {
         await using var fixture = await Fixture.CreateAsync();
         fixture.Media.FailConference = outcome == "conference-failure";
+        if (outcome == "conference-recording") fixture.Media.Wrap = static media => new LiveMedia(media);
         await fixture.Runtime.ConnectAsync();
         await UntilAsync(() => fixture.Runtime.Registration.State == RegistrationState.Registered);
 
@@ -88,7 +91,19 @@ public sealed partial class SipRuntimeTests
         else primary = await fixture.Runtime.DialAsync(company, $"sip:first@127.0.0.1:{firstChannel.Port}");
         CallSnapshot Call(Guid id) => fixture.Runtime.GetCalls().Single(call => call.Id == id);
         await UntilAsync(() => Call(primary).State == CallState.Connected);
+        var recordingAtHold = new TaskCompletionSource<LiveRecordingState>(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (outcome == "conference-recording")
+        {
+            await fixture.Runtime.StartLiveRecordingAsync(primary);
+            firstTransport.SIPRequestInTraceEvent += (_, _, request) =>
+            {
+                if (request.Method == SIPMethodsEnum.INVITE && !string.IsNullOrEmpty(request.Header.To.ToTag))
+                    recordingAtHold.TrySetResult(fixture.Runtime.GetRecording(primary).State);
+            };
+        }
         var secondary = await fixture.Runtime.StartConsultationAsync(primary, $"sip:second@127.0.0.1:{secondChannel.Port}");
+        if (outcome == "conference-recording")
+            Assert.AreEqual(LiveRecordingState.Completed, await recordingAtHold.Task.WaitAsync(TimeSpan.FromSeconds(5)));
         var firstRequest = await firstInvite.Task.WaitAsync(TimeSpan.FromSeconds(5));
         var secondRequest = await secondInvite.Task.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.AreNotEqual(firstRequest.Header.CallId, secondRequest.Header.CallId);
@@ -147,6 +162,7 @@ public sealed partial class SipRuntimeTests
             case "cancel":
             case "conference":
             case "conference-dtmf":
+            case "conference-recording":
             case "conference-failure":
                 await fixture.Runtime.CancelConsultationAsync(primary);
                 await secondEnded.Task.WaitAsync(TimeSpan.FromSeconds(5));

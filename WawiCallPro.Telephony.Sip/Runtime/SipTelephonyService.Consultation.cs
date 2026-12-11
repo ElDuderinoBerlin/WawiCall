@@ -8,6 +8,7 @@ public sealed partial class SipTelephonyService : ICallConsultationService
 {
     private readonly ConcurrentDictionary<Guid, Guid> _consultationParents = new();
     private volatile Agent? _consultation;
+    private volatile bool _startingConsultation;
 
     public Guid? GetConsultationCallId(Guid callId)
     {
@@ -35,8 +36,12 @@ public sealed partial class SipTelephonyService : ICallConsultationService
             }
 
             Agent? second = null;
+            _startingConsultation = true;
             try
             {
+                // Pausing playback can invalidate the WASAPI loopback timeline of an active recording.
+                await FinalizeBeforeConferenceAsync(primary, cancellationToken).ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
                 await PauseConsultationAudioAsync(primary).ConfigureAwait(false);
                 cancellationToken.ThrowIfCancellationRequested();
                 await SetDialogHoldAsync(primary, true, cancellationToken).ConfigureAwait(false);
@@ -71,6 +76,7 @@ public sealed partial class SipTelephonyService : ICallConsultationService
                 await TryReturnToPrimaryAsync(primary).ConfigureAwait(false);
                 throw;
             }
+            finally { _startingConsultation = false; }
         }
         finally { _commands.Release(); }
     }
