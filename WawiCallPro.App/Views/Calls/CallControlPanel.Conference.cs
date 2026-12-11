@@ -8,20 +8,18 @@ public partial class CallControlPanel
     private void UpdateConferenceParticipants(CallSnapshot? second, bool merged)
     {
         var first = _call;
-        var showParticipants = first is not null && second is not null && !IsEnded(first);
-        firstParticipant.Visible = secondParticipant.Visible = showParticipants;
-        firstParticipant.Text = first is null ? "" : ParticipantStatus(first, "Erstes Gespräch");
-        secondParticipant.Text = second is null ? "" : ParticipantStatus(second, "Zweites Gespräch");
-        removeFirstParticipant.Visible = removeSecondParticipant.Visible = merged;
+        firstParticipant.Text = first is null ? "Erstes Gespräch · –" : ParticipantStatus(first, "Erstes Gespräch");
+        secondParticipant.Text = second is null ? "Zweites Gespräch · –" : ParticipantStatus(second, "Zweites Gespräch");
+        firstParticipant.ToolTip = first is null ? "" : ParticipantName(first, "Erstes Gespräch");
+        secondParticipant.ToolTip = second is null ? "" : ParticipantName(second, "Zweites Gespräch");
         removeFirstParticipant.Enabled = merged && !_busy && _stopTask is null && first is not null && !IsEnded(first);
         removeSecondParticipant.Enabled = merged && !_busy && _stopTask is null && second is not null && !IsEnded(second);
-        dtmfTargetLabel.Visible = dtmfTarget.Visible = merged;
 
         var targets = new List<ConferenceTarget>(2);
         if (merged && first is { State: CallState.Connected })
-            targets.Add(new(first.Id, ParticipantName(first, "Erstes Gespräch")));
+            targets.Add(new(first.Id, "Erstes Gespräch", firstParticipant.ToolTip));
         if (merged && second is { State: CallState.Connected })
-            targets.Add(new(second.Id, ParticipantName(second, "Zweites Gespräch")));
+            targets.Add(new(second.Id, "Zweites Gespräch", secondParticipant.ToolTip));
         dtmfTarget.Enabled = targets.Count > 0;
         if (dtmfTarget.Properties.Items.Cast<ConferenceTarget>().SequenceEqual(targets)) return;
 
@@ -46,11 +44,13 @@ public partial class CallControlPanel
             CallState.Failed => "Fehlgeschlagen",
             _ => "Rufaufbau …"
         };
-        return $"{ParticipantName(call, role)} · {state}";
+        return $"{role} · {state}";
     }
 
     private void DtmfTarget_Changed(object? sender, EventArgs e)
     {
+        dtmfTarget.ToolTip = (dtmfTarget.SelectedItem as ConferenceTarget)?.Description
+            ?? "Teilnehmer auswählen, der die Tonwahl empfangen soll.";
         UpdateKeypad();
     }
 
@@ -62,7 +62,7 @@ public partial class CallControlPanel
             await CommandAsync((service, id, token) => ((ICallConferenceService)service).RemoveConferenceParticipantAsync(id, target, token));
     }
 
-    private sealed record ConferenceTarget(Guid Id, string Label)
+    private sealed record ConferenceTarget(Guid Id, string Label, string Description)
     {
         public override string ToString() => Label;
     }

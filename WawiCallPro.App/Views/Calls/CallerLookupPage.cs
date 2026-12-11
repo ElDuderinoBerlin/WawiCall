@@ -78,7 +78,7 @@ public partial class CallerLookupPage : XtraUserControl
         _state?.RestoreTab(tabs, "CallerLookup");
     }
 
-    private void NotesTab_Changed(object? sender, EventArgs e) => actions.Visible = tabs.SelectedTabPage != notesTab;
+    private void NotesTab_Changed(object? sender, EventArgs e) => actions.Enabled = tabs.SelectedTabPage != notesTab;
 
     internal void FocusNotes()
     {

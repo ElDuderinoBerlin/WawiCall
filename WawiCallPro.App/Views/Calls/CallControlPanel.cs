@@ -45,9 +45,8 @@ public partial class CallControlPanel : XtraUserControl
         _dtmfButtons = [dtmfOne, dtmfTwo, dtmfThree, dtmfFour, dtmfFive, dtmfSix,
             dtmfSeven, dtmfEight, dtmfNine, dtmfStar, dtmfZero, dtmfHash];
         UiButtonSizing.Attach(this);
-        UiButtonSizing.Apply(answerButton, endButton, holdButton, recordingButton, muteMicrophone);
-        UiButtonSizing.Apply(consultationButton, cancelConsultationNumber, mergeConferenceButton);
-        UiButtonSizing.Apply(removeFirstParticipant, removeSecondParticipant);
+        UiButtonSizing.Apply(answerButton, endButton, holdButton, recordingButton, muteMicrophone,
+            consultationButton, cancelConsultationNumber, mergeConferenceButton, removeFirstParticipant, removeSecondParticipant);
         UiButtonSizing.Apply(_dtmfButtons);
         _operation = new(this, statusLabel);
         _recordingOperation = new(this, recordingStatus);
@@ -115,9 +114,11 @@ public partial class CallControlPanel : XtraUserControl
         const int rowsAboveKeypad = 6;
         var margin = endButton.Margin;
         var meterMargin = new Padding(margin.Left, LogicalToDeviceUnits(2), margin.Right, LogicalToDeviceUnits(2));
-        var keyWidth = dtmfOne.MinimumSize.Width + margin.Horizontal;
+        var numberWidth = TextRenderer.MeasureText("+491234567890123", consultationNumber.Font).Width + LogicalToDeviceUnits(30);
+        var keyWidth = Math.Max(dtmfOne.MinimumSize.Width, (numberWidth + keysPerRow - 1) / keysPerRow) + margin.Horizontal;
+        var keypadMargin = new Padding(margin.Left, LogicalToDeviceUnits(3), margin.Right, LogicalToDeviceUnits(3));
         var actionTextWidth = Math.Max(TextRenderer.MeasureText("Aufnahme wiederholen", recordingButton.Font).Width,
-            TextRenderer.MeasureText("Teilnehmer hinzufügen", answerButton.Font).Width);
+            TextRenderer.MeasureText("Teilnehmer hinzufügen", consultationButton.Font).Width);
         var coveredWidth = Math.Max(actionTextWidth + recordingButton.Padding.Horizontal, recordingButton.MinimumSize.Width)
             + margin.Horizontal;
         var audioSlot = Math.Max(keyWidth, (coveredWidth + keysPerRow - 1) / keysPerRow);
@@ -126,29 +127,18 @@ public partial class CallControlPanel : XtraUserControl
         var sideBySide = audioColumns * audioSlot + keysPerRow * keyWidth + gap <= available;
         var keyColumn = sideBySide ? audioColumns : 0;
         var numberRow = sideBySide ? 0 : rowsAboveKeypad;
-        var keyRow = numberRow + (_enteringConsultationNumber ? 1 : 0);
+        var keyRow = numberRow + 1;
         var keypadMoved = layout.GetRow(dtmfOne) != keyRow;
 
         _arrangingControls = true;
         layout.SuspendLayout();
         try
         {
-            if (_enteringConsultationNumber)
-            {
-                var numberCell = new TableLayoutPanelCellPosition(keyColumn, numberRow);
-                var numberMargin = new Padding(margin.Left + (sideBySide ? gap : 0), margin.Top, margin.Right, margin.Bottom);
-                var numberWidth = TextRenderer.MeasureText("+491234567890123", consultationNumber.Font).Width + LogicalToDeviceUnits(30);
-                var numberSize = new Size(numberWidth, 0);
-                if (layout.GetCellPosition(consultationNumber) != numberCell) layout.SetCellPosition(consultationNumber, numberCell);
-                if (layout.GetColumnSpan(consultationNumber) != (sideBySide ? 4 : 6))
-                    layout.SetColumnSpan(consultationNumber, sideBySide ? 4 : 6);
-                if (consultationNumber.Margin != numberMargin) consultationNumber.Margin = numberMargin;
-                if (consultationNumber.MaximumSize != numberSize) consultationNumber.MaximumSize = numberSize;
-            }
-            var targetWidth = TextRenderer.MeasureText("Zweites Gespräch · +491234567890123", dtmfTarget.Font).Width
-                + LogicalToDeviceUnits(30);
-            var usableTargetWidth = Math.Min(targetWidth, Math.Max(0, available - keysPerRow * audioSlot - dtmfTarget.Margin.Horizontal));
-            if (dtmfTarget.Width != usableTargetWidth) dtmfTarget.Width = usableTargetWidth;
+            var numberCell = new TableLayoutPanelCellPosition(keyColumn, numberRow);
+            var firstKeyMargin = new Padding(keypadMargin.Left + (sideBySide ? gap : 0), keypadMargin.Top,
+                keypadMargin.Right, keypadMargin.Bottom);
+            if (layout.GetCellPosition(consultationNumber) != numberCell) layout.SetCellPosition(consultationNumber, numberCell);
+            if (consultationNumber.Margin != firstKeyMargin) consultationNumber.Margin = firstKeyMargin;
             for (var column = 0; column < audioColumns + keysPerRow; column++)
             {
                 var width = column < audioColumns ? audioSlot :
@@ -162,15 +152,17 @@ public partial class CallControlPanel : XtraUserControl
                 var button = _dtmfButtons[index];
                 var cell = new TableLayoutPanelCellPosition(keyColumn + index % keysPerRow, keyRow + index / keysPerRow);
                 if (!layout.GetCellPosition(button).Equals(cell)) layout.SetCellPosition(button, cell);
-                var inset = sideBySide && index % keysPerRow == 0
-                    ? new Padding(margin.Left + gap, margin.Top, margin.Right, margin.Bottom) : margin;
+                var inset = index % keysPerRow == 0 ? firstKeyMargin : keypadMargin;
                 if (button.Margin != inset) button.Margin = inset;
-                var anchor = sideBySide ? AnchorStyles.Left | AnchorStyles.Right : AnchorStyles.Left;
-                if (button.Dock != DockStyle.None) button.Dock = DockStyle.None;
-                if (button.Anchor != anchor) button.Anchor = anchor;
+                if (button.Anchor != (AnchorStyles.Left | AnchorStyles.Right))
+                    button.Anchor = AnchorStyles.Left | AnchorStyles.Right;
             }
             if (volumeLabel.Margin != meterMargin) volumeLabel.Margin = meterMargin;
             if (microphoneLabel.Margin != meterMargin) microphoneLabel.Margin = meterMargin;
+            if (firstParticipant.Margin != meterMargin) firstParticipant.Margin = meterMargin;
+            if (secondParticipant.Margin != meterMargin) secondParticipant.Margin = meterMargin;
+            if (dtmfTargetLabel.Margin != meterMargin) dtmfTargetLabel.Margin = meterMargin;
+            if (dtmfTarget.Margin != margin) dtmfTarget.Margin = margin;
             if (microphonePeak.Margin != meterMargin) microphonePeak.Margin = meterMargin;
             if (playbackPeak.Margin != meterMargin) playbackPeak.Margin = meterMargin;
             if (conversationVolume.Margin != meterMargin) conversationVolume.Margin = meterMargin;
@@ -371,7 +363,6 @@ public partial class CallControlPanel : XtraUserControl
     private async void Answer_Click(object? sender, EventArgs e)
     {
         if (IsIncomingRinging) await CommandAsync((service, id, token) => service.AnswerAsync(id, token));
-        else if (answerButton.Enabled) Consultation_Click(sender, e);
     }
     private async void End_Click(object? sender, EventArgs e)
     {
@@ -401,20 +392,13 @@ public partial class CallControlPanel : XtraUserControl
             && (secondId.HasValue || primary.State == CallState.Connected);
         var merged = ConferenceActive;
         if (!active || secondId.HasValue) _enteringConsultationNumber = false;
-        var canAdd = active && !secondId.HasValue && !_enteringConsultationNumber;
-        answerButton.Text = canAdd ? "Teilnehmer hinzufügen" : "Annehmen";
-        answerButton.ToolTip = canAdd ? "Rückrufnummer mit dem Tastenfeld eingeben." : "Den eingehenden Anruf verbinden.";
-        answerButton.Visible = IsIncomingRinging || canAdd;
-        answerButton.Enabled = (IsIncomingRinging || canAdd) && _telephony is not null
+        answerButton.Enabled = IsIncomingRinging && _telephony is not null
             && !_busy && _stopTask is null && !_lifetime.IsCancellationRequested;
-        consultationNumber.Visible = active && _enteringConsultationNumber;
-        cancelConsultationNumber.Visible = consultationNumber.Visible;
-        consultationButton.Visible = active && !merged && !canAdd;
         consultationNumber.Enabled = active && _enteringConsultationNumber && !_busy && _stopTask is null;
         cancelConsultationNumber.Enabled = consultationNumber.Enabled;
-        consultationButton.Enabled = active && !_busy && _stopTask is null
+        consultationButton.Enabled = active && !merged && !_busy && _stopTask is null
             && (!_enteringConsultationNumber || !string.IsNullOrWhiteSpace(consultationNumber.Text));
-        consultationButton.Text = secondId.HasValue ? "Rückruf beenden" :
+        consultationButton.Text = secondId.HasValue && !merged ? "Rückruf beenden" :
             _enteringConsultationNumber ? "Anrufen" : "Teilnehmer hinzufügen";
         consultationButton.ToolTip = secondId.HasValue
             ? "Zweites Gespräch beenden und das erste Gespräch fortsetzen."
@@ -422,9 +406,8 @@ public partial class CallControlPanel : XtraUserControl
                 : "Rückrufnummer mit dem Tastenfeld eingeben.";
         var second = secondId is { } id ? _telephony?.GetCalls().FirstOrDefault(call => call.Id == id) : null;
         UpdateConferenceParticipants(second, merged);
-        mergeConferenceButton.Visible = active && !merged && second?.State == CallState.Connected
+        mergeConferenceButton.Enabled = active && !merged && !_busy && _stopTask is null && second?.State == CallState.Connected
             && _telephony is ICallConferenceService { SupportsConference: true };
-        mergeConferenceButton.Enabled = !_busy && _stopTask is null;
         consultationStatus.Text = merged ? "Dreierkonferenz verbunden" : second?.State switch
         {
             CallState.Connected => "Zweites Gespräch verbunden",
@@ -432,12 +415,11 @@ public partial class CallControlPanel : XtraUserControl
             _ when secondId.HasValue => "Zweites Gespräch wird aufgebaut …",
             _ => ""
         };
-        consultationStatus.Visible = _externalStatus is null && consultationStatus.Text.Length > 0;
     }
 
     private async void MergeConference_Click(object? sender, EventArgs e)
     {
-        if (!mergeConferenceButton.Visible || !mergeConferenceButton.Enabled) return;
+        if (!mergeConferenceButton.Enabled) return;
         await CommandAsync((service, id, token) => service is ICallConferenceService conference
             ? conference.MergeConsultationAsync(id, token) : Task.CompletedTask);
     }
@@ -450,7 +432,7 @@ public partial class CallControlPanel : XtraUserControl
         _dtmfQueue.Clear();
         consultationNumber.EditValue = null;
         UpdateButtons();
-        answerButton.Focus();
+        consultationButton.Focus();
     }
 
     private void ConsultationNumber_KeyDown(object? sender, KeyEventArgs e)

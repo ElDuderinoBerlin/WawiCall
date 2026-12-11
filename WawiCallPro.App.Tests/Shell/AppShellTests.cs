@@ -596,6 +596,9 @@ public sealed partial class AppShellTests
         Assert.AreEqual(("Answer", call.Id), service.Commands.Single());
         Assert.IsTrue(SendShortcut(dialog, Keys.Alt | Keys.N));
         Assert.AreSame(Field<XtraTabPage>(dialog.Page, "notesTab"), Field<XtraTabControl>(dialog.Page, "tabs").SelectedTabPage);
+        var callerActions = Field<TableLayoutPanel>(dialog.Page, "actions");
+        Assert.IsTrue(callerActions.Visible);
+        Assert.IsFalse(callerActions.Enabled);
         service.Current = call with { Revision = call.Revision + 1, State = CallState.Connected };
         dialog.ObserveCall(service.Current);
         Assert.IsTrue(SendShortcut(dialog, Keys.Alt | Keys.B));
