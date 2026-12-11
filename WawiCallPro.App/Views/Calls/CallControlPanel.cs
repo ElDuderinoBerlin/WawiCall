@@ -91,7 +91,6 @@ public partial class CallControlPanel : XtraUserControl
     {
         if (_disposed) return;
         var available = !_busy && _stopTask is null && !_lifetime.IsCancellationRequested && _telephony is not null && _call is not null && !IsEnded(_call);
-        answerButton.Enabled = available && IsIncomingRinging;
         endButton.Text = IsIncomingRinging ? "Ablehnen" : ConferenceActive ? "Konferenz beenden" : "Auflegen";
         endButton.Enabled = available && (IsIncomingRinging || _call!.Direction == CallDirection.Outgoing
             || _call.State is CallState.Connected or CallState.Held);
@@ -117,7 +116,8 @@ public partial class CallControlPanel : XtraUserControl
         var margin = endButton.Margin;
         var meterMargin = new Padding(margin.Left, LogicalToDeviceUnits(2), margin.Right, LogicalToDeviceUnits(2));
         var keyWidth = dtmfOne.MinimumSize.Width + margin.Horizontal;
-        var actionTextWidth = TextRenderer.MeasureText("Aufnahme wiederholen", recordingButton.Font).Width;
+        var actionTextWidth = Math.Max(TextRenderer.MeasureText("Aufnahme wiederholen", recordingButton.Font).Width,
+            TextRenderer.MeasureText("Teilnehmer hinzufügen", answerButton.Font).Width);
         var coveredWidth = Math.Max(actionTextWidth + recordingButton.Padding.Horizontal, recordingButton.MinimumSize.Width)
             + margin.Horizontal;
         var audioSlot = Math.Max(keyWidth, (coveredWidth + keysPerRow - 1) / keysPerRow);
@@ -354,7 +354,10 @@ public partial class CallControlPanel : XtraUserControl
         });
     }
     private async void Answer_Click(object? sender, EventArgs e)
-    { if (IsIncomingRinging) await CommandAsync((service, id, token) => service.AnswerAsync(id, token)); }
+    {
+        if (IsIncomingRinging) await CommandAsync((service, id, token) => service.AnswerAsync(id, token));
+        else if (answerButton.Enabled) Consultation_Click(sender, e);
+    }
     private async void End_Click(object? sender, EventArgs e)
     {
         if (!endButton.Enabled) return;
@@ -383,14 +386,20 @@ public partial class CallControlPanel : XtraUserControl
             && (secondId.HasValue || primary.State == CallState.Connected);
         var merged = ConferenceActive;
         if (!active || secondId.HasValue) _enteringConsultationNumber = false;
+        var canAdd = active && !secondId.HasValue && !_enteringConsultationNumber;
+        answerButton.Text = canAdd ? "Teilnehmer hinzufügen" : "Annehmen";
+        answerButton.ToolTip = canAdd ? "Rückrufnummer mit dem Tastenfeld eingeben." : "Den eingehenden Anruf verbinden.";
+        answerButton.Visible = IsIncomingRinging || canAdd;
+        answerButton.Enabled = (IsIncomingRinging || canAdd) && _telephony is not null
+            && !_busy && _stopTask is null && !_lifetime.IsCancellationRequested;
         consultationNumber.Visible = active && _enteringConsultationNumber;
         cancelConsultationNumber.Visible = consultationNumber.Visible;
-        consultationButton.Visible = active && !merged;
+        consultationButton.Visible = active && !merged && !canAdd;
         consultationNumber.Enabled = active && _enteringConsultationNumber && !_busy && _stopTask is null;
         cancelConsultationNumber.Enabled = consultationNumber.Enabled;
         consultationButton.Enabled = active && !_busy && _stopTask is null
             && (!_enteringConsultationNumber || !string.IsNullOrWhiteSpace(consultationNumber.Text));
-        consultationButton.Text = secondId.HasValue ? "Zum ersten Gespräch" :
+        consultationButton.Text = secondId.HasValue ? "Rückruf beenden" :
             _enteringConsultationNumber ? "Anrufen" : "Teilnehmer hinzufügen";
         consultationButton.ToolTip = secondId.HasValue
             ? "Zweites Gespräch beenden und das erste Gespräch fortsetzen."
@@ -426,7 +435,7 @@ public partial class CallControlPanel : XtraUserControl
         _dtmfQueue.Clear();
         consultationNumber.Text = "";
         UpdateButtons();
-        consultationButton.Focus();
+        answerButton.Focus();
     }
 
     private void ConsultationNumber_KeyDown(object? sender, KeyEventArgs e)
@@ -466,6 +475,7 @@ public partial class CallControlPanel : XtraUserControl
 
     internal bool TryCallShortcut(Keys key, bool canExecute)
     {
+        if (key == (Keys.Alt | Keys.A) && !IsIncomingRinging) return true;
         var button = key switch
         {
             Keys.Alt | Keys.A => answerButton,

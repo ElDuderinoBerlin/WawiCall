@@ -190,8 +190,9 @@ public sealed partial class AppShellTests
 
                 var secondNumber = Field<TextEdit>(panel, "consultationNumber");
                 var consultation = Field<SimpleButton>(panel, "consultationButton");
-                Assert.IsTrue(!secondNumber.Visible && consultation.Visible && consultation.Enabled);
-                consultation.PerformClick();
+                Assert.IsTrue(!secondNumber.Visible && !consultation.Visible && answer.Enabled);
+                Assert.AreEqual("Teilnehmer hinzufügen", answer.Text);
+                answer.PerformClick();
                 Assert.IsTrue(secondNumber.Visible);
                 Assert.IsFalse(consultation.Enabled);
                 keypad.PerformClick();
@@ -201,7 +202,7 @@ public sealed partial class AppShellTests
                 Assert.IsNull(service.ConsultationDestination);
                 Field<SimpleButton>(panel, "cancelConsultationNumber").PerformClick();
                 Assert.IsFalse(secondNumber.Visible);
-                consultation.PerformClick();
+                answer.PerformClick();
                 Assert.AreEqual("", secondNumber.Text);
                 Field<SimpleButton>(panel, "dtmfZero").PerformClick();
                 secondNumber.Text += "305550100";
@@ -212,7 +213,7 @@ public sealed partial class AppShellTests
                 consultation.PerformClick();
                 await WaitForOperationAsync(panel);
                 Assert.AreEqual("0305550100", service.ConsultationDestination);
-                Assert.AreEqual("Zum ersten Gespräch", consultation.Text);
+                Assert.AreEqual("Rückruf beenden", consultation.Text);
                 Assert.IsFalse(hold.Enabled);
                 Assert.IsTrue(consultation.Right <= table.ClientSize.Width);
                 using (var consultationImage = UiAudit.Capture(dialog))
@@ -255,7 +256,7 @@ public sealed partial class AppShellTests
                 await WaitForOperationAsync(panel);
                 Assert.IsNull(service.GetConsultationCallId(call.Id));
                 Assert.IsFalse(service.IsConferenceActive(call.Id));
-                Assert.AreEqual("Teilnehmer hinzufügen", consultation.Text);
+                Assert.AreEqual("Teilnehmer hinzufügen", answer.Text);
 
                 var keypadBounds = firstKey.Bounds;
                 var actionBounds = Field<SimpleButton>(panel, "answerButton").Bounds;

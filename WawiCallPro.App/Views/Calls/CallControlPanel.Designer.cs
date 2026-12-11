@@ -357,7 +357,7 @@ partial class CallControlPanel
         layout.Controls.Add(secondParticipant, 0, 17);
         layout.SetColumnSpan(secondParticipant, 5);
         removeFirstParticipant.Name = "removeFirstParticipant";
-        removeFirstParticipant.Text = "Trennen";
+        removeFirstParticipant.Text = "Erstes trennen";
         removeFirstParticipant.AccessibleName = "Erstes Gespräch trennen";
         removeFirstParticipant.ToolTip = "Erstes Gespräch trennen und das zweite fortsetzen.";
         removeFirstParticipant.Anchor = System.Windows.Forms.AnchorStyles.Left;
@@ -366,7 +366,7 @@ partial class CallControlPanel
         layout.Controls.Add(removeFirstParticipant, 5, 16);
         layout.SetColumnSpan(removeFirstParticipant, 5);
         removeSecondParticipant.Name = "removeSecondParticipant";
-        removeSecondParticipant.Text = "Trennen";
+        removeSecondParticipant.Text = "Zweites trennen";
         removeSecondParticipant.AccessibleName = "Zweites Gespräch trennen";
         removeSecondParticipant.ToolTip = "Zweites Gespräch trennen und das erste fortsetzen.";
         removeSecondParticipant.Anchor = System.Windows.Forms.AnchorStyles.Left;
