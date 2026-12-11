@@ -84,6 +84,10 @@ Phase 0 plus Phasen 1–4 ergeben **14–24 PT**.
 
 ## Phase 5 · Optional · Lokale Teilnehmerliste und vier bis sechs Personen · 5–10 PT
 
+WawiCallPro unterstützt derzeit eine lokale Dreierkonferenz mit dem Arbeitsplatz und zwei externen Gegenstellen. Vier bis sechs Personen erfordern drei bis fünf gleichzeitige SIP-Gespräche, eine erweiterte Teilnehmerverwaltung und einen Audiomix für jede Gegenstelle.
+
+Die FRITZ!Box 6660 Cable erlaubt laut Hersteller bis zu vier gleichzeitige VoIP-Verbindungen. Ein Gespräch mit einem IP-Telefon am LAN/WAN belegt zwei davon. Für einen vierten Teilnehmer braucht die lokale Konferenz deshalb einen SIP-Anschluss mit mindestens drei gleichzeitigen Gesprächen. Bei einem Konferenzraum führt WawiCallPro ein Gespräch zum Raum. Die Teilnehmenden wählen sich separat ein und der Konferenzdienst übernimmt die Mischung. [FRITZ!Box-Kanalgrenzen](https://fritz.com/en/apps/knowledge-base/FRITZ-Box-6660-cable/421_Maximum-number-of-calls-over-the-FRITZ-Box)
+
 - [ ] Einladen, Entfernen und Status je Dialog ergänzen.
 - [ ] Gleichzeitige Zu- und Abgänge sowie Audio- und CPU-Last auf der Zielhardware bei der festgelegten Teilnehmergrenze prüfen.
 
