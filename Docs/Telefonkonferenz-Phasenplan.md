@@ -81,6 +81,8 @@ Für regelmäßige Konferenzen mit vier oder mehr Personen ist der Raum auf der 
 - [ ] Halten, Einladungsabbruch, Auflegen während des Aufbaus, Auflegen durch die Gegenstelle, längere Gespräche und Audio-Gerätewechsel prüfen.
 - [ ] Debug-Log mit lokalen IDs für Konferenz und Dialoge prüfen. Sprachkanalgrenzen und vereinbarte Fehlerfälle mit verständlichen Meldungen abdecken.
 - [ ] **Abnahme** · Dreierkonferenz auf dem bestätigten Anschluss testen. Einzelgespräch, normalen Aufnahmeablauf und Vermittlung als Regression prüfen.
+  - [x] ✅ FRITZ!Box-Einzelgespräch am 12.12.2026 um 01:43 Uhr · Die automatische WASAPI-Aufnahme lief bis zum Auflegen. Die gespeicherte MP3 wurde vollständig dekodiert und enthielt ein Audiosignal (22,9 Sekunden).
+  - [x] ✅ Wiedergabe der FRITZ!Box-Aufnahme von 01:48 Uhr am 12.12.2026 · Im Pro-Debug-Build 0.1.993 erreichte der Regler beim natürlichen Wiedergabeende den rechten Rand. Ein weiterer Klick auf Play startete die Aufnahme von vorn. Fix `29322bc`.
 
 Phase 0 plus Phasen 1–4 ergeben **14–24 PT**.
 
