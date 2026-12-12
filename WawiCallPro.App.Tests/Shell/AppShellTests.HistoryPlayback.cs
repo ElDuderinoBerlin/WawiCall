@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using DevExpress.Utils;
 using DevExpress.XtraEditors;
 using DevExpress.XtraGrid.Views.Grid;
 using DevExpress.XtraGrid.Views.Grid.ViewInfo;
@@ -97,7 +98,14 @@ public sealed partial class AppShellTests
         preview.FocusedColumn = preview.Columns["Progress"];
         preview.ShowEditor();
         Assert.IsInstanceOfType<TrackBarControl>(preview.ActiveEditor);
-        ((TrackBarControl)preview.ActiveEditor!).Value = 2500;
+        var slider = (TrackBarControl)preview.ActiveEditor!;
+        slider.Value = 2500;
+        Assert.IsTrue(slider.Properties.ShowValueToolTip);
+        var tooltip = typeof(HistoryPage).GetMethod("PlaybackPosition_BeforeShowValueToolTip",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        var showArgs = ToolTipController.DefaultController.CreateShowArgs();
+        tooltip.Invoke(page, [slider, new TrackBarValueToolTipEventArgs(showArgs)]);
+        Assert.AreEqual("00:06.750", showArgs.ToolTip);
         Assert.AreEqual("00:06", preview.GetRowCellValue(0, "Elapsed"));
         Assert.AreEqual(2500, preview.GetRowCellValue(0, "Progress"));
         Assert.IsFalse(player.Started.Task.IsCompleted);

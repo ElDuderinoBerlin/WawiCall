@@ -71,8 +71,9 @@ public partial class HistoryPage
         var seek = new RepositoryItemTrackBar
         {
             Minimum = 0, Maximum = SeekScale, SmallChange = 100, LargeChange = 500,
-            TickStyle = TickStyle.None, AutoSize = false
+            TickStyle = TickStyle.None, AutoSize = false, ShowValueToolTip = true
         };
+        seek.BeforeShowValueToolTip += PlaybackPosition_BeforeShowValueToolTip;
         seek.MouseDown += (_, _) => _draggingPosition = true;
         seek.MouseUp += (_, _) =>
         {
@@ -416,6 +417,23 @@ public partial class HistoryPage
         SeekPlayer(editor.Value / (double)SeekScale);
     }
 
+    private void PlaybackPosition_BeforeShowValueToolTip(object? sender, TrackBarValueToolTipEventArgs e)
+    {
+        if (_updatingPlayer || !ToolTipController.DefaultController.Active
+            || _player is not { } player || _transport is not { } transport
+            || SeekableMedia(player, transport) is not { } media
+            || (sender as TrackBarControl ?? ActivePlayerView()?.ActiveEditor as TrackBarControl) is not { } editor)
+        {
+            e.ShowArgs.Show = false;
+            return;
+        }
+
+        var position = PositionAtFraction(media.Duration, editor.Value / (double)SeekScale);
+        e.ShowArgs.ToolTip = $"{DisplayTime(position)}.{position.Milliseconds:000}";
+        e.ShowArgs.ToolTipType = ToolTipType.Standard;
+        e.ShowArgs.ToolTipLocation = ToolTipLocation.TopCenter;
+    }
+
     private void Player_WaveformMouseDown(object? sender, MouseEventArgs e)
     {
         if (e.Button != MouseButtons.Left || sender is not LayoutView detail || detail != ActivePlayerView()) return;
@@ -432,12 +450,15 @@ public partial class HistoryPage
         if (_stopping || _player is not { } player || _transport is not { } transport
             || SeekableMedia(player, transport) is not { } media) return false;
 
-        var position = TimeSpan.FromTicks((long)(media.Duration.Ticks * fraction));
+        var position = PositionAtFraction(media.Duration, fraction);
         if (player.Playing) transport.Seek(position);
         else player.StartPosition = position;
         RenderPlayer();
         return true;
     }
+
+    private static TimeSpan PositionAtFraction(TimeSpan duration, double fraction) =>
+        TimeSpan.FromTicks((long)(duration.Ticks * fraction));
 
     private HistoryPlaybackMedia? SeekableMedia(PlayerRow player, HistoryPlaybackTransport transport)
     {
