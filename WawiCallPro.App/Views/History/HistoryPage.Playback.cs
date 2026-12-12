@@ -302,6 +302,7 @@ public partial class HistoryPage
         if (_stopping || request != _playbackRequest || !ReferenceEquals(_player, player) || player.Playing) return;
         _transport = player.StartPosition is { } startPosition ? new HistoryPlaybackTransport(startPosition) : new HistoryPlaybackTransport();
         player.StartPosition = null;
+        player.ReachedEnd = false;
         player.Playing = true;
         playerTimer.Start();
         _playing = PlayRecordingAsync(callId, _transport);
@@ -343,9 +344,11 @@ public partial class HistoryPage
         using var cancellation = new CancellationTokenSource();
         _playbackCancellation = cancellation;
         view.CloseEditor();
+        var reachedEnd = false;
         try
         {
             await _playback!.PlayAsync(callId, transport, cancellation.Token);
+            reachedEnd = !cancellation.IsCancellationRequested;
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
         catch (Exception error)
@@ -363,6 +366,7 @@ public partial class HistoryPage
                 {
                     playerTimer.Stop();
                     player.Playing = false;
+                    player.ReachedEnd = reachedEnd;
                     RenderPlayer();
                 }
             }
@@ -513,7 +517,7 @@ public partial class HistoryPage
     {
         if (ActivePlayerView() is not { } detail || _player is not { } player || _transport is not { } transport) return;
         var media = transport.Media ?? _preview?.Media;
-        var position = player.StartPosition ?? transport.Position;
+        var position = player.StartPosition ?? (player.ReachedEnd ? media?.Duration : null) ?? transport.Position;
         UpdateField(nameof(PlayerRow.Elapsed), DisplayTime(position));
         UpdateField(nameof(PlayerRow.Duration), media is null ? "–" : DisplayTime(media.Duration));
         recordingWaveform.SetLevels(_preview is { } preview && preview.Media == media ? preview.Levels : []);
@@ -598,6 +602,7 @@ public partial class HistoryPage
     {
         public Guid Id { get; } = id;
         public bool Playing { get; set; }
+        public bool ReachedEnd { get; set; }
         public TimeSpan? StartPosition { get; set; }
         public string Action => "";
         public string Close => "";

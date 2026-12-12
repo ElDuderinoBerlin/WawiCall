@@ -322,6 +322,27 @@ public sealed partial class AppShellTests
         ClickPlaybackCell(recordedRow);
         Assert.IsTrue(view.GetMasterRowExpanded(recordedRow));
         Assert.AreEqual(0, player.CancelledCount);
+
+        var completed = (LayoutView)view.GetDetailView(recordedRow, 0);
+        completed.FocusedColumn = completed.Columns["Progress"];
+        completed.ShowEditor();
+        var completedSlider = (TrackBarControl)completed.ActiveEditor!;
+        var maximumProgress = completedSlider.Properties.Maximum;
+        player.Transport!.SetPosition(TimeSpan.FromSeconds(26.5));
+        renderPlayer.Invoke(page, []);
+        Assert.IsLessThan(maximumProgress, completedSlider.Value);
+        player.FinishFirstPlayback.TrySetResult();
+        await Field<Task>(page, "_playing").WaitAsync(TimeSpan.FromSeconds(3));
+        Assert.AreEqual("00:27", completed.GetRowCellValue(0, "Elapsed"));
+        Assert.AreEqual(maximumProgress, completed.GetRowCellValue(0, "Progress"));
+        completed.ShowEditor();
+        Assert.AreEqual(maximumProgress, ((TrackBarControl)completed.ActiveEditor!).Value);
+        completed.HideEditor();
+        toggle.Invoke(page, []);
+        await player.Restarted.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        Assert.AreEqual(-1L, player.Transport!.TakeSeek(), "Replay should start at the beginning without a seek to the end.");
+        Assert.IsLessThan(maximumProgress, (int)completed.GetRowCellValue(0, "Progress"));
+
         var nextRow = view.LocateByValue("Id", next);
         ClickPlaybackCell(nextRow);
         await player.NextStarted.Task.WaitAsync(TimeSpan.FromSeconds(3));
@@ -439,6 +460,8 @@ public sealed partial class AppShellTests
     private sealed class HistoryPlaybackDouble(Guid available, Guid? next = null) : IHistoryRecordingPlayback
     {
         public TaskCompletionSource<Guid> Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource FinishFirstPlayback { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Restarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource NextStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public int CancelledCount { get; private set; }
         public HistoryPlaybackTransport? Transport { get; private set; }
@@ -450,9 +473,14 @@ public sealed partial class AppShellTests
 
         public async Task PlayAsync(Guid callId, CancellationToken token)
         {
+            var firstPlayback = false;
             if (callId == next) NextStarted.TrySetResult();
-            else Started.TrySetResult(callId);
-            try { await Task.Delay(Timeout.InfiniteTimeSpan, token); }
+            else if (!(firstPlayback = Started.TrySetResult(callId))) Restarted.TrySetResult();
+            try
+            {
+                if (firstPlayback) await FinishFirstPlayback.Task.WaitAsync(token);
+                else await Task.Delay(Timeout.InfiniteTimeSpan, token);
+            }
             finally { if (token.IsCancellationRequested) CancelledCount++; }
         }
 
