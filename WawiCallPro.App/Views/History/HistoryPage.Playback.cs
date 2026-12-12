@@ -429,8 +429,12 @@ public partial class HistoryPage
         }
 
         var position = PositionAtFraction(media.Duration, editor.Value / (double)SeekScale);
-        e.ShowArgs.ToolTip = $"{DisplayTime(position)}.{position.Milliseconds:000}";
-        e.ShowArgs.ToolTipType = ToolTipType.Standard;
+        var timestamp = $"{DisplayTime(position)}.{position.Milliseconds:000}";
+        var tooltip = new SuperToolTip();
+        tooltip.Items.Add(new ToolTipItem { Text = timestamp });
+        e.ShowArgs.ToolTip = timestamp;
+        e.ShowArgs.SuperTip = tooltip;
+        e.ShowArgs.ToolTipType = ToolTipType.SuperTip;
         e.ShowArgs.ToolTipLocation = ToolTipLocation.TopCenter;
     }
 
