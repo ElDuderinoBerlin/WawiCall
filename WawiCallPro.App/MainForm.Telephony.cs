@@ -114,6 +114,8 @@ public partial class MainForm
         if (_workspace?.Telephony is null) return;
         _workspace.Telephony.RegistrationChanged += TelephonyRegistration_Changed;
         _workspace.Telephony.CallChanged += TelephonyCall_Changed;
+        if (_workspace.Telephony is ICallHistoryChangeSource history)
+            history.CompletedCallSaved += CompletedCall_Saved;
         UpdateTelephonyStatus();
         foreach (var call in _workspace.Telephony.GetCalls()) QueueCall(call);
     }
@@ -124,6 +126,8 @@ public partial class MainForm
         {
             _workspace.Telephony.RegistrationChanged -= TelephonyRegistration_Changed;
             _workspace.Telephony.CallChanged -= TelephonyCall_Changed;
+            if (_workspace.Telephony is ICallHistoryChangeSource history)
+                history.CompletedCallSaved -= CompletedCall_Saved;
         }
         _telephonyUiLifetime.Cancel(); _telephonyUiLifetime.Dispose();
     }
@@ -149,6 +153,23 @@ public partial class MainForm
         catch (OperationCanceledException) { }
         catch (ObjectDisposedException) { }
     }
+    private async void CompletedCall_Saved(object? sender, CallChangedEventArgs e)
+    {
+        if (!IsHandleCreated || IsDisposed) return;
+        try
+        {
+            await InvokeAsync(() =>
+            {
+                if (_closing) return;
+                foreach (var document in _documents.Values)
+                    if (document.Control is Panel { Controls.Count: > 0 } host && host.Controls[0] is HistoryPage history)
+                        history.RequestAutomaticRefresh();
+            }, _telephonyUiLifetime.Token);
+        }
+        catch (OperationCanceledException) { }
+        catch (ObjectDisposedException) { }
+    }
+
     private void UpdateTelephonyStatus()
     {
         sipConnectItem.Enabled = !_startingSipRegistration && _workspace?.TelephonyConnection is not null

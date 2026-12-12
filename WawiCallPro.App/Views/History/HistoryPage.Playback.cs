@@ -396,6 +396,7 @@ public partial class HistoryPage
         }
         _previewCancellation?.Cancel();
         _playbackCancellation?.Cancel();
+        if (_refreshPending) RequestAutomaticRefresh();
     }
 
     private void TogglePlayer()

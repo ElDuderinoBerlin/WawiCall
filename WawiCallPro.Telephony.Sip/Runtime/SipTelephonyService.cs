@@ -20,7 +20,7 @@ using WawiCallPro.Utilities.Operations;
 namespace WawiCallPro.Telephony.Sip;
 
 /// <summary>One registered account with a primary call and an optional consultation dialog.</summary>
-public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyConnection, IIdleTelephonyDisconnect, IDtmfReceiver, ICallLineContextProvider, IAsyncDisposable
+public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyConnection, IIdleTelephonyDisconnect, IDtmfReceiver, ICallLineContextProvider, ICallHistoryChangeSource, IAsyncDisposable
 {
     private readonly ConfigurationStore _settings;
     private readonly ApplicationConfigurationService _configuration;
@@ -106,6 +106,7 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
     public WawiCallPro.Interfaces.PhoneNumbers.PhoneLineContext? GetLineContext(Guid callId) => _callLines.GetValueOrDefault(callId);
     public event EventHandler<RegistrationChangedEventArgs>? RegistrationChanged;
     public event EventHandler<CallChangedEventArgs>? CallChanged;
+    public event EventHandler<CallChangedEventArgs>? CompletedCallSaved;
     public event EventHandler<DtmfReceivedEventArgs>? DtmfReceived;
 
     public async Task ConnectAsync(CancellationToken cancellationToken = default)
@@ -814,6 +815,8 @@ public sealed partial class SipTelephonyService : ITelephonyService, ITelephonyC
                 _outbox.Acknowledge(snapshot);
                 _pendingWrites.Dequeue();
                 _journaled.Remove((snapshot.Id, snapshot.Revision));
+                if (saved.State is CallState.Ended or CallState.Failed)
+                    Publish(CompletedCallSaved, new(saved));
                 if (_calls.TryGetValue(saved.Id, out var current) && current.Revision == saved.Revision && current != saved)
                 {
                     _calls[saved.Id] = saved;

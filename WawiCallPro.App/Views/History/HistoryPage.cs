@@ -266,7 +266,7 @@ public partial class HistoryPage : XtraUserControl
         UpdateNotes();
         var notes = _notes.Values.Select(session => session.StopAsync()).ToArray();
         if (_operation is not null) await _operation.StopAsync();
-        await Task.WhenAll(notes.Append(_playing).Append(_readingPreview));
+        await Task.WhenAll(notes.Append(_playing).Append(_readingPreview).Append(_automaticRefresh));
     }
     private void DisposePage()
     {
@@ -280,7 +280,9 @@ public partial class HistoryPage : XtraUserControl
         if (view.Columns.Count != 0) _state?.Save(view, "CallHistory-v2");
     }
 
-    private async Task LoadCallsAsync(CancellationToken token)
+    private Task LoadCallsAsync(CancellationToken token) => LoadCallsAsync(token, automatic: false);
+
+    private async Task LoadCallsAsync(CancellationToken token, bool automatic)
     {
         if (_stopping) return;
         if (fromEdit.DateTime.Date > toEdit.DateTime.Date)
@@ -313,6 +315,11 @@ public partial class HistoryPage : XtraUserControl
         foreach (var key in calls.Select(entry => entry.Call.Company).OfType<CompanyKey>().Distinct())
             companyNames.Add(key, await ReadCompanyNameAsync(key, token));
         await ReadRecordingAvailabilityAsync(loadedIds, token);
+        if (automatic && _player is not null)
+        {
+            _refreshPending = true;
+            return;
+        }
         var previous = (view.GetFocusedRow() as HistoryRow)?.Id;
         _binding = true;
         try
@@ -350,6 +357,29 @@ public partial class HistoryPage : XtraUserControl
         e.Cancel = view.FocusedColumn != playbackColumn || view.GetFocusedRow() is not HistoryRow row || !_playable.Contains(row.Id);
 
     internal Task LoadAsync() => _operation?.RunAsync(LoadCallsAsync) ?? Task.CompletedTask;
+
+    private bool _refreshPending;
+    private Task _automaticRefresh = Task.CompletedTask;
+
+    internal void RequestAutomaticRefresh()
+    {
+        if (_stopping || _operation is not { } operation) return;
+        _refreshPending = true;
+        if (_automaticRefresh.IsCompleted && _player is null)
+            _automaticRefresh = RefreshAfterCurrentOperationAsync(operation);
+    }
+
+    private async Task RefreshAfterCurrentOperationAsync(PageOperation operation)
+    {
+        await Task.Yield();
+        while (_refreshPending && !_stopping && _player is null)
+        {
+            await operation.Completion;
+            if (_stopping || _player is not null) return;
+            _refreshPending = false;
+            await operation.RunAsync(token => LoadCallsAsync(token, automatic: true));
+        }
+    }
 
     private async void Refresh_Click(object? sender, EventArgs e) => await LoadAsync();
 
