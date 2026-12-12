@@ -57,6 +57,12 @@ public partial class PhoneNumberDiagnosticsPage : XtraUserControl
     }
     private void LoadCompanies_Click(object? sender, EventArgs e) => QueueRequest(true, 0);
     private void Refresh_Click(object? sender, EventArgs e) => QueueRequest(false, 0);
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        if (keyData != Keys.F5) return base.ProcessCmdKey(ref msg, keyData);
+        if (!_stopping && (msg.LParam.ToInt64() & 0x40000000) == 0) QueueRequest(false, _offset);
+        return true;
+    }
     private void Previous_Click(object? sender, EventArgs e) => QueueRequest(false, Math.Max(0, _offset - 100));
     private void Next_Click(object? sender, EventArgs e) => QueueRequest(false, checked(_offset + 100));
     private void Company_Changed(object? sender, EventArgs e)

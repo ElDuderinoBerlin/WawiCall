@@ -90,6 +90,13 @@ public sealed partial class FrmRecordingInventory : XtraForm
             Path.GetExtension(entry.RelativePath).Equals(".tmp", StringComparison.OrdinalIgnoreCase)
                 ? "Temporäre Datei ohne Zuordnung" : "Ohne lokale Zuordnung";
 
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        if (keyData != Keys.F5) return base.ProcessCmdKey(ref msg, keyData);
+        if ((msg.LParam.ToInt64() & 0x40000000) == 0) _ = RefreshAsync();
+        return true;
+    }
+
     private async void Inventory_Shown(object? sender, EventArgs e) => await RefreshAsync();
     private async void Refresh_Click(object? sender, EventArgs e) => await RefreshAsync();
     private void Close_Click(object? sender, EventArgs e) => Close();

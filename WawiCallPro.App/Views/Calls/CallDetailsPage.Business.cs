@@ -196,24 +196,28 @@ public partial class CallDetailsPage
         QueueBusinessView(page, owner, page.Name);
     }
 
-    private Task QueueBusinessView(Control page, PartyKey owner, string id)
+    private Task QueueBusinessView(Control page, PartyKey owner, string id) =>
+        QueueBusinessView(page, owner, id, refresh: false);
+
+    private Task QueueBusinessView(Control page, PartyKey owner, string id, bool refresh)
     {
         if (_scope?.Current is not { } context || context != _businessContext
-            || _stopping.IsCancellationRequested || _views.ContainsKey(page)) return Task.CompletedTask;
+            || _stopping.IsCancellationRequested || !refresh && _views.ContainsKey(page)
+            || _views.GetValueOrDefault(page)?.HasUnsavedChanges == true) return Task.CompletedTask;
         var key = (page, context.Revision);
         if (_businessLoads.TryGetValue(key, out var pending) && !pending.IsCompleted) return pending;
         foreach (var finished in _businessLoads.Where(load => load.Value.IsCompleted).Select(load => load.Key).ToArray())
             _businessLoads.Remove(finished);
-        var task = OpenBusinessViewAsync(page, owner, id);
+        var task = OpenBusinessViewAsync(page, owner, id, refresh);
         _businessLoads[key] = task;
         TrackLoad(task);
         return task;
     }
 
-    private async Task OpenBusinessViewAsync(Control page, PartyKey owner, string id)
+    private async Task OpenBusinessViewAsync(Control page, PartyKey owner, string id, bool refresh)
     {
         using var operation = _scope!.BeginOperation(_stopping.Token);
-        try { await LoadBusinessViewAsync(operation, page, owner, id); }
+        try { await LoadBusinessViewAsync(operation, page, owner, id, refresh); }
         catch (OperationCanceledException) when (operation.CancellationToken.IsCancellationRequested) { }
     }
 

@@ -194,6 +194,11 @@ public partial class FrmCallerLookup : XtraForm
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
+        if (keyData == Keys.F5)
+        {
+            if (!_closing && (msg.LParam.ToInt64() & 0x40000000) == 0) _ = callerPage.RefreshDataAsync();
+            return true;
+        }
         if (keyData == (Keys.Alt | Keys.N) && CallId.HasValue)
         {
             callerPage.FocusNotes();

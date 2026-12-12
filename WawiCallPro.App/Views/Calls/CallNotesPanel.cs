@@ -74,9 +74,11 @@ public partial class CallNotesPanel : XtraUserControl
         await _session.SaveAsync();
     }
 
-    private async void Reload_Click(object? sender, EventArgs e)
+    private async void Reload_Click(object? sender, EventArgs e) => await RefreshDataAsync();
+
+    internal async Task RefreshDataAsync()
     {
-        if (_session is null) return;
+        if (_session is null || !reloadButton.Enabled) return;
         using var loading = LoadingIndicator.Show(this);
         await _session.LoadAsync();
     }

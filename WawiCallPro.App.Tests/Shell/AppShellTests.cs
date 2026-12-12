@@ -2659,7 +2659,14 @@ public sealed partial class AppShellTests
         await page.PendingLoads;
         Assert.AreSame(orders, frame.SelectedPage.Controls.Cast<Control>().Single());
         Assert.AreEqual(true, orders.Tag);
+        await page.RefreshDataAsync();
+        Assert.AreSame(orders, frame.SelectedPage.Controls.Cast<Control>().Single(), "Refreshing must preserve unsaved edits.");
         orders.Tag = false;
+        var ordersTab = frame.SelectedPage;
+        await page.RefreshDataAsync();
+        Assert.AreSame(ordersTab, frame.SelectedPage);
+        Assert.AreNotSame(orders, ordersTab.Controls.Cast<Control>().Single());
+        Assert.IsTrue(orders.IsDisposed);
         Assert.AreEqual(companies[0].Key, workspace.Companies.Current.Company!.Key);
         Assert.IsTrue(original.All(control => !control.IsDisposed));
         Assert.AreEqual(companies[1].Key, (await workspace.History.GetCallAsync(call.Id))!.Call.Company);

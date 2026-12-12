@@ -433,7 +433,7 @@ public partial class CallDetailsPage : XtraUserControl
         trace.ReportView(_businessTraceConversation.Value, id, BusinessViewTraceState.Displayed);
     }
 
-    private async Task LoadBusinessViewAsync(ICallViewOperation operation, Control page, PartyKey owner, string id)
+    private async Task LoadBusinessViewAsync(ICallViewOperation operation, Control page, PartyKey owner, string id, bool refresh)
     {
         var workspace = _workspace!;
         var trace = workspace.BusinessCacheTrace;
@@ -442,6 +442,7 @@ public partial class CallDetailsPage : XtraUserControl
         var traceState = BusinessViewTraceState.Cancelled;
         trace?.ReportView(conversation, id, BusinessViewTraceState.Requested);
         IPluginViewHandle? handle = null;
+        IPluginViewHandle? replaced = null;
         var progressKey = (page, operation.Context.Revision);
         try
         {
@@ -453,11 +454,13 @@ public partial class CallDetailsPage : XtraUserControl
                 RefreshViewLoadProgress();
             })) return;
             if (id == "documents") await Task.Yield();
-            handle = await workspace.Views.OpenAsync(id, owner, operation.CancellationToken);
+            handle = refresh ? await workspace.Views.RefreshAsync(id, owner, operation.CancellationToken)
+                : await workspace.Views.OpenAsync(id, owner, operation.CancellationToken);
             var transferred = false;
             if (await operation.PublishAsync(workspace.Dispatcher, () =>
             {
-                if (_views.ContainsKey(page)) return;
+                var previous = _views.GetValueOrDefault(page);
+                if (previous is not null && (!refresh || previous.HasUnsavedChanges)) return;
                 var view = handle.View;
                 UiButtonSizing.Attach(view, useNativeHeight: true);
                 page.SuspendLayout();
@@ -481,7 +484,12 @@ public partial class CallDetailsPage : XtraUserControl
                     if (workspace.Configuration.UserSettings.ShowCustomerListSearch)
                         ShowBusinessListSearch(view);
                     view.Visible = true;
-                    _views.Add(page, handle);
+                    _views[page] = handle;
+                    if (previous is not null)
+                    {
+                        page.Controls.Remove(previous.View);
+                        replaced = previous;
+                    }
                     transferred = true;
                 }
                 finally { page.ResumeLayout(); }
@@ -500,6 +508,8 @@ public partial class CallDetailsPage : XtraUserControl
                 if (!_views.ContainsKey(page))
                     ShowBusinessMessage(page, "Fachansicht konnte nicht geladen werden. " + PageOperation.Describe(error)
                         + " Zum Wiederholen „Neu laden“ wählen.");
+                else if (refresh)
+                    statusLabel.Text = PageOperation.Describe(error);
             });
         }
         finally
@@ -507,6 +517,7 @@ public partial class CallDetailsPage : XtraUserControl
             if (_activeBusinessLoads.Remove(progressKey)) RefreshViewLoadProgress();
             trace?.ReportView(conversation, id, traceState);
             if (handle is not null) await handle.DisposeAsync();
+            if (replaced is not null) await replaced.DisposeAsync();
         }
     }
     internal Task StopAsync() => _stopTask ??= StopCoreAsync();
@@ -529,7 +540,33 @@ public partial class CallDetailsPage : XtraUserControl
     private void Choose_Click(object? sender, EventArgs e) => ChooseRequested?.Invoke(this);
     private static string Role(CallViewContext context) => context.Party.Kind switch
     { Interfaces.Parties.PartyKind.Customer => "Kunde", Interfaces.Parties.PartyKind.Supplier => "Lieferant", Interfaces.Parties.PartyKind.CustomerContact => "Kundenkontakt", _ => "Lieferantenkontakt" };
-    private void Reload_Click(object? sender, EventArgs e) => QueueLoad();
+    private void Reload_Click(object? sender, EventArgs e) => _ = RefreshDataAsync();
+
+    internal async Task RefreshDataAsync()
+    {
+        if (_stopTask is not null || _workspace is null) return;
+        if (tabs.SelectedPage == notesTab) { await notesPanel.RefreshDataAsync(); return; }
+        if (ActiveMailView is { } mail) { await mail.ReloadAsync(); return; }
+        if (!_workspace.CanUseBusinessDirectory) return;
+        if (tabs.SelectedPage == masterTab)
+        {
+            var context = Context;
+            if (masterEditor.HasUnsavedChanges || _recordView?.HasUnsavedChanges == true)
+            {
+                statusLabel.Text = "Stammdaten aktualisieren, sobald die Änderungen gespeichert oder verworfen sind.";
+                return;
+            }
+            QueueLoad();
+            if (_currentLoad is not null) await _currentLoad;
+            if (Context == context && tabs.SelectedPage == masterTab && documentsSection.Expanded
+                && _businessOwner is { } owner && _activeDocumentsHost is { } documents)
+                await QueueBusinessView(documents, owner, "documents", refresh: true);
+            return;
+        }
+        if (tabs.SelectedPage is NavigationPage page && _businessOwner is { } party
+            && _businessPages.GetValueOrDefault((party, page.Name)) == page)
+            await QueueBusinessView(page, party, page.Name, refresh: true);
+    }
     private void DisposePage()
     {
         if (_resourcesDisposed) return;

@@ -13,7 +13,7 @@ public sealed class LexwarePlugin(
     IWawiCallHostServices services,
     IBusinessDirectory directory,
     IProDirectoryFactory directories,
-    IPluginConnectionConfiguration? configuration = null) : IWawiCallPluginMasterData, IWawiCallPluginWorkspaces, IWawiCallPluginSettings, IWawiCallPluginShell, IBusinessDirectoryConnectionState, ICachedPartyRecordViews, IAsyncWawiCallPluginViews
+    IPluginConnectionConfiguration? configuration = null) : IWawiCallPluginMasterData, IWawiCallPluginWorkspaces, IWawiCallPluginSettings, IWawiCallPluginShell, IBusinessDirectoryConnectionState, ICachedPartyRecordViews, IAsyncWawiCallPluginViews, IPartyBusinessCacheInvalidation
 {
     private bool _initialized;
     private bool _configured;
@@ -24,6 +24,9 @@ public sealed class LexwarePlugin(
     public bool IsConnectionConfigured => directory is not IBusinessDirectoryConnectionState connection || connection.IsConnectionConfigured;
     public IBusinessDirectory Directory => _configured ? directory : throw new InvalidOperationException("Plugin is not configured.");
     public IPartyMasterDataDirectory MasterData => (IPartyMasterDataDirectory)Directory;
+    public Task InvalidateBusinessCacheAsync(PartyKey party, CancellationToken cancellationToken) =>
+        Directory is IPartyBusinessCacheInvalidation cache
+            ? cache.InvalidateBusinessCacheAsync(party, cancellationToken) : Task.CompletedTask;
 
     public void Initialize(IPluginHost host) { ArgumentNullException.ThrowIfNull(host); _initialized = true; }
 

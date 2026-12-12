@@ -80,6 +80,8 @@ public partial class CallerLookupPage : XtraUserControl
 
     private void NotesTab_Changed(object? sender, EventArgs e) => actions.Enabled = tabs.SelectedTabPage != notesTab;
 
+    internal Task RefreshDataAsync() => tabs.SelectedTabPage == notesTab ? notesPanel.RefreshDataAsync() : SearchAsync();
+
     internal void FocusNotes()
     {
         if (!notesTab.PageVisible) return;

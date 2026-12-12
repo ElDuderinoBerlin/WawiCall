@@ -83,6 +83,26 @@ public partial class PartySearchPage : XtraUserControl
 
     /// <summary>Reloads permitted companies, keeping only an explicitly chosen identity still present in the catalog.</summary>
     public Task ReloadAsync() => Track(ReloadCoreAsync);
+
+    /// <summary>Rereads the displayed record or repeats the current search.</summary>
+    public Task RefreshDataAsync() => Track(async () =>
+    {
+        if (tabs.SelectedTabPage == detailsTab && _displayedParty is not null)
+        {
+            await OpenCoreAsync();
+            return;
+        }
+        if (companyEdit.EditValue is not CompanyKey) { await ReloadCoreAsync(); return; }
+        var focused = (view.GetFocusedRow() as SearchRow)?.Party.Key;
+        await SearchCoreAsync();
+        if (focused is null || _stopped) return;
+        for (var index = 0; index < view.DataRowCount; index++)
+            if (view.GetRow(index) is SearchRow row && row.Party.Key == focused)
+            {
+                view.FocusedRowHandle = index;
+                break;
+            }
+    });
     private async Task ReloadCoreAsync()
     {
         if (_directory is null) return;

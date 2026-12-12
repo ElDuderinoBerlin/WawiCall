@@ -265,6 +265,7 @@ public partial class MainForm : RibbonForm
                     var document = tabbedView.AddDocument(host);
                     document.Caption = descriptor.DisplayName;
                     _pluginPages.Add(document, handle);
+                    _partyRefreshTargets.Add(document, (party, descriptor.Id));
                     ActivateDocument(document);
                 });
                 if (!published) await handle.DisposeAsync();
@@ -340,6 +341,7 @@ public partial class MainForm : RibbonForm
             StopMainWindowAttention(call.Key);
         }
         await StopPageAsync(page.Control);
+        _partyRefreshTargets.Remove(page);
         if (_pluginPages.Remove(page, out var handle)) await handle.DisposeAsync();
         foreach (var key in _automationParties.Where(pair => ReferenceEquals(pair.Value, page)).Select(pair => pair.Key).ToArray()) _automationParties.Remove(key);
         foreach (var key in _documents.Where(pair => ReferenceEquals(pair.Value, page)).Select(pair => pair.Key).ToArray())
@@ -424,6 +426,12 @@ public partial class MainForm : RibbonForm
     }
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
+        if (keyData == Keys.F5)
+        {
+            if (!_closing && FindModalWindow() is null && (msg.LParam.ToInt64() & 0x40000000) == 0)
+                _ = RefreshActiveViewAsync();
+            return true;
+        }
         if (keyData == (Keys.Control | Keys.Shift | Keys.L) && !_closing)
         {
             if (FindModalWindow() is null && (msg.LParam.ToInt64() & 0x40000000) == 0)

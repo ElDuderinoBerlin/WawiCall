@@ -272,7 +272,10 @@ public partial class MainForm
             var document = tabbedView.AddDocument(host);
             document.Caption = (party.Kind == PartyKind.Customer ? "Kunde " : "Lieferant ") + number;
             if (descriptor is not null) document.Caption = descriptor.DisplayName + " · " + document.Caption;
-            _pluginPages.Add(document, handle); _automationParties[key] = document; ActivateDocument(document);
+            _pluginPages.Add(document, handle);
+            if (!opensPartyRecord) _partyRefreshTargets.Add(document, (party, pluginView!));
+            _automationParties[key] = document;
+            ActivateDocument(document);
         }
         catch { await handle.DisposeAsync(); throw; }
     }

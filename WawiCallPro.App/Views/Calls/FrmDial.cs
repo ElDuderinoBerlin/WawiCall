@@ -87,6 +87,11 @@ public partial class FrmDial : XtraForm
     protected override bool ShowWithoutActivation => _backgroundRun || base.ShowWithoutActivation;
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
+        if (keyData == Keys.F5)
+        {
+            if ((msg.LParam.ToInt64() & 0x40000000) == 0) _ = ReloadAsync();
+            return true;
+        }
         if (keyData == Keys.Enter && destinationEdit.ContainsFocus)
         {
             if (dialButton.Enabled && (msg.LParam.ToInt64() & 0x40000000) == 0) dialButton.PerformClick();

@@ -92,6 +92,27 @@ public sealed class ReloadingDirectoryTests
     }
 
     [TestMethod]
+    public async Task ExplicitRefreshInvalidatesOnlyTheSelectedParty()
+    {
+        var configuration = new Configuration();
+        configuration.Set("A");
+        configuration.SetBusinessCache(15);
+        var factory = new Factory();
+        await using var directory = new ReloadingProBusinessDirectory(configuration, factory, new(null!, null!, null!));
+        var company = new CompanyKey(LexwareProductLine.Pro, "A", "1");
+        var party = new PartyKey(company, PartyKind.Customer, "1");
+        var other = new PartyKey(company, PartyKind.Customer, "2");
+        var day = new DateOnly(2026, 12, 4);
+        await directory.ReadOrdersAsync(party, day, day.AddDays(1), default);
+        await directory.ReadOrdersAsync(other, day, day.AddDays(1), default);
+        await directory.InvalidateBusinessCacheAsync(party, default);
+        await directory.ReadOrdersAsync(other, day, day.AddDays(1), default);
+        Assert.AreEqual(2, factory.Created.Single().OrderReads);
+        await directory.ReadOrdersAsync(party, day, day.AddDays(1), default);
+        Assert.AreEqual(3, factory.Created.Single().OrderReads);
+    }
+
+    [TestMethod]
     public async Task CommittedAccountChangesReplaceTheSessionAndRemovalFailsClosed()
     {
         var configuration = new Configuration(); var factory = new Factory();

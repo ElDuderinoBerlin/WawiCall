@@ -11,7 +11,8 @@ namespace WawiCallPro.Plugins.Lexware.Pro;
 public sealed class ReloadingProBusinessDirectory(IPluginConnectionConfiguration? configuration, IProDirectoryFactory factory,
     ProBusinessDirectory fallback) : IPartyMasterDataDirectory, IPartyRecordDirectory, IPartyDocumentSource,
         IBusinessDirectoryConnectionState, IPartyOrderSource, IPartyPurchaseSource, IPartyProjectSource, IPartyArticleRevenueSource,
-        IPartyOpenItemSource, IPartyPaymentBehaviorSource, IPartyRevenueTrendSource, IPartySubscriptionTemplateSource, IAsyncDisposable
+        IPartyOpenItemSource, IPartyPaymentBehaviorSource, IPartyRevenueTrendSource, IPartySubscriptionTemplateSource,
+        IPartyBusinessCacheInvalidation, IAsyncDisposable
 {
     private readonly SemaphoreSlim _gate = new(1);
     private readonly ProPartyBusinessCache _businessCache = new(TimeProvider.System);
@@ -23,6 +24,12 @@ public sealed class ReloadingProBusinessDirectory(IPluginConnectionConfiguration
         => _businessCache = new(clock);
     public long ConnectionRevision => configuration?.Revision ?? 0;
     public bool IsConnectionConfigured => configuration is null ? fallback.IsConnectionConfigured : configuration.ReadPro() is not null;
+    public async Task InvalidateBusinessCacheAsync(PartyKey party, CancellationToken cancellationToken)
+    {
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try { ObjectDisposedException.ThrowIf(_disposed, this); _businessCache.Invalidate(party); }
+        finally { _gate.Release(); }
+    }
     public Task<ImmutableArray<Company>> GetCompaniesAsync(CancellationToken cancellationToken = default) => Read(directory => directory.GetCompaniesAsync(cancellationToken), cancellationToken);
     public Task<CapabilitySet> GetCapabilitiesAsync(CompanyKey company, CancellationToken cancellationToken = default) => Read(directory => directory.GetCapabilitiesAsync(company, cancellationToken), cancellationToken);
     public Task<PartyPage> GetPartiesAsync(PartyQuery query, CancellationToken cancellationToken = default) => Read(directory => directory.GetPartiesAsync(query, cancellationToken), cancellationToken);

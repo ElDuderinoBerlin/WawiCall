@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using WawiCallPro.Interfaces.Hosting;
+using WawiCallPro.Interfaces.Directory;
 using WawiCallPro.Interfaces.Parties;
 using WawiCallPro.Interfaces.Plugins;
 
@@ -13,6 +14,8 @@ public interface IPluginViewHandle : IPluginLifetimeResource
 public interface IPluginViewAccess
 {
     Task<IPluginViewHandle> OpenAsync(string viewId, PartyKey party, CancellationToken cancellationToken = default);
+    Task<IPluginViewHandle> RefreshAsync(string viewId, PartyKey party, CancellationToken cancellationToken = default) =>
+        OpenAsync(viewId, party, cancellationToken);
     Task<IPluginViewHandle?> OpenCachedPartyRecordAsync(PartyKey selected, ImmutableArray<Party> data, CancellationToken token) =>
         Task.FromResult<IPluginViewHandle?>(null);
     Task<IPluginSettingsHandle?> OpenSettingsAsync(WawiCallPro.Interfaces.Plugins.IPluginConnectionEditContext context,
@@ -104,12 +107,20 @@ public sealed class PluginViewAccess(IProductPluginRuntime runtime, IUiDispatche
         }
     }
 
-    public async Task<IPluginViewHandle> OpenAsync(string viewId, PartyKey party, CancellationToken cancellationToken = default)
+    public Task<IPluginViewHandle> RefreshAsync(string viewId, PartyKey party, CancellationToken cancellationToken = default) =>
+        OpenAsync(viewId, party, refresh: true, cancellationToken);
+
+    public Task<IPluginViewHandle> OpenAsync(string viewId, PartyKey party, CancellationToken cancellationToken = default) =>
+        OpenAsync(viewId, party, refresh: false, cancellationToken);
+
+    private async Task<IPluginViewHandle> OpenAsync(string viewId, PartyKey party, bool refresh, CancellationToken cancellationToken)
     {
         IPluginViewHandle? created = null;
         try { return await runtime.UseAsync<IPluginViewHandle>(async (plugin, token) =>
         {
             if (plugin is not IWawiCallPluginViews views) throw new NotSupportedException("Dieses Plugin stellt keine Windows-Views bereit.");
+            if (refresh && plugin is IPartyBusinessCacheInvalidation cache)
+                await cache.InvalidateBusinessCacheAsync(party, token).ConfigureAwait(false);
             IPluginViewLease? lease = null;
             if (plugin is IAsyncWawiCallPluginViews asynchronous)
             {
